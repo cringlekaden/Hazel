@@ -111,3 +111,54 @@ own pipeline. Use feature-specific Khronos cases to qualify Hazel.
 [Filament materials](https://google.github.io/filament/Materials.md.html) ·
 [Khronos glTF specification](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html) ·
 [Extension registry](https://github.com/KhronosGroup/glTF/blob/main/extensions/README.md)
+
+## Source-fidelity preparation checkpoint
+
+`tools/prepare_flight_helmet.py` verifies the pinned Khronos asset ledger and
+emits two study GLBs alongside the existing license. The faithful GLB embeds
+all 15 original PNG payloads byte for byte at their original dimensions.
+It keeps the original material JSON, including the visor's transmission.
+The 1K opaque preview keeps the earlier sampling footprint and compatibility
+finish. It retains the resized source texels as PNG, including the lens base
+map's alpha channel. Both variants reproduced byte-identically with the
+same source and Pillow version.
+
+Hazel's GLB importer rejected the faithful dispatch at the transmission
+extension gate, as expected. A full-resolution opaque preview also exceeded
+the 64 MiB decoded image budget. The 1K preview fits the existing bound.
+Reimport into the old folder rejected changed material semantics and
+preserved existing authored materials. A fresh import accepted all 15
+textures. The six scratch-scene mesh references were mapped by the import
+manifest's source keys. Vertex/index and primitive data matched the
+baseline after excluding import IDs and their dependent payload checksum.
+Material fields, slot texture indices and sampler settings agreed after
+normalizing the texture storage paths.
+
+All 15 cooked RGBA images matched the independently resized source texels.
+Opaque RGB source images gained only alpha 255 during cooking. The new
+preview removes the previous JPEG error at that footprint. Metal 4
+rendered five native motion clips with API and shader validation using
+relocated resources. Apple OpenGL 4.1 completed a native Pavilion
+benchmark with the new asset generation. This checkpoint establishes a
+reproducible data-fidelity candidate. The published showcase and its frozen
+controls use the previous asset generation. The faithful visor still
+requires a qualified transmissive BSDF and runtime path.
+[Image and geometry measurements](../../docs/design/evidence/PavilionSource_v1/flight-helmet.json)
+[Khronos glTF 2.0 specification](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html)
+
+From the repository root, use a Python environment with Pillow and supply the
+files pinned by the download ledger. The destination is a new study folder.
+The final command admits the texture preview into a separate staged project.
+
+```sh
+python3 examples/RenderingShowcase/tools/prepare_flight_helmet.py \
+  build/pavilion/source /var/tmp/helmet-source-study
+python3 examples/RenderingShowcase/tools/study.py stage \
+  --output /var/tmp/helmet-preview-project
+bin/Release-macos-arm64/HazelProject/HazelProject import-glb \
+  /var/tmp/helmet-preview-project/RenderingShowcase.hproj \
+  /var/tmp/helmet-source-study/FlightHelmet-opaque-preview.glb \
+  Pavilion/FlightHelmetPreview
+cp /var/tmp/helmet-source-study/LICENSE.md \
+  /var/tmp/helmet-preview-project/Assets/Pavilion/FlightHelmetPreview/LICENSE.md
+```

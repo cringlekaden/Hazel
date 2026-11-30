@@ -1,0 +1,143 @@
+{
+  "exactCookedImages": 15,
+  "exactGeometryPayloads": 6,
+  "exactFaithfulPngs": 15,
+  "generation": "d2bf7e9379537dd2",
+  "images": [
+    {
+      "name": "FlightHelmet_Materials_RubberWoodMat_Normal.png",
+      "components": "RGB",
+      "extent": [
+        1024,
+        1024
+      ],
+      "earlierMeanCodeError": 1.2898050944010417
+    },
+    {
+      "name": "FlightHelmet_Materials_RubberWoodMat_OcclusionRoughMetal.png",
+      "components": "RGB",
+      "extent": [
+        1024,
+        1024
+      ],
+      "earlierMeanCodeError": 1.585000991821289
+    },
+    {
+      "name": "FlightHelmet_Materials_RubberWoodMat_BaseColor.png",
+      "components": "RGB",
+      "extent": [
+        1024,
+        1024
+      ],
+      "earlierMeanCodeError": 1.1064033508300781
+    },
+    {
+      "name": "FlightHelmet_Materials_GlassPlasticMat_Normal.png",
+      "components": "RGB",
+      "extent": [
+        1024,
+        1024
+      ],
+      "earlierMeanCodeError": 1.1947507858276367
+    },
+    {
+      "name": "FlightHelmet_Materials_GlassPlasticMat_OcclusionRoughMetal.png",
+      "components": "RGB",
+      "extent": [
+        1024,
+        1024
+      ],
+      "earlierMeanCodeError": 1.2737627029418945
+    },
+    {
+      "name": "FlightHelmet_Materials_GlassPlasticMat_BaseColor.png",
+      "components": "RGB",
+      "extent": [
+        1024,
+        1024
+      ],
+      "earlierMeanCodeError": 0.9822015762329102
+    },
+    {
+      "name": "FlightHelmet_Materials_MetalPartsMat_Normal.png",
+      "components": "RGB",
+      "extent": [
+        1024,
+        1024
+      ],
+      "earlierMeanCodeError": 1.1649837493896484
+    },
+    {
+      "name": "FlightHelmet_Materials_MetalPartsMat_OcclusionRoughMetal.png",
+      "components": "RGB",
+      "extent": [
+        1024,
+        1024
+      ],
+      "earlierMeanCodeError": 1.609977086385091
+    },
+    {
+      "name": "FlightHelmet_Materials_MetalPartsMat_BaseColor.png",
+      "components": "RGB",
+      "extent": [
+        1024,
+        1024
+      ],
+      "earlierMeanCodeError": 1.317765235900879
+    },
+    {
+      "name": "FlightHelmet_Materials_LeatherPartsMat_Normal.png",
+      "components": "RGB",
+      "extent": [
+        1024,
+        1024
+      ],
+      "earlierMeanCodeError": 2.375032107035319
+    },
+    {
+      "name": "FlightHelmet_Materials_LeatherPartsMat_OcclusionRoughMetal.png",
+      "components": "RGB",
+      "extent": [
+        1024,
+        1024
+      ],
+      "earlierMeanCodeError": 1.6362473169962566
+    },
+    {
+      "name": "FlightHelmet_Materials_LeatherPartsMat_BaseColor.png",
+      "components": "RGB",
+      "extent": [
+        1024,
+        1024
+      ],
+      "earlierMeanCodeError": 1.30095640818278
+    },
+    {
+      "name": "FlightHelmet_Materials_LensesMat_Normal.png",
+      "components": "RGB",
+      "extent": [
+        1024,
+        1024
+      ],
+      "earlierMeanCodeError": null
+    },
+    {
+      "name": "FlightHelmet_Materials_LensesMat_OcclusionRoughMetal.png",
+      "components": "RGB",
+      "extent": [
+        1024,
+        1024
+      ],
+      "earlierMeanCodeError": null
+    },
+    {
+      "name": "FlightHelmet_Materials_LensesMat_BaseColor.png",
+      "components": "RGBA",
+      "extent": [
+        1024,
+        1024
+      ],
+      "earlierMeanCodeError": null
+    }
+  ]
+}
