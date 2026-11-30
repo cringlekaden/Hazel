@@ -17,8 +17,9 @@ struct alignas(16) FlareParameters
 {
     glm::vec4 Ghost{0}; // Strength, reflection count, spacing, halo strength.
     glm::vec4 Shape{0}; // Halo radius, starburst, anamorphic response, aspect.
+    glm::vec4 Lens{0}; // Chief-ray tangents, diffraction strength, pupil rotation.
 };
-static_assert(sizeof(FlareParameters) == 32);
+static_assert(sizeof(FlareParameters) == 48);
 
 struct LensEffectsTiming
 {

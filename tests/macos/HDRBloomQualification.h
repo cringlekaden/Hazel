@@ -486,7 +486,29 @@ inline void HDRBloomQualification(const std::filesystem::path& output,
         std::cout << "LENS_GLARE ghostPeak=" << maximum << " dirtFactor="
                   << dirt->Color[ghostIndex].r / maximum << " occultation=exact fallback=exact\n";
 
+        // An achromatic emitter keeps the three reflected centroids ordered
+        // about the paraxial ghost location. Measure the whole isolated lobe.
+        auto white = CreateRef<MaterialDefinition>(*bright);
+        white->Emissive = glm::vec3(1);
         frame.Meshes = {source};
+        frame.Meshes.front().Materials = {white};
+        lens.FlareStrength = .12f;
+        lens.GhostCount = 1;
+        const auto dispersed = render(frame, view);
+        glm::dvec3 sum(0), moment(0);
+        for (unsigned y = 0; y < height; ++y)
+            for (unsigned x = 0; x < width / 2; ++x) {
+                const glm::dvec3 rgb(dispersed->Color[size_t(y) * width + x]);
+                sum += rgb;
+                moment += rgb * (x + .5);
+            }
+        const auto center = moment / sum;
+        if (!(center.r + 1 < center.g && center.g + 1 < center.b && std::abs(center.g - expected) < 2.0))
+            throw std::runtime_error("Ghost dispersion or optical-axis mapping is incorrect");
+        std::cout << "LENS_DISPERSION centroids=" << center.r << "," << center.g << "," << center.b << "\n";
+
+        frame.Meshes = {source};
+        lens = {};
         lens.Distortion = .20f;
         const auto warped = render(frame, view);
         size_t mismatches = 0, changed = 0;

@@ -428,12 +428,18 @@ void SceneRenderer::Render(const SceneSubmission &input, SceneRenderView &view,
             auto& state = view.Lens;
             auto& pass = state.Pass;
             const float aspect = float(extent.x) / extent.y;
+            const auto chiefTangent = [&](int axis) {
+                const auto value = frame.Camera.Projection[axis][axis];
+                return !frame.Camera.Orthographic && std::isfinite(value) && std::abs(value) > 1e-6f ? 1.f / value : 0.f;
+            };
             if (flare) {
                 const auto& source = view.Bloom.Levels[std::min<size_t>(2, view.Bloom.Levels.size() - 1)].Down;
                 pass.PrepareFlare(source->GetSpecification());
                 pass.Timing = view.LensTiming;
                 pass.Parameters = {{optics.FlareStrength, float(optics.GhostCount), optics.GhostSpacing, optics.HaloStrength},
-                                   {optics.HaloRadius, optics.Starburst, optics.AnamorphicStreak, aspect}};
+                                   {optics.HaloRadius, optics.Starburst, optics.AnamorphicStreak, aspect},
+                                   {chiefTangent(0), chiefTangent(1), glm::smoothstep(2.f, 11.f, lens.Aperture),
+                                    frame.Camera.DepthOfField.ApertureRotation}};
             } else pass.Flare.reset();
             if (dirt && frame.Assets) {
                 if (state.DirtPath != optics.DirtTexture || state.DirtAssets.lock() != frame.Assets ||
@@ -459,10 +465,6 @@ void SceneRenderer::Render(const SceneSubmission &input, SceneRenderView &view,
                 state.DirtPath.clear();
                 state.DirtAssets.reset();
             }
-            const auto chiefTangent = [&](int axis) {
-                const auto value = frame.Camera.Projection[axis][axis];
-                return !frame.Camera.Orthographic && std::isfinite(value) && std::abs(value) > 1e-6f ? 1.f / value : 0.f;
-            };
             if (state.Camera != frame.Camera.Identity || state.Scene != frame.SceneIdentity ||
                 state.Extent != extent || frame.CameraDiscontinuity)
                 state.Noise = 0;
