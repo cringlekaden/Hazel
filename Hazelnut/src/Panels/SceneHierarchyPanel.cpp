@@ -1084,14 +1084,6 @@ void SceneHierarchyPanel::DrawComponents(Entity entity)
             if (PropertyUI::Combo("camera-bloom", "Bloom", bloomChoice, "Use scene bloom\0Enabled\0Disabled\0"))
                 component.BloomOverride = bloomChoice ? std::optional<bool>(bloomChoice == 1) : std::nullopt;
 
-            int quality = component.DepthOfField.Quality == DepthOfFieldQuality::Balanced
-                ? (component.MotionBlur.Quality == MotionBlurQuality::Balanced ? 1 : 0)
-                : (component.MotionBlur.Quality == MotionBlurQuality::Cinematic ? 2 : 0);
-            if (PropertyUI::Combo("camera-quality", "Optical quality", quality, "Per effect\0Balanced\0Cinematic\0") && quality) {
-                component.DepthOfField.Quality = quality == 1 ? DepthOfFieldQuality::Balanced : DepthOfFieldQuality::Cinematic;
-                component.MotionBlur.Quality = quality == 1 ? MotionBlurQuality::Balanced : MotionBlurQuality::Cinematic;
-            }
-
             auto& defocus = component.DepthOfField;
             if (camera.GetProjectionType() == SceneCamera::ProjectionType::Perspective)
             {
