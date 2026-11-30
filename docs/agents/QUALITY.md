@@ -28,7 +28,7 @@ A green selective subset is not a fully qualified milestone. Maintain precise ca
 - Resource budgets include pending-retirement/in-flight objects; do not hide usage behind cache eviction. Confirm no frame-growth/leaks, reload and shutdown correctness.
 - Distribution/export: validate shader artifact packaging, source-free relocated runs, Unicode/space paths, no dependence on developer checkout/toolchains. Preserve Premake and Windows/Linux availability. New Metal-only functions must report unsupported capability cleanly on OpenGL rather than silently substitute behavior.
 
-Check task-specific gate documents first; don't invent success criteria after seeing test output. End with tested versus untested gates and PASS/INCOMPLETE.
+Declare correctness, quality, cost and memory criteria before evaluating an integrated candidate. Keep historical gates with their experiments. For a redesigned pipeline, specify a matched workload and a defendable production budget for the new quality tier. Record experimental, native runtime and owner visual verdicts separately.
 
 ## Public documentation and CI gates
 

@@ -1,6 +1,8 @@
 # Maintain the Codex setup without agent-context bloat
 
-This package is repo-local guidance, not an autonomous governance system. Source and current test records always win over `docs/agents` summaries. Review these instructions at architecture/milestone changes, not on every source edit.
+Repository guidance supports routine edits and authorized architecture programs. Source and executable evidence take precedence over summaries. Recheck affected guidance at architecture and milestone checkpoints.
+
+When integrating a guidance package, inventory all agent documents and skill entrypoints, reconcile them against the current source and milestone records, and run `python3 tools/check_ai_guidance.py`. The check verifies discovery and structure. Record semantic reconciliation in [AI_AUDIT_NOTES.md](AI_AUDIT_NOTES.md).
 
 ## Ownership and activation
 
@@ -11,14 +13,15 @@ This package is repo-local guidance, not an autonomous governance system. Source
 
 ## How to improve reliably
 
-At a representative checkpoint, compare a few real tasks on Sol Medium with and without a proposed guidance change. Record (a) first-pass correctness, (b) targeted/full tests, (c) reviewer findings, (d) retries and total usage if exposed, (e) time to qualified outcome. A shorter prompt is not a win if it increases mistakes and rework. Keep examples/records short; discard guidance that doesn't improve outcomes.
+At a representative checkpoint, compare a few real tasks with and without a proposed guidance change under the same model and settings. Record (a) first-pass correctness, (b) targeted/full tests, (c) reviewer findings, (d) retries and total usage if exposed, (e) time to qualified outcome. A shorter prompt is not a win if it increases mistakes and rework. Keep examples/records short; discard guidance that doesn't improve outcomes.
 
 Suggested recurring evaluation cases:
 1. One small header/API change: correct includes, no new first-party warnings, platform guards.
 2. A Metal 4 lifetime bug: completion-gated upload reuse, failure and shutdown checks.
 3. One GLSL→MSL parity issue: bindings, integer output, geometry/depth, frozen lighting.
 4. A README/public docs checkpoint: valid links and images, accurate branch clone and CI statements, no false platform claims.
-5. An environmental test blocker: stop with INCOMPLETE and exact evidence, no speculative retries.
+5. An environmental test blocker: identify the missing gate, record exact evidence and continue independent work.
+6. A systemic image defect: trace coverage, radiance and history together, record a failed candidate and advance the authorized investigation using its evidence.
 
 Don't automatically trigger full suites, CI dispatch, external network traffic or commit/push. A reviewer can request a `hazel-code-review` pass or `hazel-public-docs` checkpoint; these do not grant write authorization unless the task does.
 
