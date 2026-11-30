@@ -1,0 +1,50 @@
+{
+  "engineBase": "8a28135",
+  "productConfiguration": "Release, ordinary authored defaults from the local study build",
+  "packageSHA256": "11e52ff38e7351efb354e3e6c18c19732bfdc632a2e19bc9d563ea0c1baa5956",
+  "metallibPackaged": true,
+  "metalSourceEntries": 0,
+  "videoFrames": 1609,
+  "videoCaptureHz": 20,
+  "videoSHA256": "81f74e4947a444b1bfb2a954b776b06d64b7d977797670bb83343c94813c32b9",
+  "qualification": {
+    "editor": {
+      "status": "PASS",
+      "windowBefore": [
+        1280,
+        720
+      ],
+      "windowAfter": [
+        1120,
+        760
+      ],
+      "positivePresentations": 31
+    },
+    "editor-gl": {
+      "status": "PASS",
+      "windowBefore": [
+        1280,
+        720
+      ],
+      "windowAfter": [
+        1120,
+        760
+      ]
+    },
+    "playerMetal": {
+      "status": "PASS",
+      "minimumRenderedFrames": 60,
+      "closedNormally": true,
+      "signatureVerified": true,
+      "sourceSDKIsolation": true,
+      "positivePresentations": 62
+    },
+    "playerOpenGL": {
+      "status": "PASS",
+      "minimumRenderedFrames": 60,
+      "closedNormally": true,
+      "signatureVerified": true,
+      "sourceSDKIsolation": true
+    }
+  }
+}

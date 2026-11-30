@@ -1,0 +1,190 @@
+{
+  "picking": {
+    "orbital rings": [
+      48,
+      47,
+      46
+    ],
+    "MetalParts_low": [
+      63
+    ],
+    "Archive lens rim": [
+      51
+    ],
+    "architecture": [
+      56,
+      55,
+      54,
+      53,
+      52,
+      45,
+      44,
+      43,
+      42,
+      41,
+      40,
+      39,
+      38,
+      37
+    ]
+  },
+  "objectCoverage": {
+    "arrival": {
+      "orbital rings": {
+        "observed_pixels": 82347,
+        "partial_coverage": 27560,
+        "partial_current_misses": 13543,
+        "quarter_detects_miss": 9346
+      },
+      "MetalParts_low": {
+        "observed_pixels": 1787,
+        "partial_coverage": 1393,
+        "partial_current_misses": 903,
+        "quarter_detects_miss": 603
+      },
+      "Archive lens rim": {
+        "observed_pixels": 2002,
+        "partial_coverage": 1196,
+        "partial_current_misses": 641,
+        "quarter_detects_miss": 430
+      },
+      "architecture": {
+        "observed_pixels": 4749304,
+        "partial_coverage": 60179,
+        "partial_current_misses": 30334,
+        "quarter_detects_miss": 20876
+      }
+    },
+    "exhibit": {
+      "orbital rings": {
+        "observed_pixels": 146092,
+        "partial_coverage": 31655,
+        "partial_current_misses": 15810,
+        "quarter_detects_miss": 10772
+      },
+      "MetalParts_low": {
+        "observed_pixels": 3819,
+        "partial_coverage": 2590,
+        "partial_current_misses": 1480,
+        "quarter_detects_miss": 993
+      },
+      "Archive lens rim": {
+        "observed_pixels": 3209,
+        "partial_coverage": 1114,
+        "partial_current_misses": 589,
+        "quarter_detects_miss": 373
+      },
+      "architecture": {
+        "observed_pixels": 4322249,
+        "partial_coverage": 68502,
+        "partial_current_misses": 34480,
+        "quarter_detects_miss": 23568
+      }
+    },
+    "helmet": {
+      "orbital rings": {
+        "observed_pixels": 796004,
+        "partial_coverage": 33118,
+        "partial_current_misses": 16566,
+        "quarter_detects_miss": 11587
+      },
+      "MetalParts_low": {
+        "observed_pixels": 69490,
+        "partial_coverage": 18832,
+        "partial_current_misses": 9578,
+        "quarter_detects_miss": 6505
+      },
+      "Archive lens rim": {
+        "observed_pixels": 0,
+        "partial_coverage": 0,
+        "partial_current_misses": 0,
+        "quarter_detects_miss": 0
+      },
+      "architecture": {
+        "observed_pixels": 3726751,
+        "partial_coverage": 40369,
+        "partial_current_misses": 20345,
+        "quarter_detects_miss": 14172
+      }
+    },
+    "archive": {
+      "orbital rings": {
+        "observed_pixels": 0,
+        "partial_coverage": 0,
+        "partial_current_misses": 0,
+        "quarter_detects_miss": 0
+      },
+      "MetalParts_low": {
+        "observed_pixels": 0,
+        "partial_coverage": 0,
+        "partial_current_misses": 0,
+        "quarter_detects_miss": 0
+      },
+      "Archive lens rim": {
+        "observed_pixels": 0,
+        "partial_coverage": 0,
+        "partial_current_misses": 0,
+        "quarter_detects_miss": 0
+      },
+      "architecture": {
+        "observed_pixels": 5184000,
+        "partial_coverage": 0,
+        "partial_current_misses": 0,
+        "quarter_detects_miss": 0
+      }
+    },
+    "exit": {
+      "orbital rings": {
+        "observed_pixels": 99097,
+        "partial_coverage": 12574,
+        "partial_current_misses": 6363,
+        "quarter_detects_miss": 4345
+      },
+      "MetalParts_low": {
+        "observed_pixels": 3644,
+        "partial_coverage": 2547,
+        "partial_current_misses": 1348,
+        "quarter_detects_miss": 920
+      },
+      "Archive lens rim": {
+        "observed_pixels": 0,
+        "partial_coverage": 0,
+        "partial_current_misses": 0,
+        "quarter_detects_miss": 0
+      },
+      "architecture": {
+        "observed_pixels": 3408675,
+        "partial_coverage": 53377,
+        "partial_current_misses": 27463,
+        "quarter_detects_miss": 17994
+      }
+    }
+  },
+  "brightExposureLumaSum": {
+    "arrival": {
+      "reference": 206167.63608920455,
+      "ordinary": 191534.46579056187,
+      "prototype": 194341.4716158689
+    },
+    "exhibit": {
+      "reference": 52782.091404196755,
+      "ordinary": 46369.20540711676,
+      "prototype": 46666.320826303534
+    },
+    "helmet": {
+      "reference": 4023.109415136558,
+      "ordinary": 3730.748174816945,
+      "prototype": 3737.6327783558527
+    },
+    "archive": {
+      "reference": 4740.292465586861,
+      "ordinary": 4561.083359200911,
+      "prototype": 4561.083359200911
+    },
+    "exit": {
+      "reference": 23839.400223688237,
+      "ordinary": 23028.390811014215,
+      "prototype": 23057.007693242762
+    }
+  }
+}

@@ -1,0 +1,352 @@
+{
+  "arrival": {
+    "counts": {
+      "all": 1282560,
+      "bright": 88115,
+      "no_geometry_sample": 40814,
+      "mixed": 57903,
+      "mixed_center_misses_foreground": 27778,
+      "mixed_jitter_misses_foreground": 28096,
+      "mixed_detected_by_quarters": 37354,
+      "missing_jitter_detected_by_quarters": 18545,
+      "observed_owner_unsampled_by_fine_grid": 545,
+      "one_surface_shading_varies": 70282,
+      "one_surface_shading_varies_bright": 3435,
+      "reject": 17748,
+      "reject_previous_same_geometry": 15058,
+      "reject_previous_same_flat": 11017,
+      "reject_previous_occluder": 0,
+      "reject_previous_other_or_absent": 0,
+      "reject_ambiguous_geometry": 0,
+      "accept_with_previous_occluder": 61
+    },
+    "ordinarySquaredError": {
+      "all": 360266415.74364257,
+      "bright": 32654154.15452922,
+      "no_geometry_sample": 178626.09446393538,
+      "mixed": 51633891.49716448,
+      "mixed_center_misses_foreground": 36423657.14681197,
+      "mixed_jitter_misses_foreground": 41444037.74601273,
+      "mixed_detected_by_quarters": 26747471.295209285,
+      "missing_jitter_detected_by_quarters": 21530678.480235253,
+      "observed_owner_unsampled_by_fine_grid": 4514113.14616965,
+      "one_surface_shading_varies": 154929643.14905554,
+      "one_surface_shading_varies_bright": 1066885.0589878086,
+      "reject": 12933363.582813567,
+      "reject_previous_same_geometry": 12338822.708308116,
+      "reject_previous_same_flat": 3293508.2181914807,
+      "reject_previous_occluder": 0.0,
+      "reject_previous_other_or_absent": 0.0,
+      "reject_ambiguous_geometry": 0.0,
+      "accept_with_previous_occluder": 112750.58391094697
+    },
+    "spatialLumaDecomposition": [
+      43776.881406524,
+      117133.62695014176,
+      -1463.3747139505408,
+      159447.13364271284
+    ],
+    "brightSpatialLumaDecomposition": [
+      43657.56482226318,
+      115064.9079839845,
+      -1418.1156550514088,
+      157304.3571511959
+    ],
+    "mixedAbsoluteWeightError": {
+      "quarter": 0.12628879332677062,
+      "current": 0.3761765366215913
+    },
+    "occupancyReplaySquaredError": {
+      "ordinary": [
+        51633891.49716448,
+        31232438.93500186,
+        360087789.6491786
+      ],
+      "quarter_ideal_radiance": [
+        26645217.851200595,
+        16843668.308380865,
+        335099116.0032147
+      ]
+    }
+  },
+  "exhibit": {
+    "counts": {
+      "all": 1328640,
+      "bright": 22544,
+      "no_geometry_sample": 191404,
+      "mixed": 49112,
+      "mixed_center_misses_foreground": 24279,
+      "mixed_jitter_misses_foreground": 24122,
+      "mixed_detected_by_quarters": 32837,
+      "missing_jitter_detected_by_quarters": 16096,
+      "observed_owner_unsampled_by_fine_grid": 17,
+      "one_surface_shading_varies": 79410,
+      "one_surface_shading_varies_bright": 4989,
+      "reject": 21498,
+      "reject_previous_same_geometry": 10178,
+      "reject_previous_same_flat": 9122,
+      "reject_previous_occluder": 5,
+      "reject_previous_other_or_absent": 1,
+      "reject_ambiguous_geometry": 0,
+      "accept_with_previous_occluder": 2001
+    },
+    "ordinarySquaredError": {
+      "all": 112219228.17170656,
+      "bright": 9383612.459284723,
+      "no_geometry_sample": 427923.4781522003,
+      "mixed": 20508264.13126378,
+      "mixed_center_misses_foreground": 9695723.94706503,
+      "mixed_jitter_misses_foreground": 10922483.428365305,
+      "mixed_detected_by_quarters": 11814176.362205643,
+      "missing_jitter_detected_by_quarters": 6269390.0676634135,
+      "observed_owner_unsampled_by_fine_grid": 21288.076970076374,
+      "one_surface_shading_varies": 54244945.65356968,
+      "one_surface_shading_varies_bright": 3333221.803621986,
+      "reject": 1531932.2363625,
+      "reject_previous_same_geometry": 1398282.6822541293,
+      "reject_previous_same_flat": 296107.87586991757,
+      "reject_previous_occluder": 20438.126221945386,
+      "reject_previous_other_or_absent": 166.55168494775873,
+      "reject_ambiguous_geometry": 0.0,
+      "accept_with_previous_occluder": 3426460.2693143324
+    },
+    "spatialLumaDecomposition": [
+      11463.81845908181,
+      204366.88404208943,
+      -2303.999856504217,
+      213526.702644667
+    ],
+    "brightSpatialLumaDecomposition": [
+      11283.595735608935,
+      203166.91099176547,
+      -2238.3308050898404,
+      212212.17592228446
+    ],
+    "mixedAbsoluteWeightError": {
+      "quarter": 0.1064581975891839,
+      "current": 0.33283871558885814
+    },
+    "occupancyReplaySquaredError": {
+      "ordinary": [
+        20508264.13126378,
+        6021445.132264382,
+        111791304.69355436
+      ],
+      "quarter_ideal_radiance": [
+        10517784.911105812,
+        3570167.1149834935,
+        101800825.47339639
+      ]
+    }
+  },
+  "helmet": {
+    "counts": {
+      "all": 1962240,
+      "bright": 2420,
+      "no_geometry_sample": 0,
+      "mixed": 66148,
+      "mixed_center_misses_foreground": 29800,
+      "mixed_jitter_misses_foreground": 30981,
+      "mixed_detected_by_quarters": 44367,
+      "missing_jitter_detected_by_quarters": 21420,
+      "observed_owner_unsampled_by_fine_grid": 297,
+      "one_surface_shading_varies": 225337,
+      "one_surface_shading_varies_bright": 1168,
+      "reject": 12023,
+      "reject_previous_same_geometry": 10484,
+      "reject_previous_same_flat": 8710,
+      "reject_previous_occluder": 768,
+      "reject_previous_other_or_absent": 0,
+      "reject_ambiguous_geometry": 0,
+      "accept_with_previous_occluder": 3044
+    },
+    "ordinarySquaredError": {
+      "all": 34308323.195057236,
+      "bright": 1203545.545009097,
+      "no_geometry_sample": 0.0,
+      "mixed": 7303797.588560092,
+      "mixed_center_misses_foreground": 3296858.8691825285,
+      "mixed_jitter_misses_foreground": 3090765.901348244,
+      "mixed_detected_by_quarters": 4535930.6669843085,
+      "missing_jitter_detected_by_quarters": 1949371.416135194,
+      "observed_owner_unsampled_by_fine_grid": 80247.88939599157,
+      "one_surface_shading_varies": 19099124.679697376,
+      "one_surface_shading_varies_bright": 755592.4064127044,
+      "reject": 445929.5971275248,
+      "reject_previous_same_geometry": 389262.38180611713,
+      "reject_previous_same_flat": 36726.66328370886,
+      "reject_previous_occluder": 8499.426956165531,
+      "reject_previous_other_or_absent": 0.0,
+      "reject_ambiguous_geometry": 0.0,
+      "accept_with_previous_occluder": 366779.3811524378
+    },
+    "spatialLumaDecomposition": [
+      534.099747037973,
+      2989.0873292628958,
+      4.945819286497681,
+      3528.132895587362
+    ],
+    "brightSpatialLumaDecomposition": [
+      259.95780094006795,
+      1104.423432285238,
+      -41.92487609863281,
+      1322.456357126673
+    ],
+    "mixedAbsoluteWeightError": {
+      "quarter": 0.09826355294188789,
+      "current": 0.34165904486908144
+    },
+    "occupancyReplaySquaredError": {
+      "ordinary": [
+        7303797.588560092,
+        447660.5669335983,
+        34308323.195057236
+      ],
+      "quarter_ideal_radiance": [
+        3897191.7063745544,
+        229898.47722208404,
+        30901717.312871702
+      ]
+    }
+  },
+  "archive": {
+    "counts": {
+      "all": 3628740,
+      "bright": 1963,
+      "no_geometry_sample": 0,
+      "mixed": 63043,
+      "mixed_center_misses_foreground": 20044,
+      "mixed_jitter_misses_foreground": 26148,
+      "mixed_detected_by_quarters": 38521,
+      "missing_jitter_detected_by_quarters": 21064,
+      "observed_owner_unsampled_by_fine_grid": 32,
+      "one_surface_shading_varies": 70715,
+      "one_surface_shading_varies_bright": 1736,
+      "reject": 19364,
+      "reject_previous_same_geometry": 17168,
+      "reject_previous_same_flat": 12979,
+      "reject_previous_occluder": 0,
+      "reject_previous_other_or_absent": 0,
+      "reject_ambiguous_geometry": 0,
+      "accept_with_previous_occluder": 24
+    },
+    "ordinarySquaredError": {
+      "all": 28155266.163275026,
+      "bright": 27585.260897100736,
+      "no_geometry_sample": 0.0,
+      "mixed": 12731907.03100155,
+      "mixed_center_misses_foreground": 2656100.619996142,
+      "mixed_jitter_misses_foreground": 5214765.096390677,
+      "mixed_detected_by_quarters": 8326478.913157147,
+      "missing_jitter_detected_by_quarters": 5070498.605727928,
+      "observed_owner_unsampled_by_fine_grid": 2246.427515816342,
+      "one_surface_shading_varies": 3681175.271112868,
+      "one_surface_shading_varies_bright": 27329.1474817372,
+      "reject": 3993582.0224024653,
+      "reject_previous_same_geometry": 3594230.587234932,
+      "reject_previous_same_flat": 264905.76045691676,
+      "reject_previous_occluder": 0.0,
+      "reject_previous_other_or_absent": 0.0,
+      "reject_ambiguous_geometry": 0.0,
+      "accept_with_previous_occluder": 2746.091495847989
+    },
+    "spatialLumaDecomposition": [
+      125.83488855956999,
+      678.5466928606619,
+      3.6092229493107086,
+      807.9908043695361
+    ],
+    "brightSpatialLumaDecomposition": [
+      0.0,
+      436.9603447662655,
+      0.0,
+      436.9603447662655
+    ],
+    "mixedAbsoluteWeightError": {
+      "quarter": 0.15173572006408326,
+      "current": 0.32822636930349125
+    },
+    "occupancyReplaySquaredError": {
+      "ordinary": [
+        12731907.03100155,
+        0.0,
+        28155266.163275026
+      ],
+      "quarter_ideal_radiance": [
+        8805356.9448304,
+        0.0,
+        24228716.077103876
+      ]
+    }
+  },
+  "exit": {
+    "counts": {
+      "all": 1360800,
+      "bright": 10598,
+      "no_geometry_sample": 608039,
+      "mixed": 51886,
+      "mixed_center_misses_foreground": 23636,
+      "mixed_jitter_misses_foreground": 24610,
+      "mixed_detected_by_quarters": 35154,
+      "missing_jitter_detected_by_quarters": 17034,
+      "observed_owner_unsampled_by_fine_grid": 136,
+      "one_surface_shading_varies": 29286,
+      "one_surface_shading_varies_bright": 1397,
+      "reject": 39479,
+      "reject_previous_same_geometry": 5692,
+      "reject_previous_same_flat": 4817,
+      "reject_previous_occluder": 2190,
+      "reject_previous_other_or_absent": 3,
+      "reject_ambiguous_geometry": 0,
+      "accept_with_previous_occluder": 1484
+    },
+    "ordinarySquaredError": {
+      "all": 43633885.79668515,
+      "bright": 2832614.565245929,
+      "no_geometry_sample": 1249940.455396745,
+      "mixed": 8813103.457201311,
+      "mixed_center_misses_foreground": 4568197.609632049,
+      "mixed_jitter_misses_foreground": 5244662.151384135,
+      "mixed_detected_by_quarters": 5196117.740747468,
+      "missing_jitter_detected_by_quarters": 3025430.124465219,
+      "observed_owner_unsampled_by_fine_grid": 164165.1962884331,
+      "one_surface_shading_varies": 17750585.17443508,
+      "one_surface_shading_varies_bright": 295989.59612753545,
+      "reject": 2711861.8294900213,
+      "reject_previous_same_geometry": 2461634.862209256,
+      "reject_previous_same_flat": 65894.68619077308,
+      "reject_previous_occluder": 110807.53814761163,
+      "reject_previous_other_or_absent": 1186.2476348537894,
+      "reject_ambiguous_geometry": 0.0,
+      "accept_with_previous_occluder": 556959.2900332519
+    },
+    "spatialLumaDecomposition": [
+      5711.901093804314,
+      9962.934148866174,
+      -2870.4204249001195,
+      12804.414817770397
+    ],
+    "brightSpatialLumaDecomposition": [
+      5190.33386890136,
+      9475.592988981982,
+      -2865.9233417333107,
+      11800.003516150031
+    ],
+    "mixedAbsoluteWeightError": {
+      "quarter": 0.12826557260147245,
+      "current": 0.3470456866977605
+    },
+    "occupancyReplaySquaredError": {
+      "ordinary": [
+        8813103.457201311,
+        2528327.257969055,
+        42383945.34128842
+      ],
+      "quarter_ideal_radiance": [
+        5565034.521736242,
+        1617518.6971866156,
+        39135876.40582335
+      ]
+    }
+  }
+}

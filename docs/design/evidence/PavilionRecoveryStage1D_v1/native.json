@@ -1,0 +1,184 @@
+{
+  "physicalExtent": [
+    1920,
+    1080
+  ],
+  "scope": "offscreen GPU; no drawable presentation",
+  "profiles": {
+    "ordinary": {
+      "clipMedians": {
+        "arrival": {
+          "draws": 302.0,
+          "ao_ms": 12.71595,
+          "forward_ms": 10.42695,
+          "taa_resolve_ms": 5.4015,
+          "gpuExecutionMedianMs": 38.73856249265373,
+          "gpuExecutionN": 18
+        },
+        "exhibit": {
+          "draws": 303.0,
+          "ao_ms": 11.9536,
+          "forward_ms": 10.65705,
+          "taa_resolve_ms": 5.356335,
+          "gpuExecutionMedianMs": 37.70793747389689,
+          "gpuExecutionN": 18
+        },
+        "helmet": {
+          "draws": 236.0,
+          "ao_ms": 13.0787,
+          "forward_ms": 14.6145,
+          "taa_resolve_ms": 5.51044,
+          "gpuExecutionMedianMs": 44.40962499938905,
+          "gpuExecutionN": 18
+        },
+        "archive": {
+          "draws": 242.0,
+          "ao_ms": 12.9888,
+          "forward_ms": 7.58679,
+          "taa_resolve_ms": 5.458935,
+          "gpuExecutionMedianMs": 36.99845846858807,
+          "gpuExecutionN": 18
+        },
+        "exit": {
+          "draws": 293.0,
+          "ao_ms": 9.609875,
+          "forward_ms": 6.874750000000001,
+          "taa_resolve_ms": 5.33325,
+          "gpuExecutionMedianMs": 31.71866698539816,
+          "gpuExecutionN": 18
+        }
+      },
+      "sampledNativePeakBytes": 940523520,
+      "retirement": {
+        "submitted": 120,
+        "completed": 120,
+        "presented": 0,
+        "completed_presented": 0,
+        "errors": 0,
+        "peak_frame_bytes": 939594156,
+        "peak_attachment_bytes": 548823552,
+        "peak_allocator_bytes": 13889064,
+        "live_attachment_generations": 0,
+        "pending_bytes": 0
+      }
+    },
+    "geometry": {
+      "clipMedians": {
+        "arrival": {
+          "draws": 328.0,
+          "ao_ms": 12.751,
+          "forward_ms": 10.42365,
+          "taa_resolve_ms": 5.462915,
+          "gpuExecutionMedianMs": 40.15050001908094,
+          "gpuExecutionN": 18,
+          "rasterMs": 0.26225,
+          "compositeMs": 0.8587705000000001
+        },
+        "exhibit": {
+          "draws": 326.0,
+          "ao_ms": 12.05245,
+          "forward_ms": 10.7043,
+          "taa_resolve_ms": 5.447665,
+          "gpuExecutionMedianMs": 39.36224998324178,
+          "gpuExecutionN": 18,
+          "rasterMs": 0.279625,
+          "compositeMs": 0.8120624999999999
+        },
+        "helmet": {
+          "draws": 253.0,
+          "ao_ms": 13.0891,
+          "forward_ms": 14.8295,
+          "taa_resolve_ms": 5.526165,
+          "gpuExecutionMedianMs": 45.50549999112263,
+          "gpuExecutionN": 18,
+          "rasterMs": 0.335583,
+          "compositeMs": 0.687625
+        },
+        "archive": {
+          "draws": 248.0,
+          "ao_ms": 12.9192,
+          "forward_ms": 7.64498,
+          "taa_resolve_ms": 5.463665000000001,
+          "gpuExecutionMedianMs": 38.169333507539704,
+          "gpuExecutionN": 18,
+          "rasterMs": 0.1572085,
+          "compositeMs": 0.7850835
+        },
+        "exit": {
+          "draws": 312.0,
+          "ao_ms": 9.661565,
+          "forward_ms": 6.933375,
+          "taa_resolve_ms": 5.356725,
+          "gpuExecutionMedianMs": 33.23787500266917,
+          "gpuExecutionN": 18,
+          "rasterMs": 0.2864375,
+          "compositeMs": 0.8046665
+        }
+      },
+      "sampledNativePeakBytes": 1008549888,
+      "retirement": {
+        "submitted": 120,
+        "completed": 120,
+        "presented": 0,
+        "completed_presented": 0,
+        "errors": 0,
+        "peak_frame_bytes": 1007551732,
+        "peak_attachment_bytes": 616718848,
+        "peak_allocator_bytes": 14528040,
+        "live_attachment_generations": 0,
+        "pending_bytes": 0
+      }
+    },
+    "gl": {
+      "clipMedians": {
+        "arrival": {
+          "draws": 250.0,
+          "gl_elapsed_ms": 47.51415
+        },
+        "exhibit": {
+          "draws": 257.0,
+          "gl_elapsed_ms": 58.8478
+        },
+        "helmet": {
+          "draws": 202.0,
+          "gl_elapsed_ms": 45.3812
+        },
+        "archive": {
+          "draws": 230.0,
+          "gl_elapsed_ms": 44.688500000000005
+        },
+        "exit": {
+          "draws": 256.0,
+          "gl_elapsed_ms": 47.0052
+        }
+      }
+    }
+  },
+  "exactDepthPickingFrames": 200,
+  "slopedEdge": {
+    "ordinary": {
+      "frames": 512,
+      "nonwarmupFrames": 384,
+      "off_rmse": 0.1622885,
+      "on_rmse": 0.099822,
+      "on_residual_change": 0.0586015,
+      "soft_width_on": 1.4654,
+      "soft_width_reference": 0.91652,
+      "maxJitterRasterMismatches": 0
+    },
+    "geometry": {
+      "frames": 512,
+      "nonwarmupFrames": 384,
+      "off_rmse": 0.1622885,
+      "on_rmse": 0.0927395,
+      "on_residual_change": 0.07803784999999999,
+      "soft_width_on": 1.448145,
+      "soft_width_reference": 0.91652,
+      "maxJitterRasterMismatches": 0
+    }
+  },
+  "maxMeanInteriorTrail": {
+    "Debug": 0.0,
+    "Release": 0.0
+  }
+}

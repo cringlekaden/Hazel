@@ -1,0 +1,212 @@
+{
+  "reference": "/var/tmp/hazel-production-recovery/fixed-reference-16",
+  "samples_per_pixel": 16,
+  "reference_roundtrip_max_abs": 6.661338147750939e-16,
+  "results": {
+    "arrival": {
+      "quality-analytic-ao": {
+        "mean_codes": 56.90144729614258,
+        "mean_error_codes": 0.21653101509795636,
+        "delta_rms_codes": 20.912952423095703,
+        "reference_rmse_codes": 16.853171153614273,
+        "residual_delta_rms_codes": 20.803192838441966,
+        "residual_delta_p99_codes": 112.93787935580343,
+        "contour_p99_codes": 207.27227783203125,
+        "reference_contour_p99_codes": 216.59732301228004,
+        "contour_residual_delta_rms_codes": 68.80994939262395,
+        "bright_residual_delta_rms_codes": 47.141274398146024,
+        "bright_pixel_transitions": 883673
+      },
+      "geometry": {
+        "mean_codes": 57.04182434082031,
+        "mean_error_codes": 0.3569036232359801,
+        "delta_rms_codes": 20.849567413330078,
+        "reference_rmse_codes": 16.453946702678966,
+        "residual_delta_rms_codes": 19.7420876064257,
+        "residual_delta_p99_codes": 108.87555853530566,
+        "contour_p99_codes": 207.88047790527344,
+        "reference_contour_p99_codes": 216.59732301228004,
+        "contour_residual_delta_rms_codes": 65.64049501997563,
+        "bright_residual_delta_rms_codes": 44.468390802540696,
+        "bright_pixel_transitions": 883673
+      },
+      "taa-disabled": {
+        "mean_codes": 53.45726776123047,
+        "mean_error_codes": -3.227652430082357,
+        "delta_rms_codes": 29.98560905456543,
+        "reference_rmse_codes": 23.115469323910872,
+        "residual_delta_rms_codes": 27.741772505417423,
+        "residual_delta_p99_codes": 167.89123069385275,
+        "contour_p99_codes": 218.6954803466797,
+        "reference_contour_p99_codes": 216.59732301228004,
+        "contour_residual_delta_rms_codes": 85.46970466537518,
+        "bright_residual_delta_rms_codes": 62.14083828877279,
+        "bright_pixel_transitions": 883673
+      }
+    },
+    "exhibit": {
+      "quality-analytic-ao": {
+        "mean_codes": 63.51277542114258,
+        "mean_error_codes": 0.4294213685924476,
+        "delta_rms_codes": 19.57095718383789,
+        "reference_rmse_codes": 9.207322617078631,
+        "residual_delta_rms_codes": 12.196517355325298,
+        "residual_delta_p99_codes": 61.994794207486336,
+        "contour_p99_codes": 203.05445861816406,
+        "reference_contour_p99_codes": 212.01996480152334,
+        "contour_residual_delta_rms_codes": 43.76653561304245,
+        "bright_residual_delta_rms_codes": 34.02620559728449,
+        "bright_pixel_transitions": 338452
+      },
+      "geometry": {
+        "mean_codes": 63.504547119140625,
+        "mean_error_codes": 0.42118926869244205,
+        "delta_rms_codes": 19.65729331970215,
+        "reference_rmse_codes": 9.024966441873712,
+        "residual_delta_rms_codes": 11.98861861559067,
+        "residual_delta_p99_codes": 61.21879438271805,
+        "contour_p99_codes": 205.4615020751953,
+        "reference_contour_p99_codes": 212.01996480152334,
+        "contour_residual_delta_rms_codes": 43.378341249795014,
+        "bright_residual_delta_rms_codes": 32.73775779608294,
+        "bright_pixel_transitions": 338452
+      },
+      "taa-disabled": {
+        "mean_codes": 62.2419319152832,
+        "mean_error_codes": -0.8414300095423559,
+        "delta_rms_codes": 23.79625129699707,
+        "reference_rmse_codes": 11.905781361470192,
+        "residual_delta_rms_codes": 14.761438273094111,
+        "residual_delta_p99_codes": 68.60839879967993,
+        "contour_p99_codes": 218.03221130371094,
+        "reference_contour_p99_codes": 212.01996480152334,
+        "contour_residual_delta_rms_codes": 53.38181760459649,
+        "bright_residual_delta_rms_codes": 49.06727550017778,
+        "bright_pixel_transitions": 338452
+      }
+    },
+    "helmet": {
+      "quality-analytic-ao": {
+        "mean_codes": 45.4129638671875,
+        "mean_error_codes": 0.039582696977431636,
+        "delta_rms_codes": 4.160909652709961,
+        "reference_rmse_codes": 4.218383815116598,
+        "residual_delta_rms_codes": 2.892098075753202,
+        "residual_delta_p99_codes": 11.453249090525555,
+        "contour_p99_codes": 117.72819519042969,
+        "reference_contour_p99_codes": 136.61083871247067,
+        "contour_residual_delta_rms_codes": 9.77836616811785,
+        "bright_residual_delta_rms_codes": 13.209969146416343,
+        "bright_pixel_transitions": 88349
+      },
+      "geometry": {
+        "mean_codes": 45.41428756713867,
+        "mean_error_codes": 0.04090426042651723,
+        "delta_rms_codes": 4.205684661865234,
+        "reference_rmse_codes": 4.220921108018842,
+        "residual_delta_rms_codes": 2.9464733514714623,
+        "residual_delta_p99_codes": 11.776495359131054,
+        "contour_p99_codes": 118.09831237792969,
+        "reference_contour_p99_codes": 136.61083871247067,
+        "contour_residual_delta_rms_codes": 9.958291036780846,
+        "bright_residual_delta_rms_codes": 13.180665958753057,
+        "bright_pixel_transitions": 88349
+      },
+      "taa-disabled": {
+        "mean_codes": 45.204437255859375,
+        "mean_error_codes": -0.16894702588578878,
+        "delta_rms_codes": 6.65994930267334,
+        "reference_rmse_codes": 4.928501915409565,
+        "residual_delta_rms_codes": 5.086807328141977,
+        "residual_delta_p99_codes": 16.916296505664995,
+        "contour_p99_codes": 179.63255310058594,
+        "reference_contour_p99_codes": 136.61083871247067,
+        "contour_residual_delta_rms_codes": 18.96520990950073,
+        "bright_residual_delta_rms_codes": 23.535005454589157,
+        "bright_pixel_transitions": 88349
+      }
+    },
+    "archive": {
+      "quality-analytic-ao": {
+        "mean_codes": 36.5245475769043,
+        "mean_error_codes": 0.0727737665799383,
+        "delta_rms_codes": 25.89748764038086,
+        "reference_rmse_codes": 2.876693348188751,
+        "residual_delta_rms_codes": 4.039452185539675,
+        "residual_delta_p99_codes": 16.815563141558115,
+        "contour_p99_codes": 105.52310943603516,
+        "reference_contour_p99_codes": 116.01630835667129,
+        "contour_residual_delta_rms_codes": 10.865919668338808,
+        "bright_residual_delta_rms_codes": 21.642164796370306,
+        "bright_pixel_transitions": 39432
+      },
+      "geometry": {
+        "mean_codes": 36.52320098876953,
+        "mean_error_codes": 0.07142379262303213,
+        "delta_rms_codes": 25.818340301513672,
+        "reference_rmse_codes": 2.7410619779060816,
+        "residual_delta_rms_codes": 3.838770489441087,
+        "residual_delta_p99_codes": 16.295378956674615,
+        "contour_p99_codes": 98.82270050048828,
+        "reference_contour_p99_codes": 116.01630835667129,
+        "contour_residual_delta_rms_codes": 10.643144103061003,
+        "bright_residual_delta_rms_codes": 21.600664744345732,
+        "bright_pixel_transitions": 39432
+      },
+      "taa-disabled": {
+        "mean_codes": 36.42792892456055,
+        "mean_error_codes": -0.02384979357535623,
+        "delta_rms_codes": 26.57591438293457,
+        "reference_rmse_codes": 3.502174363631472,
+        "residual_delta_rms_codes": 4.944318091060304,
+        "residual_delta_p99_codes": 21.42896284031238,
+        "contour_p99_codes": 135.5998992919922,
+        "reference_contour_p99_codes": 116.01630835667129,
+        "contour_residual_delta_rms_codes": 12.442876447573546,
+        "bright_residual_delta_rms_codes": 25.10483241589324,
+        "bright_pixel_transitions": 39432
+      }
+    },
+    "exit": {
+      "quality-analytic-ao": {
+        "mean_codes": 59.85700225830078,
+        "mean_error_codes": 0.07704080750712375,
+        "delta_rms_codes": 40.75868606567383,
+        "reference_rmse_codes": 5.918110258369744,
+        "residual_delta_rms_codes": 8.277207005788823,
+        "residual_delta_p99_codes": 37.87173771964512,
+        "contour_p99_codes": 189.3497314453125,
+        "reference_contour_p99_codes": 198.91971753965052,
+        "contour_residual_delta_rms_codes": 32.62992347746888,
+        "bright_residual_delta_rms_codes": 32.42806395735073,
+        "bright_pixel_transitions": 211827
+      },
+      "geometry": {
+        "mean_codes": 59.86432647705078,
+        "mean_error_codes": 0.08436681338278726,
+        "delta_rms_codes": 40.778663635253906,
+        "reference_rmse_codes": 5.818100188993526,
+        "residual_delta_rms_codes": 8.131480075172407,
+        "residual_delta_p99_codes": 36.87271205993095,
+        "contour_p99_codes": 187.66763305664062,
+        "reference_contour_p99_codes": 198.91971753965052,
+        "contour_residual_delta_rms_codes": 31.709013540734563,
+        "bright_residual_delta_rms_codes": 31.869507221905852,
+        "bright_pixel_transitions": 211827
+      },
+      "taa-disabled": {
+        "mean_codes": 59.25790786743164,
+        "mean_error_codes": -0.5220593349021073,
+        "delta_rms_codes": 40.745758056640625,
+        "reference_rmse_codes": 8.570671003549604,
+        "residual_delta_rms_codes": 11.895824393402547,
+        "residual_delta_p99_codes": 52.53060008500894,
+        "contour_p99_codes": 212.92422485351562,
+        "reference_contour_p99_codes": 198.91971753965052,
+        "contour_residual_delta_rms_codes": 51.4968865651914,
+        "bright_residual_delta_rms_codes": 48.20075747258204,
+        "bright_pixel_transitions": 211827
+      }
+    }
+  }
+}

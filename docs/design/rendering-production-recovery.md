@@ -1,5 +1,9 @@
 # Rendering production recovery
 
+[Stage 1D](pavilion-stage1d.md) separates measured geometry coverage from
+within-surface shading error, evaluates a native visibility prototype, and
+records the decision to retain ordinary TAA for production.
+
 [Stage 1C](pavilion-stage1c.md) records the single-shading and frame
 admission experiments, native five-shot and full-tour timings, and the
 qualified full-rate AO optimization at `18f391e`. The current M4 goal
