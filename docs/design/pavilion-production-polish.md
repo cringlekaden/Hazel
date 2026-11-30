@@ -175,8 +175,10 @@ reuse the same sizes throughout the final dust strength adjustment.
 | Full 1080p tour | PASS 1,609 native Metal frames per arm at 20 Hz. Both runs keep temporal history at the seam with zero resets. |
 | High and Diagnostic presets | PASS the High camera comparisons and nine Diagnostic views rendered on both APIs. |
 | Packed runtime assets | PASS validated export, bundle signature and manifest, and source/SDK-isolated camera rendering from a relocated package on Metal and OpenGL. The Metal probe ran with shader sources removed and desktop confirmation is a separate gate. |
-| Live polished tour, editor resize and packaged player startup | BLOCKED by the locked desktop session after the original four full pacing runs. |
-| Owner visual acceptance | Pending playback review in Nutella. |
+| Live polished tour | PASS. Both measured Metal policies covered the full 80-second tour with positive presentations and retired every submitted frame. |
+| Editor resize | PASS on Metal 4 and Apple OpenGL 4.1. The native EditorLayer opened the polished scene, resized from 1280×720 to 1120×760 and shut down normally. Interactive Inspector edits were outside this run. |
+| Packaged player startup | PASS. The relocated signed Nutella product played and shut down normally on Metal 4 and Apple OpenGL 4.1 with access to the checkout and native SDK denied. |
+| Owner visual acceptance | The owner accepted the polished presentation for the current milestone, with residual edge, reflection and direct-specular shimmer deferred. |
 | Windows, Linux and Intel GPU | NOT RUN. |
 
 The 640×360 on/off comparison at 42 seconds gave a maximum difference of
@@ -211,6 +213,37 @@ pacing request, exact archive and shader hashes, and native check outputs.
 [Offscreen cost](evidence/PavilionProduction_v1/offscreen-cost.json)
 [Original presentation](evidence/PavilionProduction_v1/pacing-original.json)
 [Native and artifact verification](evidence/PavilionProduction_v1/qualification.json)
+
+### Desktop follow-up at `7d46a78`
+
+The unlocked M4 desktop completed both polished Ultra runs at 1920×1080 on
+the 180 Hz monitor. The native `MetalM1Smoke --benchmark-metal` run used
+`HAZEL_PRESENT_PAVILION=authored`, `HAZEL_PAVILION_AUDIT=tour`,
+`HAZEL_PAVILION_VSYNC=1` and positive drawable timestamps. The alternate request
+set `HAZEL_PAVILION_PRESENT_MIN_SECONDS=0.03888888888888889`. Statistics exclude
+the first 30 matched presentations.
+
+| Policy | Joined frames | Present interval median / p95 | GPU median / p95 | CPU-to-present median |
+| --- | ---: | ---: | ---: | ---: |
+| VSync, no minimum | 2174 | 33.42 / 44.57 ms | 36.17 / 43.73 ms | 109.62 ms |
+| Seven refreshes | 1986 | 39.00 / 44.57 ms | 36.26 / 43.78 ms | 119.95 ms |
+
+Both runs used all three submission slots, recorded zero submission errors and
+retired every attachment generation. The seven-refresh request concentrated
+89.8% of intervals in its modal bucket and increased median CPU-to-present time
+by 10.32 ms. The tour retains its existing default pacing policy.
+[Polished presentation](evidence/PavilionProduction_v1/pacing-polished.json)
+
+The product startup test used the existing signed `Pavilion-Production-macos-arm64-Release.zip`
+(`60ef39a40c24b7a02ee7de905d794942cdc0220d788cb526121b9706de1e836c`),
+relocated to a path containing spaces and Unicode. Metal recorded 66 completed
+submissions, 62 positive presentations and zero submission errors. OpenGL
+completed 60 rendered frames. Native dependency closure and the signature were
+verified after normal shutdown on both paths. The `MigrationEditorSmoke
+--pavilion-resize` run exercised the stock EditorLayer with a private profile.
+Metal completed 40 submissions, with 33 positive presentations and zero live
+attachment generations or ImGui bytes after shutdown. OpenGL reported no error
+after resizing. The editor opened the project in its script-free editing path.
 
 Native comparisons used the existing research worktree with ordinary runtime
 settings. The commits contain the optics and Pavilion changes. Stage 1's
