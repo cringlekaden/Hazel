@@ -1,0 +1,46 @@
+{
+  "optimizedAoCommit": "18f391e",
+  "independentXeGtaoDebug": "PASS",
+  "independentXeGtaoRelease": "PASS",
+  "ordinaryTaaGeometryAndCancellation": "PASS",
+  "experimentalCoverage7ObsoleteHDR": "FAIL",
+  "experimentalLayered7ObsoleteHDR": "FAIL",
+  "nativeEditorResize": {
+    "status": "PASS",
+    "from": [
+      1280,
+      720
+    ],
+    "to": [
+      1120,
+      760
+    ],
+    "metalPositivePresentations": 33
+  },
+  "extractedNutellaMetal": {
+    "status": "PASS",
+    "positivePresentations": 62,
+    "pendingAttachmentBytes": 0
+  },
+  "extractedNutellaOpenGL41": {
+    "status": "PASS",
+    "renderedFrames": 60
+  },
+  "referenceCapture640p": {
+    "status": "PASS",
+    "output": [
+      640,
+      360
+    ],
+    "layeredInternal": [
+      560,
+      315
+    ],
+    "cameraHz": 20,
+    "frames": 1609,
+    "historyResets": 0,
+    "containsTourSeam": true
+  },
+  "ownerVisualAcceptance": "OPEN",
+  "dedicatedOpticalInspectorVerification": "OPEN"
+}

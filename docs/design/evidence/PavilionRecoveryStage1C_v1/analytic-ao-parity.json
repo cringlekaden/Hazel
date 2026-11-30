@@ -1,0 +1,9 @@
+{
+  "frames": 200,
+  "channels": 311040000,
+  "idDepthDifferences": [],
+  "maximum": 0.0028862059116363525,
+  "worstFrameP99": 1.7881393432617188e-07,
+  "rms": 4.438865960405564e-07,
+  "channelsOver002": 1
+}

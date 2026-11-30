@@ -1,0 +1,212 @@
+{
+  "reference": "Stage 1A frozen fixed-reference-16 at 3840\u00d72160",
+  "samples_per_pixel": 16,
+  "reference_roundtrip_max_abs": 6.661338147750939e-16,
+  "results": {
+    "arrival": {
+      "quality-off": {
+        "mean_codes": 56.90144729614258,
+        "mean_error_codes": 0.21653099760726296,
+        "delta_rms_codes": 20.912952423095703,
+        "reference_rmse_codes": 16.85317120239478,
+        "residual_delta_rms_codes": 20.803192925648744,
+        "residual_delta_p99_codes": 112.93785211886497,
+        "contour_p99_codes": 207.27227783203125,
+        "reference_contour_p99_codes": 216.59732301228004,
+        "contour_residual_delta_rms_codes": 68.80995257666666,
+        "bright_residual_delta_rms_codes": 47.14127461333356,
+        "bright_pixel_transitions": 883673
+      },
+      "quality-layered": {
+        "mean_codes": 56.52305221557617,
+        "mean_error_codes": -0.16186922079173516,
+        "delta_rms_codes": 23.99603271484375,
+        "reference_rmse_codes": 17.54171756811109,
+        "residual_delta_rms_codes": 21.13263362591805,
+        "residual_delta_p99_codes": 116.67693778927921,
+        "contour_p99_codes": 212.49722290039062,
+        "reference_contour_p99_codes": 216.59732301228004,
+        "contour_residual_delta_rms_codes": 71.40941421584974,
+        "bright_residual_delta_rms_codes": 48.002522490707285,
+        "bright_pixel_transitions": 883673
+      },
+      "quality-layered-7": {
+        "mean_codes": 56.52626037597656,
+        "mean_error_codes": -0.15866362691694372,
+        "delta_rms_codes": 24.010011672973633,
+        "reference_rmse_codes": 19.292366014657336,
+        "residual_delta_rms_codes": 22.892654607449348,
+        "residual_delta_p99_codes": 132.71451358690234,
+        "contour_p99_codes": 210.94296264648438,
+        "reference_contour_p99_codes": 216.59732301228004,
+        "contour_residual_delta_rms_codes": 76.92955227749322,
+        "bright_residual_delta_rms_codes": 52.11380995207974,
+        "bright_pixel_transitions": 883673
+      }
+    },
+    "exhibit": {
+      "quality-off": {
+        "mean_codes": 63.51277542114258,
+        "mean_error_codes": 0.42942134617580263,
+        "delta_rms_codes": 19.57095718383789,
+        "reference_rmse_codes": 9.207323629502563,
+        "residual_delta_rms_codes": 12.196517488487945,
+        "residual_delta_p99_codes": 61.994794207486336,
+        "contour_p99_codes": 203.054443359375,
+        "reference_contour_p99_codes": 212.01996480152334,
+        "contour_residual_delta_rms_codes": 43.766536712735174,
+        "bright_residual_delta_rms_codes": 34.02620623402364,
+        "bright_pixel_transitions": 338452
+      },
+      "quality-layered": {
+        "mean_codes": 63.85410690307617,
+        "mean_error_codes": 0.7707483247728951,
+        "delta_rms_codes": 19.58699607849121,
+        "reference_rmse_codes": 10.824206783628059,
+        "residual_delta_rms_codes": 14.412138890372043,
+        "residual_delta_p99_codes": 72.74441107477779,
+        "contour_p99_codes": 209.39306640625,
+        "reference_contour_p99_codes": 212.01996480152334,
+        "contour_residual_delta_rms_codes": 53.41286291941302,
+        "bright_residual_delta_rms_codes": 41.19610388788644,
+        "bright_pixel_transitions": 338452
+      },
+      "quality-layered-7": {
+        "mean_codes": 63.99906539916992,
+        "mean_error_codes": 0.9157087761133863,
+        "delta_rms_codes": 19.178924560546875,
+        "reference_rmse_codes": 11.906423747124299,
+        "residual_delta_rms_codes": 15.742110577761807,
+        "residual_delta_p99_codes": 80.48955671681117,
+        "contour_p99_codes": 207.59207153320312,
+        "reference_contour_p99_codes": 212.01996480152334,
+        "contour_residual_delta_rms_codes": 57.32440951150732,
+        "bright_residual_delta_rms_codes": 45.073942318029204,
+        "bright_pixel_transitions": 338452
+      }
+    },
+    "helmet": {
+      "quality-off": {
+        "mean_codes": 45.4129638671875,
+        "mean_error_codes": 0.03958277111510547,
+        "delta_rms_codes": 4.160909652709961,
+        "reference_rmse_codes": 4.218383832482522,
+        "residual_delta_rms_codes": 2.892098074080828,
+        "residual_delta_p99_codes": 11.453249090525555,
+        "contour_p99_codes": 117.72822570800781,
+        "reference_contour_p99_codes": 136.61083871247067,
+        "contour_residual_delta_rms_codes": 9.778366231328825,
+        "bright_residual_delta_rms_codes": 13.209968990073572,
+        "bright_pixel_transitions": 88349
+      },
+      "quality-layered": {
+        "mean_codes": 45.87725830078125,
+        "mean_error_codes": 0.5038710744576526,
+        "delta_rms_codes": 4.60396146774292,
+        "reference_rmse_codes": 4.862062604367498,
+        "residual_delta_rms_codes": 3.892265750901286,
+        "residual_delta_p99_codes": 14.477268242830139,
+        "contour_p99_codes": 126.59223175048828,
+        "reference_contour_p99_codes": 136.61083871247067,
+        "contour_residual_delta_rms_codes": 13.209821234343712,
+        "bright_residual_delta_rms_codes": 16.58778338582694,
+        "bright_pixel_transitions": 88349
+      },
+      "quality-layered-7": {
+        "mean_codes": 45.90465545654297,
+        "mean_error_codes": 0.5312687764702853,
+        "delta_rms_codes": 4.693146228790283,
+        "reference_rmse_codes": 5.281074171283017,
+        "residual_delta_rms_codes": 4.183335114067118,
+        "residual_delta_p99_codes": 15.673203147208447,
+        "contour_p99_codes": 119.26909637451172,
+        "reference_contour_p99_codes": 136.61083871247067,
+        "contour_residual_delta_rms_codes": 13.834031620456022,
+        "bright_residual_delta_rms_codes": 18.20634067366171,
+        "bright_pixel_transitions": 88349
+      }
+    },
+    "archive": {
+      "quality-off": {
+        "mean_codes": 36.52455139160156,
+        "mean_error_codes": 0.07277378580501671,
+        "delta_rms_codes": 25.89748764038086,
+        "reference_rmse_codes": 2.876693352932375,
+        "residual_delta_rms_codes": 4.039452198321336,
+        "residual_delta_p99_codes": 16.815563141558115,
+        "contour_p99_codes": 105.52310180664062,
+        "reference_contour_p99_codes": 116.01630835667129,
+        "contour_residual_delta_rms_codes": 10.86591959875318,
+        "bright_residual_delta_rms_codes": 21.642163877911507,
+        "bright_pixel_transitions": 39432
+      },
+      "quality-layered": {
+        "mean_codes": 36.512420654296875,
+        "mean_error_codes": 0.060643536614782986,
+        "delta_rms_codes": 25.88733673095703,
+        "reference_rmse_codes": 2.9876416309628087,
+        "residual_delta_rms_codes": 4.193877808346186,
+        "residual_delta_p99_codes": 18.208063226699185,
+        "contour_p99_codes": 103.55046081542969,
+        "reference_contour_p99_codes": 116.01630835667129,
+        "contour_residual_delta_rms_codes": 11.321744454824854,
+        "bright_residual_delta_rms_codes": 22.103176547629754,
+        "bright_pixel_transitions": 39432
+      },
+      "quality-layered-7": {
+        "mean_codes": 36.52670669555664,
+        "mean_error_codes": 0.07492939187198276,
+        "delta_rms_codes": 25.80695343017578,
+        "reference_rmse_codes": 3.34276839436707,
+        "residual_delta_rms_codes": 4.682622807209672,
+        "residual_delta_p99_codes": 20.533641691899494,
+        "contour_p99_codes": 95.8062744140625,
+        "reference_contour_p99_codes": 116.01630835667129,
+        "contour_residual_delta_rms_codes": 12.864863180537741,
+        "bright_residual_delta_rms_codes": 22.523991432644408,
+        "bright_pixel_transitions": 39432
+      }
+    },
+    "exit": {
+      "quality-off": {
+        "mean_codes": 59.85700225830078,
+        "mean_error_codes": 0.07704074919864347,
+        "delta_rms_codes": 40.75868606567383,
+        "reference_rmse_codes": 5.918110315752721,
+        "residual_delta_rms_codes": 8.27720705230539,
+        "residual_delta_p99_codes": 37.87173771964512,
+        "contour_p99_codes": 189.34983825683594,
+        "reference_contour_p99_codes": 198.91971753965052,
+        "contour_residual_delta_rms_codes": 32.62992322237819,
+        "bright_residual_delta_rms_codes": 32.428064288816216,
+        "bright_pixel_transitions": 211827
+      },
+      "quality-layered": {
+        "mean_codes": 59.834815979003906,
+        "mean_error_codes": 0.05484843258218681,
+        "delta_rms_codes": 40.90956115722656,
+        "reference_rmse_codes": 6.060425664851277,
+        "residual_delta_rms_codes": 8.501640659908624,
+        "residual_delta_p99_codes": 38.90765003355341,
+        "contour_p99_codes": 195.91607666015625,
+        "reference_contour_p99_codes": 198.91971753965052,
+        "contour_residual_delta_rms_codes": 35.95879962015982,
+        "bright_residual_delta_rms_codes": 32.85384505779499,
+        "bright_pixel_transitions": 211827
+      },
+      "quality-layered-7": {
+        "mean_codes": 59.86983108520508,
+        "mean_error_codes": 0.08986780621882262,
+        "delta_rms_codes": 40.91573715209961,
+        "reference_rmse_codes": 6.840438721215062,
+        "residual_delta_rms_codes": 9.618189614454034,
+        "residual_delta_p99_codes": 44.4480766256785,
+        "contour_p99_codes": 192.82919311523438,
+        "reference_contour_p99_codes": 198.91971753965052,
+        "contour_residual_delta_rms_codes": 39.647328376222426,
+        "bright_residual_delta_rms_codes": 37.2692736820497,
+        "bright_pixel_transitions": 211827
+      }
+    }
+  }
+}

@@ -15,6 +15,13 @@ Metal M1–M6 are historical checkpoints. Apple Silicon Automatic Metal qualific
 3. **Camera.** Reconcile the six-phase camera implementation and archive settings. Refine photographic glare, focus, exposure and motion in the integrated scene.
 4. **glTF and materials.** Recover source texture fidelity and add coherent optional BSDF lobes, prioritized by actual fixtures. The visor depends on qualified transmission. See the [Pavilion asset audit](../../examples/RenderingShowcase/GLTF-AUDIT.md).
 
+For the base M4 Pavilion, prefer a well-paced 30 FPS. A demanding Ultra
+configuration can qualify at approximately 20–30 FPS with convincing
+motion quality. Report physical output and internal resolution, p95/p99,
+deadline misses and latency. Higher frame rates stay relevant to
+optimized tiers and faster hardware. See the
+[native performance audit](../design/pavilion-stage1c.md).
+
 [RENDERING_PROGRAM.md](RENDERING_PROGRAM.md) describes implementation and evidence requirements. Each milestone has its own gates. The program requires owner-reviewed motion for final visual acceptance. Historical CSM parity and IBLQuality_v2 results retain their original verdicts.
 
 ## Future capabilities

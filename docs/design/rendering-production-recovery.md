@@ -1,5 +1,11 @@
 # Rendering production recovery
 
+[Stage 1C](pavilion-stage1c.md) records the single-shading and frame
+admission experiments, native five-shot and full-tour timings, and the
+qualified full-rate AO optimization at `18f391e`. The current M4 goal
+is a well-paced 30 FPS, with 20–30 FPS available for a demanding Ultra
+configuration once the moving image qualifies.
+
 [Stage 1B](pavilion-stage1b.md) records the native cost breakdown, live
 Pavilion presentation timings, Helmet isolation, experimental pass
 decisions and the next visibility/shading architecture. The production
