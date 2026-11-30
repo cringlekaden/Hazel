@@ -1,0 +1,198 @@
+{
+  "bench-authored-1920": {
+    "samples": 54,
+    "warmup_per_pose": 6,
+    "metal_final": {
+      "submitted": 72,
+      "completed": 72,
+      "presented": 0,
+      "completed_presented": 0,
+      "errors": 0,
+      "peak_frame_bytes": 918617324,
+      "peak_attachment_bytes": 540074496,
+      "peak_allocator_bytes": 13741608,
+      "live_attachment_generations": 0,
+      "pending_bytes": 0
+    },
+    "forward_ms": {
+      "median": 12.79085,
+      "p95": 15.847525000000001
+    },
+    "ao_ms": {
+      "median": 17.30585,
+      "p95": 17.562099999999997
+    },
+    "taa_resolve_ms": {
+      "median": 5.402875,
+      "p95": 5.49892
+    }
+  },
+  "bench-authored-960": {
+    "samples": 54,
+    "warmup_per_pose": 6,
+    "metal_final": {
+      "submitted": 72,
+      "completed": 72,
+      "presented": 0,
+      "completed_presented": 0,
+      "errors": 0,
+      "peak_frame_bytes": 447156692,
+      "peak_attachment_bytes": 205890048,
+      "peak_allocator_bytes": 13741608,
+      "live_attachment_generations": 0,
+      "pending_bytes": 0
+    },
+    "forward_ms": {
+      "median": 4.011895,
+      "p95": 5.6173125
+    },
+    "ao_ms": {
+      "median": 4.3705,
+      "p95": 4.450575
+    },
+    "taa_resolve_ms": {
+      "median": 1.3412099999999998,
+      "p95": 1.36222
+    }
+  },
+  "bench-center-960": {
+    "samples": 54,
+    "warmup_per_pose": 6,
+    "metal_final": {
+      "submitted": 72,
+      "completed": 72,
+      "presented": 0,
+      "completed_presented": 0,
+      "errors": 0,
+      "peak_frame_bytes": 406711948,
+      "peak_attachment_bytes": 159064576,
+      "peak_allocator_bytes": 12906024,
+      "live_attachment_generations": 0,
+      "pending_bytes": 0
+    },
+    "forward_ms": {
+      "median": 3.97967,
+      "p95": 5.66922
+    },
+    "ao_ms": {
+      "median": 4.373704999999999,
+      "p95": 4.45005
+    },
+    "taa_resolve_ms": {
+      "median": 0.0,
+      "p95": 0.0
+    }
+  },
+  "bench-coarse-1920": {
+    "samples": 54,
+    "warmup_per_pose": 6,
+    "metal_final": {
+      "submitted": 72,
+      "completed": 72,
+      "presented": 0,
+      "completed_presented": 0,
+      "errors": 0,
+      "peak_frame_bytes": 1419445372,
+      "peak_attachment_bytes": 986472960,
+      "peak_allocator_bytes": 13741608,
+      "live_attachment_generations": 0,
+      "pending_bytes": 0
+    },
+    "forward_ms": {
+      "median": 46.0061,
+      "p95": 51.0407
+    },
+    "ao_ms": {
+      "median": 19.05875,
+      "p95": 19.54635
+    },
+    "taa_resolve_ms": {
+      "median": 1.74152,
+      "p95": 1.9654574999999999
+    }
+  },
+  "bench-coarse-960": {
+    "samples": 54,
+    "warmup_per_pose": 6,
+    "metal_final": {
+      "submitted": 72,
+      "completed": 72,
+      "presented": 0,
+      "completed_presented": 0,
+      "errors": 0,
+      "peak_frame_bytes": 575210620,
+      "peak_attachment_bytes": 316629504,
+      "peak_allocator_bytes": 13741608,
+      "live_attachment_generations": 0,
+      "pending_bytes": 0
+    },
+    "forward_ms": {
+      "median": 12.776150000000001,
+      "p95": 16.250999999999998
+    },
+    "ao_ms": {
+      "median": 4.7610399999999995,
+      "p95": 4.9960225000000005
+    },
+    "taa_resolve_ms": {
+      "median": 0.41102099999999997,
+      "p95": 0.45405175
+    }
+  },
+  "bench-spatial-1920": {
+    "samples": 54,
+    "warmup_per_pose": 6,
+    "metal_final": {
+      "submitted": 72,
+      "completed": 72,
+      "presented": 0,
+      "completed_presented": 0,
+      "errors": 0,
+      "peak_frame_bytes": 1498825244,
+      "peak_attachment_bytes": 986472960,
+      "peak_allocator_bytes": 13741608,
+      "live_attachment_generations": 0,
+      "pending_bytes": 0
+    },
+    "forward_ms": {
+      "median": 45.5354,
+      "p95": 50.460474999999995
+    },
+    "ao_ms": {
+      "median": 68.7473,
+      "p95": 69.68492499999999
+    },
+    "taa_resolve_ms": {
+      "median": 1.628475,
+      "p95": 1.7413625
+    }
+  },
+  "bench-spatial-960": {
+    "samples": 54,
+    "warmup_per_pose": 6,
+    "metal_final": {
+      "submitted": 72,
+      "completed": 72,
+      "presented": 0,
+      "completed_presented": 0,
+      "errors": 0,
+      "peak_frame_bytes": 594575900,
+      "peak_attachment_bytes": 316629504,
+      "peak_allocator_bytes": 13741608,
+      "live_attachment_generations": 0,
+      "pending_bytes": 0
+    },
+    "forward_ms": {
+      "median": 12.7927,
+      "p95": 15.53765
+    },
+    "ao_ms": {
+      "median": 17.3061,
+      "p95": 17.541900000000002
+    },
+    "taa_resolve_ms": {
+      "median": 0.40931249999999997,
+      "p95": 0.42331225000000006
+    }
+  }
+}
