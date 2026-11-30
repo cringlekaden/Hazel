@@ -10,12 +10,89 @@
 #include "../migration/MultiscatteringReference.h"
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/constants.hpp>
+#include <algorithm>
+#include <array>
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <iostream>
 #include <string>
 #include <limits>
 #include <stdexcept>
+
+// This isolated HDR gate compares the five cooked Khronos reference cubes to
+// independent scene-linear values before any exposure or display transform.
+inline void ImportedEmissiveParity(const std::filesystem::path& descriptor,
+    const std::function<Hazel::Ref<const Hazel::FramebufferReadback>(const Hazel::Ref<Hazel::Framebuffer>&)>& capture)
+{
+    using namespace Hazel;
+    const auto project = Project::LoadCandidate(descriptor);
+    const auto root = project->GetAssetRoot();
+    const auto manifest = ReadImport(root / "Imported/EmissiveStrengthTest/Import.himport");
+    SceneSubmission frame;
+    frame.Assets = CreateRef<ProjectAssets>(root);
+    frame.Presentation.SceneReferred = true;
+    frame.CaptureRadiance = true;
+    frame.Camera.Orthographic = true;
+    frame.Camera.Position = {0, 0, 3};
+    frame.Camera.ViewProjection = glm::ortho(-1.f, 1.f, -1.f, 1.f, .1f, 10.f) *
+        glm::lookAt(glm::vec3(0, 0, 3), glm::vec3(0), glm::vec3(0, 1, 0));
+
+    FramebufferSpecification spec;
+    spec.Width = spec.Height = 64;
+    const bool metal = RendererAPI::GetAPI() == RendererAPI::API::Metal;
+    spec.Attachments = {FramebufferTextureFormat::RGBA32F, FramebufferTextureFormat::RED_INTEGER,
+        metal ? FramebufferTextureFormat::DEPTH32F : FramebufferTextureFormat::Depth};
+    auto target = Framebuffer::Create(spec);
+    SceneRenderView view;
+    unsigned checked = 0;
+    double maxError = 0;
+    for (const auto& entry : manifest.Meshes)
+    {
+        const auto mesh = frame.Assets->Mesh(entry.Output);
+        if (!mesh.Accepted || mesh.Accepted->Definition.Slots.size() != 1)
+            throw std::runtime_error("Khronos emissive fixture lost a cooked mesh slot");
+        const auto material = frame.Assets->Material(mesh.Accepted->Definition.Slots.front().Material);
+        if (!material.Accepted)
+            throw std::runtime_error(material.Error);
+        if (material.Accepted->Name == "FlatBackdrop")
+            continue;
+        const auto& gain = material.Accepted->Name;
+        constexpr std::array<std::string_view, 5> gains{"Emit1", "Emit2", "Emit4", "Emit8", "Emit16"};
+        const auto match = std::find(gains.begin(), gains.end(), gain);
+        if (match == gains.end())
+            throw std::runtime_error("Unexpected Khronos emissive fixture material " + gain);
+        const auto strength = 1u << (match - gains.begin());
+        if (checked & strength)
+            throw std::runtime_error("Duplicate Khronos emissive material " + gain);
+        SubmittedMesh draw;
+        draw.Geometry = mesh.Accepted;
+        draw.Materials = {material.Accepted};
+        draw.Picking = 401;
+        frame.Meshes = {draw};
+        target->Bind();
+        if (metal) target->Clear({0, 0, 0, 1});
+        else { RenderCommand::SetClearColor({0, 0, 0, 1}); RenderCommand::Clear(); }
+        target->ClearAttachment(1, -1);
+        SceneRenderer::Render(frame, view, target, [] {}, [] {});
+        const auto result = capture(target);
+        const auto pixel = size_t(spec.Height / 2) * spec.Width + spec.Width / 2;
+        if (!result || !result->Completed || !result->Error.empty() || result->Entity[pixel] != draw.Picking)
+            throw std::runtime_error("Khronos emissive fixture did not render a complete cube");
+        const auto expected = glm::dvec3(.1, .5, .9) * double(strength);
+        for (int c = 0; c < 3; ++c)
+        {
+            const double error = std::abs(double(result->Color[pixel][c]) - expected[c]);
+            if (!std::isfinite(error) || error > 2e-6)
+                throw std::runtime_error("Khronos emissive HDR mismatch for " + gain);
+            maxError = std::max(maxError, error);
+        }
+        checked |= strength;
+    }
+    if (checked != 31)
+        throw std::runtime_error("Khronos emissive gain coverage is incomplete");
+    std::cout << "PASS: five Khronos emissive cubes, native HDR max RGB error=" << maxError << '\n';
+}
 
 // Both native backends render the same saved production scenes, accepted asset
 // generations and authored camera. The caller owns only completion/readback.
@@ -24,6 +101,11 @@ inline void Renderer3DParity(const std::filesystem::path& output,
 {
     using namespace Hazel;
     std::filesystem::create_directories(output);
+    if (const auto emissive = FileSystem::GetEnvironmentPath("HAZEL_IMPORT_EMISSIVE_PROJECT"); !emissive.empty())
+    {
+        ImportedEmissiveParity(emissive, capture);
+        return;
+    }
     const auto selected=FileSystem::GetEnvironmentPath("HAZEL_RENDERING_REFERENCE_PROJECT");
     const auto projectRoot=selected.empty()?std::filesystem::absolute("examples/RenderingReference"):selected.parent_path();
     const auto runtimeBRDF=ReadRuntimeBRDF();

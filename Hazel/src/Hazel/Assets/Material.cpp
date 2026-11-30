@@ -48,7 +48,7 @@ void MaterialDefinition::Validate() const
         range(BaseColor[i], 0, 1);
     for (int i = 0; i < 3; ++i)
         range(Emissive[i], 0, 1);
-    range(EmissiveStrength, 0, 1000);
+    range(EmissiveStrength, 0, MaxEmissiveStrength);
     range(Metallic, 0, 1);
     range(Roughness, 0, 1);
     range(NormalScale, -16, 16);

@@ -39,6 +39,8 @@ struct MaterialImage
 TextureSpecification MaterialTextureSpecification(MaterialTexture slot, const MaterialImage &image);
 struct MaterialDefinition
 {
+    static constexpr float MaxEmissiveStrength = 1000;
+
     std::string Name = "New material";
     MaterialModel Model = MaterialModel::MetallicRoughness;
     glm::vec4 BaseColor{1}; // Linear RGB / straight alpha. Pickers display sRGB.

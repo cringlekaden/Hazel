@@ -6,7 +6,9 @@ inline void ImportCookingChecks()
 {
     using namespace Hazel;
     using namespace Hazel::Import;
-    auto [json, bin] = ImportFixture();
+    const auto fixture = ImportFixture();
+    const auto &json = fixture.first;
+    const auto &bin = fixture.second;
     auto bytes = ImportGLB(json, bin);
     auto data = ReadGLB(bytes, -1);
     Check(data.SourceNotice == "Original diagnostic fixture (Apache-2.0)\nHazel maintainers",
@@ -46,6 +48,31 @@ inline void ImportCookingChecks()
         }
         Check(rejected, "Unsupported/malformed GLB was accepted");
     };
+    Check(data.Materials[0].Values.EmissiveStrength == 1,
+          "Core emissive factor changed its default gain");
+    auto emission = [&](const std::string &fields) {
+        auto source = json;
+        const auto declarations = source.find("\"extensionsUsed\"");
+        source.insert(declarations,
+                      "\"extensionsRequired\":[\"KHR_materials_emissive_strength\"],");
+        source.insert(source.rfind(']'), ",\"KHR_materials_emissive_strength\"");
+        source.insert(source.find("\"pbrMetallicRoughness\""),
+                      "\"emissiveFactor\":[0.1,0.5,0.9],\"extensions\":{"
+                      "\"KHR_materials_emissive_strength\":{" + fields + "}},");
+        return ImportGLB(source, bin);
+    };
+    for (const auto &test : std::vector<std::pair<std::string, float>>{
+             {"", 1}, {"\"emissiveStrength\":0", 0}, {"\"emissiveStrength\":16", 16},
+             {"\"emissiveStrength\":1.25", 1.25f}, {"\"emissiveStrength\":1000", 1000}})
+    {
+        const auto imported = ReadGLB(emission(test.first), -1).Materials.front().Values;
+        Check(imported.Emissive == glm::vec3(.1f, .5f, .9f) &&
+                  imported.EmissiveStrength == test.second &&
+                  ReadMaterialText(WriteMaterialText(imported)) == imported,
+              "Required emissive strength changed source factor or failed native round-trip");
+    }
+    for (const char *value : {"-1", "1000.00001", "true", "\"16\"", "null", "1e300"})
+        rejects([&] { ReadGLB(emission(std::string("\"emissiveStrength\":") + value), -1); });
     for (const auto &change : std::vector<std::pair<std::string, std::string>>{
              {"\"translation\":[2,0,0]", "\"translation\":[2,0]"},
              {"\"metallicFactor\":0", "\"metallicFactor\":0,\"metallicFactor\":1"},

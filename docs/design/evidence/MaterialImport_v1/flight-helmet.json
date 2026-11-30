@@ -1,0 +1,420 @@
+{
+  "status": "PASS byte-exact encoded PNG embedding and independently decoded top-left RGBA8",
+  "decodedBytes": 213909504,
+  "uniqueReferencedImages": 12,
+  "estimatedReferencedRGBA8MipBytes": 268435440,
+  "images": [
+    {
+      "image": 0,
+      "source": "FlightHelmet_Materials_RubberWoodMat_Normal.png",
+      "width": 2048,
+      "height": 2048,
+      "rgbaSHA256": "27b2313802615c6cca44658583346b5947a82bab3c514d9d1414e5d3c5763e3e"
+    },
+    {
+      "image": 1,
+      "source": "FlightHelmet_Materials_RubberWoodMat_OcclusionRoughMetal.png",
+      "width": 2048,
+      "height": 2048,
+      "rgbaSHA256": "fd0b39d2508e162e8f80c9b1cd97a9467052d1f880e58c9385fa1867ce533fbf"
+    },
+    {
+      "image": 2,
+      "source": "FlightHelmet_Materials_RubberWoodMat_BaseColor.png",
+      "width": 2048,
+      "height": 2048,
+      "rgbaSHA256": "3c2e23eaf130ec83bb24fa9699385f3a8a3dc08e27c37a4075217dfeb5e6ab15"
+    },
+    {
+      "image": 3,
+      "source": "FlightHelmet_Materials_GlassPlasticMat_Normal.png",
+      "width": 2048,
+      "height": 2048,
+      "rgbaSHA256": "af5df60b12ad642e8d7cd7ffbbc7fc13b396f8179e725fc83e7f154247090d8d"
+    },
+    {
+      "image": 4,
+      "source": "FlightHelmet_Materials_GlassPlasticMat_OcclusionRoughMetal.png",
+      "width": 2048,
+      "height": 2048,
+      "rgbaSHA256": "0c747ec7a20f0309af7625f9f2e5f07bb39fa62aa41f313d984a7f6f318d6bb4"
+    },
+    {
+      "image": 5,
+      "source": "FlightHelmet_Materials_GlassPlasticMat_BaseColor.png",
+      "width": 2048,
+      "height": 2048,
+      "rgbaSHA256": "557241815a07b5cce2e62e56df760a8256626f273be6962f71aa03254d319f4e"
+    },
+    {
+      "image": 6,
+      "source": "FlightHelmet_Materials_MetalPartsMat_Normal.png",
+      "width": 2048,
+      "height": 2048,
+      "rgbaSHA256": "5c33d0e439dbd614bad53ea03e1373a5782dfe87d753012f5b2c1b79138a866e"
+    },
+    {
+      "image": 7,
+      "source": "FlightHelmet_Materials_MetalPartsMat_OcclusionRoughMetal.png",
+      "width": 2048,
+      "height": 2048,
+      "rgbaSHA256": "a7f981bfd526b677c3ef9e29fce34438773968003cf5db8c2d49f218fc72b8b3"
+    },
+    {
+      "image": 8,
+      "source": "FlightHelmet_Materials_MetalPartsMat_BaseColor.png",
+      "width": 2048,
+      "height": 2048,
+      "rgbaSHA256": "ba598b22b0843b7e93d9abdbec78669e4029052f98612b4e89b1cbf43ef2d7c4"
+    },
+    {
+      "image": 9,
+      "source": "FlightHelmet_Materials_LeatherPartsMat_Normal.png",
+      "width": 2048,
+      "height": 2048,
+      "rgbaSHA256": "a0fb78e086d61babc074b8c005bdc77a2bf6cdabdcefe852e654f0f40b4fe22b"
+    },
+    {
+      "image": 10,
+      "source": "FlightHelmet_Materials_LeatherPartsMat_OcclusionRoughMetal.png",
+      "width": 2048,
+      "height": 2048,
+      "rgbaSHA256": "ea1a89717de7af3c60b68559700466d3912bfb30a5de9ae437777e8388b0b6f3"
+    },
+    {
+      "image": 11,
+      "source": "FlightHelmet_Materials_LeatherPartsMat_BaseColor.png",
+      "width": 2048,
+      "height": 2048,
+      "rgbaSHA256": "cfeda73a9b69c20f6f2d56b938ea08d4274efc26ef808dfd93b52823c688398f"
+    },
+    {
+      "image": 12,
+      "source": "FlightHelmet_Materials_LensesMat_Normal.png",
+      "width": 1024,
+      "height": 1024,
+      "rgbaSHA256": "dae91b08e32616600d10dbc7d2209253494660ad8051240dd4fee2a0a0f8d85d"
+    },
+    {
+      "image": 13,
+      "source": "FlightHelmet_Materials_LensesMat_OcclusionRoughMetal.png",
+      "width": 1024,
+      "height": 1024,
+      "rgbaSHA256": "ccac85a11975a3570f9aa489d52c73c9a4c957a77f19579ec9dcfca7af3d3997"
+    },
+    {
+      "image": 14,
+      "source": "FlightHelmet_Materials_LensesMat_BaseColor.png",
+      "width": 1024,
+      "height": 1024,
+      "rgbaSHA256": "a39f17ab1b1e504c5ec540a4757b94dafe36f3100a9496d30dcf0380f18749b7"
+    }
+  ],
+  "samplers": {
+    "Smoked bronze lenses (opaque)": {},
+    "HoseMat": {
+      "BaseColor": {
+        "Image": "Helmet/images/2.tga",
+        "Min": "LinearMipmapLinear",
+        "Mag": "Linear",
+        "S": "Repeat",
+        "T": "Repeat"
+      },
+      "MetallicRoughness": {
+        "Image": "Helmet/images/1.tga",
+        "Min": "LinearMipmapLinear",
+        "Mag": "Linear",
+        "S": "Repeat",
+        "T": "Repeat"
+      },
+      "Normal": {
+        "Image": "Helmet/images/0.tga",
+        "Min": "LinearMipmapLinear",
+        "Mag": "Linear",
+        "S": "Repeat",
+        "T": "Repeat"
+      },
+      "Occlusion": {
+        "Image": "Helmet/images/1.tga",
+        "Min": "LinearMipmapLinear",
+        "Mag": "Linear",
+        "S": "Repeat",
+        "T": "Repeat"
+      }
+    },
+    "MetalPartsMat": {
+      "BaseColor": {
+        "Image": "Helmet/images/8.tga",
+        "Min": "LinearMipmapLinear",
+        "Mag": "Linear",
+        "S": "Repeat",
+        "T": "Repeat"
+      },
+      "MetallicRoughness": {
+        "Image": "Helmet/images/7.tga",
+        "Min": "LinearMipmapLinear",
+        "Mag": "Linear",
+        "S": "Repeat",
+        "T": "Repeat"
+      },
+      "Normal": {
+        "Image": "Helmet/images/6.tga",
+        "Min": "LinearMipmapLinear",
+        "Mag": "Linear",
+        "S": "Repeat",
+        "T": "Repeat"
+      },
+      "Occlusion": {
+        "Image": "Helmet/images/7.tga",
+        "Min": "LinearMipmapLinear",
+        "Mag": "Linear",
+        "S": "Repeat",
+        "T": "Repeat"
+      }
+    },
+    "RubberWoodMat": {
+      "BaseColor": {
+        "Image": "Helmet/images/2.tga",
+        "Min": "LinearMipmapLinear",
+        "Mag": "Linear",
+        "S": "Repeat",
+        "T": "Repeat"
+      },
+      "MetallicRoughness": {
+        "Image": "Helmet/images/1.tga",
+        "Min": "LinearMipmapLinear",
+        "Mag": "Linear",
+        "S": "Repeat",
+        "T": "Repeat"
+      },
+      "Normal": {
+        "Image": "Helmet/images/0.tga",
+        "Min": "LinearMipmapLinear",
+        "Mag": "Linear",
+        "S": "Repeat",
+        "T": "Repeat"
+      },
+      "Occlusion": {
+        "Image": "Helmet/images/1.tga",
+        "Min": "LinearMipmapLinear",
+        "Mag": "Linear",
+        "S": "Repeat",
+        "T": "Repeat"
+      }
+    },
+    "GlassPlasticMat": {
+      "BaseColor": {
+        "Image": "Helmet/images/5.tga",
+        "Min": "LinearMipmapLinear",
+        "Mag": "Linear",
+        "S": "Repeat",
+        "T": "Repeat"
+      },
+      "MetallicRoughness": {
+        "Image": "Helmet/images/4.tga",
+        "Min": "LinearMipmapLinear",
+        "Mag": "Linear",
+        "S": "Repeat",
+        "T": "Repeat"
+      },
+      "Normal": {
+        "Image": "Helmet/images/3.tga",
+        "Min": "LinearMipmapLinear",
+        "Mag": "Linear",
+        "S": "Repeat",
+        "T": "Repeat"
+      },
+      "Occlusion": {
+        "Image": "Helmet/images/4.tga",
+        "Min": "LinearMipmapLinear",
+        "Mag": "Linear",
+        "S": "Repeat",
+        "T": "Repeat"
+      }
+    },
+    "LeatherPartsMat": {
+      "BaseColor": {
+        "Image": "Helmet/images/11.tga",
+        "Min": "LinearMipmapLinear",
+        "Mag": "Linear",
+        "S": "Repeat",
+        "T": "Repeat"
+      },
+      "MetallicRoughness": {
+        "Image": "Helmet/images/10.tga",
+        "Min": "LinearMipmapLinear",
+        "Mag": "Linear",
+        "S": "Repeat",
+        "T": "Repeat"
+      },
+      "Normal": {
+        "Image": "Helmet/images/9.tga",
+        "Min": "LinearMipmapLinear",
+        "Mag": "Linear",
+        "S": "Repeat",
+        "T": "Repeat"
+      },
+      "Occlusion": {
+        "Image": "Helmet/images/10.tga",
+        "Min": "LinearMipmapLinear",
+        "Mag": "Linear",
+        "S": "Repeat",
+        "T": "Repeat"
+      }
+    }
+  },
+  "sourceRevision": "4995a638c96dbc94376d3d6164e70fee3ac7f7a2",
+  "maximumResidentBytes": 410451968,
+  "peakFootprintBytes": 401507120,
+  "importWallSeconds": 3.42,
+  "renderMeasurement": {
+    "extent": [
+      1920,
+      1080
+    ],
+    "warmupPerWindow": 6,
+    "samplesPerWindow": 18,
+    "cases": {
+      "metal-control": {
+        "windows": {
+          "Arrival": {
+            "medianMs": 38.715,
+            "p95Ms": 39.31,
+            "draws": 319.0
+          },
+          "Exhibit": {
+            "medianMs": 37.926,
+            "p95Ms": 38.392,
+            "draws": 316.0
+          },
+          "Helmet": {
+            "medianMs": 44.67,
+            "p95Ms": 44.955,
+            "draws": 242.0
+          },
+          "Archive": {
+            "medianMs": 36.682,
+            "p95Ms": 37.19,
+            "draws": 253.0
+          },
+          "Exit": {
+            "medianMs": 31.522,
+            "p95Ms": 33.878,
+            "draws": 306.0
+          }
+        },
+        "completedFrameAccounting": {
+          "submitted": 120,
+          "completed": 120,
+          "presented": 0,
+          "completed_presented": 0,
+          "errors": 0,
+          "peak_frame_bytes": 940807548,
+          "peak_attachment_bytes": 548823552,
+          "peak_allocator_bytes": 13921832,
+          "live_attachment_generations": 0,
+          "pending_bytes": 0
+        }
+      },
+      "metal-full": {
+        "windows": {
+          "Arrival": {
+            "medianMs": 38.767,
+            "p95Ms": 39.529,
+            "draws": 319.0
+          },
+          "Exhibit": {
+            "medianMs": 40.046,
+            "p95Ms": 41.098,
+            "draws": 316.0
+          },
+          "Helmet": {
+            "medianMs": 44.934,
+            "p95Ms": 47.53,
+            "draws": 242.0
+          },
+          "Archive": {
+            "medianMs": 36.683,
+            "p95Ms": 37.36,
+            "draws": 253.0
+          },
+          "Exit": {
+            "medianMs": 31.189,
+            "p95Ms": 32.862,
+            "draws": 306.0
+          }
+        },
+        "completedFrameAccounting": {
+          "submitted": 120,
+          "completed": 120,
+          "presented": 0,
+          "completed_presented": 0,
+          "errors": 0,
+          "peak_frame_bytes": 1143707004,
+          "peak_attachment_bytes": 548823552,
+          "peak_allocator_bytes": 13921832,
+          "live_attachment_generations": 0,
+          "pending_bytes": 0
+        }
+      },
+      "opengl-control": {
+        "windows": {
+          "Arrival": {
+            "medianMs": 46.399,
+            "p95Ms": 47.294,
+            "draws": 263.0
+          },
+          "Exhibit": {
+            "medianMs": 48.071,
+            "p95Ms": 49.026,
+            "draws": 270.0
+          },
+          "Helmet": {
+            "medianMs": 45.128,
+            "p95Ms": 46.395,
+            "draws": 208.0
+          },
+          "Archive": {
+            "medianMs": 44.592,
+            "p95Ms": 45.945,
+            "draws": 241.0
+          },
+          "Exit": {
+            "medianMs": 45.851,
+            "p95Ms": 47.972,
+            "draws": 269.0
+          }
+        }
+      },
+      "opengl-full": {
+        "windows": {
+          "Arrival": {
+            "medianMs": 46.806,
+            "p95Ms": 47.478,
+            "draws": 263.0
+          },
+          "Exhibit": {
+            "medianMs": 48.276,
+            "p95Ms": 49.342,
+            "draws": 270.0
+          },
+          "Helmet": {
+            "medianMs": 45.174,
+            "p95Ms": 45.842,
+            "draws": 208.0
+          },
+          "Archive": {
+            "medianMs": 45.335,
+            "p95Ms": 46.282,
+            "draws": 241.0
+          },
+          "Exit": {
+            "medianMs": 47.662,
+            "p95Ms": 49.472,
+            "draws": 269.0
+          }
+        }
+      }
+    }
+  }
+}

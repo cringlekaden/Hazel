@@ -74,6 +74,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('source', type=Path, help='Directory containing the pinned Khronos files')
     parser.add_argument('output', type=Path, help='New directory for the study GLBs')
+    parser.add_argument('--full-resolution-preview', action='store_true',
+                        help='Also pack the opaque compatibility finish with original PNGs')
     args = parser.parse_args()
     ledger = json.loads((PAVILION / 'asset-downloads.json').read_text())
     files = {}
@@ -90,6 +92,9 @@ def main():
     args.output.mkdir(parents=True)
     (args.output / 'FlightHelmet-faithful.glb').write_bytes(faithful)
     (args.output / 'FlightHelmet-opaque-preview.glb').write_bytes(preview)
+    if args.full_resolution_preview:
+        (args.output / 'FlightHelmet-opaque-full-resolution.glb').write_bytes(
+            pack(opaque_preview(document), files))
     (args.output / 'LICENSE.md').write_bytes((PAVILION / 'FlightHelmet/LICENSE.md').read_bytes())
 
 

@@ -64,12 +64,18 @@ Limits include 64 MiB source, 64 MiB JSON/arena budgets under a 128 MiB C alloca
 cap, depth 64 JSON, 1 MiB strings and one million semantic visits. The subset caps
 one million source/cooked vertices, three million indices, 1,024 meshes, 4,096
 materials/mesh primitives and 9,999 selected nodes plus the native prefab root.
-Owned DTOs cap at 128 MiB, corner/reindex storage at 192 MiB, Mikk allocations at
-64 MiB, embedded decoded images together at 64 MiB and decoder allocations at
-96 MiB (including PNG inflation). Working sets that exceed these bounds reject.
+Owned vertex, index and image payloads cap at 320 MiB, including at most 256 MiB
+of decoded RGBA8 images. Corner/reindex storage is bounded at 192 MiB, Mikk
+allocations at 64 MiB and individual image decode allocations at 96 MiB
+(including PNG inflation). Working sets that exceed these bounds reject.
 
 Triangles, supported float and normalized unsigned UV/color accessors, index
 widths, strides, multiple primitives and repeated mesh instances are converted.
+`KHR_materials_emissive_strength` is accepted on lit materials, including when
+required. Its optional, scene-linear scalar defaults to 1 and maps to the native
+material's supported range of [0, 1000]. The importer rejects values outside
+that range and rejects the extension when combined with `KHR_materials_unlit`.
+[Material fidelity qualification](advanced-materials.md)
 Missing normals become flat corner normals. Missing tangents use Mikk with
 per-corner splitting/reindexing; normal-mapped degenerate UVs and zero-area
 triangles reject. Skins, morphs, animation, sparse accessors, external URIs,

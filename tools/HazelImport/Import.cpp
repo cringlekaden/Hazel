@@ -50,17 +50,14 @@ uint64_t NewID(std::set<uint64_t> &ids)
     throw std::runtime_error("Cannot allocate unique import identity");
 }
 std::string MaterialSource(const ImportedMaterialData &in,
-                           const std::vector<ImportedImageData> &images)
+                           const std::vector<std::string> &imageHashes)
 {
     auto material = in.Values;
     material.Name = "Source semantic values";
     std::string evidence;
     for (unsigned i = 0; i < 5; ++i)
         if (in.Images[i] >= 0)
-        {
-            auto bytes = CookImage(images.at(size_t(in.Images[i])));
-            evidence += std::to_string(i) + AssetHash(bytes);
-        }
+            evidence += std::to_string(i) + imageHashes.at(size_t(in.Images[i]));
     return AssetHash(WriteMaterialText(material) + evidence);
 }
 std::string PrimitiveSource(const GeometryData &mesh, const MeshPrimitive &p,
@@ -291,9 +288,19 @@ Result Publish(const Request &r, ImportedSceneData d, const std::string &sourceB
     m.Producer = d.Adapter + "/Mikk-" HZ_IMPORT_MIKK_COMMIT;
     m.Scene = r.Scene;
     m.Prefab = r.Destination / "Model.hprefab";
+    // Several material slots can reference the same packed image. Hash its canonical
+    // representation once, keeping the existing material and reimport identities.
+    std::vector<std::string> imageHashes(d.Images.size());
+    for (const auto &material : d.Materials)
+        for (auto index : material.Images)
+            if (index >= 0 && imageHashes[size_t(index)].empty())
+            {
+                CheckCancelled(r.Cancelled);
+                imageHashes[size_t(index)] = AssetHash(CookImage(d.Images[size_t(index)]));
+            }
     std::vector<std::string> materialSources;
     for (auto &material : d.Materials)
-        materialSources.push_back(MaterialSource(material, d.Images));
+        materialSources.push_back(MaterialSource(material, imageHashes));
     bool needsDefault = false;
     for (auto &mesh : d.Meshes)
         for (auto &p : mesh.Primitives)
@@ -305,7 +312,7 @@ Result Publish(const Request &r, ImportedSceneData d, const std::string &sourceB
         def.Values.Name = "Default glTF material";
         def.Values.Metallic = def.Values.Roughness = 1;
         d.Materials.push_back(def);
-        materialSources.push_back(MaterialSource(def, d.Images));
+        materialSources.push_back(MaterialSource(def, imageHashes));
         for (auto &mesh : d.Meshes)
             for (auto &p : mesh.Primitives)
                 if (p.Material < 0)

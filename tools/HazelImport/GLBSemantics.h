@@ -1,9 +1,11 @@
 // Private GLB adapter checks. No symbols/types escape to engine assets or cooking.
 #pragma once
 #include "tinygltf_json_c.h"
+#include "Hazel/Assets/Material.h"
 #include "Hazel/Utils/UTF8.h"
 #include <set>
 #include <cmath>
+#include <vector>
 namespace Hazel::Import::GLBPrivate
 {
 using JSON = tg3json_value;
@@ -152,7 +154,12 @@ inline void TextureInfo(const JSON &n, bool normal = false, bool occlusion = fal
     if (occlusion)
         NumField(n, "strength");
 }
-inline void Preflight(const JSON &root)
+struct MaterialExtensions
+{
+    MaterialModel Model = MaterialModel::MetallicRoughness;
+    float EmissiveStrength = 1;
+};
+inline std::vector<MaterialExtensions> Preflight(const JSON &root)
 {
     size_t remaining = 1000000;
     Walk(root, 0, remaining);
@@ -167,12 +174,22 @@ inline void Preflight(const JSON &root)
     for (auto key : {"generator", "copyright"})
         if (auto v = Get(asset, key))
             Text(*v);
-    for (auto key : {"extensionsUsed", "extensionsRequired"})
-        Each(root, key, 16, [](auto &e) {
-            Require(Text(e) == "KHR_materials_unlit",
-                    "unsupported optional/required extension '" + Text(e) +
-                        "'; material meaning cannot be approximated");
-        });
+    std::set<std::string> used, required;
+    auto extensionName = [](const JSON &e) {
+        auto name = Text(e);
+        Require(name == "KHR_materials_unlit" || name == "KHR_materials_emissive_strength",
+                "unsupported optional/required extension '" + name +
+                    "'; material meaning cannot be approximated");
+        return name;
+    };
+    Each(root, "extensionsUsed", 16, [&](const auto &e) {
+        Require(used.insert(extensionName(e)).second, "duplicate extensionsUsed entry");
+    });
+    Each(root, "extensionsRequired", 16, [&](const auto &e) {
+        auto name = extensionName(e);
+        Require(used.count(name) && required.insert(name).second,
+                "extensionsRequired must be a unique subset of extensionsUsed");
+    });
     IntField(root, "scene", 9999);
     Each(root, "buffers", 1, [](auto &n) {
         Object(n, {"name", "byteLength"});
@@ -241,7 +258,9 @@ inline void Preflight(const JSON &root)
         Require(mime == "image/png" || mime == "image/jpeg",
                 "embedded image requires PNG/JPEG; URIs and compressed textures are unsupported");
     });
-    Each(root, "materials", 4096, [](auto &n) {
+    std::vector<MaterialExtensions> materialExtensions;
+    Each(root, "materials", 4096, [&](auto &n) {
+        MaterialExtensions material;
         Object(n, {"name", "pbrMetallicRoughness", "normalTexture", "occlusionTexture",
                    "emissiveTexture", "emissiveFactor", "alphaMode", "alphaCutoff", "doubleSided",
                    "extensions"});
@@ -274,12 +293,31 @@ inline void Preflight(const JSON &root)
         }
         if (auto ex = Get(n, "extensions"))
         {
-            Object(*ex, {"KHR_materials_unlit"});
-            Require(ex->u.object.count == 1, "invalid material extension block");
-            auto &unlit = Need(*ex, "KHR_materials_unlit");
-            Require(unlit.type == TG3JSON_OBJECT && unlit.u.object.count == 0,
-                    "KHR_materials_unlit must be an empty object");
+            Object(*ex, {"KHR_materials_unlit", "KHR_materials_emissive_strength"});
+            auto unlit = Get(*ex, "KHR_materials_unlit");
+            if (unlit)
+            {
+                Require(used.count("KHR_materials_unlit"), "undeclared KHR_materials_unlit");
+                Require(unlit->type == TG3JSON_OBJECT && unlit->u.object.count == 0,
+                        "KHR_materials_unlit must be an empty object");
+                material.Model = MaterialModel::Unlit;
+            }
+            if (auto emission = Get(*ex, "KHR_materials_emissive_strength"))
+            {
+                Require(used.count("KHR_materials_emissive_strength"),
+                        "undeclared KHR_materials_emissive_strength");
+                Require(!unlit, "KHR_materials_emissive_strength cannot be combined with unlit");
+                Object(*emission, {"emissiveStrength"});
+                if (auto value = Get(*emission, "emissiveStrength"))
+                {
+                    const auto strength = Number(*value);
+                    Require(strength >= 0 && strength <= MaterialDefinition::MaxEmissiveStrength,
+                            "KHR_materials_emissive_strength is outside Hazel's supported range [0, 1000]");
+                    material.EmissiveStrength = float(strength);
+                }
+            }
         }
+        materialExtensions.push_back(material);
     });
     Each(root, "meshes", 1024, [](auto &n) {
         Object(n, {"name", "primitives"});
@@ -325,5 +363,6 @@ inline void Preflight(const JSON &root)
         for (size_t i = 0; i < nodes.u.array.count; ++i)
             Integer(nodes.u.array.items[i], 9999);
     });
+    return materialExtensions;
 }
 } // namespace Hazel::Import::GLBPrivate

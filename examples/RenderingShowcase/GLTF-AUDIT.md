@@ -41,7 +41,7 @@ engine feature with no current glTF translation.
 | Double-sided and alpha mask | Hose double-sided. Grass native mask | Admitted for core materials | Raster, masked depth/shadows and picking | Retained | Maintain |
 | Alpha blend | Absent | Rejects | No transparent PBR submission/sorting | No depth/coverage transparency | P2 |
 | `KHR_materials_unlit` | Absent | Admitted | Unlit material | Core static support | Maintain |
-| `KHR_materials_emissive_strength` | Absent | Rejects | Native `.hmat` strength in [0,1000] | Translation gap. Pavilion practicals use native strength | P0 |
+| `KHR_materials_emissive_strength` | Absent | Admits the native range [0, 1000], including required declarations | Scene-linear factor and emissive texture multiplication | Qualified with the official five-gain fixture on Metal 4 and OpenGL 4.1 | Maintained |
 | `KHR_texture_transform` and UV1+ | Absent | Rejects | Material paths sample UV0 | No per-slot transform or UV selection | P1 |
 | `KHR_materials_variants` | Absent | Rejects | Native slot replacements, no named glTF switch set | Variant identity and mappings unavailable | P1 |
 | `KHR_lights_punctual` | Absent | Rejects | Native directional, point and spot lights | Need glTF units/range/intensity mapping | P1 |
@@ -162,3 +162,10 @@ bin/Release-macos-arm64/HazelProject/HazelProject import-glb \
 cp /var/tmp/helmet-source-study/LICENSE.md \
   /var/tmp/helmet-preview-project/Assets/Pavilion/FlightHelmetPreview/LICENSE.md
 ```
+
+The current producer also accepts the full-resolution opaque preview. Pass
+`--full-resolution-preview` to emit `FlightHelmet-opaque-full-resolution.glb`.
+It preserves the original PNG payloads and 15 native RGBA8 images and uses the
+same opaque compatibility finish as the 1K preview. The recorded comparison
+measures the cost of restoring the opaque texture set.
+[Material import qualification and matched crops](../../docs/design/advanced-materials.md)

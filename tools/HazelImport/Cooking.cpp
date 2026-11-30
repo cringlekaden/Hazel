@@ -98,6 +98,7 @@ void ValidateImported(const ImportedSceneData &d)
                         uint64_t(image.Pixels.Width) * image.Pixels.Height * 4,
                 "Invalid owned imported RGBA8 image");
         owned += image.Pixels.Pixels.size();
+        Require(owned <= MaxImportedImageBytes, "Import exceeds 256 MiB decoded image budget");
     }
     for (auto &material : d.Materials)
     {
@@ -151,7 +152,7 @@ void ValidateImported(const ImportedSceneData &d)
             Require(!textured || p.UV0, "Textured primitive has no TEXCOORD_0; export UV0");
         }
     }
-    Require(owned <= 128 * 1024 * 1024, "Import owned data exceeds 128 MiB working budget");
+    Require(owned <= MaxImportedPayloadBytes, "Import exceeds 320 MiB owned vertex/index/image budget");
     std::vector<unsigned char> state(d.Nodes.size(), 0);
     std::vector<unsigned> parents(d.Nodes.size(), 0);
     std::function<void(int, unsigned)> visit = [&](int i, unsigned depth) {

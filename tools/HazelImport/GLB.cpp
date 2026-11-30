@@ -308,6 +308,7 @@ ImportedSceneData ReadGLB(std::string_view bytes, int scene, const Cancel &cance
     OperationProgress::Report("Validating GLB framing and semantics");
     auto frame = Frame(bytes);
     hz_import_memory_begin(128 * 1024 * 1024);
+    std::vector<MaterialExtensions> materialExtensions;
     {
         struct JSONOwner
         {
@@ -327,7 +328,7 @@ ImportedSceneData ReadGLB(std::string_view bytes, int scene, const Cancel &cance
                                      &error) &&
                     !hz_import_memory_failed(),
                 "malformed JSON or 64 MiB JSON allocation limit exceeded");
-        Preflight(root.Value);
+        materialExtensions = Preflight(root.Value);
     }
     Require(!hz_import_memory_live(), "JSON preflight did not release memory");
     CheckCancelled(cancel);
@@ -371,6 +372,8 @@ ImportedSceneData ReadGLB(std::string_view bytes, int scene, const Cancel &cance
                 m.images_count <= 1024 && m.nodes_count <= 10000 && m.scenes_count &&
                 m.scenes_count <= 10000,
             "unsupported model counts/no scene geometry");
+    Require(materialExtensions.size() == m.materials_count,
+            "material order/count did not survive parser conversion");
     if (scene < 0)
     {
         scene = m.default_scene;
@@ -386,6 +389,11 @@ ImportedSceneData ReadGLB(std::string_view bytes, int scene, const Cancel &cance
     d.SourceNotice = String(m.asset.copyright);
     AssetNotice(d.SourceNotice);
     size_t imageBytes = 0, vertexCount = 0, indexCount = 0;
+    const auto checkGeometryBudget = [&] {
+        Require(imageBytes + vertexCount * sizeof(MeshVertex) + indexCount * sizeof(uint32_t) <=
+                    MaxImportedPayloadBytes,
+                "source exceeds 320 MiB owned vertex/index/image budget");
+    };
     for (uint32_t i = 0; i < m.images_count; ++i)
     {
         CheckCancelled(cancel);
@@ -398,12 +406,18 @@ ImportedSceneData ReadGLB(std::string_view bytes, int scene, const Cancel &cance
                     (mime == "image/jpeg" && encoded.Size >= 3 && encoded.Data[0] == 255 &&
                      encoded.Data[1] == 216 && encoded.Data[2] == 255),
                 "image MIME and encoded bytes disagree");
-        auto pixels =
-            Texture2D::ReadImageBytes(encoded.Data, size_t(encoded.Size), ImageFormat::RGBA8,
-                                      (64 * 1024 * 1024 - imageBytes) / 4, true);
-        imageBytes += pixels.Pixels.size();
-        d.Images.push_back(
-            {"image:" + std::to_string(i), Name(image.name, "Image", i), std::move(pixels)});
+        try
+        {
+            auto pixels = Texture2D::ReadImageBytes(encoded.Data, size_t(encoded.Size),
+                ImageFormat::RGBA8, (MaxImportedImageBytes - imageBytes) / 4, true);
+            imageBytes += pixels.Pixels.size();
+            d.Images.push_back(
+                {"image:" + std::to_string(i), Name(image.name, "Image", i), std::move(pixels)});
+        }
+        catch (const std::exception &error)
+        {
+            throw std::runtime_error("GLB images[" + std::to_string(i) + "]: " + error.what());
+        }
     }
     for (uint32_t i = 0; i < m.materials_count; ++i)
     {
@@ -412,6 +426,8 @@ ImportedSceneData ReadGLB(std::string_view bytes, int scene, const Cancel &cance
         out.SourceKey = "material:" + std::to_string(i);
         auto &v = out.Values;
         v.Name = Name(in.name, "Material", i);
+        v.Model = materialExtensions[i].Model;
+        v.EmissiveStrength = materialExtensions[i].EmissiveStrength;
         auto &p = in.pbr_metallic_roughness;
         for (int j = 0; j < 4; ++j)
             v.BaseColor[j] = float(p.base_color_factor[j]);
@@ -426,12 +442,6 @@ ImportedSceneData ReadGLB(std::string_view bytes, int scene, const Cancel &cance
         auto alpha = String(in.alpha_mode);
         Require(alpha == "OPAQUE" || alpha == "MASK", "unsupported material alpha mode");
         v.Alpha = alpha == "MASK" ? MaterialAlpha::Mask : MaterialAlpha::Opaque;
-        for (uint32_t j = 0; j < in.ext.extensions_count; ++j)
-        {
-            Require(String(in.ext.extensions[j].name) == "KHR_materials_unlit",
-                    "unsupported material extension");
-            v.Model = MaterialModel::Unlit;
-        }
         Texture(m, p.base_color_texture.index, p.base_color_texture.tex_coord, out, 0);
         Texture(m, p.metallic_roughness_texture.index, p.metallic_roughness_texture.tex_coord, out,
                 1);
@@ -463,6 +473,7 @@ ImportedSceneData ReadGLB(std::string_view bytes, int scene, const Cancel &cance
             auto position = ReadAccessor(m, Attribute(primitive, "POSITION"), 3, true);
             vertexCount += position.Count;
             Require(vertexCount <= 1000000, "source exceeds 1 million vertices");
+            checkGeometryBudget();
             p.Vertices.resize(size_t(position.Count));
             for (size_t k = 0; k < p.Vertices.size(); ++k)
                 for (int c = 0; c < 3; ++c)
@@ -508,6 +519,7 @@ ImportedSceneData ReadGLB(std::string_view bytes, int scene, const Cancel &cance
                 auto indices = ReadAccessor(m, primitive.indices, 1, false, true);
                 indexCount += indices.Count;
                 Require(indexCount <= 3000000, "source exceeds 3 million indices");
+                checkGeometryBudget();
                 p.Indices.resize(size_t(indices.Count));
                 for (size_t k = 0; k < p.Indices.size(); ++k)
                 {
@@ -521,6 +533,7 @@ ImportedSceneData ReadGLB(std::string_view bytes, int scene, const Cancel &cance
             {
                 indexCount += position.Count;
                 Require(indexCount <= 3000000, "source exceeds 3 million indices");
+                checkGeometryBudget();
                 p.Indices.resize(size_t(position.Count));
                 for (uint32_t k = 0; k < p.Indices.size(); ++k)
                     p.Indices[k] = k;

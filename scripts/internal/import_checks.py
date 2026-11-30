@@ -30,6 +30,22 @@ def reference_imports(configuration, working, env):
             if case['diagnostic'].lower() not in (result.stdout+result.stderr).lower():raise RuntimeError('Missing actionable diagnostic for '+name+': '+result.stderr)
             if (project/'Assets'/destination).exists():raise RuntimeError('Rejected import published partial content: '+name)
         print('PASS: native import fixture',name,'accepted' if case['accepted'] else 'rejected with diagnostic',flush=True)
+    emissive = hz.ROOT/'tests/fixtures/gltf/EmissiveStrengthTest.glb'
+    if hashlib.sha256(emissive.read_bytes()).hexdigest() != '074898ec4c3636230faffe0cacac7403c3f6135db61f943da28ffaa88ca2a39f':
+        raise RuntimeError('Khronos EmissiveStrengthTest source hash changed')
+    destination = Path('Imported/EmissiveStrengthTest')
+    result = run(['import-glb',descriptor,emissive,destination])
+    if result.returncode:
+        raise RuntimeError('Khronos EmissiveStrengthTest import failed: '+result.stdout+result.stderr)
+    from yaml import safe_load
+    materials = [safe_load(path.read_text(encoding='utf-8'))['Material']
+                 for path in (project/'Assets'/destination/'materials').glob('*.hmat')]
+    strengths = {m['Name']:m.get('EmissiveStrength',1) for m in materials if m['Name'].startswith('Emit')}
+    if strengths != {f'Emit{gain}':gain for gain in (1,2,4,8,16)} or any(
+            abs(a-b)>1e-7 for m in materials if m['Name'] in strengths
+            for a,b in zip(m['Emissive'],(.1,.5,.9))):
+        raise RuntimeError('Khronos EmissiveStrengthTest cooked gains or linear factors differ')
+    print('PASS: official Khronos EmissiveStrengthTest GLB and five native material gains',flush=True)
     assets=project/'Assets'
     inventory=working/'native-import-inventory.txt'
     files=sorted(p.relative_to(assets).as_posix() for p in assets.rglob('*') if p.is_file() and 'Intermediates' not in p.relative_to(assets).parts)
