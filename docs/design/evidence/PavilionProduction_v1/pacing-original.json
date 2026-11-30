@@ -1,0 +1,306 @@
+{
+  "extent": [
+    1920,
+    1080
+  ],
+  "fixture": "Original Ultra at b964c5a",
+  "device": "Apple M4, VG272U V3, 180 Hz",
+  "warmupJoinedFrames": 30,
+  "cases": {
+    "uncapped": {
+      "frames": 2186,
+      "refreshHz": 180,
+      "requestedVSync": true,
+      "span": {
+        "firstPoseSeconds": 2.320091,
+        "lastPoseSeconds": 80.994889
+      },
+      "intervalHistogramNearestRefresh": {
+        "6": 973,
+        "7": 887,
+        "5": 176,
+        "8": 147,
+        "9": 2
+      },
+      "gpuExecutionIntervalUnionFraction": 0.9999957521470522,
+      "peakObservedSlots": 3,
+      "status": {
+        "submitted": 2219,
+        "completed": 2219,
+        "presented": 2215,
+        "completed_presented": 2215,
+        "errors": 0,
+        "peak_frame_bytes": 895477668,
+        "peak_attachment_bytes": 699990272,
+        "peak_allocator_bytes": 13889064,
+        "live_attachment_generations": 0,
+        "pending_bytes": 0
+      },
+      "requestedMinimumSeconds": 0.0,
+      "statsMs": {
+        "intervalMs": {
+          "n": 2185,
+          "median": 33.42425,
+          "p95": 44.56542,
+          "p99": 44.56554,
+          "max": 50.13613
+        },
+        "gpuMs": {
+          "n": 2186,
+          "median": 36.01581,
+          "p95": 43.1902,
+          "p99": 43.75708,
+          "max": 44.91908
+        },
+        "latencyMs": {
+          "n": 2186,
+          "median": 109.02908,
+          "p95": 131.71844,
+          "p99": 137.2947,
+          "max": 137.47346
+        },
+        "endToPresentMs": {
+          "n": 2186,
+          "median": 8.60519,
+          "p95": 11.31017,
+          "p99": 14.55817,
+          "max": 16.84242
+        },
+        "drawableMs": {
+          "n": 2186,
+          "median": 25.49967,
+          "p95": 38.12321,
+          "p99": 38.90012,
+          "max": 39.33146
+        },
+        "layerOverlapAnyGPUMs": {
+          "n": 2186,
+          "median": 9.17581,
+          "p95": 10.55176,
+          "p99": 10.89119,
+          "max": 11.14529
+        }
+      }
+    },
+    "25.7": {
+      "frames": 1990,
+      "refreshHz": 180,
+      "requestedVSync": true,
+      "span": {
+        "firstPoseSeconds": 2.649574,
+        "lastPoseSeconds": 80.941097
+      },
+      "intervalHistogramNearestRefresh": {
+        "7": 1800,
+        "8": 154,
+        "6": 31,
+        "9": 4
+      },
+      "gpuExecutionIntervalUnionFraction": 0.920022007583429,
+      "peakObservedSlots": 3,
+      "status": {
+        "submitted": 2025,
+        "completed": 2025,
+        "presented": 2019,
+        "completed_presented": 2019,
+        "errors": 0,
+        "peak_frame_bytes": 895418292,
+        "peak_attachment_bytes": 699990272,
+        "peak_allocator_bytes": 13889064,
+        "live_attachment_generations": 0,
+        "pending_bytes": 0
+      },
+      "requestedMinimumSeconds": 0.03888888888888889,
+      "statsMs": {
+        "intervalMs": {
+          "n": 1989,
+          "median": 38.995,
+          "p95": 44.56567,
+          "p99": 44.56575,
+          "max": 50.13646
+        },
+        "gpuMs": {
+          "n": 1990,
+          "median": 36.092,
+          "p95": 43.24799,
+          "p99": 43.72599,
+          "max": 44.67654
+        },
+        "latencyMs": {
+          "n": 1990,
+          "median": 120.09073,
+          "p95": 130.97396,
+          "p99": 136.75811,
+          "max": 142.3795
+        },
+        "endToPresentMs": {
+          "n": 1990,
+          "median": 44.86327,
+          "p95": 50.25699,
+          "p99": 51.4678,
+          "max": 56.6325
+        },
+        "drawableMs": {
+          "n": 1990,
+          "median": 27.41496,
+          "p95": 33.67535,
+          "p99": 38.18504,
+          "max": 38.54421
+        },
+        "layerOverlapAnyGPUMs": {
+          "n": 1990,
+          "median": 9.84256,
+          "p95": 10.88737,
+          "p99": 11.11595,
+          "max": 15.44888
+        }
+      }
+    },
+    "22.5": {
+      "frames": 1754,
+      "refreshHz": 180,
+      "requestedVSync": true,
+      "span": {
+        "firstPoseSeconds": 2.780671,
+        "lastPoseSeconds": 80.904458
+      },
+      "intervalHistogramNearestRefresh": {
+        "8": 1557,
+        "9": 98,
+        "7": 98
+      },
+      "gpuExecutionIntervalUnionFraction": 0.8150610712907347,
+      "peakObservedSlots": 3,
+      "status": {
+        "submitted": 1789,
+        "completed": 1789,
+        "presented": 1784,
+        "completed_presented": 1784,
+        "errors": 0,
+        "peak_frame_bytes": 895418292,
+        "peak_attachment_bytes": 699990272,
+        "peak_allocator_bytes": 13889064,
+        "live_attachment_generations": 0,
+        "pending_bytes": 0
+      },
+      "requestedMinimumSeconds": 0.044444444444444446,
+      "statsMs": {
+        "intervalMs": {
+          "n": 1753,
+          "median": 44.56575,
+          "p95": 50.13642,
+          "p99": 50.13654,
+          "max": 50.13662
+        },
+        "gpuMs": {
+          "n": 1754,
+          "median": 36.1625,
+          "p95": 43.3011,
+          "p99": 44.10134,
+          "max": 45.07971
+        },
+        "latencyMs": {
+          "n": 1754,
+          "median": 136.26485,
+          "p95": 141.45049,
+          "p99": 142.01328,
+          "max": 142.94029
+        },
+        "endToPresentMs": {
+          "n": 1754,
+          "median": 55.30265,
+          "p95": 61.63308,
+          "p99": 64.66206,
+          "max": 67.55067
+        },
+        "drawableMs": {
+          "n": 1754,
+          "median": 31.96265,
+          "p95": 38.15659,
+          "p99": 38.59423,
+          "max": 38.79517
+        },
+        "layerOverlapAnyGPUMs": {
+          "n": 1754,
+          "median": 10.35204,
+          "p95": 11.60423,
+          "p99": 11.89679,
+          "max": 14.95162
+        }
+      }
+    },
+    "20": {
+      "frames": 1555,
+      "refreshHz": 180,
+      "requestedVSync": true,
+      "span": {
+        "firstPoseSeconds": 2.946548,
+        "lastPoseSeconds": 80.858382
+      },
+      "intervalHistogramNearestRefresh": {
+        "9": 1396,
+        "10": 79,
+        "8": 79
+      },
+      "gpuExecutionIntervalUnionFraction": 0.7244576389489891,
+      "peakObservedSlots": 3,
+      "status": {
+        "submitted": 1590,
+        "completed": 1590,
+        "presented": 1585,
+        "completed_presented": 1585,
+        "errors": 0,
+        "peak_frame_bytes": 895418292,
+        "peak_attachment_bytes": 699990272,
+        "peak_allocator_bytes": 13889064,
+        "live_attachment_generations": 0,
+        "pending_bytes": 0
+      },
+      "requestedMinimumSeconds": 0.05,
+      "statsMs": {
+        "intervalMs": {
+          "n": 1554,
+          "median": 50.1365,
+          "p95": 55.70706,
+          "p99": 55.70725,
+          "max": 55.70733
+        },
+        "gpuMs": {
+          "n": 1555,
+          "median": 36.18975,
+          "p95": 43.22436,
+          "p99": 43.787,
+          "max": 44.58342
+        },
+        "latencyMs": {
+          "n": 1555,
+          "median": 152.90979,
+          "p95": 157.51242,
+          "p99": 158.60174,
+          "max": 159.7215
+        },
+        "endToPresentMs": {
+          "n": 1555,
+          "median": 66.42958,
+          "p95": 72.44688,
+          "p99": 73.46593,
+          "max": 78.59842
+        },
+        "drawableMs": {
+          "n": 1555,
+          "median": 36.83517,
+          "p95": 43.51033,
+          "p99": 43.93647,
+          "max": 44.94233
+        },
+        "layerOverlapAnyGPUMs": {
+          "n": 1555,
+          "median": 10.86004,
+          "p95": 12.3106,
+          "p99": 12.57929,
+          "max": 12.92242
+        }
+      }
+    }
+  }
+}

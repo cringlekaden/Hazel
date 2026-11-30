@@ -36,8 +36,8 @@ Presentation:
     Thickness: 0.14
   Bloom:
     Enabled: true
-    Intensity: 0.095
-    Radius: 0.92
+    Intensity: 0.09
+    Radius: 0.81
   Shadows:
     Enabled: true
     Resolution: 1024
@@ -90,15 +90,15 @@ Entities:
       LUTStrength: 0.65
     LensEffects:
       Version: 1
-      FlareStrength: 0.19
-      GhostCount: 3
+      FlareStrength: 0.18
+      GhostCount: 2
       GhostSpacing: 0.32
-      HaloStrength: 0.076
+      HaloStrength: 0.065
       HaloRadius: 0.41
-      Starburst: 0.18
-      AnamorphicStreak: 0.24
-      DirtTexture: Pavilion/Surfaces/TourDust.png
-      DirtStrength: 1.35
+      Starburst: 0.15
+      AnamorphicStreak: 0.07
+      DirtTexture: Pavilion/Surfaces/CinematicDust.png
+      DirtStrength: 0.85
       DirtScale: 1
       Vignette: 0.15
     DepthOfField:
@@ -112,7 +112,7 @@ Entities:
       Version: 1
       Enabled: true
       Shutter: Angle
-      ShutterAngleDegrees: 125
+      ShutterAngleDegrees: 135
       Quality: Balanced
 - Entity: 2
   Relationship:
@@ -529,13 +529,13 @@ Entities:
   TagComponent:
     Tag: Exhibit warm key
   TransformComponent:
-    Translation: [-0.15, 4.57, -0.62]
-    Rotation: [-0.959549, 0.5180294, 0]
+    Translation: [0.2, 4.51, -0.96]
+    Rotation: [-0.8943091, 0.704975, 0]
     Scale: [1, 1, 1]
   SpotLightComponent:
     Enabled: true
     Color: [1, 0.68, 0.44]
-    Intensity: 125
+    Intensity: 71
     Range: 9
     InnerCone: 0.248
     OuterCone: 0.4
@@ -554,7 +554,7 @@ Entities:
   SpotLightComponent:
     Enabled: true
     Color: [0.5, 0.74, 1]
-    Intensity: 95
+    Intensity: 78
     Range: 8
     InnerCone: 0.2294
     OuterCone: 0.37
@@ -628,7 +628,7 @@ Entities:
   PointLightComponent:
     Enabled: true
     Color: [0.17, 0.54, 1]
-    Intensity: 11
+    Intensity: 7
     Range: 3.45
     CastShadows: true
     ShadowResolution: 256
@@ -966,7 +966,7 @@ Entities:
     Rotation: [0, 0, 0]
     Scale: [1, 1, 1]
   ReflectionProbeComponent:
-    Environment: Pavilion/Reflections/Hall.henv
+    Environment: Pavilion/Reflections/Cinematic/Hall.henv
     Enabled: true
     InfluenceHalfSize: [5.38, 2.09, 5.1]
     ProjectionOffset: [1.9, 0.45, 0.89]
@@ -983,7 +983,7 @@ Entities:
     Rotation: [0, 0, 0]
     Scale: [1, 1, 1]
   ReflectionProbeComponent:
-    Environment: Pavilion/Reflections/Archive.henv
+    Environment: Pavilion/Reflections/Cinematic/Archive.henv
     Enabled: true
     InfluenceHalfSize: [1.69, 1.65, 2.91]
     ProjectionOffset: [0, 0.16, -0.53]
@@ -1020,7 +1020,7 @@ Entities:
     Mesh: Pavilion/Architecture/meshes/1731ada5e6a39464.hmesh
     Materials:
     - Slot: e3773052c80ecb2c
-      Material: Pavilion/Surfaces/Black.hmat
+      Material: Pavilion/Surfaces/SatinGraphite.hmat
 - Entity: 40
   Relationship:
     Parent: 0
@@ -1036,7 +1036,7 @@ Entities:
     Mesh: Pavilion/Architecture/meshes/7b742e0865e29013.hmesh
     Materials:
     - Slot: bee1249d229d4ae9
-      Material: Pavilion/Surfaces/Bronze.hmat
+      Material: Pavilion/Surfaces/SatinBronze.hmat
 - Entity: 41
   Relationship:
     Parent: 0
@@ -1100,7 +1100,7 @@ Entities:
     Mesh: Pavilion/Architecture/meshes/8176cb8701f17e06.hmesh
     Materials:
     - Slot: 3fd67eadd0f0c73d
-      Material: Pavilion/Surfaces/Marble.hmat
+      Material: Pavilion/Surfaces/HonedMarble.hmat
 - Entity: 45
   Relationship:
     Parent: 0
@@ -1113,10 +1113,10 @@ Entities:
     Scale: [1, 1, 1]
   MeshRendererComponent:
     Version: 1
-    Mesh: Pavilion/Architecture/meshes/0a6d40f938d2cc9f.hmesh
+    Mesh: Pavilion/ExhibitDetails/meshes/73b84bf6b66c1d51.hmesh
     Materials:
-    - Slot: e9dcb89c5090df96
-      Material: Pavilion/Surfaces/Warm.hmat
+    - Slot: dbaa7c9bb85bfd70
+      Material: Pavilion/Surfaces/CoveDiffuser.hmat
 - Entity: 46
   Relationship:
     Parent: 0
@@ -1145,10 +1145,10 @@ Entities:
     Scale: [1, 1, 1]
   MeshRendererComponent:
     Version: 1
-    Mesh: Pavilion/Architecture/meshes/8821a8378b58ef76.hmesh
+    Mesh: Pavilion/ExhibitDetails/meshes/1e7ee9e815ba2cde.hmesh
     Materials:
-    - Slot: 14f750def936b4ae
-      Material: Pavilion/Surfaces/Bronze.hmat
+    - Slot: a256e56ceb4e2ca4
+      Material: Pavilion/Surfaces/SatinBronze.hmat
 - Entity: 48
   Relationship:
     Parent: 0
@@ -1161,10 +1161,10 @@ Entities:
     Scale: [1, 1, 1]
   MeshRendererComponent:
     Version: 1
-    Mesh: Pavilion/Architecture/meshes/dbbde9ea7c3d0c80.hmesh
+    Mesh: Pavilion/ExhibitDetails/meshes/7c551a1fbf400f06.hmesh
     Materials:
-    - Slot: f3cc4b9f2a53bed4
-      Material: Pavilion/Surfaces/Steel.hmat
+    - Slot: 87b5637b3304cc38
+      Material: Pavilion/Surfaces/SatinSteel.hmat
 - Entity: 49
   Relationship:
     Parent: 0
@@ -1177,10 +1177,10 @@ Entities:
     Scale: [1, 1, 1]
   MeshRendererComponent:
     Version: 1
-    Mesh: Pavilion/Architecture/meshes/2d95967e37d9fc01.hmesh
+    Mesh: Pavilion/ExhibitDetails/meshes/848c17329a854f66.hmesh
     Materials:
-    - Slot: 599de380940a9743
-      Material: Pavilion/Surfaces/Warm.hmat
+    - Slot: ad0559cdf3978741
+      Material: Pavilion/Surfaces/OpalGuide.hmat
 - Entity: 50
   Relationship:
     Parent: 0
@@ -1465,3 +1465,35 @@ Entities:
     Translation: [-1.45, 1.19, -0.65]
     Rotation: [0, 0, 0]
     Scale: [1, 1, 1]
+- Entity: 70
+  Relationship:
+    Parent: 0
+    Order: 63
+  TagComponent:
+    Tag: Exhibit key housing
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Pavilion/ExhibitDetails/meshes/e0cb617ff4d2b83e.hmesh
+    Materials:
+    - Slot: 8f7142dbcad452fa
+      Material: Pavilion/Surfaces/Black.hmat
+- Entity: 71
+  Relationship:
+    Parent: 0
+    Order: 64
+  TagComponent:
+    Tag: Exhibit key diffuser
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Pavilion/ExhibitDetails/meshes/30e6562d389c26a2.hmesh
+    Materials:
+    - Slot: 096f41b36724e28a
+      Material: Pavilion/Surfaces/ExhibitDiffuser.hmat

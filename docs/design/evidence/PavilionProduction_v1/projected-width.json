@@ -1,0 +1,44 @@
+{
+  "outer": {
+    "control": {
+      "locations": 47084,
+      "p05Px": 10.975921037712196,
+      "medianPx": 15.794264999583177,
+      "underOnePixel": 0
+    },
+    "candidate": {
+      "locations": 47084,
+      "p05Px": 14.605822009370566,
+      "medianPx": 20.865142053470635,
+      "underOnePixel": 0
+    }
+  },
+  "inner": {
+    "control": {
+      "locations": 49014,
+      "p05Px": 7.337440014857815,
+      "medianPx": 10.614272943637218,
+      "underOnePixel": 0
+    },
+    "candidate": {
+      "locations": 49014,
+      "p05Px": 11.472572918540614,
+      "medianPx": 16.601904844293273,
+      "underOnePixel": 0
+    }
+  },
+  "arc": {
+    "control": {
+      "locations": 42164,
+      "p05Px": 3.657314784651841,
+      "medianPx": 5.125146904104966,
+      "underOnePixel": 0
+    },
+    "candidate": {
+      "locations": 42164,
+      "p05Px": 6.665445479723884,
+      "medianPx": 9.352560644735746,
+      "underOnePixel": 0
+    }
+  }
+}

@@ -1,0 +1,171 @@
+{
+  "extent": [
+    1920,
+    1080
+  ],
+  "warmupPerWindow": 6,
+  "observationsPerWindow": 18,
+  "scope": "Offscreen completed Metal GPU and readback. Both scenes use the original poses. No live display timing.",
+  "before": {
+    "perWindow": {
+      "Arrival": {
+        "draws": 302.0,
+        "forward_ms": 10.36385,
+        "ao_ms": 12.72295,
+        "taa_resolve_ms": 5.411835,
+        "bloom_ms": 1.5876899999999998,
+        "dof_ms": 0.3342085,
+        "shutter_ms": 0.2836875,
+        "lens_ms": 0.08291665000000001,
+        "gpuMedianMs": 38.58389600645751,
+        "gpuP95Ms": 38.821798184653744,
+        "joinedFrames": 18
+      },
+      "Exhibit": {
+        "draws": 303.0,
+        "forward_ms": 10.71425,
+        "ao_ms": 12.145,
+        "taa_resolve_ms": 5.35506,
+        "bloom_ms": 1.59048,
+        "dof_ms": 0.31972900000000004,
+        "shutter_ms": 0.509,
+        "lens_ms": 0.08445835,
+        "gpuMedianMs": 37.87381248548627,
+        "gpuP95Ms": 38.40197499666829,
+        "joinedFrames": 18
+      },
+      "Helmet": {
+        "draws": 236.0,
+        "forward_ms": 14.71245,
+        "ao_ms": 13.06725,
+        "taa_resolve_ms": 5.48748,
+        "bloom_ms": 1.97729,
+        "dof_ms": 1.6228099999999999,
+        "shutter_ms": 0.5102085000000001,
+        "lens_ms": 0.0835625,
+        "gpuMedianMs": 43.99006252060644,
+        "gpuP95Ms": 44.39376694790553,
+        "joinedFrames": 18
+      },
+      "Archive": {
+        "draws": 242.0,
+        "forward_ms": 7.64348,
+        "ao_ms": 12.92935,
+        "taa_resolve_ms": 5.39835,
+        "bloom_ms": 1.92156,
+        "dof_ms": 0.819,
+        "shutter_ms": 0.816958,
+        "lens_ms": 0.0838333,
+        "gpuMedianMs": 36.70806251466274,
+        "gpuP95Ms": 37.13680000801105,
+        "joinedFrames": 18
+      },
+      "Exit": {
+        "draws": 293.0,
+        "forward_ms": 7.43725,
+        "ao_ms": 9.84831,
+        "taa_resolve_ms": 5.227065,
+        "bloom_ms": 1.6069149999999999,
+        "dof_ms": 0.32747899999999996,
+        "shutter_ms": 1.202915,
+        "lens_ms": 0.083375,
+        "gpuMedianMs": 32.69454199471511,
+        "gpuP95Ms": 35.31733127019834,
+        "joinedFrames": 18
+      }
+    },
+    "retirement": {
+      "submitted": 120,
+      "completed": 120,
+      "presented": 0,
+      "completed_presented": 0,
+      "errors": 0,
+      "peak_frame_bytes": 939594156,
+      "peak_attachment_bytes": 548823552,
+      "peak_allocator_bytes": 13889064,
+      "live_attachment_generations": 0,
+      "pending_bytes": 0
+    }
+  },
+  "polished": {
+    "perWindow": {
+      "Arrival": {
+        "draws": 319.0,
+        "forward_ms": 10.6105,
+        "ao_ms": 12.734200000000001,
+        "taa_resolve_ms": 5.457375,
+        "bloom_ms": 1.582335,
+        "dof_ms": 0.3280835,
+        "shutter_ms": 0.309271,
+        "lens_ms": 0.07866665,
+        "gpuMedianMs": 38.91812500660308,
+        "gpuP95Ms": 39.22267504676711,
+        "joinedFrames": 18
+      },
+      "Exhibit": {
+        "draws": 316.0,
+        "forward_ms": 10.84895,
+        "ao_ms": 12.14335,
+        "taa_resolve_ms": 5.373665,
+        "bloom_ms": 1.58196,
+        "dof_ms": 0.319875,
+        "shutter_ms": 0.5199165,
+        "lens_ms": 0.08056250000000001,
+        "gpuMedianMs": 37.99068747321144,
+        "gpuP95Ms": 38.25374195293989,
+        "joinedFrames": 18
+      },
+      "Helmet": {
+        "draws": 243.0,
+        "forward_ms": 15.129,
+        "ao_ms": 13.0337,
+        "taa_resolve_ms": 5.4493100000000005,
+        "bloom_ms": 1.9961250000000001,
+        "dof_ms": 1.62085,
+        "shutter_ms": 0.489417,
+        "lens_ms": 0.0327083,
+        "gpuMedianMs": 44.553187501151115,
+        "gpuP95Ms": 45.288081222679466,
+        "joinedFrames": 18
+      },
+      "Archive": {
+        "draws": 253.0,
+        "forward_ms": 7.637645,
+        "ao_ms": 12.9229,
+        "taa_resolve_ms": 5.40423,
+        "bloom_ms": 1.9273099999999999,
+        "dof_ms": 0.822146,
+        "shutter_ms": 0.833,
+        "lens_ms": 0.08135415,
+        "gpuMedianMs": 36.674833012511954,
+        "gpuP95Ms": 37.260366915143095,
+        "joinedFrames": 18
+      },
+      "Exit": {
+        "draws": 306.0,
+        "forward_ms": 7.0330200000000005,
+        "ao_ms": 9.587395,
+        "taa_resolve_ms": 5.19121,
+        "bloom_ms": 1.58296,
+        "dof_ms": 0.328667,
+        "shutter_ms": 1.2231450000000001,
+        "lens_ms": 0.07839585,
+        "gpuMedianMs": 31.48860446526669,
+        "gpuP95Ms": 32.79193748603575,
+        "joinedFrames": 18
+      }
+    },
+    "retirement": {
+      "submitted": 120,
+      "completed": 120,
+      "presented": 0,
+      "completed_presented": 0,
+      "errors": 0,
+      "peak_frame_bytes": 940807548,
+      "peak_attachment_bytes": 548823552,
+      "peak_allocator_bytes": 13921832,
+      "live_attachment_generations": 0,
+      "pending_bytes": 0
+    }
+  }
+}

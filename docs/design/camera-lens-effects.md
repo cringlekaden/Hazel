@@ -1,5 +1,9 @@
 # Lens effects
 
+The Phase 5 record below describes the original model and its qualification.
+The Pavilion polish adds coated, dispersive ghosts, a continuous gate edge
+fade and aperture-dependent diffraction. [Production optics](pavilion-production-polish.md#camera-image-formation)
+
 Phase 5 design. Lens effects are authored on the active camera and start at
 zero strength. Exposure continues to meter the scene-linear world before
 all optical passes. A flare source must come from rendered HDR highlights.

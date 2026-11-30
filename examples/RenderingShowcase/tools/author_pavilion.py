@@ -91,6 +91,53 @@ class Architecture:
                 if i and j:
                     indices.extend((k-sides-2,k-1,k,k-sides-2,k,k-sides-1))
 
+    def beveled_ring(self, part, radius, width, depth, bevel, tilt, sweep=tau):
+        # Sweep a rounded rectangular extrusion through the orbital path. Normals
+        # are constant on the flats and radial about the center of each bevel.
+        profile = []
+        for corner, (radial, axial) in enumerate(((1,1),(-1,1),(-1,-1),(1,-1))):
+            for step in range(5):
+                angle = (corner + step/4) * pi/2
+                nr, nz = cos(angle), sin(angle)
+                profile.append((radial*(width/2-bevel) + bevel*nr,
+                                axial*(depth/2-bevel) + bevel*nz, nr, nz))
+
+        pos, norms, uvs, indices = self.parts[part]
+        count = 128
+        start = len(pos)
+        closed_profile = profile + profile[:1]
+        stride = len(closed_profile)
+
+        def rotate(x, y, z):
+            return (x, y*cos(tilt)-z*sin(tilt), y*sin(tilt)+z*cos(tilt))
+
+        for i in range(count+1):
+            a = sweep*i/count
+            ca, sa = cos(a), sin(a)
+            for j, (r, z, nr, nz) in enumerate(closed_profile):
+                k = len(pos)
+                pos.append(rotate((radius+r)*ca, (radius+r)*sa, z))
+                norms.append(rotate(nr*ca, nr*sa, nz))
+                uvs.append((i/count, j/(stride-1)))
+                if i and j:
+                    indices.extend((k-stride-1,k-1,k,k-stride-1,k,k-stride))
+
+        if sweep < tau:
+            for a, row, sign in ((0,0,-1),(sweep,count,1)):
+                normal = rotate(-sign*sin(a), sign*cos(a), 0)
+                center = len(pos)
+                pos.append(rotate(radius*cos(a), radius*sin(a), 0))
+                norms.append(normal)
+                uvs.append((.5,.5))
+                for j, (r, z, _, _) in enumerate(profile):
+                    pos.append(pos[start+row*stride+j])
+                    norms.append(normal)
+                    uvs.append((.5+r/width, .5+z/depth))
+                for j in range(len(profile)):
+                    first = center+1+j
+                    second = center+1+(j+1)%len(profile)
+                    indices.extend((center,first,second) if sign < 0 else (center,second,first))
+
     def glb(self, path):
         doc = dict(asset=dict(version='2.0', copyright='Original Hazel Pavilion architecture, Apache-2.0'),
                    scene=0, scenes=[dict(nodes=[])], accessors=[], bufferViews=[], nodes=[], meshes=[])
@@ -125,8 +172,10 @@ class Architecture:
                          struct.pack('<I4s', len(buffer), b'BIN\0') + buffer)
 
 
-def architecture():
+def architecture(diffused_coves=False):
     a = Architecture()
+    cove_scale = 1.8 if diffused_coves else 1
+
     def box(group, surface, center, size, tile=2):
         a.box((group,surface), center, size, tile)
 
@@ -173,7 +222,7 @@ def architecture():
         box('Gallery fins','Oak',(-6.4,2.46,z),(.34,4.45,.13),1.8)
     for z in (-5.6,-2.9,-.2,2.5):
         box('Ribbed gallery ceiling','Black',(0,4.84,z),(13.8,.21,.30))
-        box('Gallery ceiling coves','Warm',(0,4.708,z),(11.5,.031,.056))
+        box('Gallery ceiling coves','Warm',(0,4.708,z),(11.5,.031,.056*cove_scale))
     for x in (-6.73,6.73):
         box('Recessed skirting','Amber',(x,.20,-1.1),(.034,.035,11.3))
     box('Exhibition back wall','Concrete',(-1.81,2.52,-7.2),(10.24,5.02,.45))
@@ -190,7 +239,7 @@ def architecture():
 
     box('Exhibit pedestal','Black',(-1.25,.47,-2.55),(2.87,.94,1.72))
     box('Exhibit pedestal','Bronze',(-1.25,.975,-2.55),(2.93,.07,1.78))
-    box('Exhibit pedestal','Warm',(-1.25,.16,-1.684),(2.62,.031,.03))
+    box('Exhibit pedestal','Warm',(-1.25,.16,-1.684),(2.62,.031*cove_scale,.03))
     box('Exhibit pedestal','Slate',(-1.25,1.084,-2.55),(.93,.15,.83))
     box('Foreground rail','Bronze',(-2.03,1.18,-.65),(1.45,.07,.13))
     for x in (-2.69,-1.38):
@@ -220,7 +269,7 @@ def architecture():
         box('Passage wayfinding','Cold',(x+(.21 if x<xc else -.21),.24,-11.6),(.032,.042,7.03))
     box('Passage terminus','Slate',(xc,1.65,-15.25),(2.18,3.3,.24))
     for z in (-8.17,-10.25,-12.35,-14.42):
-        box('Passage ceiling practicals','Warm',(xc,3.32,z),(1.32,.049,.067))
+        box('Passage ceiling practicals','Warm',(xc,3.32,z),(1.32,.049,.067*cove_scale))
     box('Passage plate','Black',(xc,2.01,-15.10),(1.69,.65,.10))
     for group, surface, center, width, height in (
         ('Passage lightbox','Exit',(xc,2.01,-15.022),1.55,.51),
@@ -268,6 +317,101 @@ def material(name, color, rough=.5, metal=0, emissive=(0,0,0), tex=None,
           Model='MetallicRoughness', BaseColor=vector((*color,1)), Emissive=vector(v/strength for v in emissive), EmissiveStrength=strength,
           Metallic=metal, Roughness=rough, NormalScale=normal, OcclusionStrength=.8,
           Alpha=alpha, AlphaCutoff=.4, DoubleSided=double, Textures=textures)))
+
+
+def exhibit_details():
+    details = Architecture()
+    details.beveled_ring(('Orbital sculpture outer','SatinBronze'),1.60,.120,.076,.017,.28)
+    details.beveled_ring(('Orbital sculpture inner','SatinSteel'),1.41,.092,.066,.015,-.37)
+    details.beveled_ring(('Orbital sculpture arc','OpalGuide'),1.48,.056,.054,.022,.27,4.05)
+    details.box(('Exhibit key housing','Black'),(.20,4.617,-.96),(1.02,.13,.58))
+    details.box(('Exhibit key diffuser','ExhibitDiffuser'),(.20,4.542,-.96),(.94,.04,.50))
+    details.parts[('Warm architecture','CoveDiffuser')] = architecture(diffused_coves=True).parts[('Architecture','Warm')]
+    return details
+
+
+def exhibit_materials():
+    material('SatinBronze',(.61,.31,.12),.32,1)
+    material('SatinSteel',(.49,.56,.65),.31,1)
+    material('OpalGuide',(.53,.35,.18),.48,emissive=(3.6,2.01,.83))
+    material('ExhibitDiffuser',(.73,.57,.38),.50,emissive=(8.4,6.4,4.3))
+    material('CoveDiffuser',(.34,.19,.082),.55,emissive=(4.6,2.68,1.18))
+    material('SatinGraphite',(.025,.031,.034),.54,.12)
+    material('HonedMarble',(.48,.53,.56),.36,1,normal=.12,
+             tex=dict(BaseColor='marble_01-color.jpg', MetallicRoughness='marble_01-arm.jpg',
+                      Occlusion='marble_01-arm.jpg', Normal='marble_01-normal.jpg'))
+
+
+def polish_exhibit(scene):
+    entities = scene['Entities']
+    by_name = {e['TagComponent']['Tag']: e for e in entities}
+
+    # The visible diffuser can be seen by SSR and the baked Hall probe.
+    # The offset projector provides shadowed key light with less concentrated energy.
+    key = by_name['Exhibit warm key']
+    eye = (.20,4.51,-.96)
+    key['TransformComponent']['Translation'] = vector(eye)
+    key['TransformComponent']['Rotation'] = vector(orient(eye,(-1.34,1.55,-2.77)))
+    key['SpotLightComponent']['Intensity'] = 71
+    by_name['Exhibit cool edge']['SpotLightComponent']['Intensity'] = 78
+    by_name['Passage blue practical']['PointLightComponent']['Intensity'] = 7
+
+    for before, after in (('Marble','HonedMarble'), ('Bronze','SatinBronze'), ('Black','SatinGraphite')):
+        slot = by_name[before+' architecture']['MeshRendererComponent']['Materials'][0]
+        slot['Material'] = f'Pavilion/Surfaces/{after}.hmat'
+
+    for name in ('Hall', 'Archive'):
+        probe = next(e['ReflectionProbeComponent'] for e in entities
+                     if e.get('ReflectionProbeComponent', {}).get('Environment') ==
+                        f'Pavilion/Reflections/{name}.henv')
+        probe['Environment'] = f'Pavilion/Reflections/Cinematic/{name}.henv'
+
+    prefab = yaml.safe_load((PAVILION/'ExhibitDetails/Model.hprefab').read_text())
+    root_order = sum(e['Relationship']['Parent'] == 0 for e in entities)
+    for part in prefab['Entities']:
+        mesh = part.get('MeshRendererComponent')
+        if not mesh:
+            continue
+        group, surface = part['TagComponent']['Tag'].split(' / ')
+        slot = yaml.safe_load((ASSETS/mesh['Mesh']).read_text())['Mesh']['Slots'][0]['ID']
+        mesh['Materials'] = [dict(Slot=str(slot), Material=f'Pavilion/Surfaces/{surface}.hmat')]
+        if group in by_name:
+            by_name[group]['MeshRendererComponent'] = mesh
+        else:
+            entities.append(dict(Entity=len(entities)+1, Relationship=dict(Parent=0,Order=root_order),
+                                 TagComponent=dict(Tag=group), TransformComponent=dict(
+                                     Translation=vector((0,0,0)), Rotation=vector((0,0,0)),
+                                     Scale=vector((1,1,1))), MeshRendererComponent=mesh))
+            root_order += 1
+
+
+def photographic_dust():
+    # Faint, irregular deposits on the optical surface. The image is only
+    # sampled where the lens model already has positive glare radiance.
+    size = 512
+    rng = random.Random(481)
+    mask = Image.new('L',(size,size))
+    draw = ImageDraw.Draw(mask)
+    clusters = ((86,166,55),(254,148,46),(353,126,69),(323,391,83),(457,315,46))
+    for cx, cy, extent in clusters:
+        for _ in range(23):
+            x, y = rng.gauss(cx,extent), rng.gauss(cy,extent*.71)
+            r = rng.uniform(1.5,9.)
+            draw.ellipse((x-r,y-r*.67,x+r,y+r*.67),fill=rng.randrange(40,144))
+    for _ in range(8):
+        x, y, r = rng.randrange(size), rng.randrange(size), rng.uniform(8,21)
+        draw.ellipse((x-r,y-r*.65,x+r,y+r*.65),fill=rng.randrange(31,79))
+    mask.filter(ImageFilter.GaussianBlur(2.4)).convert('RGB').save(
+        PAVILION/'Surfaces/CinematicDust.png',optimize=True)
+
+
+def polish_camera(scene):
+    primary = scene['Entities'][0]['CameraComponent']
+    primary['LensEffects'].update(FlareStrength=.18, GhostCount=2, HaloStrength=.065, Starburst=.15,
+                                  AnamorphicStreak=.07, DirtStrength=.85,
+                                  DirtTexture='Pavilion/Surfaces/CinematicDust.png')
+    primary['MotionBlur']['ShutterAngleDegrees'] = 135
+    scene['Presentation']['Bloom'].update(Intensity=.09, Radius=.81)
 
 
 def surfaces(source):
@@ -503,6 +647,10 @@ def compose():
         Shadows=dict(Enabled=True,Resolution=2048,Distance=56,SplitLambda=.65,
                      NormalBias=.20,DepthBias=.05,Blend=.15))
     scene = dict(SceneVersion=3,Scene='The Pavilion / Ultra',Presentation=presentation,Entities=entities)
+    diagnostic = deepcopy(scene)
+    write(ASSETS/'Scenes/Pavilion-Stress.hazel',scene)
+    polish_exhibit(scene)
+    polish_camera(scene)
     write(ASSETS/'Scenes/Pavilion.hazel',scene)
 
     high = deepcopy(scene)
@@ -521,7 +669,6 @@ def compose():
             e['PointLightComponent']['ShadowResolution']=256
     write(ASSETS/'Scenes/Pavilion-High.hazel',high)
 
-    diagnostic=deepcopy(scene)
     diagnostic['Scene']='The Pavilion / Diagnostic'
     diagnostic['Presentation']['CameraExposure']=dict(Version=1, Mode='ManualPhysical', CompensationStops=0)
     diagnostic['Presentation']['TemporalAA']=False
@@ -541,6 +688,8 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source',type=Path,help='Directory containing the downloaded Poly Haven maps')
     parser.add_argument('--native-tool',type=Path,help='HazelProject binary to cook original architecture into a new folder')
+    parser.add_argument('--cook-exhibit',type=Path,metavar='HAZELPROJECT',
+                        help='Cook the production exhibit meshes and author their surfaces')
     args=parser.parse_args()
     if args.native_tool:
         if (PAVILION/'Architecture').exists():
@@ -553,6 +702,20 @@ def main():
                             glb,'Pavilion/Architecture'],check=True)
     if args.source:
         surfaces(args.source)
+    if args.cook_exhibit:
+        import tempfile
+        with tempfile.TemporaryDirectory() as temp:
+            glb = Path(temp)/'ExhibitDetails.glb'
+            exhibit_details().glb(glb)
+            existing = PAVILION/'ExhibitDetails/Source.glb'
+            if existing.exists():
+                if glb.read_bytes() != existing.read_bytes():
+                    parser.error('Cook revised exhibit geometry in a staging project, then promote the import.')
+            else:
+                subprocess.run([args.cook_exhibit,'import-glb',PROJECT/'RenderingShowcase.hproj',
+                                glb,'Pavilion/ExhibitDetails'],check=True)
+            exhibit_materials()
+            photographic_dust()
     compose()
 
 

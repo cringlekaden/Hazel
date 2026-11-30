@@ -1,0 +1,25 @@
+Version: 2
+PreparationRecipe: Hazel.EnvPrepare_v2.SolidAngleBalancedMIS.BilinearSource.Tail4
+Recipe: Hazel.IBL_v1.GGX-correlated-single.r045.E-pi.AB-NoV-r.cube-top
+Identity: 515dbd12a478aedc05c569ec008be9da3c320c0055722bc9dcc8c6281793f137
+Generation: e68ada6a4e84764e
+IntentHash: 8dbb4a890898a328d5f6ecac921fc67724ea9f9ec509436af0ac71b952d7e05d
+SourceHash: b3f2bbee40b0b9eb60d04ad64cddbc1a669fb2676e4b2b8825170ae06a2866fc
+Evaluation: Hazel.SceneCapture.FP32Cube.BilinearLatLong1
+Producer: macos/arm64/Release/Apple LLVM 21.0.0 (clang-2100.4.1.1)/IEEE754-precise-FP64-v1
+LUTIdentity: 8916c405c4da491ac3abaccd5f4da974be8b228135e47a81ac41ff1856d5ce94
+Outputs:
+  Background:
+    Path: Pavilion/Reflections/Cinematic/Archive.henv.prepared/e68ada6a4e84764e/Background.hlight
+    Hash: 603eb66921ca686f4fba15b1dd8906900646e2768fc78ecda458a122794b564a
+  Irradiance:
+    Path: Pavilion/Reflections/Cinematic/Archive.henv.prepared/e68ada6a4e84764e/Irradiance.hlight
+    Hash: 7d10d1e412351b05de6805d96b4aa6bcda6c6be8d6ff6e3f0f0579f7fcea5bfd
+  Specular:
+    Path: Pavilion/Reflections/Cinematic/Archive.henv.prepared/e68ada6a4e84764e/Specular.hlight
+    Hash: 7e276d0130a5b5abe586fc311888265a585798b51799dfc3b4f2afdc51d296a0
+  BRDF:
+    Path: Prepared/BRDF/8916c405c4da491ac3abaccd5f4da974be8b228135e47a81ac41ff1856d5ce94/c6cfc8287e00df0e.hlight
+    Hash: e992f5f8905d6d607e391bcfba71ac8e08abc83530322cf48988a1b254de0242
+Seconds: 8.7630334170000008
+PeakBytes: 47661056

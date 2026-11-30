@@ -1,11 +1,14 @@
 # The Pavilion
 
 A dusk aviation exhibition built around an A–11 flight helmet and a suspended
-bronze sculpture. The courtyard opens onto a polished marble hall and then
-onto a narrower optics archive. The same scene and local reflection bakes serve
-all three quality configurations.
+bronze sculpture. The courtyard opens onto a honed marble hall and then
+onto a narrower optics archive. Ultra and High share the exhibition art
+direction and the local reflection bakes.
 
-![The Pavilion at dusk](evidence/arrival.jpg)
+![The Pavilion at dusk](evidence/production/arrival.jpg)
+
+[Helmet close-up](evidence/production/helmet.jpg) ·
+[Optics archive](evidence/production/archive.jpg)
 
 ## Launch
 
@@ -54,12 +57,12 @@ the pointer.
 | F / G | Toggle lens flare / source-driven dirt |
 | E / C | Compare manual gain 1 against auto exposure / neutral against Night Flight grading |
 
-Around 24 seconds, the camera approaches the helmet at f/1.3. Focus moves
-from the helmet to the wall and back. Near 40 seconds, the archive lightbox
-and ceiling bars resolve into warm and cool ghosts and streaks. Dirt modulates
-the light-spread response in that passage. Pause and press D, F, or G at the
-corresponding pose for an A/B. Shutter differences need a moving view, such
-as the low sweep or the return turn.
+Around 24 seconds, the camera holds the helmet in focus at f/2–2.2, then
+pulls focus to the exhibition sign and back. Near 40 seconds, the archive
+practicals generate two subtle coated ghosts and a restrained streak. Fine
+lens dust modulates the glare in that passage. Pause and press D, F, or G
+at the corresponding pose to compare each effect. Use the low sweep or
+return turn to compare the 135° shutter in motion.
 
 ### Quality
 
@@ -67,7 +70,7 @@ as the low sweep or the return turn.
 | --- | --- | --- |
 | Ultra / Cinematic | `RenderingShowcase.hproj` | 2048 per CSM cascade, four 1024 spot maps and one 512 point cube. SSR quality 2 with 56 steps, XeGTAO quality 3 and TAA on Metal. The tour varies aperture and optical strength across zones, with Cinematic reconstruction. |
 | High / Interactive | `RenderingShowcase-High.hproj` | 1024 cascades, 512 spot maps, 256 point cube, SSR quality 1 with 36 steps, XeGTAO quality 2, Balanced optics and the same authored lighting and grading. |
-| Diagnostic / Comparison | `RenderingShowcase-Diagnostic.hproj` | Starts at the reflection sweep with manual gain 1 at f/4, 1/64 s and ISO 100. TAA, bloom, grading and dedicated camera effects are disabled. Spatial reflections, probes, shadows and Metal AO remain available. |
+| Diagnostic / Comparison | `RenderingShowcase-Diagnostic.hproj` | Uses the original meshes and lights. Starts at the reflection sweep with manual gain 1 at f/4, 1/64 s and ISO 100. TAA, bloom, grading and dedicated camera effects are disabled. Spatial reflections, probes, shadows and Metal AO remain available. |
 
 OpenGL 4.1 uses spatial rendering, the portable local-light loop and raster
 camera passes. XeGTAO, TAA and tiled Forward+ are exercised on Metal 4.
@@ -80,14 +83,18 @@ The previous Studio scene and its fixed material studies are available through
 `RenderingShowcase-SurfaceDetail.hproj`. Their fixed poses remain recorded in
 [views.yaml](Assets/views.yaml).
 
+`RenderingShowcase-Stress.hproj` runs the original 80-second path with the
+thin rings, original light setup and original scene settings for renderer
+regression work. [Pavilion production study](../../docs/design/pavilion-production-polish.md)
+
 ## Camera study
 
-[Continuous Nutella track render](evidence/pavilion2/loop.mp4) uses the same
+[Historical Pavilion 2.0 track render](evidence/pavilion2/loop.mp4) uses the same
 periodic sampler as the player. The native test samples it at 20 Hz to make
 paired captures and validate the loop seam.
 
 ```sh
-python3 examples/RenderingShowcase/tools/study.py loop --width 640 --output build/pavilion-loop
+python3 examples/RenderingShowcase/tools/study.py loop --width 1920 --output build/pavilion-loop
 python3 examples/RenderingShowcase/tools/study.py loop-pairs --output build/pavilion-optics
 ```
 

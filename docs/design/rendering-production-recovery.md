@@ -1,5 +1,8 @@
 # Rendering production recovery
 
+[Pavilion production polish](pavilion-production-polish.md) continues after
+Stage 1D with showcase geometry, lighting, camera and presentation work.
+
 [Stage 1D](pavilion-stage1d.md) separates measured geometry coverage from
 within-surface shading error, evaluates a native visibility prototype, and
 records the decision to retain ordinary TAA for production.

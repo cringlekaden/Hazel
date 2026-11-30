@@ -10,10 +10,8 @@ Metal M1–M6 are historical checkpoints. Apple Silicon Automatic Metal qualific
 
 ## Active production program
 
-1. **Image stability.** Preserve the measured coverage and HDR references. Resolve the coupled sampling and reconstruction defects at the Pavilion rings, exhibit, helmet and floor. Keep current SSR investigations and their results attributable to their own trees. See the [recovery record](../design/rendering-production-recovery.md).
-2. **Pavilion art direction.** Qualify the actual 80-second showcase in motion with matched captures. Preserve the continuous tour and useful inspection controls.
-3. **Camera.** Reconcile the six-phase camera implementation and archive settings. Refine photographic glare, focus, exposure and motion in the integrated scene.
-4. **glTF and materials.** Recover source texture fidelity and add coherent optional BSDF lobes, prioritized by actual fixtures. The visor depends on qualified transmission. See the [Pavilion asset audit](../../examples/RenderingShowcase/GLTF-AUDIT.md).
+1. **Pavilion production polish.** Use authored geometry, lighting, photographic camera settings and measured drawable cadence to improve the 80-second tour. Retain ordinary Metal TAA and full-rate XeGTAO. The previous spatial and rendering investigations remain available as research controls. [Production record](../design/pavilion-production-polish.md) [Stage 1 investigations](../design/rendering-production-recovery.md)
+2. **glTF and materials.** After the Pavilion and camera checkpoint, recover source texture fidelity and add coherent optional BSDF lobes, prioritized by actual fixtures. The visor depends on qualified transmission. [Pavilion asset audit](../../examples/RenderingShowcase/GLTF-AUDIT.md)
 
 For the base M4 Pavilion, prefer a well-paced 30 FPS. A demanding Ultra
 configuration can qualify at approximately 20–30 FPS with convincing

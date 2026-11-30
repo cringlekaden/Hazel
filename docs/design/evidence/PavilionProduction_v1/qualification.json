@@ -1,0 +1,142 @@
+{
+  "baseline": "b964c5a",
+  "build": "Apple M4 native configurations, ordinary default renderer path in existing research worktree",
+  "sourceFreePackage": {
+    "metal": {
+      "cameraComparisonFrames": 12,
+      "result": "PASS"
+    },
+    "opengl": {
+      "cameraComparisonFrames": 12,
+      "result": "PASS"
+    }
+  },
+  "highPresetFrames": {
+    "metal": 12,
+    "opengl": 12
+  },
+  "diagnosticPresetFrames": {
+    "metal": 9,
+    "opengl": 9
+  },
+  "checks": {
+    "Debug": {
+      "bloom": {
+        "status": "PASS focused HDR bloom and camera study"
+      },
+      "defocus-study": {
+        "status": "PASS defocus disc study"
+      },
+      "shutter-study": {
+        "status": "PASS motion shutter study"
+      },
+      "grade-study": {
+        "status": "PASS camera color study"
+      },
+      "lens-final": {
+        "status": "PASS lens effects study",
+        "checks": {
+          "metal": [
+            "LENS_GLARE ghostPeak=0.303955 dirtFactor=1.5 occultation=exact fallback=exact",
+            "LENS_DISPERSION centroids=229.258,231.611,233.908",
+            "LENS_GEOMETRY warpedPixels=1690 idDepthMismatches=0 chromaticError=4.68803e-06 chromaticChanges=2",
+            "LENS_SENSOR vignetteError=3.5795e-08 grainMean=-1.69508e-05 grainRMS=0.00575176 reset=exact screenUI=exact",
+            "LENS_RUNTIME authoredCamera=pass dirtAsset=pass pickingDepth=exact",
+            "LENS_LIFETIME queue=3 reset=pass resize=pass sourceChange=exact"
+          ],
+          "opengl": [
+            "LENS_GLARE ghostPeak=0.303955 dirtFactor=1.5 occultation=exact fallback=exact",
+            "LENS_DISPERSION centroids=229.258,231.611,233.908",
+            "LENS_GEOMETRY warpedPixels=1690 idDepthMismatches=0 chromaticError=4.68803e-06 chromaticChanges=2",
+            "LENS_SENSOR vignetteError=3.5795e-08 grainMean=-1.69508e-05 grainRMS=0.00575176 reset=exact screenUI=exact",
+            "LENS_RUNTIME authoredCamera=pass dirtAsset=pass pickingDepth=exact"
+          ]
+        }
+      },
+      "pbr-ibl": {
+        "status": "PASS in both native executables",
+        "captureCount": 135,
+        "idMismatches": 0,
+        "maxDepthError": 1.7881393432617188e-07
+      },
+      "ggx": {
+        "status": "PASS native numerical/components/parity/retirement; owner visual acceptance pending",
+        "continuousModelErrors": {
+          "metal": 9.993186269999926e-05,
+          "opengl": 9.990578559999908e-05
+        },
+        "componentBackendMax": 8.660368620000154e-06
+      }
+    },
+    "Release": {
+      "bloom": {
+        "status": "PASS focused HDR bloom and camera study"
+      },
+      "defocus-study": {
+        "status": "PASS defocus disc study"
+      },
+      "shutter-study": {
+        "status": "PASS motion shutter study"
+      },
+      "grade-study": {
+        "status": "PASS camera color study"
+      },
+      "lens-final": {
+        "status": "PASS lens effects study",
+        "checks": {
+          "metal": [
+            "LENS_GLARE ghostPeak=0.303955 dirtFactor=1.5 occultation=exact fallback=exact",
+            "LENS_DISPERSION centroids=229.258,231.611,233.908",
+            "LENS_GEOMETRY warpedPixels=1690 idDepthMismatches=0 chromaticError=4.68803e-06 chromaticChanges=2",
+            "LENS_SENSOR vignetteError=3.5795e-08 grainMean=-1.69508e-05 grainRMS=0.00575176 reset=exact screenUI=exact",
+            "LENS_RUNTIME authoredCamera=pass dirtAsset=pass pickingDepth=exact",
+            "LENS_LIFETIME queue=3 reset=pass resize=pass sourceChange=exact"
+          ],
+          "opengl": [
+            "LENS_GLARE ghostPeak=0.303955 dirtFactor=1.5 occultation=exact fallback=exact",
+            "LENS_DISPERSION centroids=229.258,231.611,233.908",
+            "LENS_GEOMETRY warpedPixels=1690 idDepthMismatches=0 chromaticError=4.68803e-06 chromaticChanges=2",
+            "LENS_SENSOR vignetteError=3.5795e-08 grainMean=-1.69508e-05 grainRMS=0.00575176 reset=exact screenUI=exact",
+            "LENS_RUNTIME authoredCamera=pass dirtAsset=pass pickingDepth=exact"
+          ]
+        }
+      },
+      "pbr-ibl": {
+        "status": "PASS in both native executables",
+        "captureCount": 135,
+        "idMismatches": 0,
+        "maxDepthError": 1.7881393432617188e-07
+      },
+      "ggx": {
+        "status": "PASS native numerical/components/parity/retirement; owner visual acceptance pending",
+        "continuousModelErrors": {
+          "metal": 9.993186269999926e-05,
+          "opengl": 9.990578559999908e-05
+        },
+        "componentBackendMax": 8.660368620000154e-06
+      }
+    }
+  },
+  "mediaSHA256": {
+    "Pavilion-Production-macos-arm64-Release.zip": "60ef39a40c24b7a02ee7de905d794942cdc0220d788cb526121b9706de1e836c",
+    "pavilion-archive.jpg": "fd79570e70f2241c87e255258735e86b50cf7b48375aa7d915f3faa43ba90e57",
+    "pavilion-arrival.jpg": "c53b91c09cd7b33b44740caaae43119a5017a42aefcc4c429c9cdb271e12dfb4",
+    "pavilion-before-1080p.mp4": "7ddd447951f65898d85863861611cf26fdbb0b02b3eef3b2e8381bd88e810d77",
+    "pavilion-before-after.mp4": "e1892dbbd0c5297f0015ad633ac319af1799bbe6902d4d1253115b63a4e16fe6",
+    "pavilion-helmet.jpg": "71c03d71a2c2e0b5d031a633f74966fdcd37b51037150357686b09d89dbdde09",
+    "pavilion-polished-1080p.mp4": "e8332044aa393510f36179b5e2af438d973c39fe3d5a707011f3632d4eaff353"
+  },
+  "captureResolution": [
+    1920,
+    1080
+  ],
+  "captureHz": 20,
+  "captureFrames": 1609,
+  "historyResets": {
+    "original": 0,
+    "polished": 0
+  },
+  "originalSceneSHA256": "84c4896ed4cfc1953e39158f4f00848d0126209171381fe17e1681313c661fee",
+  "lensShaderPackageSHA256": "cd40cabaa9630ed0ab388e7a1fd21c7261eff0b032e646adbd4189121ae71487",
+  "ownerVisualAcceptance": "PENDING"
+}

@@ -46,22 +46,27 @@ def bake(descriptor, config, output):
         candidate = staged/descriptor.name
         start = re.search(r'^  StartScene: (.+)$', candidate.read_text(), re.M).group(1)
         scene = staged/'Assets'/start
+        source = scene.read_text()
+        probes = {name: Path(ref) for ref, name in re.findall(
+            r'^  ReflectionProbeComponent:\n    Environment: (Pavilion/Reflections/(?:[\w-]+/)*(Hall|Archive)\.henv)$',
+            source, re.M)}
+        if probes.keys() != {'Hall', 'Archive'}:
+            raise ValueError('Pavilion bake requires the authored Hall and Archive probe paths.')
         disable_probes = r'(  ReflectionProbeComponent:\n    Environment: [^\n]+\n    Enabled: )true'
-        scene.write_text(re.sub(disable_probes, r'\g<1>false', scene.read_text()))
+        scene.write_text(re.sub(disable_probes, r'\g<1>false', source))
         env = native('metal',config,candidate,output,dict(HAZEL_PAVILION_STUDY='bake'))
-    folder = descriptor.parent/'Assets/Pavilion/Reflections'
-    folder.mkdir(parents=True,exist_ok=True)
-    for name in ('Hall','Archive'):
-        raw = folder/f'{name}.hlight'
+    for name, ref in probes.items():
+        environment = descriptor.parent/'Assets'/ref
+        environment.parent.mkdir(parents=True,exist_ok=True)
+        raw = environment.with_suffix('.hlight')
         shutil.copyfile(output/f'{name}.hlight', raw)
-        ref = f'Pavilion/Reflections/{name}.henv'
-        (folder/f'{name}.henv').write_text(f"""Environment:
+        environment.write_text(f"""Environment:
   Version: 1
   Name: Pavilion {name} / baked
   Notice: See NOTICE-Pavilion.md for the source asset licenses.
   Source:
     Kind: SceneCapture
-    Image: Pavilion/Reflections/{name}.hlight
+    Image: {ref.with_suffix('.hlight').as_posix()}
     Interpretation: LinearRec709D65Cube
   Preparation:
     Recipe: Hazel.IBL_v1.GGX-correlated-single.r045.E-pi.AB-NoV-r.cube-top
@@ -72,7 +77,7 @@ def bake(descriptor, config, output):
 """)
         run([hazel.binaries(config)/'HazelProject/HazelProject','prepare-environment',descriptor,ref],
             output/f'prepare-{name}.log',env)
-        accepted=(folder/f'{name}.henv.accepted').read_text()
+        accepted=environment.with_suffix('.henv.accepted').read_text()
         spec=re.search(r'^\s*Path: (.*?/Specular\.hlight)$',accepted,re.M).group(1)
         mip_zero=raw.read_bytes()[72:]
         if (descriptor.parent/'Assets'/spec).read_bytes()[72:72+len(mip_zero)] != mip_zero:

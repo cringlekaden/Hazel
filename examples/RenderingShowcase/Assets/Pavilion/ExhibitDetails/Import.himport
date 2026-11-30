@@ -1,0 +1,106 @@
+Import:
+  Version: 1
+  Recipe: StaticMesh_v1
+  Producer: GLB2/TinyGLTF-0d9ce1a9561688c6c6e7471430d15a50a0b15f1a/Mikk-3e895b49d05ea07e4c2133156cfa94369e19e409
+  SourceNotice: Original Hazel Pavilion architecture, Apache-2.0
+  ID: f7575b3d4d11bbea
+  Generation: 8566a0ed0bb9d95b
+  PrefabRoot: 890b41023d202aea
+  Source: Pavilion/ExhibitDetails/Source.glb
+  SourceHash: 226d164df506f2c188d7cc949b73f52c2192d14dc467e2fd306c070952ba6f99
+  Scene: -1
+  Prefab: Pavilion/ExhibitDetails/Model.hprefab
+  PrefabSource: 4bee02683c3331b52af2ba3ed61d9edb967320e8fc12764426797fcddbb3ed50
+  PrefabAcceptedHash: c37bc8ba05c93b0f5e9298f4e2ff50abe388c25a01255a54a3b03b6965a9f913
+  Materials:
+    - ID: 22e8b7f2230fff92
+      Source: c236cddc2c5ae0edc86fe6e7a1ee72b4ae8af9beac3830c1253f724be5917efe
+      Output: Pavilion/ExhibitDetails/materials/22e8b7f2230fff92.hmat
+      AcceptedHash: 91b0e4f42541ca81ef692cfeb5f6e51f88c9d79eb391bc350e8cad4b94ab794f
+      SourceKey: default
+  Meshes:
+    - ID: 1e7ee9e815ba2cde
+      Source: fd5ad23c11c22a7ff903f5ab2bf5909f7383f8c8a6d7ea98ed8edd8926cfc3bd
+      Output: Pavilion/ExhibitDetails/meshes/1e7ee9e815ba2cde.hmesh
+      Geometry: Pavilion/ExhibitDetails/generations/8566a0ed0bb9d95b/1e7ee9e815ba2cde.hgeom
+      GeometryHash: 118110358ba86174c4aa2eada6ff1d01680c55cded816dfdc1ea99ccb1f0b8f1
+      SourceKey: mesh:0
+      Slots:
+        - ID: a256e56ceb4e2ca4
+          Source: 0c6b8c0465b51a7dffa3b51a50bdce6bfd070f27efabbd467b74c29adfe36eff
+          SourceKey: mesh:0/primitive:0
+          Material: Pavilion/ExhibitDetails/materials/22e8b7f2230fff92.hmat
+    - ID: 7c551a1fbf400f06
+      Source: 86ae88dff8c89ed7473d82a2566801d874dc195303b299c3d20be22251446a76
+      Output: Pavilion/ExhibitDetails/meshes/7c551a1fbf400f06.hmesh
+      Geometry: Pavilion/ExhibitDetails/generations/8566a0ed0bb9d95b/7c551a1fbf400f06.hgeom
+      GeometryHash: cbd6f138be903105906f6b914e5dd06b16a327485999482d8acacf581fbf8973
+      SourceKey: mesh:1
+      Slots:
+        - ID: 87b5637b3304cc38
+          Source: 4165ca4f130a7d8f85cacdfc8619f6bbfc58944323b717550e1689c0dad9b477
+          SourceKey: mesh:1/primitive:0
+          Material: Pavilion/ExhibitDetails/materials/22e8b7f2230fff92.hmat
+    - ID: 848c17329a854f66
+      Source: a51fcd4b5cb4fca3d707c22eea9b7fb837a1cea14e5613daa18c50e151f127ac
+      Output: Pavilion/ExhibitDetails/meshes/848c17329a854f66.hmesh
+      Geometry: Pavilion/ExhibitDetails/generations/8566a0ed0bb9d95b/848c17329a854f66.hgeom
+      GeometryHash: 324874aa5e96f7e7bc6b43d6c40232563877e05dc3328cefe6250b82c1de70be
+      SourceKey: mesh:2
+      Slots:
+        - ID: ad0559cdf3978741
+          Source: 2dbedb5921f3e80cfd4553d2281efde693fd2fa5cb84b69c7b55e8a7f423a2b2
+          SourceKey: mesh:2/primitive:0
+          Material: Pavilion/ExhibitDetails/materials/22e8b7f2230fff92.hmat
+    - ID: e0cb617ff4d2b83e
+      Source: ab650d5623e06ecd452e08fde52d51bdaa1871f12f131aef0fe4c90d7b0f598d
+      Output: Pavilion/ExhibitDetails/meshes/e0cb617ff4d2b83e.hmesh
+      Geometry: Pavilion/ExhibitDetails/generations/8566a0ed0bb9d95b/e0cb617ff4d2b83e.hgeom
+      GeometryHash: fb7398721d31a5730ae42624641e194ab5fdbf46bcdd65488d77bb6f58971cac
+      SourceKey: mesh:3
+      Slots:
+        - ID: 8f7142dbcad452fa
+          Source: 5fd923b4d43637e8c132a039a4874ac1957df32327b42e3a2ae1db5c638924b8
+          SourceKey: mesh:3/primitive:0
+          Material: Pavilion/ExhibitDetails/materials/22e8b7f2230fff92.hmat
+    - ID: 30e6562d389c26a2
+      Source: 6078f49b0b01c8f7e07790436d2c9642bea1bbc125bde0c43130d7f41246c57e
+      Output: Pavilion/ExhibitDetails/meshes/30e6562d389c26a2.hmesh
+      Geometry: Pavilion/ExhibitDetails/generations/8566a0ed0bb9d95b/30e6562d389c26a2.hgeom
+      GeometryHash: e400773371b024f82b958681762628dc26e67d4481689fb1f4cc8439afa267d0
+      SourceKey: mesh:4
+      Slots:
+        - ID: 096f41b36724e28a
+          Source: d0afd0bfb9e5af25a520e9340c4a2619feef6109bb8b7363c1b86c0cdf5220af
+          SourceKey: mesh:4/primitive:0
+          Material: Pavilion/ExhibitDetails/materials/22e8b7f2230fff92.hmat
+    - ID: 73b84bf6b66c1d51
+      Source: b8ec9a0f4a79c6f986f524c040e0c9c4dbd0e5f341a2cc0c3d0a17bc8891640f
+      Output: Pavilion/ExhibitDetails/meshes/73b84bf6b66c1d51.hmesh
+      Geometry: Pavilion/ExhibitDetails/generations/8566a0ed0bb9d95b/73b84bf6b66c1d51.hgeom
+      GeometryHash: bd2ac738dca09b7ca023f34fdc15a0ceaee8e39eae718f5c849d8e9f80b72602
+      SourceKey: mesh:5
+      Slots:
+        - ID: dbaa7c9bb85bfd70
+          Source: fd5118868278b344553ae7eaeafa01ffce8a094fad08bf2dbdfd1f960c28510c
+          SourceKey: mesh:5/primitive:0
+          Material: Pavilion/ExhibitDetails/materials/22e8b7f2230fff92.hmat
+  Nodes:
+    - ID: b45c271e179b4b93
+      Source: 2123984043cf74935e8e98e659637802a2ea43af694f65a157361a0584638c31
+      SourceKey: node:0
+    - ID: f077bc3f1caa66c4
+      Source: 675f7ae8b8087b31d183cb44967403cff44fa7e2c9c210ba3eaba1f525b22280
+      SourceKey: node:1
+    - ID: 52977c6e8a73d267
+      Source: 617e04f213aca3ef045981315e8d6d8141f4dd83486eb0ed8cb9558e67bef415
+      SourceKey: node:2
+    - ID: 72ca28e375a28ab0
+      Source: 3db08bccdc061559ff36229f8c0251096691a070a13adcebe84a7ae01e0f479b
+      SourceKey: node:3
+    - ID: 583949ad818dc7c9
+      Source: ce9f4936e860f8f6daf99c5e31cd01564e1889e76c257d75cd87b3a5e278f0bc
+      SourceKey: node:4
+    - ID: e6083fe1bbc5fef3
+      Source: 96dfc934af4e8f0761b2774fc60ed9a777a74099f6b74df7b0442f14a6b5f752
+      SourceKey: node:5
