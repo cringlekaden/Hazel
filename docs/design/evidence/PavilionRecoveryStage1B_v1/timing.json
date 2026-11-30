@@ -1,0 +1,2553 @@
+{
+  "provenance": {
+    "branch": "feature/3d-foundations",
+    "base": "5a51fd4",
+    "hardware": "Apple M4, 16 GiB unified memory",
+    "physicalExtent": "1920x1080",
+    "offscreenScope": "54 samples across 3 native Pavilion poses, each after 6 warmups. GPU completion interval surrounds submitted work. Pass counters and total medians have different scopes. Timing in the count-only runs is perturbed and excluded.",
+    "visibleScope": "Native Pavilion window smoke, deterministic first track segment; positive presentation only, VSync-off request; 30 positive frames discarded per extent.",
+    "memoryScope": "Metal device allocations include driver, queue and resources outside tracked attachments. No native GL memory counters captured."
+  },
+  "offscreen": {
+    "ordinaryTAA": {
+      "frames": 54,
+      "perShot": {
+        "4": {
+          "forward_ms": {
+            "n": 18,
+            "median": 10.1219,
+            "p95": 10.7176
+          },
+          "ao_ms": {
+            "n": 18,
+            "median": 15.8607,
+            "p95": 16.3098
+          },
+          "taa_resolve_ms": {
+            "n": 18,
+            "median": 5.3598,
+            "p95": 5.7437
+          },
+          "gl_elapsed_ms": null
+        },
+        "7": {
+          "forward_ms": {
+            "n": 18,
+            "median": 15.4341,
+            "p95": 16.0907
+          },
+          "ao_ms": {
+            "n": 18,
+            "median": 17.7351,
+            "p95": 17.8769
+          },
+          "taa_resolve_ms": {
+            "n": 18,
+            "median": 5.4894,
+            "p95": 5.925
+          },
+          "gl_elapsed_ms": null
+        },
+        "8": {
+          "forward_ms": {
+            "n": 18,
+            "median": 12.8107,
+            "p95": 13.2848
+          },
+          "ao_ms": {
+            "n": 18,
+            "median": 17.7517,
+            "p95": 17.99
+          },
+          "taa_resolve_ms": {
+            "n": 18,
+            "median": 5.4462,
+            "p95": 5.8335
+          },
+          "gl_elapsed_ms": null
+        }
+      },
+      "timing_ms": {
+        "gl_elapsed_ms": null,
+        "local_cull_ms": {
+          "n": 54,
+          "median": 0.0402,
+          "p95": 0.0413
+        },
+        "forward_ms": {
+          "n": 54,
+          "median": 12.8107,
+          "p95": 16.0207
+        },
+        "csm_ms": {
+          "n": 54,
+          "median": 0.5767,
+          "p95": 0.7318
+        },
+        "spot_ms": {
+          "n": 54,
+          "median": 0.2557,
+          "p95": 0.2667
+        },
+        "point_ms": {
+          "n": 54,
+          "median": 0.1518,
+          "p95": 0.1577
+        },
+        "ao_ms": {
+          "n": 54,
+          "median": 17.3593,
+          "p95": 17.9173
+        },
+        "taa_resolve_ms": {
+          "n": 54,
+          "median": 5.4649,
+          "p95": 5.8338
+        },
+        "bloom_ms": {
+          "n": 54,
+          "median": 1.3475,
+          "p95": 1.5506
+        },
+        "exposure_ms": {
+          "n": 54,
+          "median": 0.0365,
+          "p95": 0.0413
+        },
+        "dof_ms": {
+          "n": 18,
+          "median": 1.4533,
+          "p95": 1.5595
+        },
+        "shutter_ms": {
+          "n": 18,
+          "median": 0.615,
+          "p95": 0.6663
+        },
+        "lens_ms": {
+          "n": 18,
+          "median": 0.084,
+          "p95": 0.0865
+        },
+        "whole_gpu": {
+          "n": 54,
+          "median": 44.3007,
+          "p95": 48.4386
+        },
+        "ssr": {
+          "n": 54,
+          "median": 3.4227,
+          "p95": 3.9697
+        },
+        "ao_depth": {
+          "n": 54,
+          "median": 0.1402,
+          "p95": 0.1526
+        },
+        "ao_prefilter": {
+          "n": 54,
+          "median": 0.3054,
+          "p95": 0.3227
+        },
+        "ao_horizon_main": {
+          "n": 54,
+          "median": 15.9812,
+          "p95": 16.495
+        },
+        "ao_denoise": {
+          "n": 54,
+          "median": 0.931,
+          "p95": 0.969
+        }
+      },
+      "lifetime": {
+        "submitted": 72,
+        "completed": 72,
+        "presented": 0,
+        "completed_presented": 0,
+        "errors": 0,
+        "peak_frame_bytes": 918617324,
+        "peak_attachment_bytes": 540074496,
+        "peak_allocator_bytes": 13741608,
+        "live_attachment_generations": 0,
+        "pending_bytes": 0
+      },
+      "maxMetalDeviceCurrentAllocatedBytes": 931758080,
+      "presentShotLabels": [
+        "4",
+        "7",
+        "8"
+      ]
+    },
+    "denseCoarseAO": {
+      "frames": 54,
+      "perShot": {
+        "4": {
+          "forward_ms": {
+            "n": 18,
+            "median": 36.5202,
+            "p95": 36.9721
+          },
+          "ao_ms": {
+            "n": 18,
+            "median": 17.1055,
+            "p95": 17.1874
+          },
+          "taa_resolve_ms": {
+            "n": 18,
+            "median": 1.6266,
+            "p95": 1.6415
+          },
+          "gl_elapsed_ms": null
+        },
+        "7": {
+          "forward_ms": {
+            "n": 18,
+            "median": 49.4702,
+            "p95": 50.3522
+          },
+          "ao_ms": {
+            "n": 18,
+            "median": 18.8002,
+            "p95": 18.8091
+          },
+          "taa_resolve_ms": {
+            "n": 18,
+            "median": 1.6243,
+            "p95": 1.6367
+          },
+          "gl_elapsed_ms": null
+        },
+        "8": {
+          "forward_ms": {
+            "n": 18,
+            "median": 45.1675,
+            "p95": 46.4425
+          },
+          "ao_ms": {
+            "n": 18,
+            "median": 18.8528,
+            "p95": 19.1113
+          },
+          "taa_resolve_ms": {
+            "n": 18,
+            "median": 1.6232,
+            "p95": 1.6583
+          },
+          "gl_elapsed_ms": null
+        }
+      },
+      "timing_ms": {
+        "gl_elapsed_ms": null,
+        "local_cull_ms": {
+          "n": 54,
+          "median": 0.1274,
+          "p95": 0.1319
+        },
+        "forward_ms": {
+          "n": 54,
+          "median": 45.1675,
+          "p95": 49.8788
+        },
+        "csm_ms": {
+          "n": 54,
+          "median": 0.568,
+          "p95": 0.735
+        },
+        "spot_ms": {
+          "n": 54,
+          "median": 0.2508,
+          "p95": 0.2547
+        },
+        "point_ms": {
+          "n": 54,
+          "median": 0.1498,
+          "p95": 0.1585
+        },
+        "ao_ms": {
+          "n": 54,
+          "median": 18.7996,
+          "p95": 18.9457
+        },
+        "taa_resolve_ms": {
+          "n": 54,
+          "median": 1.6254,
+          "p95": 1.6472
+        },
+        "bloom_ms": {
+          "n": 54,
+          "median": 1.342,
+          "p95": 1.435
+        },
+        "exposure_ms": {
+          "n": 54,
+          "median": 0.0325,
+          "p95": 0.0408
+        },
+        "dof_ms": {
+          "n": 18,
+          "median": 1.437,
+          "p95": 1.4584
+        },
+        "shutter_ms": {
+          "n": 18,
+          "median": 0.6008,
+          "p95": 0.6553
+        },
+        "lens_ms": {
+          "n": 18,
+          "median": 0.083,
+          "p95": 0.0841
+        },
+        "whole_gpu": {
+          "n": 54,
+          "median": 82.357,
+          "p95": 89.4303
+        },
+        "ssr": {
+          "n": 54,
+          "median": 12.8486,
+          "p95": 14.653
+        },
+        "ao_depth": {
+          "n": 54,
+          "median": 0.3284,
+          "p95": 0.3362
+        },
+        "ao_prefilter": {
+          "n": 54,
+          "median": 0.3066,
+          "p95": 0.3147
+        },
+        "ao_horizon_main": {
+          "n": 54,
+          "median": 15.9217,
+          "p95": 16.095
+        },
+        "ao_denoise": {
+          "n": 54,
+          "median": 2.212,
+          "p95": 2.2443
+        }
+      },
+      "lifetime": {
+        "submitted": 72,
+        "completed": 72,
+        "presented": 0,
+        "completed_presented": 0,
+        "errors": 0,
+        "peak_frame_bytes": 1419445372,
+        "peak_attachment_bytes": 986472960,
+        "peak_allocator_bytes": 13741608,
+        "live_attachment_generations": 0,
+        "pending_bytes": 0
+      },
+      "maxMetalDeviceCurrentAllocatedBytes": 1414627328,
+      "presentShotLabels": [
+        "4",
+        "7",
+        "8"
+      ]
+    },
+    "denseOpaque": {
+      "frames": 54,
+      "perShot": {
+        "4": {
+          "forward_ms": {
+            "n": 18,
+            "median": 34.8307,
+            "p95": 35.3076
+          },
+          "ao_ms": {
+            "n": 18,
+            "median": 17.1121,
+            "p95": 17.158
+          },
+          "taa_resolve_ms": {
+            "n": 18,
+            "median": 1.6194,
+            "p95": 1.6534
+          },
+          "gl_elapsed_ms": null
+        },
+        "7": {
+          "forward_ms": {
+            "n": 18,
+            "median": 43.7024,
+            "p95": 44.0782
+          },
+          "ao_ms": {
+            "n": 18,
+            "median": 18.7963,
+            "p95": 18.8121
+          },
+          "taa_resolve_ms": {
+            "n": 18,
+            "median": 1.6206,
+            "p95": 1.6718
+          },
+          "gl_elapsed_ms": null
+        },
+        "8": {
+          "forward_ms": {
+            "n": 18,
+            "median": 41.781,
+            "p95": 42.9382
+          },
+          "ao_ms": {
+            "n": 18,
+            "median": 18.8464,
+            "p95": 19.0578
+          },
+          "taa_resolve_ms": {
+            "n": 18,
+            "median": 1.6229,
+            "p95": 1.6627
+          },
+          "gl_elapsed_ms": null
+        }
+      },
+      "timing_ms": {
+        "gl_elapsed_ms": null,
+        "local_cull_ms": {
+          "n": 54,
+          "median": 0.1267,
+          "p95": 0.1329
+        },
+        "forward_ms": {
+          "n": 54,
+          "median": 41.781,
+          "p95": 44.0572
+        },
+        "csm_ms": {
+          "n": 54,
+          "median": 0.5735,
+          "p95": 0.7422
+        },
+        "spot_ms": {
+          "n": 54,
+          "median": 0.2519,
+          "p95": 0.2604
+        },
+        "point_ms": {
+          "n": 54,
+          "median": 0.1495,
+          "p95": 0.1555
+        },
+        "ao_ms": {
+          "n": 54,
+          "median": 18.7943,
+          "p95": 18.9558
+        },
+        "taa_resolve_ms": {
+          "n": 54,
+          "median": 1.6206,
+          "p95": 1.6627
+        },
+        "bloom_ms": {
+          "n": 54,
+          "median": 1.348,
+          "p95": 1.4429
+        },
+        "exposure_ms": {
+          "n": 54,
+          "median": 0.0333,
+          "p95": 0.0407
+        },
+        "dof_ms": {
+          "n": 18,
+          "median": 1.4401,
+          "p95": 1.4538
+        },
+        "shutter_ms": {
+          "n": 18,
+          "median": 0.6036,
+          "p95": 0.6523
+        },
+        "lens_ms": {
+          "n": 18,
+          "median": 0.0838,
+          "p95": 0.0864
+        },
+        "whole_gpu": {
+          "n": 54,
+          "median": 78.9727,
+          "p95": 83.2262
+        },
+        "ssr": {
+          "n": 54,
+          "median": 12.85,
+          "p95": 14.6536
+        },
+        "ao_depth": {
+          "n": 54,
+          "median": 0.3286,
+          "p95": 0.3346
+        },
+        "ao_prefilter": {
+          "n": 54,
+          "median": 0.3071,
+          "p95": 0.3133
+        },
+        "ao_horizon_main": {
+          "n": 54,
+          "median": 15.9201,
+          "p95": 16.0943
+        },
+        "ao_denoise": {
+          "n": 54,
+          "median": 2.2092,
+          "p95": 2.2438
+        }
+      },
+      "lifetime": {
+        "submitted": 72,
+        "completed": 72,
+        "presented": 0,
+        "completed_presented": 0,
+        "errors": 0,
+        "peak_frame_bytes": 1419445372,
+        "peak_attachment_bytes": 986472960,
+        "peak_allocator_bytes": 13774376,
+        "live_attachment_generations": 0,
+        "pending_bytes": 0
+      },
+      "maxMetalDeviceCurrentAllocatedBytes": 1414627328,
+      "presentShotLabels": [
+        "4",
+        "7",
+        "8"
+      ]
+    },
+    "denseNoLocalLights": {
+      "frames": 54,
+      "perShot": {
+        "4": {
+          "forward_ms": {
+            "n": 18,
+            "median": 13.135,
+            "p95": 13.6302
+          },
+          "ao_ms": {
+            "n": 18,
+            "median": 17.5293,
+            "p95": 17.6317
+          },
+          "taa_resolve_ms": {
+            "n": 18,
+            "median": 1.6706,
+            "p95": 1.905
+          },
+          "gl_elapsed_ms": null
+        },
+        "7": {
+          "forward_ms": {
+            "n": 18,
+            "median": 16.1176,
+            "p95": 16.2192
+          },
+          "ao_ms": {
+            "n": 18,
+            "median": 18.8697,
+            "p95": 19.3172
+          },
+          "taa_resolve_ms": {
+            "n": 18,
+            "median": 1.6274,
+            "p95": 1.6846
+          },
+          "gl_elapsed_ms": null
+        },
+        "8": {
+          "forward_ms": {
+            "n": 18,
+            "median": 15.1149,
+            "p95": 15.4267
+          },
+          "ao_ms": {
+            "n": 18,
+            "median": 19.2653,
+            "p95": 19.603
+          },
+          "taa_resolve_ms": {
+            "n": 18,
+            "median": 1.6259,
+            "p95": 1.8116
+          },
+          "gl_elapsed_ms": null
+        }
+      },
+      "timing_ms": {
+        "gl_elapsed_ms": null,
+        "local_cull_ms": null,
+        "forward_ms": {
+          "n": 54,
+          "median": 15.1149,
+          "p95": 16.1818
+        },
+        "csm_ms": {
+          "n": 54,
+          "median": 0.5968,
+          "p95": 0.7851
+        },
+        "spot_ms": null,
+        "point_ms": null,
+        "ao_ms": {
+          "n": 54,
+          "median": 18.8387,
+          "p95": 19.4174
+        },
+        "taa_resolve_ms": {
+          "n": 54,
+          "median": 1.6363,
+          "p95": 1.8116
+        },
+        "bloom_ms": {
+          "n": 54,
+          "median": 1.3451,
+          "p95": 1.8344
+        },
+        "exposure_ms": {
+          "n": 54,
+          "median": 0.0336,
+          "p95": 0.0383
+        },
+        "dof_ms": {
+          "n": 18,
+          "median": 1.4514,
+          "p95": 1.4834
+        },
+        "shutter_ms": {
+          "n": 18,
+          "median": 0.612,
+          "p95": 0.657
+        },
+        "lens_ms": {
+          "n": 18,
+          "median": 0.0832,
+          "p95": 0.0861
+        },
+        "whole_gpu": {
+          "n": 54,
+          "median": 52.2619,
+          "p95": 55.4378
+        },
+        "ssr": {
+          "n": 54,
+          "median": 12.9013,
+          "p95": 15.1424
+        },
+        "ao_depth": {
+          "n": 54,
+          "median": 0.3361,
+          "p95": 0.3481
+        },
+        "ao_prefilter": {
+          "n": 54,
+          "median": 0.3015,
+          "p95": 0.3189
+        },
+        "ao_horizon_main": {
+          "n": 54,
+          "median": 15.9265,
+          "p95": 16.449
+        },
+        "ao_denoise": {
+          "n": 54,
+          "median": 2.2278,
+          "p95": 2.5168
+        }
+      },
+      "lifetime": {
+        "submitted": 72,
+        "completed": 72,
+        "presented": 0,
+        "completed_presented": 0,
+        "errors": 0,
+        "peak_frame_bytes": 1360411548,
+        "peak_attachment_bytes": 963207680,
+        "peak_allocator_bytes": 12070440,
+        "live_attachment_generations": 0,
+        "pending_bytes": 0
+      },
+      "maxMetalDeviceCurrentAllocatedBytes": 1364525056,
+      "presentShotLabels": [
+        "4",
+        "7",
+        "8"
+      ]
+    },
+    "denseNoShadowContribution": {
+      "frames": 54,
+      "perShot": {
+        "4": {
+          "forward_ms": {
+            "n": 18,
+            "median": 31.7154,
+            "p95": 32.0929
+          },
+          "ao_ms": {
+            "n": 18,
+            "median": 17.4134,
+            "p95": 17.7428
+          },
+          "taa_resolve_ms": {
+            "n": 18,
+            "median": 1.6256,
+            "p95": 1.8483
+          },
+          "gl_elapsed_ms": null
+        },
+        "7": {
+          "forward_ms": {
+            "n": 18,
+            "median": 41.275,
+            "p95": 42.0598
+          },
+          "ao_ms": {
+            "n": 18,
+            "median": 18.8378,
+            "p95": 19.301
+          },
+          "taa_resolve_ms": {
+            "n": 18,
+            "median": 1.6442,
+            "p95": 2.1269
+          },
+          "gl_elapsed_ms": null
+        },
+        "8": {
+          "forward_ms": {
+            "n": 18,
+            "median": 37.1763,
+            "p95": 37.8619
+          },
+          "ao_ms": {
+            "n": 18,
+            "median": 19.1956,
+            "p95": 19.4175
+          },
+          "taa_resolve_ms": {
+            "n": 18,
+            "median": 1.6286,
+            "p95": 1.6416
+          },
+          "gl_elapsed_ms": null
+        }
+      },
+      "timing_ms": {
+        "gl_elapsed_ms": null,
+        "local_cull_ms": {
+          "n": 54,
+          "median": 0.1269,
+          "p95": 0.1345
+        },
+        "forward_ms": {
+          "n": 54,
+          "median": 37.1763,
+          "p95": 41.8768
+        },
+        "csm_ms": null,
+        "spot_ms": null,
+        "point_ms": null,
+        "ao_ms": {
+          "n": 54,
+          "median": 18.8208,
+          "p95": 19.3362
+        },
+        "taa_resolve_ms": {
+          "n": 54,
+          "median": 1.63,
+          "p95": 1.8483
+        },
+        "bloom_ms": {
+          "n": 54,
+          "median": 1.3748,
+          "p95": 1.5317
+        },
+        "exposure_ms": {
+          "n": 54,
+          "median": 0.0323,
+          "p95": 0.038
+        },
+        "dof_ms": {
+          "n": 18,
+          "median": 1.4388,
+          "p95": 1.8602
+        },
+        "shutter_ms": {
+          "n": 18,
+          "median": 0.6143,
+          "p95": 0.6635
+        },
+        "lens_ms": {
+          "n": 18,
+          "median": 0.0836,
+          "p95": 0.0869
+        },
+        "whole_gpu": {
+          "n": 54,
+          "median": 74.0052,
+          "p95": 80.6484
+        },
+        "ssr": {
+          "n": 54,
+          "median": 12.9773,
+          "p95": 15.1779
+        },
+        "ao_depth": {
+          "n": 54,
+          "median": 0.3214,
+          "p95": 0.403
+        },
+        "ao_prefilter": {
+          "n": 54,
+          "median": 0.3033,
+          "p95": 0.3438
+        },
+        "ao_horizon_main": {
+          "n": 54,
+          "median": 15.9262,
+          "p95": 16.4466
+        },
+        "ao_denoise": {
+          "n": 54,
+          "median": 2.2113,
+          "p95": 2.2564
+        }
+      },
+      "lifetime": {
+        "submitted": 72,
+        "completed": 72,
+        "presented": 0,
+        "completed_presented": 0,
+        "errors": 0,
+        "peak_frame_bytes": 1319793252,
+        "peak_attachment_bytes": 895574528,
+        "peak_allocator_bytes": 11152936,
+        "live_attachment_generations": 0,
+        "pending_bytes": 0
+      },
+      "maxMetalDeviceCurrentAllocatedBytes": 1322139648,
+      "presentShotLabels": [
+        "4",
+        "7",
+        "8"
+      ]
+    },
+    "denseNoSSR": {
+      "frames": 54,
+      "perShot": {
+        "4": {
+          "forward_ms": {
+            "n": 18,
+            "median": 33.4348,
+            "p95": 33.7283
+          },
+          "ao_ms": {
+            "n": 18,
+            "median": 17.2027,
+            "p95": 17.6408
+          },
+          "taa_resolve_ms": {
+            "n": 18,
+            "median": 1.6366,
+            "p95": 1.7228
+          },
+          "gl_elapsed_ms": null
+        },
+        "7": {
+          "forward_ms": {
+            "n": 18,
+            "median": 45.7741,
+            "p95": 46.7063
+          },
+          "ao_ms": {
+            "n": 18,
+            "median": 19.225,
+            "p95": 19.3085
+          },
+          "taa_resolve_ms": {
+            "n": 18,
+            "median": 1.6331,
+            "p95": 1.7363
+          },
+          "gl_elapsed_ms": null
+        },
+        "8": {
+          "forward_ms": {
+            "n": 18,
+            "median": 44.3727,
+            "p95": 47.9084
+          },
+          "ao_ms": {
+            "n": 18,
+            "median": 19.3605,
+            "p95": 20.2214
+          },
+          "taa_resolve_ms": {
+            "n": 18,
+            "median": 1.7726,
+            "p95": 1.9488
+          },
+          "gl_elapsed_ms": null
+        }
+      },
+      "timing_ms": {
+        "gl_elapsed_ms": null,
+        "local_cull_ms": {
+          "n": 54,
+          "median": 0.1272,
+          "p95": 0.1325
+        },
+        "forward_ms": {
+          "n": 54,
+          "median": 44.3727,
+          "p95": 46.7063
+        },
+        "csm_ms": {
+          "n": 54,
+          "median": 0.5601,
+          "p95": 0.7535
+        },
+        "spot_ms": {
+          "n": 54,
+          "median": 0.2526,
+          "p95": 0.2736
+        },
+        "point_ms": {
+          "n": 54,
+          "median": 0.1513,
+          "p95": 0.1586
+        },
+        "ao_ms": {
+          "n": 54,
+          "median": 18.8178,
+          "p95": 19.9324
+        },
+        "taa_resolve_ms": {
+          "n": 54,
+          "median": 1.6518,
+          "p95": 1.8535
+        },
+        "bloom_ms": {
+          "n": 54,
+          "median": 1.4245,
+          "p95": 1.5649
+        },
+        "exposure_ms": {
+          "n": 54,
+          "median": 0.0336,
+          "p95": 0.0385
+        },
+        "dof_ms": {
+          "n": 18,
+          "median": 1.4457,
+          "p95": 1.5159
+        },
+        "shutter_ms": {
+          "n": 18,
+          "median": 0.622,
+          "p95": 0.6873
+        },
+        "lens_ms": {
+          "n": 18,
+          "median": 0.0839,
+          "p95": 0.0866
+        },
+        "whole_gpu": {
+          "n": 54,
+          "median": 71.2729,
+          "p95": 73.1136
+        },
+        "ssr": null,
+        "ao_depth": {
+          "n": 53,
+          "median": 0.3287,
+          "p95": 0.3414
+        },
+        "ao_prefilter": {
+          "n": 53,
+          "median": 0.3051,
+          "p95": 0.3347
+        },
+        "ao_horizon_main": {
+          "n": 53,
+          "median": 15.9265,
+          "p95": 16.6688
+        },
+        "ao_denoise": {
+          "n": 53,
+          "median": 2.2024,
+          "p95": 2.5363
+        }
+      },
+      "lifetime": {
+        "submitted": 72,
+        "completed": 72,
+        "presented": 0,
+        "completed_presented": 0,
+        "errors": 0,
+        "peak_frame_bytes": 948371108,
+        "peak_attachment_bytes": 515400192,
+        "peak_allocator_bytes": 13594152,
+        "live_attachment_generations": 0,
+        "pending_bytes": 0
+      },
+      "maxMetalDeviceCurrentAllocatedBytes": 944013312,
+      "presentShotLabels": [
+        "4",
+        "7",
+        "8"
+      ]
+    },
+    "ordinaryOpaqueHalfAO": {
+      "frames": 54,
+      "perShot": {
+        "4": {
+          "forward_ms": {
+            "n": 18,
+            "median": 9.4933,
+            "p95": 9.9573
+          },
+          "ao_ms": {
+            "n": 18,
+            "median": 4.3542,
+            "p95": 4.4117
+          },
+          "taa_resolve_ms": {
+            "n": 18,
+            "median": 5.3631,
+            "p95": 5.5415
+          },
+          "gl_elapsed_ms": null
+        },
+        "7": {
+          "forward_ms": {
+            "n": 18,
+            "median": 12.2667,
+            "p95": 13.032
+          },
+          "ao_ms": {
+            "n": 18,
+            "median": 4.7606,
+            "p95": 5.2169
+          },
+          "taa_resolve_ms": {
+            "n": 18,
+            "median": 5.5451,
+            "p95": 5.878
+          },
+          "gl_elapsed_ms": null
+        },
+        "8": {
+          "forward_ms": {
+            "n": 18,
+            "median": 11.5292,
+            "p95": 12.0595
+          },
+          "ao_ms": {
+            "n": 18,
+            "median": 4.7849,
+            "p95": 5.3202
+          },
+          "taa_resolve_ms": {
+            "n": 18,
+            "median": 5.4448,
+            "p95": 5.8069
+          },
+          "gl_elapsed_ms": null
+        }
+      },
+      "timing_ms": {
+        "gl_elapsed_ms": null,
+        "local_cull_ms": {
+          "n": 54,
+          "median": 0.0399,
+          "p95": 0.0413
+        },
+        "forward_ms": {
+          "n": 54,
+          "median": 11.5292,
+          "p95": 12.78
+        },
+        "csm_ms": {
+          "n": 54,
+          "median": 0.5832,
+          "p95": 0.7524
+        },
+        "spot_ms": {
+          "n": 54,
+          "median": 0.2537,
+          "p95": 0.2717
+        },
+        "point_ms": {
+          "n": 54,
+          "median": 0.1499,
+          "p95": 0.1616
+        },
+        "ao_ms": {
+          "n": 54,
+          "median": 4.7568,
+          "p95": 5.2187
+        },
+        "taa_resolve_ms": {
+          "n": 54,
+          "median": 5.4595,
+          "p95": 5.8463
+        },
+        "bloom_ms": {
+          "n": 54,
+          "median": 1.3661,
+          "p95": 1.566
+        },
+        "exposure_ms": {
+          "n": 54,
+          "median": 0.0363,
+          "p95": 0.0415
+        },
+        "dof_ms": {
+          "n": 18,
+          "median": 1.4555,
+          "p95": 1.4969
+        },
+        "shutter_ms": {
+          "n": 18,
+          "median": 0.6184,
+          "p95": 0.6559
+        },
+        "lens_ms": {
+          "n": 18,
+          "median": 0.0839,
+          "p95": 0.0866
+        },
+        "whole_gpu": {
+          "n": 54,
+          "median": 30.3109,
+          "p95": 32.645
+        },
+        "ssr": {
+          "n": 54,
+          "median": 3.4727,
+          "p95": 4.4291
+        },
+        "ao_depth": {
+          "n": 54,
+          "median": 0.1377,
+          "p95": 0.1507
+        },
+        "ao_prefilter": {
+          "n": 54,
+          "median": 0.0688,
+          "p95": 0.077
+        },
+        "ao_horizon_main": {
+          "n": 54,
+          "median": 4.0023,
+          "p95": 4.454
+        },
+        "ao_denoise": {
+          "n": 54,
+          "median": 0.5293,
+          "p95": 0.5457
+        }
+      },
+      "lifetime": {
+        "submitted": 72,
+        "completed": 72,
+        "presented": 0,
+        "completed_presented": 0,
+        "errors": 0,
+        "peak_frame_bytes": 899251964,
+        "peak_attachment_bytes": 540074496,
+        "peak_allocator_bytes": 13774376,
+        "live_attachment_generations": 0,
+        "pending_bytes": 0
+      },
+      "maxMetalDeviceCurrentAllocatedBytes": 912392192,
+      "presentShotLabels": [
+        "4",
+        "7",
+        "8"
+      ]
+    },
+    "denseOpaqueSerialResolve": {
+      "frames": 54,
+      "perShot": {
+        "4": {
+          "forward_ms": {
+            "n": 18,
+            "median": 35.3513,
+            "p95": 35.6189
+          },
+          "ao_ms": {
+            "n": 18,
+            "median": 17.1728,
+            "p95": 17.6522
+          },
+          "taa_resolve_ms": null,
+          "gl_elapsed_ms": null
+        },
+        "7": {
+          "forward_ms": {
+            "n": 18,
+            "median": 44.4038,
+            "p95": 44.7908
+          },
+          "ao_ms": {
+            "n": 18,
+            "median": 19.0087,
+            "p95": 19.3085
+          },
+          "taa_resolve_ms": null,
+          "gl_elapsed_ms": null
+        },
+        "8": {
+          "forward_ms": {
+            "n": 18,
+            "median": 42.5144,
+            "p95": 43.1658
+          },
+          "ao_ms": {
+            "n": 18,
+            "median": 19.2346,
+            "p95": 19.5033
+          },
+          "taa_resolve_ms": null,
+          "gl_elapsed_ms": null
+        }
+      },
+      "timing_ms": {
+        "gl_elapsed_ms": null,
+        "local_cull_ms": {
+          "n": 54,
+          "median": 0.1264,
+          "p95": 0.1302
+        },
+        "forward_ms": {
+          "n": 54,
+          "median": 42.5144,
+          "p95": 44.6308
+        },
+        "csm_ms": {
+          "n": 54,
+          "median": 0.6318,
+          "p95": 0.6526
+        },
+        "spot_ms": {
+          "n": 54,
+          "median": 0.2556,
+          "p95": 0.2663
+        },
+        "point_ms": {
+          "n": 54,
+          "median": 0.1515,
+          "p95": 0.1586
+        },
+        "ao_ms": {
+          "n": 54,
+          "median": 18.8241,
+          "p95": 19.3756
+        },
+        "taa_resolve_ms": null,
+        "bloom_ms": {
+          "n": 54,
+          "median": 1.3464,
+          "p95": 1.5367
+        },
+        "exposure_ms": {
+          "n": 54,
+          "median": 0.0308,
+          "p95": 0.0386
+        },
+        "dof_ms": {
+          "n": 18,
+          "median": 1.4541,
+          "p95": 1.5471
+        },
+        "shutter_ms": {
+          "n": 18,
+          "median": 0.6241,
+          "p95": 0.6731
+        },
+        "lens_ms": {
+          "n": 18,
+          "median": 0.0837,
+          "p95": 0.0858
+        },
+        "whole_gpu": {
+          "n": 54,
+          "median": 80.7922,
+          "p95": 85.3867
+        },
+        "ssr": {
+          "n": 54,
+          "median": 14.4687,
+          "p95": 17.3596
+        },
+        "ao_depth": {
+          "n": 54,
+          "median": 0.3069,
+          "p95": 0.3513
+        },
+        "ao_prefilter": {
+          "n": 54,
+          "median": 0.3033,
+          "p95": 0.3246
+        },
+        "ao_horizon_main": {
+          "n": 54,
+          "median": 15.9258,
+          "p95": 16.5607
+        },
+        "ao_denoise": {
+          "n": 54,
+          "median": 2.2107,
+          "p95": 2.5185
+        }
+      },
+      "lifetime": {
+        "submitted": 72,
+        "completed": 72,
+        "presented": 0,
+        "completed_presented": 0,
+        "errors": 0,
+        "peak_frame_bytes": 1217856484,
+        "peak_attachment_bytes": 784884224,
+        "peak_allocator_bytes": 13151784,
+        "live_attachment_generations": 0,
+        "pending_bytes": 0
+      },
+      "maxMetalDeviceCurrentAllocatedBytes": 1213022208,
+      "presentShotLabels": [
+        "4",
+        "7",
+        "8"
+      ]
+    },
+    "denseOpaqueTileResolve": {
+      "frames": 54,
+      "perShot": {
+        "4": {
+          "forward_ms": {
+            "n": 18,
+            "median": 35.2668,
+            "p95": 35.5405
+          },
+          "ao_ms": {
+            "n": 18,
+            "median": 17.5265,
+            "p95": 17.6519
+          },
+          "taa_resolve_ms": null,
+          "gl_elapsed_ms": null
+        },
+        "7": {
+          "forward_ms": {
+            "n": 18,
+            "median": 44.3798,
+            "p95": 44.8945
+          },
+          "ao_ms": {
+            "n": 18,
+            "median": 19.0279,
+            "p95": 19.263
+          },
+          "taa_resolve_ms": null,
+          "gl_elapsed_ms": null
+        },
+        "8": {
+          "forward_ms": {
+            "n": 18,
+            "median": 42.3282,
+            "p95": 43.4334
+          },
+          "ao_ms": {
+            "n": 18,
+            "median": 19.3011,
+            "p95": 19.5171
+          },
+          "taa_resolve_ms": null,
+          "gl_elapsed_ms": null
+        }
+      },
+      "timing_ms": {
+        "gl_elapsed_ms": null,
+        "local_cull_ms": {
+          "n": 54,
+          "median": 0.1269,
+          "p95": 0.1334
+        },
+        "forward_ms": {
+          "n": 54,
+          "median": 42.3282,
+          "p95": 44.7001
+        },
+        "csm_ms": {
+          "n": 54,
+          "median": 0.633,
+          "p95": 0.6588
+        },
+        "spot_ms": {
+          "n": 54,
+          "median": 0.2537,
+          "p95": 0.2703
+        },
+        "point_ms": {
+          "n": 54,
+          "median": 0.1497,
+          "p95": 0.1584
+        },
+        "ao_ms": {
+          "n": 54,
+          "median": 18.8609,
+          "p95": 19.3766
+        },
+        "taa_resolve_ms": null,
+        "bloom_ms": {
+          "n": 54,
+          "median": 1.3586,
+          "p95": 1.4802
+        },
+        "exposure_ms": {
+          "n": 54,
+          "median": 0.0296,
+          "p95": 0.0357
+        },
+        "dof_ms": {
+          "n": 18,
+          "median": 1.4444,
+          "p95": 1.4779
+        },
+        "shutter_ms": {
+          "n": 18,
+          "median": 0.5992,
+          "p95": 0.6782
+        },
+        "lens_ms": {
+          "n": 18,
+          "median": 0.0831,
+          "p95": 0.0863
+        },
+        "whole_gpu": {
+          "n": 54,
+          "median": 85.2817,
+          "p95": 89.4854
+        },
+        "ssr": {
+          "n": 54,
+          "median": 18.9688,
+          "p95": 22.6732
+        },
+        "ao_depth": {
+          "n": 54,
+          "median": 0.3069,
+          "p95": 0.3485
+        },
+        "ao_prefilter": {
+          "n": 54,
+          "median": 0.3052,
+          "p95": 0.3315
+        },
+        "ao_horizon_main": {
+          "n": 54,
+          "median": 15.9276,
+          "p95": 16.5453
+        },
+        "ao_denoise": {
+          "n": 54,
+          "median": 2.2055,
+          "p95": 2.3047
+        }
+      },
+      "lifetime": {
+        "submitted": 72,
+        "completed": 72,
+        "presented": 0,
+        "completed_presented": 0,
+        "errors": 0,
+        "peak_frame_bytes": 1217856484,
+        "peak_attachment_bytes": 784884224,
+        "peak_allocator_bytes": 13151784,
+        "live_attachment_generations": 0,
+        "pending_bytes": 0
+      },
+      "maxMetalDeviceCurrentAllocatedBytes": 1217216512,
+      "presentShotLabels": [
+        "4",
+        "7",
+        "8"
+      ]
+    },
+    "denseSerialResolve": {
+      "frames": 54,
+      "perShot": {
+        "4": {
+          "forward_ms": {
+            "n": 18,
+            "median": 36.3837,
+            "p95": 36.716
+          },
+          "ao_ms": {
+            "n": 18,
+            "median": 17.0928,
+            "p95": 17.1622
+          },
+          "taa_resolve_ms": null,
+          "gl_elapsed_ms": null
+        },
+        "7": {
+          "forward_ms": {
+            "n": 18,
+            "median": 49.269,
+            "p95": 49.8305
+          },
+          "ao_ms": {
+            "n": 18,
+            "median": 18.7949,
+            "p95": 18.8468
+          },
+          "taa_resolve_ms": null,
+          "gl_elapsed_ms": null
+        },
+        "8": {
+          "forward_ms": {
+            "n": 18,
+            "median": 44.9397,
+            "p95": 46.0651
+          },
+          "ao_ms": {
+            "n": 18,
+            "median": 18.8526,
+            "p95": 19.0973
+          },
+          "taa_resolve_ms": null,
+          "gl_elapsed_ms": null
+        }
+      },
+      "timing_ms": {
+        "gl_elapsed_ms": null,
+        "local_cull_ms": {
+          "n": 54,
+          "median": 0.1267,
+          "p95": 0.1322
+        },
+        "forward_ms": {
+          "n": 54,
+          "median": 44.9397,
+          "p95": 49.34
+        },
+        "csm_ms": {
+          "n": 54,
+          "median": 0.6194,
+          "p95": 0.6488
+        },
+        "spot_ms": {
+          "n": 54,
+          "median": 0.2547,
+          "p95": 0.2642
+        },
+        "point_ms": {
+          "n": 54,
+          "median": 0.1497,
+          "p95": 0.1574
+        },
+        "ao_ms": {
+          "n": 54,
+          "median": 18.7949,
+          "p95": 18.9795
+        },
+        "taa_resolve_ms": null,
+        "bloom_ms": {
+          "n": 54,
+          "median": 1.3458,
+          "p95": 1.4479
+        },
+        "exposure_ms": {
+          "n": 54,
+          "median": 0.0301,
+          "p95": 0.0362
+        },
+        "dof_ms": {
+          "n": 18,
+          "median": 1.4346,
+          "p95": 1.4673
+        },
+        "shutter_ms": {
+          "n": 18,
+          "median": 0.6071,
+          "p95": 0.6562
+        },
+        "lens_ms": {
+          "n": 18,
+          "median": 0.0844,
+          "p95": 0.087
+        },
+        "whole_gpu": {
+          "n": 54,
+          "median": 83.112,
+          "p95": 89.9463
+        },
+        "ssr": {
+          "n": 54,
+          "median": 14.0748,
+          "p95": 17.3152
+        },
+        "ao_depth": {
+          "n": 54,
+          "median": 0.3062,
+          "p95": 0.341
+        },
+        "ao_prefilter": {
+          "n": 54,
+          "median": 0.3048,
+          "p95": 0.3137
+        },
+        "ao_horizon_main": {
+          "n": 54,
+          "median": 15.9246,
+          "p95": 16.1115
+        },
+        "ao_denoise": {
+          "n": 54,
+          "median": 2.206,
+          "p95": 2.2432
+        }
+      },
+      "lifetime": {
+        "submitted": 72,
+        "completed": 72,
+        "presented": 0,
+        "completed_presented": 0,
+        "errors": 0,
+        "peak_frame_bytes": 1217856484,
+        "peak_attachment_bytes": 784884224,
+        "peak_allocator_bytes": 13151784,
+        "live_attachment_generations": 0,
+        "pending_bytes": 0
+      },
+      "maxMetalDeviceCurrentAllocatedBytes": 1213022208,
+      "presentShotLabels": [
+        "4",
+        "7",
+        "8"
+      ]
+    },
+    "denseTileResolve": {
+      "frames": 54,
+      "perShot": {
+        "4": {
+          "forward_ms": {
+            "n": 18,
+            "median": 36.651,
+            "p95": 37.0127
+          },
+          "ao_ms": {
+            "n": 18,
+            "median": 17.0939,
+            "p95": 17.1967
+          },
+          "taa_resolve_ms": null,
+          "gl_elapsed_ms": null
+        },
+        "7": {
+          "forward_ms": {
+            "n": 18,
+            "median": 49.5461,
+            "p95": 50.7209
+          },
+          "ao_ms": {
+            "n": 18,
+            "median": 18.7858,
+            "p95": 18.8183
+          },
+          "taa_resolve_ms": null,
+          "gl_elapsed_ms": null
+        },
+        "8": {
+          "forward_ms": {
+            "n": 18,
+            "median": 46.012,
+            "p95": 46.9811
+          },
+          "ao_ms": {
+            "n": 18,
+            "median": 18.8863,
+            "p95": 19.1013
+          },
+          "taa_resolve_ms": null,
+          "gl_elapsed_ms": null
+        }
+      },
+      "timing_ms": {
+        "gl_elapsed_ms": null,
+        "local_cull_ms": {
+          "n": 54,
+          "median": 0.1275,
+          "p95": 0.1325
+        },
+        "forward_ms": {
+          "n": 54,
+          "median": 46.012,
+          "p95": 49.9681
+        },
+        "csm_ms": {
+          "n": 54,
+          "median": 0.6226,
+          "p95": 0.6409
+        },
+        "spot_ms": {
+          "n": 54,
+          "median": 0.2471,
+          "p95": 0.2545
+        },
+        "point_ms": {
+          "n": 54,
+          "median": 0.1474,
+          "p95": 0.1566
+        },
+        "ao_ms": {
+          "n": 54,
+          "median": 18.7758,
+          "p95": 19.0146
+        },
+        "taa_resolve_ms": null,
+        "bloom_ms": {
+          "n": 54,
+          "median": 1.3473,
+          "p95": 1.4542
+        },
+        "exposure_ms": {
+          "n": 54,
+          "median": 0.0296,
+          "p95": 0.0336
+        },
+        "dof_ms": {
+          "n": 18,
+          "median": 1.4419,
+          "p95": 1.4582
+        },
+        "shutter_ms": {
+          "n": 18,
+          "median": 0.6097,
+          "p95": 0.6653
+        },
+        "lens_ms": {
+          "n": 18,
+          "median": 0.0832,
+          "p95": 0.0863
+        },
+        "whole_gpu": {
+          "n": 54,
+          "median": 88.2612,
+          "p95": 94.1786
+        },
+        "ssr": {
+          "n": 54,
+          "median": 17.9596,
+          "p95": 22.175
+        },
+        "ao_depth": {
+          "n": 54,
+          "median": 0.3045,
+          "p95": 0.3395
+        },
+        "ao_prefilter": {
+          "n": 54,
+          "median": 0.3049,
+          "p95": 0.3135
+        },
+        "ao_horizon_main": {
+          "n": 54,
+          "median": 15.923,
+          "p95": 16.1971
+        },
+        "ao_denoise": {
+          "n": 54,
+          "median": 2.1917,
+          "p95": 2.2405
+        }
+      },
+      "lifetime": {
+        "submitted": 72,
+        "completed": 72,
+        "presented": 0,
+        "completed_presented": 0,
+        "errors": 0,
+        "peak_frame_bytes": 1217856484,
+        "peak_attachment_bytes": 784884224,
+        "peak_allocator_bytes": 13151784,
+        "live_attachment_generations": 0,
+        "pending_bytes": 0
+      },
+      "maxMetalDeviceCurrentAllocatedBytes": 1217216512,
+      "presentShotLabels": [
+        "4",
+        "7",
+        "8"
+      ]
+    },
+    "openGLCenter": {
+      "frames": 54,
+      "perShot": {
+        "4": {
+          "forward_ms": null,
+          "ao_ms": null,
+          "taa_resolve_ms": null,
+          "gl_elapsed_ms": {
+            "n": 18,
+            "median": 46.8891,
+            "p95": 47.993
+          }
+        },
+        "7": {
+          "forward_ms": null,
+          "ao_ms": null,
+          "taa_resolve_ms": null,
+          "gl_elapsed_ms": {
+            "n": 18,
+            "median": 43.7451,
+            "p95": 44.3335
+          }
+        },
+        "8": {
+          "forward_ms": null,
+          "ao_ms": null,
+          "taa_resolve_ms": null,
+          "gl_elapsed_ms": {
+            "n": 18,
+            "median": 48.2428,
+            "p95": 49.1719
+          }
+        }
+      },
+      "timing_ms": {
+        "gl_elapsed_ms": {
+          "n": 54,
+          "median": 46.8891,
+          "p95": 48.927
+        },
+        "local_cull_ms": null,
+        "forward_ms": null,
+        "csm_ms": null,
+        "spot_ms": null,
+        "point_ms": null,
+        "ao_ms": null,
+        "taa_resolve_ms": null,
+        "bloom_ms": null,
+        "exposure_ms": null,
+        "dof_ms": null,
+        "shutter_ms": null,
+        "lens_ms": null,
+        "whole_gpu": null,
+        "ssr": null,
+        "ao_depth": null,
+        "ao_prefilter": null,
+        "ao_horizon_main": null,
+        "ao_denoise": null
+      },
+      "presentShotLabels": [
+        "4",
+        "7",
+        "8"
+      ]
+    },
+    "coverageFloorDense": {
+      "frames": 54,
+      "perShot": {
+        "4": {
+          "forward_ms": {
+            "n": 18,
+            "median": 8.2788,
+            "p95": 8.8686
+          },
+          "ao_ms": null,
+          "taa_resolve_ms": {
+            "n": 18,
+            "median": 1.6487,
+            "p95": 2.1495
+          },
+          "gl_elapsed_ms": null
+        },
+        "7": {
+          "forward_ms": {
+            "n": 18,
+            "median": 9.984,
+            "p95": 10.4678
+          },
+          "ao_ms": null,
+          "taa_resolve_ms": {
+            "n": 18,
+            "median": 1.6587,
+            "p95": 1.7816
+          },
+          "gl_elapsed_ms": null
+        },
+        "8": {
+          "forward_ms": {
+            "n": 18,
+            "median": 9.5212,
+            "p95": 9.9445
+          },
+          "ao_ms": null,
+          "taa_resolve_ms": {
+            "n": 18,
+            "median": 1.656,
+            "p95": 1.7635
+          },
+          "gl_elapsed_ms": null
+        }
+      },
+      "timing_ms": {
+        "gl_elapsed_ms": null,
+        "local_cull_ms": null,
+        "forward_ms": {
+          "n": 54,
+          "median": 9.5212,
+          "p95": 10.4213
+        },
+        "csm_ms": null,
+        "spot_ms": null,
+        "point_ms": null,
+        "ao_ms": null,
+        "taa_resolve_ms": {
+          "n": 54,
+          "median": 1.6561,
+          "p95": 1.8139
+        },
+        "bloom_ms": {
+          "n": 54,
+          "median": 1.3602,
+          "p95": 1.4555
+        },
+        "exposure_ms": {
+          "n": 54,
+          "median": 0.0324,
+          "p95": 0.0369
+        },
+        "dof_ms": {
+          "n": 18,
+          "median": 1.4452,
+          "p95": 1.5248
+        },
+        "shutter_ms": {
+          "n": 18,
+          "median": 0.624,
+          "p95": 0.6682
+        },
+        "lens_ms": {
+          "n": 18,
+          "median": 0.0859,
+          "p95": 0.088
+        },
+        "whole_gpu": {
+          "n": 54,
+          "median": 14.9647,
+          "p95": 16.9539
+        },
+        "ssr": null,
+        "ao_depth": null,
+        "ao_prefilter": null,
+        "ao_horizon_main": null,
+        "ao_denoise": null
+      },
+      "lifetime": {
+        "submitted": 72,
+        "completed": 72,
+        "presented": 0,
+        "completed_presented": 0,
+        "errors": 0,
+        "peak_frame_bytes": 735814540,
+        "peak_attachment_bytes": 390554112,
+        "peak_allocator_bytes": 10120744,
+        "live_attachment_generations": 0,
+        "pending_bytes": 0
+      },
+      "maxMetalDeviceCurrentAllocatedBytes": 740884480,
+      "presentShotLabels": [
+        "4",
+        "7",
+        "8"
+      ]
+    },
+    "coverageFloorOrdinary": {
+      "frames": 54,
+      "perShot": {
+        "4": {
+          "forward_ms": {
+            "n": 18,
+            "median": 2.3641,
+            "p95": 2.4828
+          },
+          "ao_ms": null,
+          "taa_resolve_ms": {
+            "n": 18,
+            "median": 5.403,
+            "p95": 5.8078
+          },
+          "gl_elapsed_ms": null
+        },
+        "7": {
+          "forward_ms": {
+            "n": 18,
+            "median": 3.2202,
+            "p95": 3.356
+          },
+          "ao_ms": null,
+          "taa_resolve_ms": {
+            "n": 18,
+            "median": 5.5409,
+            "p95": 5.6115
+          },
+          "gl_elapsed_ms": null
+        },
+        "8": {
+          "forward_ms": {
+            "n": 18,
+            "median": 2.7738,
+            "p95": 2.8832
+          },
+          "ao_ms": null,
+          "taa_resolve_ms": {
+            "n": 18,
+            "median": 5.4851,
+            "p95": 5.8477
+          },
+          "gl_elapsed_ms": null
+        }
+      },
+      "timing_ms": {
+        "gl_elapsed_ms": null,
+        "local_cull_ms": null,
+        "forward_ms": {
+          "n": 54,
+          "median": 2.7738,
+          "p95": 3.3181
+        },
+        "csm_ms": null,
+        "spot_ms": null,
+        "point_ms": null,
+        "ao_ms": null,
+        "taa_resolve_ms": {
+          "n": 54,
+          "median": 5.5071,
+          "p95": 5.8078
+        },
+        "bloom_ms": {
+          "n": 54,
+          "median": 1.3661,
+          "p95": 1.5351
+        },
+        "exposure_ms": {
+          "n": 54,
+          "median": 0.036,
+          "p95": 0.0398
+        },
+        "dof_ms": {
+          "n": 18,
+          "median": 1.4793,
+          "p95": 1.6007
+        },
+        "shutter_ms": {
+          "n": 18,
+          "median": 0.6209,
+          "p95": 0.6836
+        },
+        "lens_ms": {
+          "n": 18,
+          "median": 0.0858,
+          "p95": 0.0877
+        },
+        "whole_gpu": {
+          "n": 54,
+          "median": 12.0674,
+          "p95": 13.8473
+        },
+        "ssr": null,
+        "ao_depth": null,
+        "ao_prefilter": null,
+        "ao_horizon_main": null,
+        "ao_denoise": null
+      },
+      "lifetime": {
+        "submitted": 72,
+        "completed": 72,
+        "presented": 0,
+        "completed_presented": 0,
+        "errors": 0,
+        "peak_frame_bytes": 651209460,
+        "peak_attachment_bytes": 322920960,
+        "peak_allocator_bytes": 10120744,
+        "live_attachment_generations": 0,
+        "pending_bytes": 0
+      },
+      "maxMetalDeviceCurrentAllocatedBytes": 673251328,
+      "presentShotLabels": [
+        "4",
+        "7",
+        "8"
+      ]
+    },
+    "countOnlyOrdinary": {
+      "frames": 54,
+      "depthTestedSamples": {
+        "n": 54,
+        "median": 2356909.0,
+        "p95": 2472432
+      }
+    },
+    "countOnlyDense": {
+      "frames": 54,
+      "depthTestedSamples": {
+        "n": 54,
+        "median": 9427431.5,
+        "p95": 9894475
+      }
+    }
+  },
+  "presented": {
+    "authored": {
+      "1280x720": {
+        "positiveFrames": 92,
+        "gpuWholeFrameMs": {
+          "samples": 92,
+          "median": 18.686291499761865,
+          "p95": 19.11024999571964
+        },
+        "sceneCPUms": {
+          "samples": 92,
+          "median": 7.0426665,
+          "p95": 7.360959
+        },
+        "layerCPUms": {
+          "samples": 92,
+          "median": 7.4121875,
+          "p95": 7.773416
+        },
+        "presentedIntervalMs": {
+          "samples": 91,
+          "median": 18.531124980654567,
+          "p95": 26.155250030569732
+        }
+      },
+      "1920x1080": {
+        "positiveFrames": 91,
+        "gpuWholeFrameMs": {
+          "samples": 91,
+          "median": 38.649375026579946,
+          "p95": 39.75399996852502
+        },
+        "sceneCPUms": {
+          "samples": 91,
+          "median": 10.019334,
+          "p95": 10.511375
+        },
+        "layerCPUms": {
+          "samples": 91,
+          "median": 10.670542,
+          "p95": 11.170583
+        },
+        "presentedIntervalMs": {
+          "samples": 90,
+          "median": 38.99475000798702,
+          "p95": 44.56170799676329
+        }
+      }
+    },
+    "spatial": {
+      "1280x720": {
+        "positiveFrames": 93,
+        "gpuWholeFrameMs": {
+          "samples": 93,
+          "median": 51.64704198250547,
+          "p95": 54.373833001591265
+        },
+        "sceneCPUms": {
+          "samples": 93,
+          "median": 5.931292,
+          "p95": 6.296916
+        },
+        "layerCPUms": {
+          "samples": 93,
+          "median": 6.488791,
+          "p95": 6.883583
+        },
+        "presentedIntervalMs": {
+          "samples": 92,
+          "median": 50.35027099074796,
+          "p95": 56.308250001166016
+        }
+      },
+      "1920x1080": {
+        "positiveFrames": 90,
+        "gpuWholeFrameMs": {
+          "samples": 90,
+          "median": 112.55254200659692,
+          "p95": 120.66845799563453
+        },
+        "sceneCPUms": {
+          "samples": 90,
+          "median": 6.2562915,
+          "p95": 6.958834
+        },
+        "layerCPUms": {
+          "samples": 90,
+          "median": 7.2361249999999995,
+          "p95": 8.256916
+        },
+        "presentedIntervalMs": {
+          "samples": 89,
+          "median": 111.41391698038206,
+          "p95": 122.55525001091883
+        }
+      }
+    },
+    "spatial-coarse-ao": {
+      "1280x720": {
+        "positiveFrames": 93,
+        "gpuWholeFrameMs": {
+          "samples": 93,
+          "median": 33.27762498520315,
+          "p95": 34.81512499274686
+        },
+        "sceneCPUms": {
+          "samples": 93,
+          "median": 9.245542,
+          "p95": 9.731375
+        },
+        "layerCPUms": {
+          "samples": 93,
+          "median": 10.042959,
+          "p95": 10.482416
+        },
+        "presentedIntervalMs": {
+          "samples": 92,
+          "median": 33.42416702071205,
+          "p95": 38.99491601623595
+        }
+      },
+      "1920x1080": {
+        "positiveFrames": 90,
+        "gpuWholeFrameMs": {
+          "samples": 90,
+          "median": 72.42604150087573,
+          "p95": 76.20387501083314
+        },
+        "sceneCPUms": {
+          "samples": 90,
+          "median": 6.541479,
+          "p95": 7.030625
+        },
+        "layerCPUms": {
+          "samples": 90,
+          "median": 7.6055835,
+          "p95": 8.168
+        },
+        "presentedIntervalMs": {
+          "samples": 89,
+          "median": 72.41912500467151,
+          "p95": 77.98983302200213
+        }
+      }
+    },
+    "final-opaque-spatial": {
+      "1280x720": {
+        "positiveFrames": 92,
+        "gpuWholeFrameMs": {
+          "samples": 92,
+          "median": 31.72470853314735,
+          "p95": 33.568250015378
+        },
+        "sceneCPUms": {
+          "samples": 92,
+          "median": 8.615832999999999,
+          "p95": 9.111459
+        },
+        "layerCPUms": {
+          "samples": 92,
+          "median": 9.3319165,
+          "p95": 9.968042
+        },
+        "presentedIntervalMs": {
+          "samples": 91,
+          "median": 32.577082980424166,
+          "p95": 40.689292014576495
+        }
+      },
+      "1920x1080": {
+        "positiveFrames": 91,
+        "gpuWholeFrameMs": {
+          "samples": 91,
+          "median": 67.88191699888557,
+          "p95": 72.52549997065216
+        },
+        "sceneCPUms": {
+          "samples": 91,
+          "median": 6.500209,
+          "p95": 6.70175
+        },
+        "layerCPUms": {
+          "samples": 91,
+          "median": 7.462417,
+          "p95": 7.818833
+        },
+        "presentedIntervalMs": {
+          "samples": 90,
+          "median": 66.84862499241717,
+          "p95": 72.41937500657514
+        }
+      }
+    },
+    "final-fused": {
+      "1280x720": {
+        "positiveFrames": 93,
+        "gpuWholeFrameMs": {
+          "samples": 93,
+          "median": 32.114500005263835,
+          "p95": 34.254708036314696
+        },
+        "sceneCPUms": {
+          "samples": 93,
+          "median": 6.639667,
+          "p95": 6.976167
+        },
+        "layerCPUms": {
+          "samples": 93,
+          "median": 7.345916,
+          "p95": 7.736375
+        },
+        "presentedIntervalMs": {
+          "samples": 92,
+          "median": 33.20706301019527,
+          "p95": 39.84195797238499
+        }
+      },
+      "1920x1080": {
+        "positiveFrames": 90,
+        "gpuWholeFrameMs": {
+          "samples": 90,
+          "median": 68.01785400602967,
+          "p95": 73.36820801720023
+        },
+        "sceneCPUms": {
+          "samples": 90,
+          "median": 6.749750000000001,
+          "p95": 7.006792
+        },
+        "layerCPUms": {
+          "samples": 90,
+          "median": 7.789562,
+          "p95": 8.182333
+        },
+        "presentedIntervalMs": {
+          "samples": 89,
+          "median": 67.05954199424013,
+          "p95": 73.50841700099409
+        }
+      }
+    },
+    "final-tile": {
+      "1280x720": {
+        "positiveFrames": 93,
+        "gpuWholeFrameMs": {
+          "samples": 93,
+          "median": 34.27075000945479,
+          "p95": 36.05449997121468
+        },
+        "sceneCPUms": {
+          "samples": 93,
+          "median": 6.665667,
+          "p95": 7.135292
+        },
+        "layerCPUms": {
+          "samples": 93,
+          "median": 7.381416,
+          "p95": 7.890334
+        },
+        "presentedIntervalMs": {
+          "samples": 92,
+          "median": 33.63837496726774,
+          "p95": 39.2060840385966
+        }
+      },
+      "1920x1080": {
+        "positiveFrames": 90,
+        "gpuWholeFrameMs": {
+          "samples": 90,
+          "median": 71.95208300254308,
+          "p95": 78.24287499533966
+        },
+        "sceneCPUms": {
+          "samples": 90,
+          "median": 6.3958125,
+          "p95": 9.639083
+        },
+        "layerCPUms": {
+          "samples": 90,
+          "median": 7.4795835,
+          "p95": 10.851625
+        },
+        "presentedIntervalMs": {
+          "samples": 89,
+          "median": 72.41945795249194,
+          "p95": 78.20116699440405
+        }
+      }
+    },
+    "final-opaque-half-ao": {
+      "1280x720": {
+        "positiveFrames": 93,
+        "gpuWholeFrameMs": {
+          "samples": 93,
+          "median": 13.52983299875632,
+          "p95": 13.737750006839633
+        },
+        "sceneCPUms": {
+          "samples": 93,
+          "median": 6.537875,
+          "p95": 6.837834
+        },
+        "layerCPUms": {
+          "samples": 93,
+          "median": 6.819125,
+          "p95": 7.208625
+        },
+        "presentedIntervalMs": {
+          "samples": 92,
+          "median": 13.561833999119699,
+          "p95": 21.037916012573987
+        }
+      },
+      "1920x1080": {
+        "positiveFrames": 90,
+        "gpuWholeFrameMs": {
+          "samples": 90,
+          "median": 27.13008353020996,
+          "p95": 27.94062503380701
+        },
+        "sceneCPUms": {
+          "samples": 90,
+          "median": 8.3126875,
+          "p95": 8.896959
+        },
+        "layerCPUms": {
+          "samples": 90,
+          "median": 8.877334,
+          "p95": 9.494667
+        },
+        "presentedIntervalMs": {
+          "samples": 89,
+          "median": 27.642541972454637,
+          "p95": 35.32962501049042
+        }
+      }
+    }
+  },
+  "visibleLifetime": {
+    "authored": {
+      "lifetime": {
+        "submitted": 247,
+        "completed": 247,
+        "presented": 243,
+        "completed_presented": 243,
+        "errors": 0,
+        "peak_frame_bytes": 1054022524,
+        "peak_attachment_bytes": 899809792,
+        "peak_allocator_bytes": 13545000,
+        "live_attachment_generations": 0,
+        "pending_bytes": 0
+      },
+      "maxMetalDeviceCurrentAllocatedBytes": 1170833408
+    },
+    "spatial": {
+      "lifetime": {
+        "submitted": 246,
+        "completed": 246,
+        "presented": 243,
+        "completed_presented": 243,
+        "errors": 0,
+        "peak_frame_bytes": 1971555156,
+        "peak_attachment_bytes": 1541308928,
+        "peak_allocator_bytes": 13545000,
+        "live_attachment_generations": 0,
+        "pending_bytes": 0
+      },
+      "maxMetalDeviceCurrentAllocatedBytes": 1973796864
+    },
+    "spatial-coarse-ao": {
+      "lifetime": {
+        "submitted": 246,
+        "completed": 246,
+        "presented": 243,
+        "completed_presented": 243,
+        "errors": 0,
+        "peak_frame_bytes": 1856441700,
+        "peak_attachment_bytes": 1541308928,
+        "peak_allocator_bytes": 13545000,
+        "live_attachment_generations": 0,
+        "pending_bytes": 0
+      },
+      "maxMetalDeviceCurrentAllocatedBytes": 1858682880
+    },
+    "final-opaque-spatial": {
+      "lifetime": {
+        "submitted": 247,
+        "completed": 247,
+        "presented": 243,
+        "completed_presented": 243,
+        "errors": 0,
+        "peak_frame_bytes": 1856441700,
+        "peak_attachment_bytes": 1541308928,
+        "peak_allocator_bytes": 13545000,
+        "live_attachment_generations": 0,
+        "pending_bytes": 0
+      },
+      "maxMetalDeviceCurrentAllocatedBytes": 1858732032
+    },
+    "final-fused": {
+      "lifetime": {
+        "submitted": 245,
+        "completed": 245,
+        "presented": 243,
+        "completed_presented": 243,
+        "errors": 0,
+        "peak_frame_bytes": 1565211500,
+        "peak_attachment_bytes": 1250066944,
+        "peak_allocator_bytes": 12906024,
+        "live_attachment_generations": 0,
+        "pending_bytes": 0
+      },
+      "maxMetalDeviceCurrentAllocatedBytes": 1567440896
+    },
+    "final-tile": {
+      "lifetime": {
+        "submitted": 246,
+        "completed": 246,
+        "presented": 243,
+        "completed_presented": 243,
+        "errors": 0,
+        "peak_frame_bytes": 1565211500,
+        "peak_attachment_bytes": 1250066944,
+        "peak_allocator_bytes": 12922408,
+        "live_attachment_generations": 0,
+        "pending_bytes": 0
+      },
+      "maxMetalDeviceCurrentAllocatedBytes": 1571635200
+    },
+    "final-opaque-half-ao": {
+      "lifetime": {
+        "submitted": 247,
+        "completed": 247,
+        "presented": 243,
+        "completed_presented": 243,
+        "errors": 0,
+        "peak_frame_bytes": 1025318284,
+        "peak_attachment_bytes": 849281536,
+        "peak_allocator_bytes": 13545000,
+        "live_attachment_generations": 0,
+        "pending_bytes": 0
+      },
+      "maxMetalDeviceCurrentAllocatedBytes": 1091600384
+    }
+  }
+}

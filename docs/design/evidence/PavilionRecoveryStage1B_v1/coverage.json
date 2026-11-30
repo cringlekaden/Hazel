@@ -1,0 +1,407 @@
+{
+  "arrival": {
+    "coveredPixels": 4964178,
+    "ownerCompatible": 4815532,
+    "radianceCompatible": 2451802,
+    "historyAccepted": 9330227,
+    "historySites": 10003968,
+    "metrics": {
+      "dense": {
+        "mean_codes": 55.63252402929618,
+        "mean_error_codes": -1.0523976916345317,
+        "delta_rms_codes": 27.29955342988647,
+        "reference_rmse_codes": 11.428947876583685,
+        "residual_delta_rms_codes": 14.55786937319272,
+        "residual_delta_p99_codes": 64.05402314579361,
+        "contour_p99_codes": 218.3223687690181,
+        "reference_contour_p99_codes": 216.59732301228004,
+        "contour_residual_delta_rms_codes": 46.898697926039304,
+        "brightRmsCodes": 32.45781334936702
+      },
+      "ownerOnly": {
+        "mean_codes": 55.19389925729925,
+        "mean_error_codes": -1.4910224636314575,
+        "delta_rms_codes": 29.163010128666027,
+        "reference_rmse_codes": 14.549617206455816,
+        "residual_delta_rms_codes": 18.91123839886073,
+        "residual_delta_p99_codes": 101.05687985812301,
+        "contour_p99_codes": 218.37503100158932,
+        "reference_contour_p99_codes": 216.59732301228004,
+        "contour_residual_delta_rms_codes": 58.94018628150855,
+        "brightRmsCodes": 40.61330149627285
+      },
+      "radianceOracle": {
+        "mean_codes": 55.632593874865584,
+        "mean_error_codes": -1.0523278460651218,
+        "delta_rms_codes": 27.29961382198728,
+        "reference_rmse_codes": 11.429030677125326,
+        "residual_delta_rms_codes": 14.55805512749167,
+        "residual_delta_p99_codes": 64.0569076324118,
+        "contour_p99_codes": 218.32618996747595,
+        "reference_contour_p99_codes": 216.59732301228004,
+        "contour_residual_delta_rms_codes": 46.89910236064634,
+        "brightRmsCodes": 32.457920141976906
+      },
+      "twoRows": {
+        "mean_codes": 54.134717871073214,
+        "mean_error_codes": -2.550203849857494,
+        "delta_rms_codes": 30.82804067999555,
+        "reference_rmse_codes": 20.58787795178761,
+        "residual_delta_rms_codes": 26.726714817590643,
+        "residual_delta_p99_codes": 169.05463251080326,
+        "contour_p99_codes": 218.64186572402517,
+        "reference_contour_p99_codes": 216.59732301228004,
+        "contour_residual_delta_rms_codes": 83.65579176188304,
+        "brightRmsCodes": 60.70465813465231
+      },
+      "guardedHistory": {
+        "mean_codes": 54.454095523892654,
+        "mean_error_codes": -2.2308261970380534,
+        "delta_rms_codes": 29.28096995440479,
+        "reference_rmse_codes": 19.807870090591702,
+        "residual_delta_rms_codes": 25.342978609885613,
+        "residual_delta_p99_codes": 169.40907358329704,
+        "contour_p99_codes": 218.60934174493983,
+        "reference_contour_p99_codes": 216.59732301228004,
+        "contour_residual_delta_rms_codes": 80.22528600206118,
+        "brightRmsCodes": 57.91069438002465
+      },
+      "ordinaryTAA": {
+        "mean_codes": 56.90144729614258,
+        "mean_error_codes": 0.21653099760726296,
+        "delta_rms_codes": 20.912952423095703,
+        "reference_rmse_codes": 16.85317120239478,
+        "residual_delta_rms_codes": 20.803192925648744,
+        "residual_delta_p99_codes": 112.93785211886497,
+        "contour_p99_codes": 207.27227783203125,
+        "reference_contour_p99_codes": 216.59732301228004,
+        "contour_residual_delta_rms_codes": 68.80995257666666,
+        "brightRmsCodes": 47.14127461333356
+      }
+    }
+  },
+  "exhibit": {
+    "coveredPixels": 4530318,
+    "ownerCompatible": 4401266,
+    "radianceCompatible": 2031968,
+    "historyAccepted": 5197185,
+    "historySites": 10363392,
+    "metrics": {
+      "dense": {
+        "mean_codes": 62.86647694323458,
+        "mean_error_codes": -0.21688044985561347,
+        "delta_rms_codes": 23.727286582407963,
+        "reference_rmse_codes": 5.186995596771605,
+        "residual_delta_rms_codes": 6.917919944866106,
+        "residual_delta_p99_codes": 23.008045830915922,
+        "contour_p99_codes": 216.70485690875768,
+        "reference_contour_p99_codes": 212.01996480152334,
+        "contour_residual_delta_rms_codes": 25.148658916744992,
+        "brightRmsCodes": 24.145954244893144
+      },
+      "ownerOnly": {
+        "mean_codes": 62.51185294857057,
+        "mean_error_codes": -0.5715044445196311,
+        "delta_rms_codes": 24.9675421710195,
+        "reference_rmse_codes": 9.24509560757671,
+        "residual_delta_rms_codes": 12.360771597304758,
+        "residual_delta_p99_codes": 63.58455603543767,
+        "contour_p99_codes": 216.70223935828162,
+        "reference_contour_p99_codes": 212.01996480152334,
+        "contour_residual_delta_rms_codes": 49.37397634046111,
+        "brightRmsCodes": 35.474338171331944
+      },
+      "radianceOracle": {
+        "mean_codes": 62.86666664908061,
+        "mean_error_codes": -0.2166907440095919,
+        "delta_rms_codes": 23.727319719178993,
+        "reference_rmse_codes": 5.187195563416398,
+        "residual_delta_rms_codes": 6.918269482953966,
+        "residual_delta_p99_codes": 23.00972791389151,
+        "contour_p99_codes": 216.70158190610564,
+        "reference_contour_p99_codes": 212.01996480152334,
+        "contour_residual_delta_rms_codes": 25.148720374638298,
+        "brightRmsCodes": 24.146046312100896
+      },
+      "twoRows": {
+        "mean_codes": 62.61102148291646,
+        "mean_error_codes": -0.47233591017374743,
+        "delta_rms_codes": 24.55264371573363,
+        "reference_rmse_codes": 8.718940643854966,
+        "residual_delta_rms_codes": 11.834683470081973,
+        "residual_delta_p99_codes": 50.16954298980933,
+        "contour_p99_codes": 217.90030660827168,
+        "reference_contour_p99_codes": 212.01996480152334,
+        "contour_residual_delta_rms_codes": 42.99912468197608,
+        "brightRmsCodes": 39.59231522721154
+      },
+      "guardedHistory": {
+        "mean_codes": 62.707249065535905,
+        "mean_error_codes": -0.3761083275542942,
+        "delta_rms_codes": 24.070131902274262,
+        "reference_rmse_codes": 8.327395603931357,
+        "residual_delta_rms_codes": 11.22742600460475,
+        "residual_delta_p99_codes": 40.511884226343966,
+        "contour_p99_codes": 217.72771632745457,
+        "reference_contour_p99_codes": 212.01996480152334,
+        "contour_residual_delta_rms_codes": 38.64581453194938,
+        "brightRmsCodes": 38.38938413414276
+      },
+      "ordinaryTAA": {
+        "mean_codes": 63.51277542114258,
+        "mean_error_codes": 0.42942134617580263,
+        "delta_rms_codes": 19.57095718383789,
+        "reference_rmse_codes": 9.207323629502563,
+        "residual_delta_rms_codes": 12.196517488487945,
+        "residual_delta_p99_codes": 61.994794207486336,
+        "contour_p99_codes": 203.054443359375,
+        "reference_contour_p99_codes": 212.01996480152334,
+        "contour_residual_delta_rms_codes": 43.766536712735174,
+        "brightRmsCodes": 34.02620623402364
+      }
+    }
+  },
+  "helmet": {
+    "coveredPixels": 7848960,
+    "ownerCompatible": 7689581,
+    "radianceCompatible": 2683011,
+    "historyAccepted": 13657673,
+    "historySites": 15305472,
+    "metrics": {
+      "dense": {
+        "mean_codes": 45.36036930285171,
+        "mean_error_codes": -0.013014821087973364,
+        "delta_rms_codes": 5.225259888947768,
+        "reference_rmse_codes": 2.0652833354431888,
+        "residual_delta_rms_codes": 2.6602302791016386,
+        "residual_delta_p99_codes": 8.610138585828642,
+        "contour_p99_codes": 149.98547551789335,
+        "reference_contour_p99_codes": 136.61083871247067,
+        "contour_residual_delta_rms_codes": 9.76970476186381,
+        "brightRmsCodes": 13.521960291525536
+      },
+      "ownerOnly": {
+        "mean_codes": 45.20045672046567,
+        "mean_error_codes": -0.17292740347401447,
+        "delta_rms_codes": 9.431453204528188,
+        "reference_rmse_codes": 5.270452607687672,
+        "residual_delta_rms_codes": 8.44053224081677,
+        "residual_delta_p99_codes": 34.29609274860363,
+        "contour_p99_codes": 156.7392452013192,
+        "reference_contour_p99_codes": 136.61083871247067,
+        "contour_residual_delta_rms_codes": 28.629776395476053,
+        "brightRmsCodes": 30.728704181512718
+      },
+      "radianceOracle": {
+        "mean_codes": 45.36036091540635,
+        "mean_error_codes": -0.01302320853332001,
+        "delta_rms_codes": 5.225355476246504,
+        "reference_rmse_codes": 2.06537773282715,
+        "residual_delta_rms_codes": 2.6604179621907287,
+        "residual_delta_p99_codes": 8.610039479952652,
+        "contour_p99_codes": 150.00589988238175,
+        "reference_contour_p99_codes": 136.61083871247067,
+        "contour_residual_delta_rms_codes": 9.769697033499066,
+        "brightRmsCodes": 13.521964717920943
+      },
+      "twoRows": {
+        "mean_codes": 45.219158414107035,
+        "mean_error_codes": -0.15422570983264225,
+        "delta_rms_codes": 9.849769303855286,
+        "reference_rmse_codes": 5.167778424227374,
+        "residual_delta_rms_codes": 8.95723346387229,
+        "residual_delta_p99_codes": 35.844986381491715,
+        "contour_p99_codes": 159.35694862432342,
+        "reference_contour_p99_codes": 136.61083871247067,
+        "contour_residual_delta_rms_codes": 31.897150117818263,
+        "brightRmsCodes": 32.959376540826376
+      },
+      "guardedHistory": {
+        "mean_codes": 45.34019755902479,
+        "mean_error_codes": -0.03318656491489311,
+        "delta_rms_codes": 6.930757177775769,
+        "reference_rmse_codes": 3.7162921943100926,
+        "residual_delta_rms_codes": 5.522521701158667,
+        "residual_delta_p99_codes": 19.05451578846217,
+        "contour_p99_codes": 157.06271534697078,
+        "reference_contour_p99_codes": 136.61083871247067,
+        "contour_residual_delta_rms_codes": 21.679188651817537,
+        "brightRmsCodes": 22.38233211531214
+      },
+      "ordinaryTAA": {
+        "mean_codes": 45.4129638671875,
+        "mean_error_codes": 0.03958277111510547,
+        "delta_rms_codes": 4.160909652709961,
+        "reference_rmse_codes": 4.218383832482522,
+        "residual_delta_rms_codes": 2.892098074080828,
+        "residual_delta_p99_codes": 11.453249090525555,
+        "contour_p99_codes": 117.72822570800781,
+        "reference_contour_p99_codes": 136.61083871247067,
+        "contour_residual_delta_rms_codes": 9.778366231328825,
+        "brightRmsCodes": 13.209968990073572
+      }
+    }
+  },
+  "archive": {
+    "coveredPixels": 14514960,
+    "ownerCompatible": 14364312,
+    "radianceCompatible": 1928513,
+    "historyAccepted": 0,
+    "historySites": 28304172,
+    "metrics": {
+      "dense": {
+        "mean_codes": 36.45713920927312,
+        "mean_error_codes": 0.005361875671575369,
+        "delta_rms_codes": 26.178413482596223,
+        "reference_rmse_codes": 1.811489646188635,
+        "residual_delta_rms_codes": 2.5559242259478157,
+        "residual_delta_p99_codes": 11.937101519353131,
+        "contour_p99_codes": 124.29496305477569,
+        "reference_contour_p99_codes": 116.01630835667129,
+        "contour_residual_delta_rms_codes": 6.020451563122633,
+        "brightRmsCodes": 12.92918960489141
+      },
+      "ownerOnly": {
+        "mean_codes": 36.44256001396801,
+        "mean_error_codes": -0.0092173196335325,
+        "delta_rms_codes": 26.295478263702773,
+        "reference_rmse_codes": 2.85738272413964,
+        "residual_delta_rms_codes": 4.024188760329244,
+        "residual_delta_p99_codes": 16.58488532385829,
+        "contour_p99_codes": 125.92211078429,
+        "reference_contour_p99_codes": 116.01630835667129,
+        "contour_residual_delta_rms_codes": 14.792725352416621,
+        "brightRmsCodes": 26.03591040949056
+      },
+      "radianceOracle": {
+        "mean_codes": 36.457247848784625,
+        "mean_error_codes": 0.005470515183077959,
+        "delta_rms_codes": 26.178430840495757,
+        "reference_rmse_codes": 1.8117042920732693,
+        "residual_delta_rms_codes": 2.556237360145441,
+        "residual_delta_p99_codes": 11.937837393851929,
+        "contour_p99_codes": 124.29496305477569,
+        "reference_contour_p99_codes": 116.01630835667129,
+        "contour_residual_delta_rms_codes": 6.020427842016778,
+        "brightRmsCodes": 12.92916931401535
+      },
+      "twoRows": {
+        "mean_codes": 36.45414209962198,
+        "mean_error_codes": 0.0023647660204429988,
+        "delta_rms_codes": 26.191933714948604,
+        "reference_rmse_codes": 1.9869316328260358,
+        "residual_delta_rms_codes": 2.8036459085346666,
+        "residual_delta_p99_codes": 12.887607147764687,
+        "contour_p99_codes": 125.61013845523809,
+        "reference_contour_p99_codes": 116.01630835667129,
+        "contour_residual_delta_rms_codes": 8.054931077778628,
+        "brightRmsCodes": 13.229597670763168
+      },
+      "guardedHistory": {
+        "mean_codes": 36.45414209962198,
+        "mean_error_codes": 0.0023647660204429988,
+        "delta_rms_codes": 26.191933714948604,
+        "reference_rmse_codes": 1.9869316328260358,
+        "residual_delta_rms_codes": 2.8036459085346666,
+        "residual_delta_p99_codes": 12.887607147764687,
+        "contour_p99_codes": 125.61013845523809,
+        "reference_contour_p99_codes": 116.01630835667129,
+        "contour_residual_delta_rms_codes": 8.054931077778628,
+        "brightRmsCodes": 13.229597670763168
+      },
+      "ordinaryTAA": {
+        "mean_codes": 36.52455139160156,
+        "mean_error_codes": 0.07277378580501671,
+        "delta_rms_codes": 25.89748764038086,
+        "reference_rmse_codes": 2.876693352932375,
+        "residual_delta_rms_codes": 4.039452198321336,
+        "residual_delta_p99_codes": 16.815563141558115,
+        "contour_p99_codes": 105.52310180664062,
+        "reference_contour_p99_codes": 116.01630835667129,
+        "contour_residual_delta_rms_codes": 10.86591959875318,
+        "brightRmsCodes": 21.642163877911507
+      }
+    }
+  },
+  "exit": {
+    "coveredPixels": 3015662,
+    "ownerCompatible": 2890854,
+    "radianceCompatible": 648371,
+    "historyAccepted": 0,
+    "historySites": 10614240,
+    "metrics": {
+      "dense": {
+        "mean_codes": 59.65259461572349,
+        "mean_error_codes": -0.12736865428200678,
+        "delta_rms_codes": 41.12641254514092,
+        "reference_rmse_codes": 3.960081611349101,
+        "residual_delta_rms_codes": 5.561760668648116,
+        "residual_delta_p99_codes": 18.842376252921888,
+        "contour_p99_codes": 207.87182445087126,
+        "reference_contour_p99_codes": 198.91971753965052,
+        "contour_residual_delta_rms_codes": 24.621539649411037,
+        "brightRmsCodes": 22.841919389642218
+      },
+      "ownerOnly": {
+        "mean_codes": 59.550618815260336,
+        "mean_error_codes": -0.2293444547451631,
+        "delta_rms_codes": 41.100582477722476,
+        "reference_rmse_codes": 5.780695251789029,
+        "residual_delta_rms_codes": 8.104294612739755,
+        "residual_delta_p99_codes": 34.28862231377008,
+        "contour_p99_codes": 207.9355212462749,
+        "reference_contour_p99_codes": 198.91971753965052,
+        "contour_residual_delta_rms_codes": 35.546743292311255,
+        "brightRmsCodes": 31.68074482067401
+      },
+      "radianceOracle": {
+        "mean_codes": 59.65257719999522,
+        "mean_error_codes": -0.12738607001027086,
+        "delta_rms_codes": 41.12643180906455,
+        "reference_rmse_codes": 3.9601263547560452,
+        "residual_delta_rms_codes": 5.561829688464675,
+        "residual_delta_p99_codes": 18.842010146792536,
+        "contour_p99_codes": 207.88646833765387,
+        "reference_contour_p99_codes": 198.91971753965052,
+        "contour_residual_delta_rms_codes": 24.621312012906102,
+        "brightRmsCodes": 22.841871280009073
+      },
+      "twoRows": {
+        "mean_codes": 59.504766640391516,
+        "mean_error_codes": -0.27519662961397556,
+        "delta_rms_codes": 41.1202385360511,
+        "reference_rmse_codes": 6.664841135196068,
+        "residual_delta_rms_codes": 9.295059847131295,
+        "residual_delta_p99_codes": 35.21661865242052,
+        "contour_p99_codes": 212.10970267918438,
+        "reference_contour_p99_codes": 198.91971753965052,
+        "contour_residual_delta_rms_codes": 47.3027171313359,
+        "brightRmsCodes": 34.76252319612374
+      },
+      "guardedHistory": {
+        "mean_codes": 59.504766640391516,
+        "mean_error_codes": -0.27519662961397556,
+        "delta_rms_codes": 41.1202385360511,
+        "reference_rmse_codes": 6.664841135196068,
+        "residual_delta_rms_codes": 9.295059847131295,
+        "residual_delta_p99_codes": 35.21661865242052,
+        "contour_p99_codes": 212.10970267918438,
+        "reference_contour_p99_codes": 198.91971753965052,
+        "contour_residual_delta_rms_codes": 47.3027171313359,
+        "brightRmsCodes": 34.76252319612374
+      },
+      "ordinaryTAA": {
+        "mean_codes": 59.85700225830078,
+        "mean_error_codes": 0.07704074919864347,
+        "delta_rms_codes": 40.75868606567383,
+        "reference_rmse_codes": 5.918110315752721,
+        "residual_delta_rms_codes": 8.27720705230539,
+        "residual_delta_p99_codes": 37.87173771964512,
+        "contour_p99_codes": 189.34983825683594,
+        "reference_contour_p99_codes": 198.91971753965052,
+        "contour_residual_delta_rms_codes": 32.62992322237819,
+        "brightRmsCodes": 32.428064288816216
+      }
+    }
+  }
+}

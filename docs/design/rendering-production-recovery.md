@@ -1,5 +1,10 @@
 # Rendering production recovery
 
+[Stage 1B](pavilion-stage1b.md) records the native cost breakdown, live
+Pavilion presentation timings, Helmet isolation, experimental pass
+decisions and the next visibility/shading architecture. The production
+rendering milestone remains open.
+
 ## Initial checkpoint
 
 Local baseline `9174125`, remote baseline `9843626` at audit. The worktree
@@ -330,16 +335,19 @@ between covered glass and alpha coverage.
   Ordinary TAA had zero resets and kept history through the seam.
   The comparison file is
   `build/rendering-production-recovery/pavilion-full-tour-comparison.mp4`.
-  Positively presented frame timings and the owner's live review are open.
+  Stage 1B added positively presented frame timings for the ordinary,
+  dense reference and experimental controls. The owner's live review
+  of a production candidate remains open.
 - **Asset preparation PASS in scope.** The faithful source and verified
   PNG preview tool landed at `8339c06`. Native transmission and the
   preview's adoption into the active scene remain open.
 - **Camera INCOMPLETE.** Release Hazelnut builds with the local control
   cleanup. Live editor inspection and photographic qualification remain.
 - **Distribution and platform coverage.** Native shader relocation passed
-  as above. Full application export, interactive presentation, Windows,
-  Linux and Intel GPU runs were outside this checkpoint. Public runtime
-  documentation and defaults stay with the currently qualified tier.
+  as above. Stage 1B adds a local source/SDK-isolated Nutella export
+  smoke and a native EditorLayer resize smoke. Windows, Linux and Intel
+  GPU runs remain open. Public runtime documentation and defaults stay
+  with the currently qualified tier.
 
 The renderer experiments, camera control change and study runner changes
 are local worktree edits. This record preserves the qualified measurements
