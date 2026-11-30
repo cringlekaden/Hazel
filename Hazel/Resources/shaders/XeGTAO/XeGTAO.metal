@@ -100,23 +100,33 @@ inline void gtaoMain(constant AOConstants& c,
     normal=dot(normal,normal)>1e-12f?normalize(normal):float3(0,0,-1);
     center=viewPosition(uv,z*.99999f,c);
     float3 view=c.quality.z?float3(0,0,-1):normalize(-center);
-    float radius=c.extentRadius.z*1.457f;
-    float pixelSize=length(viewPosition(uv+float2(texel.x,0),z,c)-viewPosition(uv,z,c));
+    const float radius=c.extentRadius.z*1.457f;
+    const float invFalloff=1.f/(radius*c.extentRadius.w);
+    const float2 rayXY=uv*c.positionScaleBias.xy+c.positionScaleBias.zw;
+    const float pixelSize=length(viewPosition(uv+float2(texel.x,0),z,c)-viewPosition(uv,z,c));
     float screenRadius=radius/max(pixelSize,1e-8f);
     float visibility=saturate((10-screenRadius)/100)*.5f;
     float unoccludedIntegral=0;
     float2 noise=fract(.5f+float(hilbert(p)+c.quality.w)*float2(.75487766624669276f,.56984029099805326f));
+    // All horizon directions are evenly spaced. Evaluate the first ray
+    // once, then rotate the XY basis by the quality preset's angular step.
+    const float stepAngle=pi/float(sliceCount);
+    float rayCos;
+    const float raySin=sincos(noise.x/float(sliceCount)*pi,rayCos);
+    float2 ray(rayCos,raySin);
+    const float2 rotation(cos(stepAngle),sin(stepAngle));
     for (uint slice=0;slice<sliceCount;++slice)
     {
-        float phi=(float(slice)+noise.x)/float(sliceCount)*pi;
-        float3 direction(cos(phi),sin(phi),0);
+        const float3 direction(ray,0);
+        ray=float2(ray.x*rotation.x-ray.y*rotation.y,ray.x*rotation.y+ray.y*rotation.x);
         float3 ortho=direction-dot(direction,view)*view;
         float3 axis=normalize(cross(ortho,view));
         float3 projected=normal-axis*dot(normal,axis);
         float projectedLength=length(projected);
         float cosNorm=saturate(dot(projected,view)/max(projectedLength,1e-8f));
         float n=sign(dot(ortho,projected))*fastACos(cosNorm);
-        float2 low=cos(n+float2(pi*.5f,-pi*.5f)), horizon=low;
+        const float sinNormal=sin(n);
+        float2 low=float2(-sinNormal,sinNormal), horizon=low;
         for (uint step=0;step<stepCount;++step)
         {
             float jitter=fract(noise.y+float(slice+step*stepCount)*.6180339887498948482f);
@@ -125,29 +135,34 @@ inline void gtaoMain(constant AOConstants& c,
             float2 offset=s*direction.xy*screenRadius;
             float mip=clamp(log2(max(length(offset),1e-8f))-3.30f,0.0f,float(depth.get_num_mip_levels()-1));
             offset=round(offset)*texel;
+            const float2 rayOffset=offset*c.positionScaleBias.xy;
             for (uint side=0;side<2;++side)
             {
-                float2 sampleUV=uv+offset*(side==0?1.0f:-1.0f);
+                const float directionSign=side==0?1.f:-1.f;
+                float2 sampleUV=uv+offset*directionSign;
                 if (any(sampleUV<0)||any(sampleUV>1)) continue;
                 float sampleZ=depth.sample(depthSampler,sampleUV,level(mip)).x;
                 if (sampleZ>=1e19f) continue;
-                float3 delta=viewPosition(sampleUV,sampleZ,c)-center;
-                float distance=length(delta);
-                float weight=saturate((radius-distance)/(radius*c.extentRadius.w));
-                float h=dot(delta/max(distance,1e-8f),view);
+                const float dz=sampleZ-center.z;
+                const float2 offsetXY=rayOffset*directionSign;
+                const float2 deltaXY=c.quality.z?offsetXY:rayXY*dz+offsetXY*sampleZ;
+                const float3 delta=float3(deltaXY,dz);
+                const float distance=length(delta);
+                const float weight=saturate((radius-distance)*invFalloff);
+                const float h=dot(delta,view)/max(distance,1e-8f);
                 horizon[side]=max(horizon[side],mix(low[side],h,weight));
             }
         }
         projectedLength=mix(projectedLength,1.0f,.05f);
         float2 h=float2(-fastACos(clamp(horizon.y,-1.0f,1.0f)),fastACos(clamp(horizon.x,-1.0f,1.0f)));
-        float2 integral=(cosNorm+2*h*sin(n)-cos(2*h-n))*.25f;
+        float2 integral=(cosNorm+2*h*sinNormal-cos(2*h-n))*.25f;
         visibility+=projectedLength*(integral.x+integral.y);
         // Finite angular quadrature has a view/slope-dependent DC bias, even
         // for an isolated plane. Evaluate the same analytic XeGTAO integral
         // over its unobstructed tangent hemisphere to preserve unit visibility.
         // This changes normalization only; sampled horizons still own occlusion.
         float2 openH=float2(-fastACos(clamp(low.y,-1.0f,1.0f)),fastACos(clamp(low.x,-1.0f,1.0f)));
-        float2 openIntegral=(cosNorm+2*openH*sin(n)-cos(2*openH-n))*.25f;
+        float2 openIntegral=(cosNorm+2*openH*sinNormal-cos(2*openH-n))*.25f;
         unoccludedIntegral+=projectedLength*(openIntegral.x+openIntegral.y);
     }
     // Keep overshoot until denoising, as upstream's 1.5-scaled working UNORM does.
