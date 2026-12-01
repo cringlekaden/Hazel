@@ -23,8 +23,25 @@ layout(constant_id=2) const bool hzAnisotropy = true;
 layout(constant_id=1) const bool hzClearcoat = true;
 #endif
 #ifndef HZ_METAL
-const bool hzAnisotropy = true;
-const bool hzClearcoat = true;
+#ifndef HZ_FORWARD_MAPS
+// Standalone compilation of the unspecialized source for shader tooling.
+#define HZ_FORWARD_MAPS 2047
+#define HZ_FORWARD_CLEARCOAT 1
+#define HZ_FORWARD_ANISOTROPY 1
+#define HZ_BASE_BINDING 0
+#define HZ_METAL_ROUGH_BINDING 1
+#define HZ_NORMAL_BINDING 2
+#define HZ_OCCLUSION_BINDING 3
+#define HZ_EMISSIVE_BINDING 4
+#define HZ_SPECULAR_WEIGHT_BINDING 9
+#define HZ_SPECULAR_COLOR_BINDING 15
+#define HZ_CLEARCOAT_WEIGHT_BINDING 5
+#define HZ_CLEARCOAT_ROUGHNESS_BINDING 11
+#define HZ_CLEARCOAT_NORMAL_BINDING 12
+#define HZ_ANISOTROPY_BINDING 14
+#endif
+const bool hzAnisotropy = HZ_FORWARD_ANISOTROPY != 0;
+const bool hzClearcoat = HZ_FORWARD_CLEARCOAT != 0;
 #endif
 layout(location=0) in vec3 v_Position;
 layout(location=1) in vec3 v_Normal;
@@ -72,24 +89,8 @@ layout(binding=21) uniform texture2D u_PointShadowAtlas;
 #ifdef HZ_METAL
 layout(binding=18) uniform utexture2D u_LightTiles;
 #endif
-layout(binding=0) uniform sampler2D u_Base;
-layout(binding=1) uniform sampler2D u_MetalRough;
-layout(binding=2) uniform sampler2D u_Normal;
-layout(binding=3) uniform sampler2D u_Occlusion;
-layout(binding=4) uniform sampler2D u_Emissive;
 #ifdef HZ_METAL
-layout(binding=8) uniform sampler2D u_SpecularWeightMap;
-layout(binding=9) uniform sampler2D u_SpecularColorMap;
-layout(binding=10) uniform sampler2D u_ClearcoatWeightMap;
-layout(binding=11) uniform sampler2D u_ClearcoatRoughnessMap;
-layout(binding=12) uniform sampler2D u_ClearcoatNormalMap;
 layout(binding=5) uniform samplerCube u_Irradiance;
-#else
-layout(binding=9) uniform sampler2D u_SpecularWeightMap;
-layout(binding=15) uniform sampler2D u_SpecularColorMap;
-layout(binding=5) uniform sampler2D u_ClearcoatWeightMap;
-layout(binding=11) uniform sampler2D u_ClearcoatRoughnessMap;
-layout(binding=12) uniform sampler2D u_ClearcoatNormalMap;
 #endif
 layout(binding=6) uniform samplerCube u_Specular;
 layout(binding=7) uniform sampler2D u_BRDF;
@@ -99,13 +100,11 @@ layout(binding=17) uniform texture2D u_ScreenAO;
 #ifdef HZ_METAL
 layout(binding=13) uniform samplerCube u_ProbeSpecular0;
 layout(binding=14) uniform samplerCube u_ProbeSpecular1;
-layout(binding=15) uniform sampler2D u_AnisotropyMap;
 layout(binding=22) uniform samplerCube u_ProbeCosine0;
 layout(binding=16) uniform samplerCube u_ProbeCosine1;
 #else
 layout(binding=8) uniform samplerCubeArray u_LightingCosines;
 layout(binding=13) uniform samplerCubeArray u_LocalSpecular;
-layout(binding=14) uniform sampler2D u_AnisotropyMap;
 #endif
 layout(std140,binding=6) uniform Environment {mat4 u_InverseVP;vec4 u_EnvRotationGain;vec4 u_EnvOptions;vec4 u_ReflectionProbes[8];};
 vec3 environmentDirection(vec3 d){float c=u_EnvRotationGain.x,s=u_EnvRotationGain.y;return vec3(c*d.x-s*d.z,d.y,s*d.x+c*d.z);}
@@ -646,6 +645,105 @@ mat3 derivativeFrame(mat3 fallbackFrame,vec3 positionDx,vec3 positionDy,vec2 uvD
     vec3 tangent=normalize(axisU), bitangent=cross(normal,tangent);
     return mat3(tangent,dot(bitangent,axisV)<0?-bitangent:bitangent,normal);
 }
+#ifdef HZ_METAL
+#define HZ_BASE_BINDING 0
+#endif
+#ifdef HZ_BASE_BINDING
+layout(binding=HZ_BASE_BINDING) uniform sampler2D u_Base;
+#define HZ_SAMPLE_BASE texture(u_Base,materialUV(0))
+#else
+#define HZ_SAMPLE_BASE vec4(1)
+#endif
+#ifdef HZ_METAL
+#define HZ_METAL_ROUGH_BINDING 1
+#endif
+#ifdef HZ_METAL_ROUGH_BINDING
+layout(binding=HZ_METAL_ROUGH_BINDING) uniform sampler2D u_MetalRough;
+#define HZ_SAMPLE_METAL_ROUGH materialSample(u_MetalRough,1,uvDx,uvDy)
+#else
+#define HZ_SAMPLE_METAL_ROUGH vec4(1)
+#endif
+#ifdef HZ_METAL
+#define HZ_NORMAL_BINDING 2
+#endif
+#ifdef HZ_NORMAL_BINDING
+layout(binding=HZ_NORMAL_BINDING) uniform sampler2D u_Normal;
+#define HZ_SAMPLE_NORMAL materialSample(u_Normal,2,uvDx,uvDy)
+#else
+#define HZ_SAMPLE_NORMAL vec4(1)
+#endif
+#ifdef HZ_METAL
+#define HZ_OCCLUSION_BINDING 3
+#endif
+#ifdef HZ_OCCLUSION_BINDING
+layout(binding=HZ_OCCLUSION_BINDING) uniform sampler2D u_Occlusion;
+#define HZ_SAMPLE_OCCLUSION materialSample(u_Occlusion,3,uvDx,uvDy)
+#else
+#define HZ_SAMPLE_OCCLUSION vec4(1)
+#endif
+#ifdef HZ_METAL
+#define HZ_EMISSIVE_BINDING 4
+#endif
+#ifdef HZ_EMISSIVE_BINDING
+layout(binding=HZ_EMISSIVE_BINDING) uniform sampler2D u_Emissive;
+#define HZ_SAMPLE_EMISSIVE materialSample(u_Emissive,4,uvDx,uvDy)
+#else
+#define HZ_SAMPLE_EMISSIVE vec4(1)
+#endif
+#ifdef HZ_METAL
+#define HZ_SPECULAR_WEIGHT_BINDING 8
+#endif
+#ifdef HZ_SPECULAR_WEIGHT_BINDING
+layout(binding=HZ_SPECULAR_WEIGHT_BINDING) uniform sampler2D u_SpecularWeightMap;
+#define HZ_SAMPLE_SPECULAR_WEIGHT materialSample(u_SpecularWeightMap,5,uvDx,uvDy)
+#else
+#define HZ_SAMPLE_SPECULAR_WEIGHT vec4(1)
+#endif
+#ifdef HZ_METAL
+#define HZ_SPECULAR_COLOR_BINDING 9
+#endif
+#ifdef HZ_SPECULAR_COLOR_BINDING
+layout(binding=HZ_SPECULAR_COLOR_BINDING) uniform sampler2D u_SpecularColorMap;
+#define HZ_SAMPLE_SPECULAR_COLOR materialSample(u_SpecularColorMap,6,uvDx,uvDy)
+#else
+#define HZ_SAMPLE_SPECULAR_COLOR vec4(1)
+#endif
+#ifdef HZ_METAL
+#define HZ_CLEARCOAT_WEIGHT_BINDING 10
+#endif
+#ifdef HZ_CLEARCOAT_WEIGHT_BINDING
+layout(binding=HZ_CLEARCOAT_WEIGHT_BINDING) uniform sampler2D u_ClearcoatWeightMap;
+#define HZ_SAMPLE_CLEARCOAT_WEIGHT coatSample(u_ClearcoatWeightMap,coatWeightSlot,uvDx,uvDy)
+#else
+#define HZ_SAMPLE_CLEARCOAT_WEIGHT vec4(1)
+#endif
+#ifdef HZ_METAL
+#define HZ_CLEARCOAT_ROUGHNESS_BINDING 11
+#endif
+#ifdef HZ_CLEARCOAT_ROUGHNESS_BINDING
+layout(binding=HZ_CLEARCOAT_ROUGHNESS_BINDING) uniform sampler2D u_ClearcoatRoughnessMap;
+#define HZ_SAMPLE_CLEARCOAT_ROUGHNESS coatSample(u_ClearcoatRoughnessMap,coatRoughnessSlot,uvDx,uvDy)
+#else
+#define HZ_SAMPLE_CLEARCOAT_ROUGHNESS vec4(1)
+#endif
+#ifdef HZ_METAL
+#define HZ_CLEARCOAT_NORMAL_BINDING 12
+#endif
+#ifdef HZ_CLEARCOAT_NORMAL_BINDING
+layout(binding=HZ_CLEARCOAT_NORMAL_BINDING) uniform sampler2D u_ClearcoatNormalMap;
+#define HZ_SAMPLE_CLEARCOAT_NORMAL coatSample(u_ClearcoatNormalMap,coatNormalSlot,uvDx,uvDy)
+#else
+#define HZ_SAMPLE_CLEARCOAT_NORMAL vec4(1)
+#endif
+#ifdef HZ_METAL
+#define HZ_ANISOTROPY_BINDING 15
+#endif
+#ifdef HZ_ANISOTROPY_BINDING
+layout(binding=HZ_ANISOTROPY_BINDING) uniform sampler2D u_AnisotropyMap;
+#define HZ_SAMPLE_ANISOTROPY materialSample(u_AnisotropyMap,anisotropySlot,uvDx,uvDy)
+#else
+#define HZ_SAMPLE_ANISOTROPY vec4(1)
+#endif
 void main(){
     int diagnostic=int(u_ToCamera.w);
     bool reflectionSurface=(diagnostic&32)!=0;
@@ -653,7 +751,11 @@ void main(){
     const int coatWeightSlot=7, coatRoughnessSlot=8, coatNormalSlot=9;
     const int coatWeightMap=1<<coatWeightSlot, coatRoughnessMap=1<<coatRoughnessSlot, coatNormalMap=1<<coatNormalSlot;
     const int anisotropySlot=10, anisotropyMap=1<<anisotropySlot;
+#ifdef HZ_FORWARD_MAPS
+    int maps=int(u_Options.z)&HZ_FORWARD_MAPS;
+#else
     int maps=int(u_Options.z);
+#endif
     bool hasCoat=hzClearcoat && u_Clearcoat.x>0;
     vec3 reflectionWeight=vec3(0), reflectionFallback=vec3(0);
     vec3 opticalDiffuse=vec3(0);
@@ -668,12 +770,12 @@ void main(){
     }
     vec2 normalDx=vec2(0),normalDy=vec2(0);
     if(u_Dielectric.z>.5){vec2 normalUV=materialUV(2);normalDx=dFdx(normalUV);normalDy=dFdy(normalUV);}
-    vec4 base=u_BaseFactor*v_Color*texture(u_Base,materialUV(0));
+    vec4 base=u_BaseFactor*v_Color*HZ_SAMPLE_BASE;
     vec2 direction = vec2(1,0);
     float strength = hzAnisotropy ? u_Anisotropy.x : 0;
     if (strength>0 && (maps&anisotropyMap)!=0)
     {
-        vec3 sampleAnisotropy = materialSample(u_AnisotropyMap,anisotropySlot,uvDx,uvDy).rgb;
+        vec3 sampleAnisotropy = HZ_SAMPLE_ANISOTROPY.rgb;
         vec2 decoded = sampleAnisotropy.rg*2-1;
         if (dot(decoded,decoded)>1e-12)
             direction = normalize(decoded);
@@ -692,9 +794,9 @@ void main(){
     mat3 baseFrame=tangentFrame;
     if(u_Dielectric.z>.5)
         baseFrame=derivativeFrame(tangentFrame,positionDx,positionDy,normalDx,normalDy);
-    float metal=clamp(u_Surface.x*materialSample(u_MetalRough,1,uvDx,uvDy).b,0,1),rough=clamp(u_Surface.y*materialSample(u_MetalRough,1,uvDx,uvDy).g,0,1);
+    float metal=clamp(u_Surface.x*HZ_SAMPLE_METAL_ROUGH.b,0,1),rough=clamp(u_Surface.y*HZ_SAMPLE_METAL_ROUGH.g,0,1);
     if(u_Options.x<.5){
-        if((maps&4)!=0){vec3 sampleN=materialSample(u_Normal,2,uvDx,uvDy).xyz*2-1;sampleN.xy*=u_Surface.z;if(dot(sampleN,sampleN)>1e-12)N=normalize(baseFrame*normalize(sampleN));}
+        if((maps&4)!=0){vec3 sampleN=HZ_SAMPLE_NORMAL.xyz*2-1;sampleN.xy*=u_Surface.z;if(dot(sampleN,sampleN)>1e-12)N=normalize(baseFrame*normalize(sampleN));}
         if(u_Options.w>.5&&!gl_FrontFacing)N=-N;
         horizonProbe=vec3(dot(N,V),dot(geometricNormal,V),dot(N,V));
         // Direct lighting follows the authored smooth surface. Split normals
@@ -713,9 +815,9 @@ void main(){
         if(customSpecular){
             vec4 factors=u_SpecularFactors;
             if((maps&useSpecularWeight)!=0)
-                factors.a*=materialSample(u_SpecularWeightMap,5,uvDx,uvDy).a;
+                factors.a*=HZ_SAMPLE_SPECULAR_WEIGHT.a;
             if((maps&useSpecularColor)!=0)
-                factors.rgb*=materialSample(u_SpecularColorMap,6,uvDx,uvDy).rgb;
+                factors.rgb*=HZ_SAMPLE_SPECULAR_COLOR.rgb;
             dielectricF0=min(dielectricF0*factors.rgb,vec3(1))*factors.a;
             dielectricF90=factors.a;
         }
@@ -738,13 +840,13 @@ void main(){
         float emissionTransmission=1;
         float coatWeight=u_Clearcoat.x;
         if (hasCoat && (maps&coatWeightMap)!=0)
-            coatWeight*=coatSample(u_ClearcoatWeightMap,coatWeightSlot,uvDx,uvDy).r;
+            coatWeight*=HZ_SAMPLE_CLEARCOAT_WEIGHT.r;
         hasCoat=hasCoat && coatWeight>0;
         if (hasCoat)
         {
             float coatRoughness=u_Clearcoat.y;
             if ((maps&coatRoughnessMap)!=0)
-                coatRoughness*=coatSample(u_ClearcoatRoughnessMap,coatRoughnessSlot,uvDx,uvDy).g;
+                coatRoughness*=HZ_SAMPLE_CLEARCOAT_ROUGHNESS.g;
             vec3 mappedCoatNormal=surfaceNormal;
             if ((maps&coatNormalMap)!=0)
             {
@@ -752,7 +854,7 @@ void main(){
                 if (u_Clearcoat.w>.5)
                     coatFrame=derivativeFrame(tangentFrame,positionDx,positionDy,
                         materialGradient(coatNormalSlot,uvDx),materialGradient(coatNormalSlot,uvDy));
-                vec3 sampleN=coatSample(u_ClearcoatNormalMap,coatNormalSlot,uvDx,uvDy).xyz*2-1;
+                vec3 sampleN=HZ_SAMPLE_CLEARCOAT_NORMAL.xyz*2-1;
                 float scale=u_Clearcoat.z;
                 float largest=max(max(abs(sampleN.x),abs(sampleN.y))*abs(scale),abs(sampleN.z));
                 if (largest>0)
@@ -845,7 +947,7 @@ void main(){
             float nv=clamp(dot(N,V),0,1);
             SurfaceEnergy energy=surfaceEnergy(f0,f90,customSpecular,baseEnergyTable(V,nv,r,indirectLobe));
             if(dot(geometricNormal,V)>0){
-                float ao=mix(1,materialSample(u_Occlusion,3,uvDx,uvDy).r,u_Surface.w);
+                float ao=mix(1,HZ_SAMPLE_OCCLUSION.r,u_Surface.w);
                 bool globalEnabled=u_EnvOptions.x>.5;
                 float globalGain=globalEnabled?u_EnvRotationGain.z:0;
                 vec3 worldReflection=reflect(-V,N);
@@ -931,7 +1033,7 @@ void main(){
             if(hasCoat)
                 opticalThroughput*=indirectCoat.viewTransmission*indirectCoat.viewTransmission;
         }
-        vec3 emission=u_EmissionCutoff.rgb*materialSample(u_Emissive,4,uvDx,uvDy).rgb;
+        vec3 emission=u_EmissionCutoff.rgb*HZ_SAMPLE_EMISSIVE.rgb;
         if(hasCoat)
             emission*=emissionTransmission;
         result=directTerm+diffuseTerm+specularTerm+emission;
@@ -940,7 +1042,7 @@ void main(){
     if(inspect==1)result=base.rgb;
     if(inspect==2)result=N*.5+.5;
     if(inspect==3)result=baseFrame[0]*.5+.5;
-    if(inspect==4)result=vec3(metal,rough,mix(1,materialSample(u_Occlusion,3,uvDx,uvDy).r,u_Surface.w));
+    if(inspect==4)result=vec3(metal,rough,mix(1,HZ_SAMPLE_OCCLUSION.r,u_Surface.w));
     if(inspect==5)result=clamp(result,0,1); // SDR inspection of pre-exposure radiance; numeric HDR remains FP32.
     if(inspect==6)result=linearInspection?directTerm:clamp(directTerm,0,1);
     if(inspect==7)result=linearInspection?diffuseTerm:clamp(diffuseTerm,0,1);

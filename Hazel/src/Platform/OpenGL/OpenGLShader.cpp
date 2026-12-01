@@ -165,11 +165,29 @@ bool UsesTargetPipeline(const std::unordered_map<GLenum,std::string>& sources)
 }
 }
 
-OpenGLShader::OpenGLShader(const std::string& filepath):m_FilePath(filepath)
+OpenGLShader::OpenGLShader(const std::string& filepath, std::string_view fragmentDefines):m_FilePath(filepath)
 {
     HZ_PROFILE_FUNCTION();
     m_Name=std::filesystem::u8path(filepath).stem().u8string();
-    CompilePipeline(PreProcess(ReadFile(filepath)));
+    auto sources = PreProcess(ReadFile(filepath));
+    if (!fragmentDefines.empty())
+    {
+        auto& fragment = sources.at(GL_FRAGMENT_SHADER);
+        const auto version = fragment.find("#version");
+        const auto lineEnd = version == std::string::npos ? version : fragment.find('\n', version);
+        if (lineEnd == std::string::npos)
+            throw std::runtime_error("Fragment shader definitions require a #version directive: " + filepath);
+        fragment.insert(lineEnd + 1, fragmentDefines);
+    }
+    CompilePipeline(sources);
+}
+uint32_t OpenGLShader::GetActiveSamplerCount() const
+{
+    uint32_t count = 0;
+    for (const auto& [name, extent] : m_SamplerCounts)
+        if (glGetUniformLocation(m_RendererID, name.c_str()) >= 0)
+            count += extent;
+    return count;
 }
 OpenGLShader::OpenGLShader(const std::string& name,const std::string& vertexSrc,const std::string& fragmentSrc)
     :m_FilePath(name),m_Name(name)

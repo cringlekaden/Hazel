@@ -3,14 +3,17 @@
 #include "Renderer3DUniforms.h"
 #include <algorithm>
 #include <chrono>
+#include <unordered_map>
 #include <vector>
 #include "Hazel/Assets/ProjectAssets.h"
+#include "Hazel/Core/FileSystem.h"
 #include "Hazel/Core/Resources.h"
 #include "Hazel/Renderer/Drawing/MeshGeometry.h"
 #include "Hazel/Renderer/Resources/EnvironmentResources.h"
 #include "Hazel/Renderer/RenderCommand.h"
 #include "Hazel/Renderer/Resources/Shader.h"
 #include "Hazel/Renderer/Resources/UniformBuffer.h"
+#include "Platform/OpenGL/OpenGLShader.h"
 #ifdef HZ_PLATFORM_MACOS
 #include "Platform/macOS/Metal/MetalRendererAPI.h"
 #endif
@@ -27,6 +30,97 @@ Ref<EnvironmentResources> emptyEnvironment;
 Ref<LightingCubeArray> emptyLightingCosines, emptyLocalSpecular;
 Ref<UniformBuffer> cameraBuffer, objectBuffer, materialBuffer, localLightBuffer;
 Ref<Texture2D> white, anisotropicEnergy;
+
+struct ForwardGLVariant
+{
+    Ref<OpenGLShader> Program;
+    std::array<unsigned, ForwardMaterialTextureCount> Units{};
+};
+
+constexpr unsigned ForwardClearcoat = 1u << ForwardMaterialTextureCount;
+constexpr unsigned ForwardAnisotropy = ForwardClearcoat << 1;
+constexpr unsigned ForwardMapMask = ForwardClearcoat - 1;
+constexpr std::array<unsigned, 5> ForwardGLLightingUnits{6, 7, 8, 10, 13};
+constexpr std::array<std::string_view, ForwardMaterialTextureCount> ForwardGLMapDefines{
+    "HZ_BASE_BINDING", "HZ_METAL_ROUGH_BINDING", "HZ_NORMAL_BINDING", "HZ_OCCLUSION_BINDING",
+    "HZ_EMISSIVE_BINDING", "HZ_SPECULAR_WEIGHT_BINDING", "HZ_SPECULAR_COLOR_BINDING",
+    "HZ_CLEARCOAT_WEIGHT_BINDING", "HZ_CLEARCOAT_ROUGHNESS_BINDING", "HZ_CLEARCOAT_NORMAL_BINDING",
+    "HZ_ANISOTROPY_BINDING"};
+std::unordered_map<unsigned, ForwardGLVariant> forwardGLVariants;
+
+bool ForwardMapEnabled(const MaterialDefinition& material, unsigned role)
+{
+    if (role < PreClearcoatTextureCount)
+        return true;
+    return role < PreAnisotropyTextureCount ? material.ClearcoatFactor > 0 : material.AnisotropyStrength > 0;
+}
+
+unsigned ForwardGLKey(const MaterialDefinition& material)
+{
+    unsigned key = (material.ClearcoatFactor > 0 ? ForwardClearcoat : 0) |
+                   (material.AnisotropyStrength > 0 ? ForwardAnisotropy : 0);
+    for (unsigned role = 0; role < ForwardMaterialTextureCount; ++role)
+        if (ForwardMapEnabled(material, role) && !material.Textures[role].Image.empty())
+            key |= 1u << role;
+    return key;
+}
+
+const ForwardGLVariant& GetForwardGLVariant(unsigned key, const MaterialDefinition& material)
+{
+    const auto cached = forwardGLVariants.find(key);
+    if (cached != forwardGLVariants.end())
+        return cached->second;
+
+    const auto& caps = RenderCommand::GetCapabilities();
+    const auto start = std::chrono::steady_clock::now();
+    std::string defines;
+    const auto define = [&](std::string_view name, unsigned value) {
+        defines += "#define ";
+        defines += name;
+        defines += ' ';
+        defines += std::to_string(value);
+        defines += '\n';
+    };
+    define("HZ_FORWARD_MAPS", key & ForwardMapMask);
+    define("HZ_FORWARD_CLEARCOAT", (key & ForwardClearcoat) != 0);
+    define("HZ_FORWARD_ANISOTROPY", (key & ForwardAnisotropy) != 0);
+
+    ForwardGLVariant variant;
+    unsigned nextUnit = 0;
+    unsigned required = unsigned(ForwardGLLightingUnits.size());
+    for (unsigned role = 0; role < ForwardMaterialTextureCount; ++role)
+    {
+        if ((key & (1u << role)) == 0)
+            continue;
+        while (std::find(ForwardGLLightingUnits.begin(), ForwardGLLightingUnits.end(), nextUnit) !=
+               ForwardGLLightingUnits.end())
+            ++nextUnit;
+        variant.Units[role] = nextUnit++;
+        define(ForwardGLMapDefines[role], variant.Units[role]);
+        ++required;
+    }
+    if (required > caps.MaxTextureSlots || nextUnit > caps.MaxTextureBindings)
+        throw std::runtime_error("OpenGL forward material '" + material.Name + "' (variant " +
+            std::to_string(key) + ") requires " + std::to_string(required) +
+            " fragment samplers. The device exposes " + std::to_string(caps.MaxTextureSlots) +
+            " fragment and " + std::to_string(caps.MaxTextureBindings) + " combined units.");
+
+    variant.Program = CreateRef<OpenGLShader>(
+        Resources::Resolve("shaders/ForwardPBR.glsl").generic_u8string(), defines);
+    if (variant.Program->GetProgramLoadingPath() == Shader::ProgramLoadingPath::GeneratedGLSL)
+    {
+        const auto active = variant.Program->GetActiveSamplerCount();
+        if (active != required)
+            throw std::runtime_error("OpenGL forward variant " + std::to_string(key) + " linked " +
+                std::to_string(active) + " samplers for a " + std::to_string(required) + "-sampler layout.");
+        if (!FileSystem::GetEnvironmentPath("HAZEL_FORWARD_VARIANT_REPORT").empty())
+            HZ_CORE_INFO("OpenGL forward variant {}: {} active fragment samplers, {} ms",
+                key, active, std::chrono::duration<double, std::milli>(
+                    std::chrono::steady_clock::now() - start).count());
+    }
+    return forwardGLVariants.emplace(key, std::move(variant)).first->second;
+}
+
 void Retain(const std::shared_ptr<void>& resource)
 {
 #ifdef HZ_PLATFORM_MACOS
@@ -38,19 +132,19 @@ void Retain(const std::shared_ptr<void>& resource)
 }
 void EnsureResources()
 {
-    if (shader)
+    if (cameraBuffer)
         return;
     const auto &caps = RenderCommand::GetCapabilities();
     const bool metal = RendererAPI::GetAPI() == RendererAPI::API::Metal;
-    const unsigned textureUnits = metal ? ForwardMetalBindings::TextureCount : 16u;
+    const unsigned textureUnits = metal ? ForwardMetalBindings::TextureCount : unsigned(ForwardGLLightingUnits.size());
     const unsigned uniformBindings = metal ? 8u : 9u;
-    if (caps.MaxTextureSlots < textureUnits || caps.MaxUniformBindings < uniformBindings ||
+    if (caps.MaxTextureSlots < textureUnits || (!metal && caps.MaxTextureBindings <= ForwardGLLightingUnits.back()) ||
+        caps.MaxUniformBindings < uniformBindings ||
         caps.MaxUniformBlockBytes < sizeof(LocalLightData) || caps.MaxVertexAttributes < 6)
         throw std::runtime_error("PBR/IBL/CSM needs " + std::to_string(textureUnits) +
             " texture slots, six vertex attributes, " + std::to_string(uniformBindings) +
             " uniform bindings and a 15376-byte uniform block");
-    auto candidate = Shader::Create(
-        (Hazel::Resources::Get().Root / "shaders/ForwardPBR.glsl").generic_u8string());
+    auto candidate = metal ? Shader::Create(Resources::Resolve("shaders/ForwardPBR.glsl").generic_u8string()) : nullptr;
     auto c = UniformBuffer::Create(sizeof(ViewData), 2),
          o = UniformBuffer::Create(sizeof(ObjectData), 3),
          m = UniformBuffer::Create(sizeof(MaterialData), 4),
@@ -118,6 +212,7 @@ void Renderer3D::Shutdown()
     objectBuffer.reset();
     cameraBuffer.reset();
     shader.reset();
+    forwardGLVariants.clear();
     depthShader.reset();
     motionShader.reset();
     motionBuffer.reset();
@@ -278,16 +373,15 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
                 frame.LocalMetrics->Count=unsigned(frame.LocalLights.size());frame.LocalMetrics->LightBytes=sizeof(locals);
             }
         }
-        auto activeShader=resolvingTransmission?transmissionShader:motionOnly?motionShader:depthOnly?depthShader:shader;
-        activeShader->Bind();
         const bool metal = RendererAPI::GetAPI() == RendererAPI::API::Metal;
-        const std::array<unsigned, ForwardMaterialTextureCount> units{0, 1, 2, 3, 4,
-            metal ? ForwardMetalBindings::SpecularWeight : 9u,
-            metal ? ForwardMetalBindings::SpecularColor : 15u,
-            metal ? ForwardMetalBindings::ClearcoatWeight : 5u,
-            metal ? ForwardMetalBindings::ClearcoatRoughness : 11u,
-            metal ? ForwardMetalBindings::ClearcoatNormal : 12u,
-            metal ? ForwardMetalBindings::Anisotropy : 14u};
+        const bool specializedGL = fullMaterial && !metal;
+        auto activeShader=resolvingTransmission?transmissionShader:motionOnly?motionShader:depthOnly?depthShader:shader;
+        if (activeShader)
+            activeShader->Bind();
+        static constexpr std::array<unsigned, ForwardMaterialTextureCount> units{0, 1, 2, 3, 4,
+            ForwardMetalBindings::SpecularWeight, ForwardMetalBindings::SpecularColor,
+            ForwardMetalBindings::ClearcoatWeight, ForwardMetalBindings::ClearcoatRoughness,
+            ForwardMetalBindings::ClearcoatNormal, ForwardMetalBindings::Anisotropy};
         static constexpr std::array<const char *, ForwardMaterialTextureCount> names{
             "u_Base", "u_MetalRough", "u_Normal", "u_Occlusion", "u_Emissive",
             "u_SpecularWeightMap", "u_SpecularColorMap",
@@ -318,22 +412,24 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
                 activeShader->SetInt("u_OpticalFrontDepth",7);
                 activeShader->SetInt("u_OpticalFrontIdentity",9);
             }
-        } else {
+        } else if (!specializedGL) {
             for (unsigned i = 0; i < roles; ++i)
                 activeShader->SetInt(names[i], int(units[i]));
         }
         unsigned currentOptionalMaps = 0;
         bool anisotropicEnergyBound = false;
         if(fullMaterial) {
-            shader->SetInt("u_Specular", 6);
-            shader->SetInt("u_BRDF", 7);
             if (metal)
+            {
+                shader->SetInt("u_Specular", 6);
+                shader->SetInt("u_BRDF", 7);
                 shader->SetInt("u_Irradiance", 5);
+                Retain(white);
+                for (unsigned i = CoreMaterialTextureCount; i < ForwardMaterialTextureCount; ++i)
+                    white->Bind(units[i]);
+            }
             else
             {
-                shader->SetInt("u_LightingCosines", 8);
-                shader->SetInt("u_LocalSpecular", 13);
-                shader->SetInt("u_ShadowAtlas", 10);
                 const auto &origins = frame.ShadowAtlasOrigins;
                 const std::array<glm::vec4, 2> lightingData{
                     glm::vec4(glm::vec2(origins[0]), glm::vec2(origins[1])),
@@ -341,9 +437,6 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
                 glLightingBuffer->Bind();
                 glLightingBuffer->SetData(lightingData.data(), sizeof(lightingData));
             }
-            Retain(white);
-            for (unsigned i = CoreMaterialTextureCount; i < ForwardMaterialTextureCount; ++i)
-                white->Bind(units[i]);
         }
         const auto matches = [materialPass,alphaBlend](const MaterialDefinition& material) {
             if (alphaBlend || material.Alpha == MaterialAlpha::Blend)
@@ -352,6 +445,8 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
                 (material.TransmissionFactor > 0) == (materialPass != MaterialPass::Opaque);
         };
         int opticalPrimitive=0;
+        const ForwardGLVariant* glVariant = nullptr;
+        unsigned lastGLKey = 0;
         auto renderMesh = [&](const SubmittedMesh& draw, size_t first, size_t end) {
             if (!alphaBlend && materialPass != MaterialPass::All &&
                 std::none_of(draw.Materials.begin(),draw.Materials.end(),[&](const auto& m) { return matches(*m); }))
@@ -369,6 +464,17 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
                 auto &material = *draw.Materials[i];
                 if (!matches(material))
                     continue;
+                unsigned glKey = 0;
+                if (specializedGL)
+                {
+                    glKey = ForwardGLKey(material);
+                    if (!glVariant || lastGLKey != glKey)
+                    {
+                        glVariant = &GetForwardGLVariant(glKey, material);
+                        glVariant->Program->Bind();
+                        lastGLKey = glKey;
+                    }
+                }
                 if (opticalLighting || resolvingTransmission) {
                     object.Identity.z=++opticalPrimitive;
                     objectBuffer->SetData(&object,sizeof(object));
@@ -443,12 +549,15 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
                 for (unsigned role = 0; role < roles; ++role)
                 {
                     auto &image = material.Textures[role];
-                    if (role >= CoreMaterialTextureCount)
+                    if (specializedGL)
+                    {
+                        if ((glKey & (1u << role)) == 0)
+                            continue;
+                    }
+                    else if (role >= CoreMaterialTextureCount)
                     {
                         const unsigned map = 1u << role;
-                        const bool enabled = role < PreClearcoatTextureCount ||
-                            (role < PreAnisotropyTextureCount ? material.ClearcoatFactor > 0 :
-                                                             material.AnisotropyStrength > 0);
+                        const bool enabled = ForwardMapEnabled(material, role);
                         if (image.Image.empty() || !enabled)
                         {
                             if ((currentOptionalMaps & map) != 0)
@@ -485,7 +594,7 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
                         }
                     }
                     Retain(texture);
-                    texture->Bind(units[role]);
+                    texture->Bind(specializedGL ? glVariant->Units[role] : units[role]);
                 }
                 values.Options.z = float(maps);
                 materialBuffer->SetData(&values, sizeof(values));

@@ -5,6 +5,7 @@
 #include <glm/glm.hpp>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 #include <unordered_map>
 
@@ -18,7 +19,7 @@ namespace Hazel {
 	public:
         using ProgramLoadingPath = Shader::ProgramLoadingPath;
         ProgramLoadingPath GetProgramLoadingPath() const override { return m_LoadingPath; }
-		OpenGLShader(const std::string& filepath);
+		OpenGLShader(const std::string& filepath, std::string_view fragmentDefines = {});
 		OpenGLShader(const std::string& name, const std::string& vertexSrc, const std::string& fragmentSrc);
 		virtual ~OpenGLShader();
 
@@ -34,6 +35,7 @@ namespace Hazel {
 		virtual void SetMat4(const std::string& name, const glm::mat4& value) override;
 
 		virtual const std::string& GetName() const override { return m_Name; }
+        uint32_t GetActiveSamplerCount() const;
 
 		void UploadUniformInt(const std::string& name, int value);
 		void UploadUniformIntArray(const std::string& name, const int* values, uint32_t count);
