@@ -82,6 +82,22 @@ inline void ImportCookingChecks()
     }
     for (const char *value : {"-1", "1000.00001", "true", "\"16\"", "null", "1e300"})
         rejects([&] { ReadGLB(emission(std::string("\"emissiveStrength\":") + value), -1); });
+    auto anisotropy = [&](const std::string& fields) {
+        auto source = json;
+        const std::string extension = "\"KHR_materials_anisotropy\"";
+        source.insert(source.rfind(']'), "," + extension);
+        source.insert(source.find("\"extensionsUsed\""), "\"extensionsRequired\":[" + extension + "],");
+        source.insert(source.find("\"pbrMetallicRoughness\""),
+                      "\"extensions\":{" + extension + ":{" + fields + "}},");
+        return ReadGLB(ImportGLB(source, bin), -1);
+    };
+    const auto brushed = anisotropy("\"anisotropyStrength\":0.625,\"anisotropyRotation\":-2.25");
+    Check(brushed.Materials[0].Values.AnisotropyStrength == .625f &&
+              brushed.Materials[0].Values.AnisotropyRotation == -2.25f,
+          "Required glTF anisotropy changed scalar parameters");
+    rejects([&] { CookMesh(brushed.Meshes[0], brushed.Materials, 51, {61, 62}); });
+    rejects([&] { anisotropy("\"anisotropyStrength\":1.01"); });
+    rejects([&] { anisotropy("\"anisotropyRotation\":1e50"); });
     auto dielectric = [&](std::string_view value) {
         auto source = json;
         const std::string decl = "\"KHR_materials_ior\"";

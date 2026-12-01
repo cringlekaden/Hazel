@@ -1,0 +1,74 @@
+Import:
+  Version: 1
+  Recipe: StaticMesh_v1
+  Producer: GLB2/TinyGLTF-0d9ce1a9561688c6c6e7471430d15a50a0b15f1a/Mikk-3e895b49d05ea07e4c2133156cfa94369e19e409
+  SourceNotice: (c) 2023 Wayfair, model and textures by Eric Chadwick, CC BY 4.0.
+  ID: b4e96511015848d7
+  Generation: 5464affd35ba94ed
+  PrefabRoot: 5c7c8087727a92a8
+  Source: MaterialAnnex/AnisotropyBarnLamp/Source.glb
+  SourceHash: 0e728826c30bd6f3a18a0911db9f5f9ddc2dafa8e20bf9c3312c9625d1e32a24
+  Scene: -1
+  Prefab: MaterialAnnex/AnisotropyBarnLamp/Model.hprefab
+  PrefabSource: 791e9d902642d7751e6bc55adc2da3a79de33088810bc0963a0b5958fe617542
+  PrefabAcceptedHash: 3b3dd9e5e07fffc2816e81ad811da99c903320a1ed20b88259a342929aa44d6a
+  Materials:
+    - ID: 2c4d545c1d7738d4
+      Source: a1af72dd656c1609b085dcfe2cea464969f220580b732d750253221c70cc03ba
+      Output: MaterialAnnex/AnisotropyBarnLamp/materials/2c4d545c1d7738d4.hmat
+      AcceptedHash: 01028ca78b05886082776d9dd9988184b15a57b6c67dcd23141091a6bca16774
+      SourceKey: material:0
+    - ID: e1d28da113b73e10
+      Source: db1563fe5672f35b317acf64fe8aa557e3fcce6f6b1da9e930025cf85c1cd3ac
+      Output: MaterialAnnex/AnisotropyBarnLamp/materials/e1d28da113b73e10.hmat
+      AcceptedHash: 4f3febe4c242d9d42a23ecdc902f513987b1b2b1f1c52854759850b99b35bf33
+      SourceKey: material:1
+    - ID: 002e7ccae68114ed
+      Source: c9bcd319b371405bfca5156d4dbb36b3450686f8e9ce8986d8e5b5114ea50852
+      Output: MaterialAnnex/AnisotropyBarnLamp/materials/002e7ccae68114ed.hmat
+      AcceptedHash: 7d6532ebb6e0c0dbf5fa6867f93cedcdfdc41a2e94271e6f9704c8afff2620df
+      SourceKey: material:2
+  Meshes:
+    - ID: 0c8415bce011ca13
+      Source: ccc8e7ed3b0b68e4c19b0fec4f053f2a2ccbec0abbba470815d7f5b74ca7c231
+      Output: MaterialAnnex/AnisotropyBarnLamp/meshes/0c8415bce011ca13.hmesh
+      Geometry: MaterialAnnex/AnisotropyBarnLamp/generations/5464affd35ba94ed/0c8415bce011ca13.hgeom
+      GeometryHash: 9ef8d67c26e562d9b12362f5329fef1c7834c68d4c618e27389e8cb19d5ce267
+      SourceKey: mesh:0
+      Slots:
+        - ID: 8190cf68fc719027
+          Source: 898e4d608b6dbfa1f3be22f27805fe3510d759ed130c78f84cf2af6aa1f24cac
+          SourceKey: mesh:0/primitive:0
+          Material: MaterialAnnex/AnisotropyBarnLamp/materials/2c4d545c1d7738d4.hmat
+    - ID: b6a373264f3b9f3b
+      Source: 2190311b02e5b0237161e14832c9fb36553bcff155f8a72bd220c91fb24cf88a
+      Output: MaterialAnnex/AnisotropyBarnLamp/meshes/b6a373264f3b9f3b.hmesh
+      Geometry: MaterialAnnex/AnisotropyBarnLamp/generations/5464affd35ba94ed/b6a373264f3b9f3b.hgeom
+      GeometryHash: db9b837a9291af37f59a3b8b7c379ddb6313725ff2ee48c41976d5b4189b8377
+      SourceKey: mesh:1
+      Slots:
+        - ID: 34d5f9345480eb50
+          Source: 75f290bd1047c7ba96ae5dba1339f130e4f791762a676779b42a3e0a216d6ecf
+          SourceKey: mesh:1/primitive:0
+          Material: MaterialAnnex/AnisotropyBarnLamp/materials/e1d28da113b73e10.hmat
+    - ID: 9542f0b13a51f540
+      Source: e2ea3fe287b900071702012de06f611cf96b0352db01a04c922ba3a68a546328
+      Output: MaterialAnnex/AnisotropyBarnLamp/meshes/9542f0b13a51f540.hmesh
+      Geometry: MaterialAnnex/AnisotropyBarnLamp/generations/5464affd35ba94ed/9542f0b13a51f540.hgeom
+      GeometryHash: 34bf65ed3af98e7b2bef7c29dab1290e09f709af989d4c6f7c31ab5592fc6dc0
+      SourceKey: mesh:2
+      Slots:
+        - ID: 123cb1a2d6e62f55
+          Source: 231aaed6ce76c3a754599f55ae5fc57e9e06757ff78f886ce38e3fb42bd2a9ec
+          SourceKey: mesh:2/primitive:0
+          Material: MaterialAnnex/AnisotropyBarnLamp/materials/002e7ccae68114ed.hmat
+  Nodes:
+    - ID: 907243c31828ae9a
+      Source: 6b5c6e26d6b621b66c8064677ff5b7c4c3910981cda19782ebd5aec42038da10
+      SourceKey: node:0
+    - ID: b75d1742af624250
+      Source: caf5ee3763068c4e94754e1fbe1e049256d787b77529e9c77912bb76a0ebef31
+      SourceKey: node:1
+    - ID: 3c10f236dcf9e903
+      Source: 1d8d8f41fbd74afb6bdf3fbc8e0038350e7ef04d0021babaec3d7fe120bd25a0
+      SourceKey: node:2

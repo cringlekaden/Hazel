@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: d9c8417167df3d59
+  Name: Aniso Mesh Tan + Rotation
+  Import: MaterialAnnex/AnisotropyRotationTest/Import.himport
+  Slots:
+    - ID: 0a8ad9c0fcc7d5d6
+      Name: Surface 1
+      Material: MaterialAnnex/AnisotropyRotationTest/materials/9b97bda44a133004.hmat

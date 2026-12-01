@@ -130,6 +130,18 @@ inline void AssetCookingChecks()
     const auto spectralText=WriteMaterialText(volume);
     Check(spectralText.find("Version: 11")!=std::string::npos && ReadMaterialText(spectralText)==volume,
           "Dispersion did not round-trip");
+    auto brushed = volume;
+    brushed.AnisotropyStrength = .82f;
+    brushed.AnisotropyRotation = -1.3f;
+    brushed.Textures[unsigned(MaterialTexture::Anisotropy)] = specularTint;
+    const auto brushedText = WriteMaterialText(brushed);
+    Check(brushedText.find("Version: 12") != std::string::npos &&
+              ReadMaterialText(brushedText) == brushed &&
+              MaterialTextureEncoding(MaterialTexture::Anisotropy) == TextureEncoding::Linear,
+          "Anisotropy did not retain direction, strength, linear map and sampler");
+    auto olderBrushed = brushedText;
+    olderBrushed.replace(olderBrushed.find("Version: 12"), 11, "Version: 11");
+    rejects([&] { ReadMaterialText(olderBrushed); });
     volume.AttenuationDistance=0;
     rejects([&] { WriteMaterialText(volume); });
     auto colorSpec = MaterialTextureSpecification(MaterialTexture::BaseColor, material.Textures[0]);
@@ -139,7 +151,7 @@ inline void AssetCookingChecks()
               dataSpec.Encoding == TextureEncoding::Linear,
           "Material file interpretation does not specify canonical color/data realizations");
     auto future = YAML::Load(WriteMaterialText(material));
-    future["Material"]["Version"] = 12;
+    future["Material"]["Version"] = 13;
     YAML::Emitter out;
     out << future;
     rejects([&] { ReadMaterialText(out.c_str()); });

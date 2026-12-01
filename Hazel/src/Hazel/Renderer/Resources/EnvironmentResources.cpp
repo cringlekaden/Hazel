@@ -68,52 +68,91 @@ std::vector<float> PackBRDFTable(const LightingImage &image)
     }
     return packed;
 }
+Ref<Texture2D> CreateAnisotropicEnergyAtlas()
+{
+    constexpr unsigned side = 256, viewNodes = 32, angleNodes = 16, tiles = 256;
+    constexpr unsigned tilesPerRow = side / viewNodes;
+    constexpr unsigned height = side + tiles / tilesPerRow * angleNodes;
+    constexpr size_t byteCount = size_t(tiles) * viewNodes * angleNodes * 4 * 2;
+    const auto base = ReadRuntimeBRDF();
+    if (base.Side != side)
+        throw std::runtime_error("Anisotropic energy atlas requires the 256x256 RuntimeBRDF_v2 grid");
+    const auto source = ReadAssetBytes(Resources::Resolve("BRDF/AnisotropicGGX-v1.bin"), byteCount);
+    if (source.size() != byteCount)
+        throw std::runtime_error("Anisotropic energy table has an invalid size");
+    auto pixels = PackBRDFTable(base);
+    pixels.resize(size_t(side) * height * 4);
+    size_t offset = 0;
+    for (unsigned tile = 0; tile < tiles; ++tile)
+        for (unsigned angle = 0; angle < angleNodes; ++angle)
+            for (unsigned view = 0; view < viewNodes; ++view)
+            {
+                const auto x = (tile % tilesPerRow) * viewNodes + view;
+                const auto y = side + (tile / tilesPerRow) * angleNodes + angle;
+                for (unsigned channel = 0; channel < 4; ++channel)
+                {
+                    const auto low = uint8_t(source[offset++]);
+                    const auto high = uint8_t(source[offset++]);
+                    pixels[(y * side + x) * 4 + channel] = float(low + 256 * high) / 65535.f;
+                }
+            }
+
+    TextureSpecification spec;
+    spec.Width = side;
+    spec.Height = height;
+    spec.Format = ImageFormat::RGBA32F;
+    spec.GenerateMips = false;
+    spec.MinFilter = spec.MagFilter = TextureFilter::Linear;
+    spec.WrapS = spec.WrapT = TextureWrap::ClampToEdge;
+    auto result = Texture2D::Create(spec);
+    result->SetData(pixels.data(), uint32_t(pixels.size() * sizeof(float)));
+    return result;
+}
 ReflectionProbeResources::ReflectionProbeResources(const PreparedEnvironment &environment)
 {
     ValidateReflectionProbeEnvironment(environment);
-    Specular = TextureCube::Create(environment.Specular);
     if (Renderer::GetAPI() == RendererAPI::API::Metal)
+    {
+        Specular = TextureCube::Create(environment.Specular);
         Cosine = TextureCube::Create(environment.Irradiance);
+    }
 }
-unsigned LightingCosineArray::Layout::LastLevel() const
-{
-    return *std::max_element(Mips.begin(), Mips.end());
-}
-size_t LightingCosineArray::Layout::Bytes() const
+size_t LightingCubeArray::Layout::Bytes() const
 {
     size_t texels = 0;
-    const auto last = LastLevel();
-    for (unsigned mip = 0; mip <= last; ++mip)
+    for (unsigned mip = 0; mip < Levels; ++mip)
     {
         const auto side = Side >> mip;
         texels += size_t(side) * side;
     }
     return texels * CubeCount * 6 * 4 * sizeof(float);
 }
-LightingCosineArray::Layout LightingCosineArray::Describe(const Images &images)
+LightingCubeArray::Layout LightingCubeArray::Describe(const Images &images, LightingImageKind kind)
 {
     Layout result;
-    // Reserve layer zero for global IBL even in a local-only view.
     result.Side = result.CubeCount = 1;
     for (unsigned i = 0; i < images.size(); ++i)
         if (const auto *image = images[i])
         {
             image->Validate();
-            if (image->Kind != LightingImageKind::Irradiance)
-                throw std::runtime_error("Lighting cosine array requires prepared irradiance cubemaps");
+            if (image->Kind != kind || image->Faces() != 6)
+                throw std::runtime_error("Lighting cube array has an invalid image kind");
             result.Side = std::max(result.Side, image->Side);
             result.CubeCount = i + 1;
         }
     for (unsigned i = 0; i < images.size(); ++i)
         if (const auto *image = images[i])
+        {
             for (auto side = result.Side; side > image->Side; side >>= 1)
                 ++result.Mips[i];
+            result.Levels = std::max(result.Levels, result.Mips[i] + unsigned(image->Mips.size()));
+        }
     return result;
 }
-LightingCosineArray::LightingCosineArray(const Images &images, Layout layout) : Texels(layout)
+LightingCubeArray::LightingCubeArray(const Images &images, Layout layout) : Texels(layout)
 {
     if (Renderer::GetAPI() != RendererAPI::API::OpenGL)
-        throw std::logic_error("Lighting cosine array is specific to OpenGL");
+        throw std::logic_error("Lighting cube arrays are specific to OpenGL");
     Texture = CreateRef<OpenGLTextureCube>(images, layout);
 }
 

@@ -99,45 +99,48 @@ Ref<ReflectionProbeResources> ProjectAssets::RealizeReflectionProbe(const Ref<co
     // Account conservatively for RGBA32F backing on either backend.
     constexpr size_t maxGenerations = 8;
     const auto metal = RendererAPI::GetAPI() == RendererAPI::API::Metal;
-    const size_t bytes = (environment->Specular.Bytes() + (metal ? environment->Irradiance.Bytes() : 0)) / 3 * 4;
+    const size_t bytes = metal ? (environment->Specular.Bytes() + environment->Irradiance.Bytes()) / 3 * 4 : 0;
     if (bytes > MaxProbeGPUBytes)
         throw std::runtime_error("Reflection probe exceeds GPU texture budget");
     while (m_ReflectionProbeGPU.size() >= maxGenerations)
         if (!EvictReflectionProbe())
             throw std::runtime_error("Reflection probe GPU cache exceeds eight pinned generations");
     while (m_ReflectionProbeGPUBytes + bytes > MaxProbeGPUBytes)
-        if (!EvictLightingCosines() && !EvictReflectionProbe())
+        if (!EvictLightingCubes() && !EvictReflectionProbe())
             throw std::runtime_error("Pinned reflection probe resources exceed 128 MiB");
     auto resource = CreateRef<ReflectionProbeResources>(*environment);
     m_ReflectionProbeGPU.emplace(key, ProbeGPUEntry{resource, bytes});
     m_ReflectionProbeGPUBytes += bytes;
     return resource;
 }
-Ref<LightingCosineArray> ProjectAssets::RealizeLightingCosines(
-    const Ref<const PreparedEnvironment> &global, const Ref<const PreparedEnvironment> &first,
-    const Ref<const PreparedEnvironment> &second)
+Ref<LightingCubeArray> ProjectAssets::RealizeLightingCubes(
+    LightingImageKind kind, const std::array<Ref<const PreparedEnvironment>, 3> &environments)
 {
     const auto identity = [](const Ref<const PreparedEnvironment> &value) {
         return value ? value->Identity + AssetKey(value->Generation) : std::string{};
     };
-    const auto key = identity(global) + '\0' + identity(first) + '\0' + identity(second);
-    if (const auto entry = m_LightingCosineGPU.find(key); entry != m_LightingCosineGPU.end())
+    auto key = std::to_string(unsigned(kind));
+    for (const auto &environment : environments)
+        key += '\0' + identity(environment);
+    if (const auto entry = m_LightingCubeGPU.find(key); entry != m_LightingCubeGPU.end())
         return entry->second;
-    const LightingCosineArray::Images images{global ? &global->Irradiance : nullptr,
-        first ? &first->Irradiance : nullptr, second ? &second->Irradiance : nullptr};
-    const auto layout = LightingCosineArray::Describe(images);
-    constexpr size_t maxArrays = 4;
+    LightingCubeArray::Images images{};
+    for (unsigned i = 0; i < environments.size(); ++i)
+        if (const auto &environment = environments[i])
+            images[i] = kind == LightingImageKind::Irradiance ? &environment->Irradiance : &environment->Specular;
+    const auto layout = LightingCubeArray::Describe(images, kind);
+    constexpr size_t maxArrays = 8;
     const size_t bytes = layout.Bytes();
     if (bytes > MaxProbeGPUBytes)
-        throw std::runtime_error("Lighting cosine array exceeds its GPU texture budget");
-    while (m_LightingCosineGPU.size() >= maxArrays)
-        if (!EvictLightingCosines())
-            throw std::runtime_error("Lighting cosine cache exceeds four pinned arrays");
+        throw std::runtime_error("Lighting cube array exceeds its GPU texture budget");
+    while (m_LightingCubeGPU.size() >= maxArrays)
+        if (!EvictLightingCubes())
+            throw std::runtime_error("Lighting cube cache exceeds eight pinned arrays");
     while (m_ReflectionProbeGPUBytes + bytes > MaxProbeGPUBytes)
-        if (!EvictLightingCosines() && !EvictReflectionProbe())
+        if (!EvictLightingCubes() && !EvictReflectionProbe())
             throw std::runtime_error("Pinned reflection probe resources exceed 128 MiB");
-    auto resource = CreateRef<LightingCosineArray>(images, layout);
-    m_LightingCosineGPU.emplace(key, resource);
+    auto resource = CreateRef<LightingCubeArray>(images, layout);
+    m_LightingCubeGPU.emplace(key, resource);
     m_ReflectionProbeGPUBytes += bytes;
     return resource;
 }
@@ -151,14 +154,14 @@ bool ProjectAssets::EvictReflectionProbe()
     m_ReflectionProbeGPU.erase(victim);
     return true;
 }
-bool ProjectAssets::EvictLightingCosines()
+bool ProjectAssets::EvictLightingCubes()
 {
-    const auto victim = std::find_if(m_LightingCosineGPU.begin(), m_LightingCosineGPU.end(),
+    const auto victim = std::find_if(m_LightingCubeGPU.begin(), m_LightingCubeGPU.end(),
         [](const auto &entry) { return entry.second.use_count() == 1; });
-    if (victim == m_LightingCosineGPU.end())
+    if (victim == m_LightingCubeGPU.end())
         return false;
     m_ReflectionProbeGPUBytes -= victim->second->Texels.Bytes();
-    m_LightingCosineGPU.erase(victim);
+    m_LightingCubeGPU.erase(victim);
     return true;
 }
 void ProjectAssets::RefreshEnvironments()

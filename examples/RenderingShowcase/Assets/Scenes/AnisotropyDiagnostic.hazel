@@ -1,0 +1,345 @@
+SceneVersion: 3
+Scene: Anisotropy rotation and maps
+Presentation:
+  Mode: SceneReferred
+  Exposure: -0.25
+  Background:
+  - 0.04
+  - 0.04
+  - 0.04
+  - 1
+  Environment:
+    Asset: Environments/Studio.henv
+    Yaw: -0.56
+    Gain: 0.8
+    Lighting: true
+    Background: true
+Entities:
+- Entity: 59483084151103730
+  Relationship:
+    Parent: 0
+    Order: 0
+  TagComponent:
+    Tag: Imported model
+  TransformComponent:
+    Translation:
+    - 0
+    - 0
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+- Entity: 12273076170929270086
+  Relationship:
+    Parent: 59483084151103730
+    Order: 0
+  TagComponent:
+    Tag: Band 1L
+  TransformComponent:
+    Translation:
+    - -1.5
+    - -2
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: MaterialAnnex/AnisotropyRotationTest/meshes/39891831ae0a9845.hmesh
+    Materials: []
+- Entity: 9625338264633713724
+  Relationship:
+    Parent: 59483084151103730
+    Order: 1
+  TagComponent:
+    Tag: Band 2L
+  TransformComponent:
+    Translation:
+    - -1.5
+    - -1
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: MaterialAnnex/AnisotropyRotationTest/meshes/d9c8417167df3d59.hmesh
+    Materials: []
+- Entity: 4915676606423919655
+  Relationship:
+    Parent: 59483084151103730
+    Order: 2
+  TagComponent:
+    Tag: Band 4L
+  TransformComponent:
+    Translation:
+    - -1.5
+    - 1
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: MaterialAnnex/AnisotropyRotationTest/meshes/c41185239e08ac7d.hmesh
+    Materials: []
+- Entity: 8592078922022586303
+  Relationship:
+    Parent: 59483084151103730
+    Order: 3
+  TagComponent:
+    Tag: Band 5L
+  TransformComponent:
+    Translation:
+    - -1.5
+    - 2
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: MaterialAnnex/AnisotropyRotationTest/meshes/39891831ae0a9845.hmesh
+    Materials: []
+- Entity: 6764091044988438270
+  Relationship:
+    Parent: 59483084151103730
+    Order: 4
+  TagComponent:
+    Tag: Band 1R
+  TransformComponent:
+    Translation:
+    - 1.5
+    - -2
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: MaterialAnnex/AnisotropyRotationTest/meshes/39891831ae0a9845.hmesh
+    Materials: []
+- Entity: 12349086723513506382
+  Relationship:
+    Parent: 59483084151103730
+    Order: 5
+  TagComponent:
+    Tag: Band 2R
+  TransformComponent:
+    Translation:
+    - 1.5
+    - -1
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: MaterialAnnex/AnisotropyRotationTest/meshes/68600758aa5c3b96.hmesh
+    Materials: []
+- Entity: 12656152002678525710
+  Relationship:
+    Parent: 59483084151103730
+    Order: 6
+  TagComponent:
+    Tag: Band 4R
+  TransformComponent:
+    Translation:
+    - 1.5
+    - 1
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: MaterialAnnex/AnisotropyRotationTest/meshes/97cb16a8950f37dc.hmesh
+    Materials: []
+- Entity: 16999399517462683622
+  Relationship:
+    Parent: 59483084151103730
+    Order: 7
+  TagComponent:
+    Tag: Band 5R
+  TransformComponent:
+    Translation:
+    - 1.5
+    - 2
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: MaterialAnnex/AnisotropyRotationTest/meshes/39891831ae0a9845.hmesh
+    Materials: []
+- Entity: 5226467388019721503
+  Relationship:
+    Parent: 59483084151103730
+    Order: 8
+  TagComponent:
+    Tag: Band 3L
+  TransformComponent:
+    Translation:
+    - -1.5
+    - 0
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: MaterialAnnex/AnisotropyRotationTest/meshes/39891831ae0a9845.hmesh
+    Materials: []
+- Entity: 3730396843665229426
+  Relationship:
+    Parent: 59483084151103730
+    Order: 9
+  TagComponent:
+    Tag: Band 3R
+  TransformComponent:
+    Translation:
+    - 1.5
+    - 0
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: MaterialAnnex/AnisotropyRotationTest/meshes/39891831ae0a9845.hmesh
+    Materials: []
+- Entity: 14053580781661282025
+  Relationship:
+    Parent: 59483084151103730
+    Order: 10
+  TagComponent:
+    Tag: Labels
+  TransformComponent:
+    Translation:
+    - 0
+    - 0
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: MaterialAnnex/AnisotropyRotationTest/meshes/c6fc46102ab5b5b8.hmesh
+    Materials: []
+- Entity: 1
+  Relationship:
+    Parent: 0
+    Order: 1
+  TagComponent:
+    Tag: 01 Anisotropy rotation and maps
+  TransformComponent:
+    Translation:
+    - 0.45
+    - -0.58
+    - 10
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  CameraComponent:
+    Camera:
+      ProjectionType: 1
+      PerspectiveFOV: 0.65
+      PerspectiveNear: 0.01
+      PerspectiveFar: 50
+      OrthographicSize: 7.2
+      OrthographicNear: 0.01
+      OrthographicFar: 50
+    Primary: true
+    FixedAspectRatio: false
+- Entity: 2
+  Relationship:
+    Parent: 0
+    Order: 2
+  TagComponent:
+    Tag: Soft daylight key
+  TransformComponent:
+    Translation:
+    - 0
+    - 0
+    - 0
+    Rotation:
+    - -0.35
+    - -0.4
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  DirectionalLightComponent:
+    Enabled: true
+    Color:
+    - 0.84
+    - 0.92
+    - 1
+    Intensity: 1.4

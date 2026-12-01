@@ -1,0 +1,59 @@
+Material:
+  Version: 12
+  Name: Lamp Metal
+  Model: MetallicRoughness
+  BaseColor: [1, 1, 1, 1]
+  Emissive: [0, 0, 0]
+  ClearcoatFactor: 0.25
+  ClearcoatRoughness: 0.150000006
+  AnisotropyStrength: 1
+  Metallic: 1
+  Roughness: 1
+  NormalScale: 1
+  OcclusionStrength: 1
+  Alpha: Opaque
+  AlphaCutoff: 0.5
+  DoubleSided: false
+  Textures:
+    BaseColor:
+      Image: MaterialAnnex/AnisotropyBarnLamp/images/2.tga
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    MetallicRoughness:
+      Image: MaterialAnnex/AnisotropyBarnLamp/images/1.tga
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    Normal:
+      Image: MaterialAnnex/AnisotropyBarnLamp/images/0.tga
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    Occlusion:
+      Image: MaterialAnnex/AnisotropyBarnLamp/images/1.tga
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    Emissive:
+      Image: ""
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    ClearcoatNormal:
+      Image: MaterialAnnex/AnisotropyBarnLamp/images/0.tga
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    Anisotropy:
+      Image: MaterialAnnex/AnisotropyBarnLamp/images/3.tga
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat

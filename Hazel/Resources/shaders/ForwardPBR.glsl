@@ -19,9 +19,11 @@ void main(){vec4 world=u_Model*vec4(a_Position,1);v_Position=world.xyz;v_Normal=
 #version 450 core
 #ifdef HZ_METAL
 #extension GL_EXT_samplerless_texture_functions : require
+layout(constant_id=2) const bool hzAnisotropy = true;
 layout(constant_id=1) const bool hzClearcoat = true;
 #endif
 #ifndef HZ_METAL
+const bool hzAnisotropy = true;
 const bool hzClearcoat = true;
 #endif
 layout(location=0) in vec3 v_Position;
@@ -36,7 +38,7 @@ layout(location=3) out vec4 o_ReflectionWeight;
 layout(location=4) out vec4 o_ReflectionFallback;
 layout(std140,binding=2) uniform View {mat4 u_VP;vec4 u_Eye;vec4 u_ToCamera;vec4 u_Light;vec4 u_Incident;};
 layout(std140,binding=3) uniform Object {mat4 u_Model;mat4 u_NormalMatrix;ivec4 u_Identity;};
-layout(std140,binding=4) uniform ForwardMaterial {vec4 u_BaseFactor;vec4 u_EmissionCutoff;vec4 u_Surface;vec4 u_Options;vec4 u_Dielectric;vec4 u_TextureCoordinates[20];vec4 u_SpecularFactors;vec4 u_Clearcoat;};
+layout(std140,binding=4) uniform ForwardMaterial {vec4 u_BaseFactor;vec4 u_EmissionCutoff;vec4 u_Surface;vec4 u_Options;vec4 u_Dielectric;vec4 u_TextureCoordinates[22];vec4 u_SpecularFactors;vec4 u_Anisotropy;vec4 u_Clearcoat;};
 layout(std140,binding=7) uniform LocalLights {vec4 u_LocalMeta;vec4 u_LocalLights[960];};
 layout(std140,binding=5) uniform DirectionalShadows {
     mat4 u_ShadowVP[4];vec4 u_ShadowSplits;vec4 u_ShadowEye;vec4 u_ShadowForward;
@@ -94,13 +96,16 @@ layout(binding=7) uniform sampler2D u_BRDF;
 #ifdef HZ_METAL
 layout(binding=17) uniform texture2D u_ScreenAO;
 #endif
+#ifdef HZ_METAL
 layout(binding=13) uniform samplerCube u_ProbeSpecular0;
 layout(binding=14) uniform samplerCube u_ProbeSpecular1;
-#ifdef HZ_METAL
-layout(binding=15) uniform samplerCube u_ProbeCosine0;
+layout(binding=15) uniform sampler2D u_AnisotropyMap;
+layout(binding=22) uniform samplerCube u_ProbeCosine0;
 layout(binding=16) uniform samplerCube u_ProbeCosine1;
 #else
 layout(binding=8) uniform samplerCubeArray u_LightingCosines;
+layout(binding=13) uniform samplerCubeArray u_LocalSpecular;
+layout(binding=14) uniform sampler2D u_AnisotropyMap;
 #endif
 layout(std140,binding=6) uniform Environment {mat4 u_InverseVP;vec4 u_EnvRotationGain;vec4 u_EnvOptions;vec4 u_ReflectionProbes[8];};
 vec3 environmentDirection(vec3 d){float c=u_EnvRotationGain.x,s=u_EnvRotationGain.y;return vec3(c*d.x-s*d.z,d.y,s*d.x+c*d.z);}
@@ -169,17 +174,27 @@ vec3 probeCosine(int slot, vec3 direction)
     return textureLod(u_LightingCosines, vec4(direction, float(1 + slot / 4)), mip).rgb / PI;
 #endif
 }
-vec3 probePrefilter(int slot, samplerCube specular, vec3 direction, float roughness, float lastLevel)
+vec3 probeSpecularLevel(int slot, vec3 direction, float level)
+{
+#ifdef HZ_METAL
+    return slot == 0 ? textureLod(u_ProbeSpecular0, direction, level).rgb :
+                       textureLod(u_ProbeSpecular1, direction, level).rgb;
+#else
+    float offset = u_ReflectionProbes[slot + 3].w;
+    return textureLod(u_LocalSpecular, vec4(direction, float(slot / 4)), level + offset).rgb;
+#endif
+}
+vec3 probePrefilter(int slot, vec3 direction, float roughness, float lastLevel)
 {
     float lod = roughness * lastLevel, level = floor(lod);
     if (level >= lastLevel)
         return probeCosine(slot, direction);
-    vec3 lower = textureLod(specular, direction, level).rgb;
+    vec3 lower = probeSpecularLevel(slot, direction, level);
     vec3 upper = level + 1 >= lastLevel ? probeCosine(slot, direction) :
-                                        textureLod(specular, direction, level + 1).rgb;
+                                        probeSpecularLevel(slot, direction, level + 1);
     return mix(lower, upper, fract(lod));
 }
-vec4 sampleProbe(int slot, samplerCube specular, vec3 direction, float roughness)
+vec4 sampleProbe(int slot, vec3 direction, vec3 wideA, vec3 wideB, float roughness)
 {
     vec4 capture = u_ReflectionProbes[slot];
     vec4 influence = u_ReflectionProbes[slot + 1];
@@ -190,7 +205,16 @@ vec4 sampleProbe(int slot, samplerCube specular, vec3 direction, float roughness
         return vec4(0);
     vec3 corrected = probeDirection(position, direction, u_ReflectionProbes[slot + 2].xyz,
                                     u_ReflectionProbes[slot + 3].xyz);
-    return vec4(probePrefilter(slot, specular, corrected, roughness, influence.w) * weight, weight);
+    vec3 radiance = probePrefilter(slot, corrected, roughness, influence.w);
+    if (dot(wideA, wideA) > 0)
+    {
+        vec3 center = u_ReflectionProbes[slot + 2].xyz, extent = u_ReflectionProbes[slot + 3].xyz;
+        vec3 tapA = probeDirection(position, wideA, center, extent);
+        vec3 tapB = probeDirection(position, wideB, center, extent);
+        radiance = .5*radiance + .25*(probePrefilter(slot, tapA, roughness, influence.w) +
+                                     probePrefilter(slot, tapB, roughness, influence.w));
+    }
+    return vec4(radiance * weight, weight);
 }
 vec3 resolveShadingNormal(vec3 N,vec3 Ng,vec3 V){
     // Raster coverage belongs to the geometric surface. Interpolated/mapped
@@ -225,7 +249,52 @@ float surfaceVisibility(vec3 surfaceNormal,vec3 N,vec3 L){
 vec4 sampleBRDF(float nv,float rough){
     vec2 size=vec2(textureSize(u_BRDF,0));
     vec2 coordinate=vec2(sqrt(sqrt(nv)),(max(rough,.045)-.045)/.955);
-    return texture(u_BRDF,(coordinate*(size-1)+.5)/size);
+    return textureLod(u_BRDF,(coordinate*(size.x-1)+.5)/size,0);
+}
+struct AnisotropicLobe
+{
+    vec3 tangent, bitangent;
+    vec2 alpha;
+    float strength;
+};
+AnisotropicLobe anisotropicFrame(vec3 normal, vec3 axis, vec3 axis90, float roughness, float strength)
+{
+    vec3 tangent = axis - normal*dot(normal,axis);
+    if (dot(tangent,tangent) < 1e-12)
+        tangent = cross(axis90,normal);
+    tangent = normalize(tangent);
+    float ab = roughness*roughness;
+    return AnisotropicLobe(tangent,cross(normal,tangent),vec2(mix(ab,1,strength*strength),ab),strength);
+}
+vec4 anisotropicEnergyTile(ivec2 tile, vec2 view)
+{
+    int index = tile.y * 16 + tile.x;
+    vec2 origin = vec2((index % 8) * 32, 256 + (index / 8) * 16);
+    return textureLod(u_BRDF,(origin+view+.5)/vec2(textureSize(u_BRDF,0)),0);
+}
+vec4 baseEnergyTable(vec3 v, float nv, float roughness, AnisotropicLobe lobe)
+{
+    if (!hzAnisotropy || lobe.strength <= 0)
+        return sampleBRDF(nv,roughness);
+    vec2 axes = abs(vec2(dot(lobe.tangent,v),dot(lobe.bitangent,v)));
+    float phi = axes.x+axes.y > 0 ? atan(axes.y,max(axes.x,1e-10)) : 0;
+    vec2 view = vec2(sqrt(sqrt(nv))*31,phi*(30/PI));
+    vec2 material = vec2((roughness-.045)/.955,lobe.strength)*15;
+    ivec2 lo = ivec2(material), hi = min(lo+1,ivec2(15));
+    vec2 weight = fract(material);
+    return mix(mix(anisotropicEnergyTile(lo,view),anisotropicEnergyTile(ivec2(hi.x,lo.y),view),weight.x),
+               mix(anisotropicEnergyTile(ivec2(lo.x,hi.y),view),anisotropicEnergyTile(hi,view),weight.x),weight.y);
+}
+vec3 ellipticalGGX(vec3 f0,float f90,vec3 N,vec3 V,vec3 L,vec3 H,float nv,float nl,AnisotropicLobe lobe)
+{
+    vec3 h = vec3(dot(lobe.tangent,H),dot(lobe.bitangent,H),max(dot(N,H),0));
+    vec3 scaledH = vec3(h.xy/lobe.alpha,h.z);
+    float q = dot(scaledH,scaledH);
+    float distribution = 1/(PI*lobe.alpha.x*lobe.alpha.y*q*q);
+    vec3 scaledV = vec3(lobe.alpha*vec2(dot(lobe.tangent,V),dot(lobe.bitangent,V)),nv);
+    vec3 scaledL = vec3(lobe.alpha*vec2(dot(lobe.tangent,L),dot(lobe.bitangent,L)),nl);
+    float visibility = .5/(nl*length(scaledV)+nv*length(scaledL));
+    return distribution*visibility*(f0+(f90-f0)*pow(1-clamp(dot(V,H),0,1),5));
 }
 struct SurfaceEnergy {
     vec4 table;
@@ -281,13 +350,14 @@ vec3 ggxSingle(vec3 f0,float f90,float a2,vec3 N,vec3 V,vec3 H,float nv,float nl
     vec3 F=f0+(f90-f0)*pow(1-vh,5);
     return D*visibility*F;
 }
-vec3 direct(vec3 base,float metal,float rough,vec3 f0,float f90,vec3 N,vec3 V,vec3 L,SurfaceEnergy energy,out vec3 diffuseTerm){
+vec3 direct(vec3 base,float metal,float rough,vec3 f0,float f90,vec3 N,vec3 V,vec3 L,SurfaceEnergy energy,AnisotropicLobe lobe,out vec3 diffuseTerm){
     diffuseTerm=vec3(0);
     float nl=clamp(dot(N,L),0,1),nv=clamp(dot(N,V),0,1);if(nl<=0||nv<=0)return vec3(0);
     vec3 sum=V+L;if(dot(sum,sum)<1e-12)return vec3(0);vec3 H=normalize(sum);
     float a=pow(max(rough,.045),2);
-    vec3 single=ggxSingle(f0,f90,a*a,N,V,H,nv,nl);
-    vec2 lightAB=sampleBRDF(nl,rough).rg;
+    vec3 single=hzAnisotropy && lobe.strength>0 ? ellipticalGGX(f0,f90,N,V,L,H,nv,nl,lobe) :
+                                                 ggxSingle(f0,f90,a*a,N,V,H,nv,nl);
+    vec2 lightAB=baseEnergyTable(L,nl,rough,lobe).rg;
     float missingLight=max(1-lightAB.x-lightAB.y,0);
     float diffuseLight=dot(energy.diffuseAB,lightAB)+energy.diffuseK*missingLight;
     // When average missing energy is exactly zero, both deficits vanish and
@@ -365,9 +435,9 @@ vec3 coatIndirect(ClearcoatLighting coat,vec3 V,float globalGain,float ao)
     vec3 direction=reflect(-V,coat.normal);
     vec4 local=vec4(0);
     if(u_EnvOptions.w>0)
-        local=sampleProbe(0,u_ProbeSpecular0,direction,coat.roughness);
+        local=sampleProbe(0,direction,vec3(0),vec3(0),coat.roughness);
     if(u_EnvOptions.w>1)
-        local+=sampleProbe(4,u_ProbeSpecular1,direction,coat.roughness);
+        local+=sampleProbe(4,direction,vec3(0),vec3(0),coat.roughness);
     vec3 radiance=local.rgb/max(1,local.w);
     if(globalGain>0 && local.w<1)
         radiance+=globalSpecularRadiance(direction,coat.roughness)*globalGain*(1-local.w);
@@ -582,6 +652,7 @@ void main(){
     bool optical=(diagnostic&128)!=0;
     const int coatWeightSlot=7, coatRoughnessSlot=8, coatNormalSlot=9;
     const int coatWeightMap=1<<coatWeightSlot, coatRoughnessMap=1<<coatRoughnessSlot, coatNormalMap=1<<coatNormalSlot;
+    const int anisotropySlot=10, anisotropyMap=1<<anisotropySlot;
     int maps=int(u_Options.z);
     bool hasCoat=hzClearcoat && u_Clearcoat.x>0;
     vec3 reflectionWeight=vec3(0), reflectionFallback=vec3(0);
@@ -598,6 +669,16 @@ void main(){
     vec2 normalDx=vec2(0),normalDy=vec2(0);
     if(u_Dielectric.z>.5){vec2 normalUV=materialUV(2);normalDx=dFdx(normalUV);normalDy=dFdy(normalUV);}
     vec4 base=u_BaseFactor*v_Color*texture(u_Base,materialUV(0));
+    vec2 direction = vec2(1,0);
+    float strength = hzAnisotropy ? u_Anisotropy.x : 0;
+    if (strength>0 && (maps&anisotropyMap)!=0)
+    {
+        vec3 sampleAnisotropy = materialSample(u_AnisotropyMap,anisotropySlot,uvDx,uvDy).rgb;
+        vec2 decoded = sampleAnisotropy.rg*2-1;
+        if (dot(decoded,decoded)>1e-12)
+            direction = normalize(decoded);
+        strength *= sampleAnisotropy.b;
+    }
     if(u_Options.y>.5&&base.a<u_EmissionCutoff.a)discard;
     bool blendCoverage=u_Options.y<-.5;
     if(blendCoverage&&base.a<=0)discard;
@@ -640,7 +721,19 @@ void main(){
         }
         float f90=customSpecular?mix(dielectricF90,1,metal):1;
         vec3 f0=mix(dielectricF0,base.rgb,metal);
-        SurfaceEnergy directEnergy=surfaceEnergy(f0,f90,customSpecular,sampleBRDF(clamp(dot(directNormal,V),0,1),r));
+        const AnisotropicLobe inactiveLobe = AnisotropicLobe(vec3(0),vec3(0),vec2(1),0);
+        AnisotropicLobe directLobe = inactiveLobe, indirectLobe = inactiveLobe;
+        if (strength>0)
+        {
+            vec2 rotation = u_Anisotropy.yz;
+            direction = mat2(rotation.x,rotation.y,-rotation.y,rotation.x)*direction;
+            vec3 axis = tangentFrame*vec3(direction,0);
+            vec3 axis90 = tangentFrame*vec3(-direction.y,direction.x,0);
+            directLobe = anisotropicFrame(directNormal,axis,axis90,r,strength);
+            indirectLobe = anisotropicFrame(N,axis,axis90,r,strength);
+        }
+        SurfaceEnergy directEnergy=surfaceEnergy(f0,f90,customSpecular,
+            baseEnergyTable(V,clamp(dot(directNormal,V),0,1),r,directLobe));
         ClearcoatLighting directCoat, indirectCoat;
         float emissionTransmission=1;
         float coatWeight=u_Clearcoat.x;
@@ -683,7 +776,7 @@ void main(){
             vec3 lightRadiance=u_Incident.rgb*directionalVisibility(v_Position,geometricNormal,L);
             vec3 diffuse;
             float visibility=(maps&4)!=0?surfaceVisibility(surfaceNormal,directNormal,L):1;
-            directTerm=direct(base.rgb,metal,rough,f0,f90,directNormal,V,L,directEnergy,diffuse)*lightRadiance*visibility;
+            directTerm=direct(base.rgb,metal,rough,f0,f90,directNormal,V,L,directEnergy,directLobe,diffuse)*lightRadiance*visibility;
             float layerTransmission=1;
             if(hasCoat)
                 directTerm=integrateCoatDirect(directTerm,lightRadiance,directCoat,V,L,layerTransmission);
@@ -735,7 +828,7 @@ void main(){
                 attenuation *= pointVisibility(-delta, geometricNormal, localL, distanceSquared, positionRange.w);
             vec3 diffuse;
             float visibility=(maps&4)!=0?surfaceVisibility(surfaceNormal,directNormal,localL):1;
-            vec3 contribution=direct(base.rgb,metal,rough,f0,f90,directNormal,V,localL,directEnergy,diffuse)*incidentInner.rgb*attenuation*visibility;
+            vec3 contribution=direct(base.rgb,metal,rough,f0,f90,directNormal,V,localL,directEnergy,directLobe,diffuse)*incidentInner.rgb*attenuation*visibility;
             float layerTransmission=1;
             if(hasCoat)
                 contribution=integrateCoatDirect(contribution,incidentInner.rgb*attenuation,directCoat,V,localL,layerTransmission);
@@ -750,18 +843,26 @@ void main(){
 #endif
         if(u_EnvOptions.x>.5 || u_EnvOptions.w>0 || reflectionSurface){
             float nv=clamp(dot(N,V),0,1);
-            SurfaceEnergy energy=surfaceEnergy(f0,f90,customSpecular,sampleBRDF(nv,r));
+            SurfaceEnergy energy=surfaceEnergy(f0,f90,customSpecular,baseEnergyTable(V,nv,r,indirectLobe));
             if(dot(geometricNormal,V)>0){
                 float ao=mix(1,materialSample(u_Occlusion,3,uvDx,uvDy).r,u_Surface.w);
                 bool globalEnabled=u_EnvOptions.x>.5;
                 float globalGain=globalEnabled?u_EnvRotationGain.z:0;
                 vec3 worldReflection=reflect(-V,N);
+                vec3 wideA=vec3(0), wideB=vec3(0);
+                if (strength>0 && indirectLobe.alpha.x>indirectLobe.alpha.y)
+                {
+                    vec2 alpha=indirectLobe.alpha;
+                    vec3 offset=.65*sqrt(alpha.x*alpha.x-alpha.y*alpha.y)*indirectLobe.tangent;
+                    wideA=reflect(-V,resolveShadingNormal(normalize(N+offset),geometricNormal,V));
+                    wideB=reflect(-V,resolveShadingNormal(normalize(N-offset),geometricNormal,V));
+                }
                 vec4 localSpecular=vec4(0);
                 if (u_EnvOptions.w > 0 && dot(N,V) > 0)
                 {
-                    localSpecular = sampleProbe(0, u_ProbeSpecular0, worldReflection, r);
+                    localSpecular = sampleProbe(0, worldReflection, wideA, wideB, r);
                     if (u_EnvOptions.w > 1)
-                        localSpecular += sampleProbe(4, u_ProbeSpecular1, worldReflection, r);
+                        localSpecular += sampleProbe(4, worldReflection, wideA, wideB, r);
                 }
                 vec3 irradiance=globalEnabled?globalCosine(environmentDirection(N))/PI:vec3(0);
                 diffuseTerm=irradiance*base.rgb*(1-metal)*energy.diffuseScale*energy.diffuseShape;
@@ -769,7 +870,11 @@ void main(){
                 vec3 singleReflectance=f0*ab.x+f90*ab.y;
                 vec3 prefiltered=vec3(0);
                 if (globalEnabled && localSpecular.w < 1)
+                {
                     prefiltered=globalSpecularRadiance(worldReflection,r);
+                    if (dot(wideA,wideA)>0)
+                        prefiltered=.5*prefiltered+.25*(globalSpecularRadiance(wideA,r)+globalSpecularRadiance(wideB,r));
+                }
                 if (globalEnabled || localSpecular.w > 0)
                 {
                     prefilteredProbe=prefiltered;brdfProbe=vec3(ab,nv);surfaceProbe=vec3(dot(N,V),rough,metal);
@@ -802,7 +907,7 @@ void main(){
                 }
                 if(hasCoat)
                     specularTerm+=coatIndirect(indirectCoat,V,globalGain,ao);
-                if (reflectionSurface && dot(N,V)>0 && r<.55)
+                if (reflectionSurface && strength==0 && dot(N,V)>0 && r<.55)
                 {
                     reflectionWeight = singleReflectance*ao;
                     reflectionFallback = reflectionWeight *
@@ -819,7 +924,7 @@ void main(){
         {
             // Use the same directional integral as the reflected GGX energy.
             SurfaceEnergy dielectric=surfaceEnergy(dielectricF0,dielectricF90,customSpecular,
-                sampleBRDF(clamp(dot(N,V),0,1),r));
+                baseEnergyTable(V,clamp(dot(N,V),0,1),r,indirectLobe));
             vec3 reflected=dielectricF0*dielectric.table.x+dielectricF90*dielectric.table.y+
                 dielectric.multipleFresnel*dielectric.missingView;
             opticalThroughput=max(1-max(max(reflected.r,reflected.g),reflected.b),0)*(1-metal);

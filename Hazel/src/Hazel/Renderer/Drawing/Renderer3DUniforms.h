@@ -18,18 +18,20 @@ namespace ForwardMetalBindings
     inline constexpr unsigned ClearcoatWeight = 10;
     inline constexpr unsigned ClearcoatRoughness = 11;
     inline constexpr unsigned ClearcoatNormal = 12;
+    inline constexpr unsigned Anisotropy = 15;
+    inline constexpr unsigned ProbeCosine0 = 22;
     inline constexpr unsigned ScreenAO = 17;
     inline constexpr unsigned LightTiles = 18;
     inline constexpr unsigned DirectionalShadow = 19;
     inline constexpr unsigned SpotShadow = 20;
     inline constexpr unsigned PointShadow = 21;
-    inline constexpr unsigned TextureCount = PointShadow + 1;
-    inline constexpr unsigned DynamicSamplerCount = 15;
-    inline constexpr unsigned DrawTextures = 17;
+    inline constexpr unsigned TextureCount = ProbeCosine0 + 1;
+    inline constexpr unsigned DynamicSamplerCount = 16;
+    inline constexpr unsigned DrawTextures = TextureCount;
 
     constexpr bool UsesFixedSampler(std::string_view name)
     {
-        return name == "u_ProbeCosine0" || name == "u_ProbeCosine1";
+        return name == "u_ProbeCosine0" || name == "u_ProbeCosine1" || name == "u_BRDF";
     }
     constexpr bool IsTexelLoad(std::string_view name, unsigned binding)
     {
@@ -72,9 +74,10 @@ struct alignas(16) MaterialData
     // Two rows per binding. The coverage passes consume only the base-color rows.
     std::array<glm::vec4, ForwardMaterialTextureCount * 2> Coordinates{};
     glm::vec4 Specular{1}; // RGB dielectric color multiplier and scalar weight.
+    glm::vec4 Anisotropy{}; // Strength and rotation cosine/sine.
     glm::vec4 Clearcoat{}; // Weight, perceptual roughness, normal scale, derivative chart flag.
 };
-static_assert(sizeof(ViewData) == 128 && sizeof(ObjectData) == 144 && sizeof(MaterialData) == 432,
+static_assert(sizeof(ViewData) == 128 && sizeof(ObjectData) == 144 && sizeof(MaterialData) == 480,
               "std140 direct forward layout");
 struct alignas(16) OpticalMaterialData
 {

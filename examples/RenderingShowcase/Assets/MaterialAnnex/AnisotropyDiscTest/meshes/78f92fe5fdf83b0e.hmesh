@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: 78f92fe5fdf83b0e
+  Name: Box009
+  Import: MaterialAnnex/AnisotropyDiscTest/Import.himport
+  Slots:
+    - ID: 817bd9c003e4b808
+      Name: Surface 1
+      Material: MaterialAnnex/AnisotropyDiscTest/materials/7849dc2c09c2228e.hmat

@@ -60,7 +60,9 @@ std::string ValidateReflection(MTL::RenderPipelineState* pipeline, const MetalSh
         for (const auto& resource : source.get_shader_resources().uniform_buffers)
         {
             const auto index = source.get_decoration(resource.id, spv::DecorationBinding);
-            Check(buffers.count(index) != 0, "Native uniform buffer binding missing");
+            if (!buffers.count(index))
+                throw std::runtime_error(stage + " native uniform buffer binding missing: " +
+                    source.get_name(resource.base_type_id) + " (" + std::to_string(index) + ")\n" + output.str());
             auto* native = buffers.at(index);
             const auto& type = source.get_type(resource.base_type_id);
             Check(native->bufferDataSize() == source.get_declared_struct_size(type), "Native/SPIR-V block size differs");
@@ -93,7 +95,7 @@ std::string ValidateReflection(MTL::RenderPipelineState* pipeline, const MetalSh
                     Check(texture->textureDataType() == (source.get_type(type.image.type).basetype == spirv_cross::SPIRType::Int ? MTL::DataTypeInt : source.get_type(type.image.type).basetype == spirv_cross::SPIRType::UInt ? MTL::DataTypeUInt : MTL::DataTypeFloat), "Native texture scalar type differs");
                     found = true;
                 }
-                Check(found, "Native texture binding missing");
+                Check(found, stage + " native texture binding missing: " + resource.name);
                 // Integer texelFetch needs no sampler. Float sampled images use a paired sampler.
                 using namespace Renderer3DUniforms::ForwardMetalBindings;
                 if (IsTexelLoad(resource.name, index) || UsesFixedSampler(resource.name))
@@ -120,7 +122,7 @@ std::string ValidateReflection(MTL::RenderPipelineState* pipeline, const MetalSh
     return output.str();
 }
 }
-MetalShader::MetalShader(std::shared_ptr<MetalDevice> deviceOwner, const std::string& shaderName, uint32_t slots, bool drawableOutput, const RasterState* raster, bool reflectionSurface, bool clearcoat)
+MetalShader::MetalShader(std::shared_ptr<MetalDevice> deviceOwner, const std::string& shaderName, uint32_t slots, bool drawableOutput, const RasterState* raster, bool reflectionSurface, bool clearcoat, bool anisotropy)
     : m_Device(std::move(deviceOwner))
 {
     auto pool = NS::TransferPtr(NS::AutoreleasePool::alloc()->init());
@@ -179,14 +181,23 @@ MetalShader::MetalShader(std::shared_ptr<MetalDevice> deviceOwner, const std::st
             spirv_cross::Compiler reflection(m_Artifact.Stages[1].Spirv);
             const auto reflected = reflection.get_specialization_constants();
             constexpr NS::UInteger clearcoatIndex = 1;
-            const bool canSelectClearcoat = std::any_of(reflected.begin(), reflected.end(), [](const auto& constant) {
-                return constant.constant_id == clearcoatIndex;
-            });
+            constexpr NS::UInteger anisotropyIndex = 2;
+            const auto hasConstant = [&](NS::UInteger index) {
+                return std::any_of(reflected.begin(), reflected.end(), [index](const auto& constant) {
+                    return constant.constant_id == index;
+                });
+            };
+            const bool canSelectClearcoat = hasConstant(clearcoatIndex);
+            const bool canSelectAnisotropy = hasConstant(anisotropyIndex);
             Check(!clearcoat || canSelectClearcoat, "Clearcoat shader constant is unavailable");
-            if (canSelectClearcoat)
+            Check(!anisotropy || canSelectAnisotropy, "Anisotropy shader constant is unavailable");
+            if (canSelectClearcoat || canSelectAnisotropy)
             {
                 auto constants = NS::TransferPtr(MTL::FunctionConstantValues::alloc()->init());
-                constants->setConstantValue(&clearcoat, MTL::DataTypeBool, clearcoatIndex);
+                if (canSelectClearcoat)
+                    constants->setConstantValue(&clearcoat, MTL::DataTypeBool, clearcoatIndex);
+                if (canSelectAnisotropy)
+                    constants->setConstantValue(&anisotropy, MTL::DataTypeBool, anisotropyIndex);
                 auto specialized = NS::TransferPtr(MTL4::SpecializedFunctionDescriptor::alloc()->init());
                 specialized->setFunctionDescriptor(fs.get());
                 specialized->setConstantValues(constants.get());
@@ -311,7 +322,7 @@ void MetalShader::SetInt(const std::string& name, int value)
         {"u_Emissive",4},{"u_Irradiance",5},{"u_Specular",6},{"u_BRDF",7},{"u_Sky",5},
         {"u_SpecularWeightMap",SpecularWeight},{"u_SpecularColorMap",SpecularColor},
         {"u_ClearcoatWeightMap",ClearcoatWeight},{"u_ClearcoatRoughnessMap",ClearcoatRoughness},
-        {"u_ClearcoatNormalMap",ClearcoatNormal},{"u_TransmissionMap",0},{"u_OpticalBaseMap",8},
+        {"u_ClearcoatNormalMap",ClearcoatNormal},{"u_AnisotropyMap",Anisotropy},{"u_TransmissionMap",0},{"u_OpticalBaseMap",8},
         {"u_ThicknessMap",10},{"u_VolumeEnvironment",11}};
     auto found = bindings.find(name);
     if (found == bindings.end() || found->second != value)

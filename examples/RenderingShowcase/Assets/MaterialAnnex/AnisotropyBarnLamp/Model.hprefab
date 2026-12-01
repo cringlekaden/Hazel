@@ -1,0 +1,63 @@
+PrefabVersion: 3
+PrefabRoot: 6664342867831067304
+SceneVersion: 3
+Scene: Imported model
+Presentation:
+  Mode: DisplayReferred
+  Background: [0.0100228256, 0.0100228256, 0.0100228256, 1]
+Entities:
+  - Entity: 6664342867831067304
+    Relationship:
+      Parent: 0
+      Order: 0
+    TagComponent:
+      Tag: Imported model
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+  - Entity: 10408456194009640602
+    Relationship:
+      Parent: 6664342867831067304
+      Order: 0
+    TagComponent:
+      Tag: Lamp Metal
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/AnisotropyBarnLamp/meshes/0c8415bce011ca13.hmesh
+      Materials:
+        []
+  - Entity: 13212742456952635984
+    Relationship:
+      Parent: 6664342867831067304
+      Order: 1
+    TagComponent:
+      Tag: Lamp Filament
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/AnisotropyBarnLamp/meshes/b6a373264f3b9f3b.hmesh
+      Materials:
+        []
+  - Entity: 4328225559352568067
+    Relationship:
+      Parent: 6664342867831067304
+      Order: 2
+    TagComponent:
+      Tag: Lamp Glass
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/AnisotropyBarnLamp/meshes/9542f0b13a51f540.hmesh
+      Materials:
+        []

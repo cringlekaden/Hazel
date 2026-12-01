@@ -1,0 +1,146 @@
+Import:
+  Version: 1
+  Recipe: StaticMesh_v1
+  Producer: GLB2/TinyGLTF-0d9ce1a9561688c6c6e7471430d15a50a0b15f1a/Mikk-3e895b49d05ea07e4c2133156cfa94369e19e409
+  SourceNotice: CC-BY 4.0 Copyright 2023 Analytical Graphics, Inc. Model and Textures by Ed Mackey.
+  ID: a9e60e7f8350d6df
+  Generation: ffb5e679e906f32a
+  PrefabRoot: 00d3538cc4f8a0f2
+  Source: MaterialAnnex/AnisotropyRotationTest/Source.glb
+  SourceHash: 8f6a45e69b1304cde2eb55edfd700cb3e73692be38d6f0ae146c41029a907e90
+  Scene: -1
+  Prefab: MaterialAnnex/AnisotropyRotationTest/Model.hprefab
+  PrefabSource: a04092c8f15cefabe8d6ab8253413099f09ac93769223f469c6447cfbe132213
+  PrefabAcceptedHash: 3d0e93d33d0cd5e0abd74db38c24d7f2924fb5704c2d4920275563a406480e14
+  Materials:
+    - ID: 0492b0bc08cdebe3
+      Source: 49ecb093f55694667be04fa83dbca259c61f7d702981578009477123b25f52b6
+      Output: MaterialAnnex/AnisotropyRotationTest/materials/0492b0bc08cdebe3.hmat
+      AcceptedHash: ad21761bbcfa4846d7df401c96ac12ff8bd68a4e874f6688fcc1882fa2a211dc
+      SourceKey: material:0
+    - ID: 9b97bda44a133004
+      Source: d92b5cb707ce558ae587ad7e24f807d70a62d92677b5f529f6a3daa3b25c67a9
+      Output: MaterialAnnex/AnisotropyRotationTest/materials/9b97bda44a133004.hmat
+      AcceptedHash: efb879a2244f1d7d7c7757f9872008d17c4cef201a01300ba4a639f3dd3e77ef
+      SourceKey: material:1
+    - ID: 23a0a43d15860609
+      Source: f884e5dee73ea118c829e0d063354eb56edd0235af22e14d32c8c785ef1b614f
+      Output: MaterialAnnex/AnisotropyRotationTest/materials/23a0a43d15860609.hmat
+      AcceptedHash: 638569a92139179842e74565fe86e51789c5d2e84bb6b82ec8d95b2e2a4f0b20
+      SourceKey: material:2
+    - ID: e73c6c522351e30c
+      Source: 3497956e48f96297a32a3f1a27186882e193048cb8129d9ac0a3d64bd9827c86
+      Output: MaterialAnnex/AnisotropyRotationTest/materials/e73c6c522351e30c.hmat
+      AcceptedHash: 5407440a8e880526fb9102a2232e72827aea46fb44dce24ac90b8cba370aae73
+      SourceKey: material:3
+    - ID: 0574c92d7a58cc6d
+      Source: bc227a70121fc35b1e8062bac5c5c5eebc760f720d8ce8659c053e3cefeb1545
+      Output: MaterialAnnex/AnisotropyRotationTest/materials/0574c92d7a58cc6d.hmat
+      AcceptedHash: 4c927cf80fd49795a241ed89c6cd493de6df7735b7816a8533bf0ad116fc0919
+      SourceKey: material:4
+    - ID: ad61bace3c8a87e0
+      Source: 7f535766c3cb1456b0cc07cb1c2db1ac7faf40a9fefcf0f3c8fa2544841a4e2d
+      Output: MaterialAnnex/AnisotropyRotationTest/materials/ad61bace3c8a87e0.hmat
+      AcceptedHash: db4915c545605c05a8aba321f132f255e78e47f689e4388c7727320a12c4987d
+      SourceKey: material:5
+  Meshes:
+    - ID: 39891831ae0a9845
+      Source: 1e8dac092f0b2c3c7bb5e05e5fee83794dc547f0930e22058d12f417821d9da3
+      Output: MaterialAnnex/AnisotropyRotationTest/meshes/39891831ae0a9845.hmesh
+      Geometry: MaterialAnnex/AnisotropyRotationTest/generations/ffb5e679e906f32a/39891831ae0a9845.hgeom
+      GeometryHash: 5d6db91cd33565d1470ae4f58b5eed41815058553d41368ffc98b7f15482fdaf
+      SourceKey: mesh:0
+      Slots:
+        - ID: a3b75fc6e2fbb2d7
+          Source: 9d6475c616aa287ce77f83894192f12addcd87e289b8977741c167c64389d4aa
+          SourceKey: mesh:0/primitive:0
+          Material: MaterialAnnex/AnisotropyRotationTest/materials/0492b0bc08cdebe3.hmat
+    - ID: d9c8417167df3d59
+      Source: df99071dfc24910b05de1672df3a55a84c0c59bb1d464c69271e726259dc00f4
+      Output: MaterialAnnex/AnisotropyRotationTest/meshes/d9c8417167df3d59.hmesh
+      Geometry: MaterialAnnex/AnisotropyRotationTest/generations/ffb5e679e906f32a/d9c8417167df3d59.hgeom
+      GeometryHash: 888a4294f223e09f1d0060f4a92f1624a847cb3c1659145e2e04a1f8c27f5585
+      SourceKey: mesh:1
+      Slots:
+        - ID: 0a8ad9c0fcc7d5d6
+          Source: c86c2a518b2678d5e8365226e5adaf52977042aed6e46fe7b98758d7b5dfe117
+          SourceKey: mesh:1/primitive:0
+          Material: MaterialAnnex/AnisotropyRotationTest/materials/9b97bda44a133004.hmat
+    - ID: c41185239e08ac7d
+      Source: 1884ecc60ed4f19f53939e46ef8abb7ad651e6724f9f8f3b3f9382d897be8dd1
+      Output: MaterialAnnex/AnisotropyRotationTest/meshes/c41185239e08ac7d.hmesh
+      Geometry: MaterialAnnex/AnisotropyRotationTest/generations/ffb5e679e906f32a/c41185239e08ac7d.hgeom
+      GeometryHash: 55e21e202e7437ca9190ebf516470c6d56134776572e717de7ccd3bf6a567d10
+      SourceKey: mesh:2
+      Slots:
+        - ID: 14ea8fb845a98d80
+          Source: ddd7c23f6d9e9d7b6e8ba36f0cc163e3ce6ed8b714046d31726835bc5ad644ea
+          SourceKey: mesh:2/primitive:0
+          Material: MaterialAnnex/AnisotropyRotationTest/materials/23a0a43d15860609.hmat
+    - ID: 68600758aa5c3b96
+      Source: ed35b82555c810dc9116e30fcc058a114bcd60e5a619cf4c23bd72bebf087ebb
+      Output: MaterialAnnex/AnisotropyRotationTest/meshes/68600758aa5c3b96.hmesh
+      Geometry: MaterialAnnex/AnisotropyRotationTest/generations/ffb5e679e906f32a/68600758aa5c3b96.hgeom
+      GeometryHash: bef2796733349ff2b1056a6d004c4ccec9383c4b2bd935a128cbf4f39b32dad5
+      SourceKey: mesh:3
+      Slots:
+        - ID: f687a1802a039566
+          Source: ef5e40693bcc17f2cd6cd3ede391e4f89d74577fd21e53f9ae4276135503be5a
+          SourceKey: mesh:3/primitive:0
+          Material: MaterialAnnex/AnisotropyRotationTest/materials/e73c6c522351e30c.hmat
+    - ID: 97cb16a8950f37dc
+      Source: 8aeb9c830e7d899a2b4c9887ea01b7655ff04e31e2e612f81fe13fc18a607220
+      Output: MaterialAnnex/AnisotropyRotationTest/meshes/97cb16a8950f37dc.hmesh
+      Geometry: MaterialAnnex/AnisotropyRotationTest/generations/ffb5e679e906f32a/97cb16a8950f37dc.hgeom
+      GeometryHash: 2bad9c1613233731a709171fb428251699de561c36bba2932ba1a5700c70f15e
+      SourceKey: mesh:4
+      Slots:
+        - ID: 5030123b993af3aa
+          Source: aeb76fa05b569197d9c1cc509a77f70a3d899beadf44f8fc673199998ed42fa2
+          SourceKey: mesh:4/primitive:0
+          Material: MaterialAnnex/AnisotropyRotationTest/materials/0574c92d7a58cc6d.hmat
+    - ID: c6fc46102ab5b5b8
+      Source: 6827dffa684fdf141a460bd38412c0ad2bc1bbca579eb61918c43798ee337e1f
+      Output: MaterialAnnex/AnisotropyRotationTest/meshes/c6fc46102ab5b5b8.hmesh
+      Geometry: MaterialAnnex/AnisotropyRotationTest/generations/ffb5e679e906f32a/c6fc46102ab5b5b8.hgeom
+      GeometryHash: 2a7a10efedcf85da63c0adecc06cb39bb77c4e0d993cbedaf938f8bb0d535e9e
+      SourceKey: mesh:5
+      Slots:
+        - ID: 53871d3b581ecd08
+          Source: f6f8776f2b97112125b1111171a9d0595fb1d54f3253dbff7d315ceba9e09a77
+          SourceKey: mesh:5/primitive:0
+          Material: MaterialAnnex/AnisotropyRotationTest/materials/ad61bace3c8a87e0.hmat
+  Nodes:
+    - ID: aa52b9c07d8ced46
+      Source: a7e4a69be0bc9a4b2f428634fa592a28bbaaeecb80aa1abd073b2fc7a63e5deb
+      SourceKey: node:0
+    - ID: 859412278a77a43c
+      Source: 9814fb7814ff2190f7a2369bdcf8f7b2bf9d4d1ebaba4a309223b54773193c37
+      SourceKey: node:1
+    - ID: 4437fdd444986c27
+      Source: 760819db5e87fc0b3529cf8d214eb1dd3392729d9b3e751bdd27f17b98513bd3
+      SourceKey: node:2
+    - ID: 773d3241bd4707bf
+      Source: 247bd0f48ebb39911737af306cecd67f6acc80dbcc9f221dc7ff0692fc6f73fe
+      SourceKey: node:3
+    - ID: 5ddee0f7bcefc6fe
+      Source: dbb253054f1b9731fc4968f36b5a4599d92231a767a1c34db9a37af2670bcd15
+      SourceKey: node:4
+    - ID: ab60c4f25f83da4e
+      Source: 8562448f941a77c8f2dbee4d4ebaa0a9c88646aef69e0c582ed27905898431b8
+      SourceKey: node:5
+    - ID: afa3af30f7008f0e
+      Source: 8f6c771db16765c06f65dd06eaeedbb7090caf0b37a93277b3e34cd3789b3f4c
+      SourceKey: node:6
+    - ID: ebe9ffcb614f5fe6
+      Source: e62d7701ae2d77a6b3c954e1d6acc81da5bd95a4643541072e5ebcdd5504b3c7
+      SourceKey: node:7
+    - ID: 48882465fd14451f
+      Source: 097a37fda94f3d1fc90e7076b1ed389a49c1c581a2dafa94a631b322513fa2b5
+      SourceKey: node:8
+    - ID: 33c5082a31e78672
+      Source: 08f349086f1fedadc133c9d8aa756a15fd09aa5964c40bdec48f5fc78dfd74d8
+      SourceKey: node:9
+    - ID: c3085943092d5ee9
+      Source: 8ea55ebb44b9ee72ea6272b49e97dc8151dca482f247fcd7339e02504e8711fb
+      SourceKey: node:10

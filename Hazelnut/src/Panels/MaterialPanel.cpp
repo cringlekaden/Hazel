@@ -142,6 +142,8 @@ void MaterialPanel::Properties()
         PropertyUI::SliderFloat("specular-factor", "Specular weight", value.SpecularFactor, 0, 1);
         PropertyUI::Vector("specular-color-factor", "Specular color multiplier (linear)",
                            glm::value_ptr(value.SpecularColorFactor), 3, .01f);
+        PropertyUI::SliderFloat("anisotropy-strength", "Anisotropy strength", value.AnisotropyStrength, 0, 1);
+        PropertyUI::DragFloat("anisotropy-rotation", "Anisotropy rotation (rad)", value.AnisotropyRotation, .01f);
         PropertyUI::SliderFloat("clearcoat-factor", "Clearcoat weight", value.ClearcoatFactor, 0, 1);
         PropertyUI::SliderFloat("clearcoat-roughness", "Clearcoat roughness", value.ClearcoatRoughness, 0, 1);
         PropertyUI::SliderFloat("transmission-factor", "Optical transmission", value.TransmissionFactor, 0, 1);
@@ -201,6 +203,8 @@ void MaterialPanel::Properties()
             ImGui::TextDisabled("Linear red multiplies clearcoat weight");
         else if (slot == MaterialTexture::ClearcoatRoughness)
             ImGui::TextDisabled("Linear green multiplies clearcoat roughness");
+        else if (slot == MaterialTexture::Anisotropy)
+            ImGui::TextDisabled("Linear RG direction, blue multiplies strength");
         else if (slot == MaterialTexture::Transmission)
             ImGui::TextDisabled("Linear red multiplies optical transmission");
         else if (slot == MaterialTexture::Thickness)

@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: c6fc46102ab5b5b8
+  Name: Label Mesh
+  Import: MaterialAnnex/AnisotropyRotationTest/Import.himport
+  Slots:
+    - ID: 53871d3b581ecd08
+      Name: Surface 1
+      Material: MaterialAnnex/AnisotropyRotationTest/materials/ad61bace3c8a87e0.hmat

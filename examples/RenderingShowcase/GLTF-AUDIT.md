@@ -23,7 +23,7 @@ describe the retained bronze comparison generation and its development.
 | Source | Geometry and hierarchy | Image, sampler and material mapping |
 | --- | --- | --- |
 | Original Flight Helmet | Six named roots, six indexed triangle meshes, identity node transforms. POSITION, NORMAL, TANGENT and TEXCOORD_0. No skins, morphs, animations, cameras or compression. `extensionsUsed` contains only `KHR_materials_transmission`. `extensionsRequired` is absent. | Six opaque materials. The hose is double-sided. Hose and stand share three textures. The four remaining sets each have base color, tangent-space normal and ORM (shared occlusion and metallic/roughness). One sampler uses linear magnification and trilinear minification, default repeat. Fifteen external PNGs, twelve 2048² and three 1024². The lens base image is RGBA. Transmission factor is 1 on the lens, with no dedicated transmission map. |
-| Checked-in Flight Helmet GLB | Six roots and original geometry attributes. Both extension arrays are absent. Native prefab adds a detached parent. Scene placement adds a metre-scale world transform. | Embedded 8-bit JPEG at 1024². Five textured materials retain UV0 semantics and sampler policy. The lens uses opaque metallic bronze with roughness .16 and metallic .82, without its original three maps. Native authored references retain twelve RGB PNGs. The GLB retains the three unused lens images. RGBA was converted to RGB at the conversion step. The original lens was opaque for alpha coverage, with transmission carried independently by the extension. |
+| Retained bronze comparison GLB | Six roots and original geometry attributes. Both extension arrays are absent. Native prefab adds a detached parent. Scene placement adds a metre-scale world transform. | Embedded 8-bit JPEG at 1024². Five textured materials retain UV0 semantics and sampler policy. The lens uses opaque metallic bronze with roughness .16 and metallic .82, without its original three maps. Native authored references retain twelve RGB PNGs. The GLB retains the three unused lens images. RGBA was converted to RGB at the conversion step. The original lens was opaque for alpha coverage, with transmission carried independently by the extension. |
 | Pavilion architecture GLB | 21 indexed triangle mesh nodes, positioned in shared architectural coordinates except the local ring parts. POSITION, NORMAL, TEXCOORD_0. Hazel cooks Mikk tangents. No extension lists or deformation, cameras, animations or compression. | The GLB contains no images or explicit materials. The authoring script supplies native material overrides, photographs and generated signage by slot. The courtyard grass mask is a native alpha-cutout override. The title fascia repair resides in scene transforms and an extra native cube binding. |
 
 The JPEG conversion is lossy even for normal and ORM maps. Comparing Pillow's
@@ -43,12 +43,12 @@ engine feature with no current glTF translation.
 
 | Feature | Present in Pavilion source? | Hazel importer | Runtime | Fidelity/loss | Priority |
 | --- | --- | --- | --- | --- | --- |
-| Core metallic/roughness, base, ORM, normal, emissive | Helmet base/ORM/normal | Admitted static subset, UV0 and UV1 | GGX, correlated visibility, multiscattering, diffuse/specular IBL | Main helmet finish retained with texture conversion loss in the shipped source | Maintain |
+| Core metallic/roughness, base, ORM, normal, emissive | Helmet base/ORM/normal | Admitted static subset, UV0 and UV1 | GGX, correlated visibility, multiscattering, diffuse/specular IBL | Original RGBA8 texels are preserved in the active Pavilion helmet | Maintain |
 | Color, alpha, mip/wrap | Helmet RGB maps and one RGBA lens map | Embedded PNG/JPEG. Opaque and mask, repeat/clamp/mirror | Slot-specific linear/sRGB sampling and mip generation | Opaque ignores texture alpha for coverage. Mask uses base color factor, vertex color and sampled alpha | Maintain |
 | Tangents and geometry | Helmet supplied, architecture missing | Preserved or generated with Mikk. Float/static and supported normalized attributes | Signed transforms, mirrored winding, tangent frames | Native representation, no deformation | Maintain |
 | Node hierarchy and transforms | Independent source roots | Signed TRS and decomposable affine matrices | Native hierarchy | Detached root. Shear and singular inputs rejected | Maintain |
 | Double-sided and alpha mask | Hose double-sided. Grass native mask | Admitted for core materials | Raster, masked depth/shadows and picking | Retained | Maintain |
-| Alpha blend | Absent | Rejects | No transparent PBR submission/sorting | No depth/coverage transparency | P2 |
+| Alpha blend | Clearcoat alpha coverage diagnostic | Admitted | Sorted scene-linear source-over with read-only depth | Primitive-level sorting and nonzero-alpha picking | Maintain |
 | `KHR_materials_unlit` | Absent | Admitted | Unlit material | Core static support | Maintain |
 | `KHR_materials_emissive_strength` | Absent | Admits the native range [0, 1000], including required declarations | Scene-linear factor and emissive texture multiplication | Qualified with the official five-gain fixture on Metal 4 and OpenGL 4.1 | Maintained |
 | `KHR_texture_transform`, UV0 and UV1 | Absent | Admits per-slot UV choice and affine transforms | Forward, shadow/depth and motion use the transformed coordinates. Normal maps use the matching tangent frame. | Static GLB supports two UV sets | Maintained |
@@ -58,10 +58,10 @@ engine feature with no current glTF translation.
 | Embedded cameras | Absent | Rejects | Perspective/orthographic and physical camera | Projection and hierarchy need adapter | P1 |
 | `KHR_materials_ior` | Absent | Admits lit GLBs with IOR 0 or [1, 1000000] | Native per-material dielectric Fresnel in direct, global/local IBL and SSR weighting | Qualified against opaque Khronos grid cases and independent FP64 oracles | Maintained |
 | `KHR_materials_specular` | Absent | Scalar weight, linear RGB multiplier, linear alpha weight map and sRGB RGB color map, with independent sampler/UV state | Weighted dielectric Fresnel in direct light, global/local IBL and SSR weighting | Original Khronos SpecularTest imports with all three textured rows | Maintained |
-| `KHR_materials_transmission` | Lens in original | Rejects | No BTDF or refractive PBR pass | Intentional opaque substitute. Largest visible source loss | P2 |
-| `KHR_materials_volume` | Absent | Rejects | No thickness/absorption path | No Beer–Lambert attenuated transmission | P2, after thin transmission |
+| `KHR_materials_transmission` | Flight Helmet visor and Annex glass | Factor and linear red map | Thin transmission over opaque HDR | One visible optical interface per pixel | Maintain |
+| `KHR_materials_volume` | Barn Lamp glass and Annex diagnostics | Thickness, map, attenuation color and distance | Projected exit, RGB absorption and environment fallback | Authored slab thickness bounds the screen-space approximation | Maintain |
 | `KHR_materials_clearcoat` | Materials Annex | Admits weight, roughness and independent normal maps with their own sampler and UV state | Independent clearcoat GGX lobe and base attenuation in direct and image-based lighting | ClearCoatCarPaint and ClearcoatWicker are unchanged sources. The ClearCoatTest comparison derivative uses a mask for its separate blend control. | Maintained |
-| `KHR_materials_anisotropy` | Absent | Rejects | Isotropic GGX | No directional coat or brushed lobe | P3 |
+| `KHR_materials_anisotropy` | Barn Lamp and Khronos diagnostics | Strength, radians and independent linear RGB direction/strength map | Elliptical direct GGX, global and local probe IBL | All 11 texture decodes match original texels across the three GLBs | Maintain |
 | `KHR_materials_sheen` | Absent | Rejects | No Charlie fabric lobe | Fabric receives core roughness only | P3 |
 | `KHR_materials_iridescence` | Absent | Rejects | No thin-film Fresnel | No angle-dependent interference color | P3 |
 | `KHR_texture_basisu` | Absent in selected source | Rejects | No KTX2 transcode path in native project loader | Upstream alternate helmet is a separate asset | P1 |
@@ -69,7 +69,7 @@ engine feature with no current glTF translation.
 | `EXT_meshopt_compression` | Absent | Rejects | Uses cooked geometry | Producer decoder gap | P1, after corpus |
 | Animation, skinning, morphs | Absent | Rejects | Runtime transforms and sprite animation exist. No imported 3D clips, skin palettes or morph buffers | Rigid motion supported. No deformation or historical deformed vertices | Separate milestone |
 
-## Implementation sequence
+## Historical implementation sequence
 
 1. **Translation gaps.** Add emissive strength first, using the native scalar
    to retain scene-linear ratios through the HDR and bloom passes. Validate
@@ -125,7 +125,7 @@ own pipeline. Use feature-specific Khronos cases to qualify Hazel.
 
 See the [current importer and runtime capability matrix](../../docs/design/gltf-capabilities.md).
 
-## Source-fidelity preparation checkpoint
+## Historical source-fidelity preparation checkpoint
 
 `tools/prepare_flight_helmet.py` verifies the pinned Khronos asset ledger and
 emits two study GLBs alongside the existing license. The faithful GLB embeds

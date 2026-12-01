@@ -148,6 +148,7 @@ template <class F> void Each(const JSON &root, const char *name, size_t max, F v
 inline constexpr char TextureTransformExtension[] = "KHR_texture_transform";
 inline constexpr char SpecularExtension[] = "KHR_materials_specular";
 inline constexpr char ClearcoatExtension[] = "KHR_materials_clearcoat";
+inline constexpr char AnisotropyExtension[] = "KHR_materials_anisotropy";
 inline constexpr char TransmissionExtension[] = "KHR_materials_transmission";
 inline constexpr char VolumeExtension[] = "KHR_materials_volume";
 inline constexpr char DispersionExtension[] = "KHR_materials_dispersion";
@@ -205,6 +206,8 @@ struct MaterialSemantics
     float SpecularFactor = 1;
     glm::vec3 SpecularColorFactor{1};
     float ClearcoatFactor = 0, ClearcoatRoughness = 0, ClearcoatNormalScale = 1;
+    float AnisotropyStrength = 0, AnisotropyRotation = 0;
+    bool Anisotropy = false;
     float TransmissionFactor = 0;
     float ThicknessFactor = 0, AttenuationDistance = std::numeric_limits<float>::infinity();
     glm::vec3 AttenuationColor{1};
@@ -237,7 +240,8 @@ inline DocumentSemantics Preflight(const JSON &root)
         Require(name == "KHR_materials_unlit" || name == "KHR_materials_emissive_strength" ||
                     name == "KHR_materials_ior" || name == TextureTransformExtension ||
                     name == SpecularExtension || name == ClearcoatExtension || name == TransmissionExtension ||
-                    name == VolumeExtension || name == DispersionExtension || name == MeshQuantizationExtension,
+                    name == VolumeExtension || name == DispersionExtension || name == AnisotropyExtension ||
+                    name == MeshQuantizationExtension,
                 "unsupported optional/required extension '" + name +
                     "'; material meaning cannot be approximated");
         return name;
@@ -377,7 +381,7 @@ inline DocumentSemantics Preflight(const JSON &root)
         {
             Object(*ex, {"KHR_materials_unlit", "KHR_materials_emissive_strength",
                          "KHR_materials_ior", SpecularExtension, ClearcoatExtension, TransmissionExtension,
-                         VolumeExtension, DispersionExtension});
+                         VolumeExtension, DispersionExtension, AnisotropyExtension});
             auto unlit = Get(*ex, "KHR_materials_unlit");
             if (unlit)
             {
@@ -460,6 +464,27 @@ inline DocumentSemantics Preflight(const JSON &root)
                 };
                 material.ClearcoatFactor = factor("clearcoatFactor");
                 material.ClearcoatRoughness = factor("clearcoatRoughnessFactor");
+            }
+            if (auto anisotropy = Get(*ex, AnisotropyExtension))
+            {
+                Require(used.count(AnisotropyExtension), "undeclared KHR_materials_anisotropy");
+                Require(!unlit, "KHR_materials_anisotropy cannot be combined with unlit");
+                Object(*anisotropy, {"anisotropyStrength", "anisotropyRotation", "anisotropyTexture"});
+                textureInfo(*anisotropy, "anisotropyTexture", MaterialTexture::Anisotropy);
+                material.Anisotropy = true;
+                if (const auto strength = Get(*anisotropy, "anisotropyStrength"))
+                {
+                    const auto value = Number(*strength);
+                    Require(value >= 0 && value <= 1, "Anisotropy strength requires [0, 1]");
+                    material.AnisotropyStrength = float(value);
+                }
+                if (const auto rotation = Get(*anisotropy, "anisotropyRotation"))
+                {
+                    const auto value = Number(*rotation);
+                    Require(std::abs(value) <= std::numeric_limits<float>::max(),
+                            "Anisotropy rotation exceeds FP32");
+                    material.AnisotropyRotation = float(value);
+                }
             }
             if (auto transmission = Get(*ex, TransmissionExtension))
             {

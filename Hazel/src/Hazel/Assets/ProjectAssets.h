@@ -35,15 +35,15 @@ struct FamilyResolution {
 class MeshGeometry;
 class EnvironmentResources;
 struct ReflectionProbeResources;
-struct LightingCosineArray;
+struct LightingCubeArray;
 class ProjectAssets {
 public:
   struct EnvironmentResolution {Ref<const PreparedEnvironment> Accepted;std::string Error;};
   EnvironmentResolution Environment(const std::filesystem::path &reference);
   Ref<EnvironmentResources> RealizeEnvironment(const Ref<const PreparedEnvironment> &environment);
   Ref<ReflectionProbeResources> RealizeReflectionProbe(const Ref<const PreparedEnvironment> &environment);
-  Ref<LightingCosineArray> RealizeLightingCosines(const Ref<const PreparedEnvironment> &global,
-      const Ref<const PreparedEnvironment> &first, const Ref<const PreparedEnvironment> &second);
+  Ref<LightingCubeArray> RealizeLightingCubes(LightingImageKind kind,
+      const std::array<Ref<const PreparedEnvironment>, 3> &environments);
   Ref<MeshGeometry> RealizeMesh(const Ref<const MeshAsset> &mesh);
   explicit ProjectAssets(std::filesystem::path root)
       : m_Root(std::filesystem::weakly_canonical(root))
@@ -81,9 +81,9 @@ private:
   struct ProbeGPUEntry { Ref<ReflectionProbeResources> Resource; size_t Bytes; };
   std::unordered_map<std::string, ProbeGPUEntry> m_ReflectionProbeGPU;
   size_t m_ReflectionProbeGPUBytes = 0;
-  std::unordered_map<std::string, Ref<LightingCosineArray>> m_LightingCosineGPU;
+  std::unordered_map<std::string, Ref<LightingCubeArray>> m_LightingCubeGPU;
   bool EvictReflectionProbe();
-  bool EvictLightingCosines();
+  bool EvictLightingCubes();
   void ReloadEnvironment(const std::string &key,EnvironmentEntry &entry);
   void RefreshEnvironments();
   struct GPUEntry

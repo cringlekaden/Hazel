@@ -41,6 +41,7 @@ Layout CPUContract(const std::string& name)
         if (name == "ForwardMaterial")
         {
             layout.Offsets.push_back(offsetof(MaterialData, Specular));
+            layout.Offsets.push_back(offsetof(MaterialData, Anisotropy));
             layout.Offsets.push_back(offsetof(MaterialData, Clearcoat));
         }
         return layout;

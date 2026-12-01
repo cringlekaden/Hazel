@@ -37,10 +37,12 @@ before it publishes a generation.
 | KHR_materials_unlit | Supported for static meshes | Base color, alpha and vertex color. |
 | KHR_texture_transform | Supported for UV0/UV1 | Offset, rotation, signed scale and chart override. Khronos TextureTransformTest and MultiUVTest geometry. |
 | KHR_materials_emissive_strength | Supported within the native range | Factor [0, 1000], separate from linear emission RGB. Khronos EmissiveStrengthTest. |
-| KHR_materials_ior | Supported for opaque/masked dielectrics | Compatibility value 0 and range [1, 1,000,000]. Direct, global/local IBL and base SSR. |
+| KHR_materials_ior | Supported for lit materials | Compatibility value 0 and range [1, 1,000,000]. Direct, global/local IBL, base SSR and optical throughput/refraction as applicable. |
 | KHR_materials_specular | Supported | Factor, color, A weight map and sRGB RGB color map. Tested simultaneously with mapped clearcoat. |
 | KHR_materials_clearcoat | Supported for opaque/masked materials | R weight, G roughness, RGB tangent normal with scale and independent chart, filters and wraps. Direct, global/local IBL, shadows and probes. SSR replaces the transmitted base contribution. The coat lobe uses IBL and probes. |
-| KHR_materials_anisotropy, KHR_materials_sheen, KHR_materials_iridescence | Unsupported | The base distribution uses isotropic GGX. |
+| KHR_materials_anisotropy | Supported | Strength, rotation and a linear RGB map. Elliptical direct GGX, directional energy and approximate global/local IBL. Anisotropic base reflection uses IBL and probes for surfaces that would otherwise use isotropic SSR. [Design and evidence](anisotropic-materials.md) |
+| KHR_materials_sheen | Unsupported | Charlie fabric scattering and the layered energy term are pending. |
+| KHR_materials_iridescence | Unsupported | Thickness-dependent thin-film Fresnel is pending. |
 | KHR_materials_transmission | Supported for opaque and masked materials | Factor and linear red map. Nearest thin optical interface over opaque HDR, including source-authored Pavilion Flight Helmet lenses. Editable in the Material panel. [Architecture and qualification](optical-transmission.md) |
 | KHR_materials_volume | Supported with transmission, opaque or mask coverage | Mesh-space thickness, linear green map, world-space attenuation distance and linear RGB attenuation. Front-face projected slab model with one screen-space exit and environment fallback. Native Material panel. [Architecture and qualification](optical-transmission.md#volume-extension-design) |
 | KHR_materials_dispersion | Supported with volume | `20 / Abbe` scalar, editable in the Material panel. Three screen-space slab rays for RGB with per-path absorption. [Dispersion model](optical-transmission.md#rgb-dispersion) |

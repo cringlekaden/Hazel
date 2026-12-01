@@ -151,6 +151,22 @@ The larger settings separate red and blue along the checkerboard edges.
 The Material panel exposes dispersion in `20 / Abbe` units.
 [Native dispersion capture](evidence/material-annex/10-dispersion.jpg)
 
+Open `RenderingShowcase-BrushedMetal.hproj` for the imported Barn Lamp.
+The left lamp uses the authored anisotropy texture. The right lamp has
+anisotropy strength set to zero, with the same base maps, clearcoat,
+emissive filament and glass. Nutella plays an eight-second camera move.
+In Hazelnut, select the metal part and use the Material panel to edit
+the strength, rotation in radians and direction map.
+[Brushed metal comparison](evidence/material-annex/12-brushed-metal.jpg)
+· [Camera move](evidence/material-annex/14-brushed-metal-motion.mp4)
+
+The original Khronos rotation and disc controls use their own scenes.
+`RenderingShowcase-AnisotropyDiagnostic.hproj` shows tangent rotation
+and mapped direction. `RenderingShowcase-AnisotropyDiscs.hproj` shows
+the changing highlight footprint from roughness 0 to 1.
+[Rotation comparison](evidence/material-annex/13-anisotropy-rotation.jpg)
+· [Roughness sweep](evidence/material-annex/15-anisotropy-discs.jpg)
+
 ### Feature-to-scene mapping
 
 | Feature | Where to inspect it |

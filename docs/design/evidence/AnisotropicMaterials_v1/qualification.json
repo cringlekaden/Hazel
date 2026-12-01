@@ -1,0 +1,139 @@
+{
+  "baseline": "ce7d13459ce6743ff475295051070c67eab6f3ca",
+  "hardware": "Apple M4",
+  "sourceSHA256": "701f74b63e141e3b03c2c69d35e59c83e204d75d4ffe281b14fb941bd8c98849",
+  "nativePackageSHA256": "18c21ab3a2849c2c826c91d930b77e79e7297dff2b2282e6525d3aba6e66ef44",
+  "energyTableSHA256": "707864b1f1a2168d5716e4b268cbf8c5d5c99cc6767c6e0bd54f29e99d7ae17f",
+  "independentSceneLinearRGBErrors": {
+    "Debug": {
+      "metal": {
+        "direct": 2.2081e-05,
+        "reciprocity": 3.63611e-08,
+        "globalFurnace": 2.98023e-08,
+        "localReflection": 8.28466e-06
+      },
+      "gl": {
+        "direct": 2.2081e-05,
+        "reciprocity": 1.87483e-08,
+        "globalFurnace": 2.98023e-08,
+        "localReflection": 8.28466e-06
+      }
+    },
+    "Release": {
+      "metal": {
+        "direct": 2.2081e-05,
+        "reciprocity": 3.63611e-08,
+        "globalFurnace": 2.98023e-08,
+        "localReflection": 8.28466e-06
+      },
+      "gl": {
+        "direct": 2.2081e-05,
+        "reciprocity": 1.87483e-08,
+        "globalFurnace": 2.98023e-08,
+        "localReflection": 8.28466e-06
+      }
+    }
+  },
+  "forwardParityCaptures": 135,
+  "frozenComparison": {
+    "metal": {
+      "captures": 135,
+      "changed": 10,
+      "maxColorError": 4.76837158203125e-07,
+      "maxDepthError": 0.0,
+      "pickingMismatches": 0
+    },
+    "opengl": {
+      "captures": 135,
+      "changed": 5,
+      "maxColorError": 9.5367431640625e-07,
+      "maxDepthError": 0.0,
+      "pickingMismatches": 0
+    }
+  },
+  "sources": {
+    "AnisotropyBarnLamp": {
+      "sourceSHA256": "0e728826c30bd6f3a18a0911db9f5f9ddc2dafa8e20bf9c3312c9625d1e32a24",
+      "sourceTexelMatches": 4,
+      "validatorErrors": 0,
+      "validatorWarnings": 0
+    },
+    "AnisotropyDiscTest": {
+      "sourceSHA256": "649b47c896f078fa56070f0ddaf07c57d6a7d109324acdd7d9f2d6748d9842ec",
+      "sourceTexelMatches": 1,
+      "validatorErrors": 0,
+      "validatorWarnings": 0
+    },
+    "AnisotropyRotationTest": {
+      "sourceSHA256": "8f6a45e69b1304cde2eb55edfd700cb3e73692be38d6f0ae146c41029a907e90",
+      "sourceTexelMatches": 6,
+      "validatorErrors": 0,
+      "validatorWarnings": 0
+    }
+  },
+  "pavilionOriginalVisor": {
+    "backendCaptures": [
+      "Metal 4",
+      "OpenGL 4.1"
+    ],
+    "submittedFramesPerBackend": 12,
+    "width": 1280,
+    "height": 720
+  },
+  "sourceFreeRelocation": {
+    "artifacts": [
+      "Hazelnut",
+      "Nutella"
+    ],
+    "Metal4": "PASS",
+    "OpenGL41": "PASS"
+  },
+  "presentedSmoke": {
+    "Hazelnut.metal": {
+      "status": "PASS",
+      "submitted": 73,
+      "completed": 73,
+      "presented": 63,
+      "completedPresented": 63,
+      "validationErrors": 0
+    },
+    "Hazelnut.opengl": {
+      "status": "PASS"
+    },
+    "Nutella.metal": {
+      "status": "PASS",
+      "submitted": 66,
+      "completed": 66,
+      "presented": 61,
+      "completedPresented": 61,
+      "validationErrors": 0
+    },
+    "Nutella.opengl": {
+      "status": "PASS"
+    }
+  },
+  "measuredCost": {
+    "width": 1920,
+    "height": 1080,
+    "samples": 54,
+    "warmupPerWindow": 6,
+    "windows": 3,
+    "units": "milliseconds",
+    "metalFrameMedian": {
+      "zero": 5.615,
+      "enabled": 6.13
+    },
+    "metalForwardMedian": {
+      "zero": 1.911,
+      "enabled": 2.418
+    },
+    "openglFrameMedian": {
+      "zero": 7.839,
+      "enabled": 8.127
+    }
+  },
+  "liveInspector": "NOT RUN",
+  "ownerMotionReview": "OPEN",
+  "windows": "NOT RUN",
+  "linux": "NOT RUN"
+}

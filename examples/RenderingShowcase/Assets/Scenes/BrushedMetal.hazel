@@ -1,0 +1,251 @@
+SceneVersion: 3
+Scene: Brushed metal comparison
+Presentation:
+  Mode: SceneReferred
+  Exposure: -0.25
+  Background:
+  - 0.04
+  - 0.04
+  - 0.04
+  - 1
+  Environment:
+    Asset: Environments/Studio.henv
+    Yaw: -0.55
+    Gain: 1.0
+    Lighting: true
+    Background: true
+Entities:
+- Entity: 6664342867831067304
+  Relationship:
+    Parent: 0
+    Order: 0
+  TagComponent:
+    Tag: Barn lamp / authored anisotropy
+  TransformComponent:
+    Translation:
+    - -0.135
+    - 0
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+- Entity: 10408456194009640602
+  Relationship:
+    Parent: 6664342867831067304
+    Order: 0
+  TagComponent:
+    Tag: Lamp Metal
+  TransformComponent:
+    Translation:
+    - 0
+    - 0
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: MaterialAnnex/AnisotropyBarnLamp/meshes/0c8415bce011ca13.hmesh
+    Materials: []
+- Entity: 13212742456952635984
+  Relationship:
+    Parent: 6664342867831067304
+    Order: 1
+  TagComponent:
+    Tag: Lamp Filament
+  TransformComponent:
+    Translation:
+    - 0
+    - 0
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: MaterialAnnex/AnisotropyBarnLamp/meshes/b6a373264f3b9f3b.hmesh
+    Materials: []
+- Entity: 4328225559352568067
+  Relationship:
+    Parent: 6664342867831067304
+    Order: 2
+  TagComponent:
+    Tag: Lamp Glass
+  TransformComponent:
+    Translation:
+    - 0
+    - 0
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: MaterialAnnex/AnisotropyBarnLamp/meshes/9542f0b13a51f540.hmesh
+    Materials: []
+- Entity: 400
+  Relationship:
+    Parent: 0
+    Order: 1
+  TagComponent:
+    Tag: Barn lamp / anisotropy disabled
+  TransformComponent:
+    Translation:
+    - 0.135
+    - 0
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+- Entity: 401
+  Relationship:
+    Parent: 400
+    Order: 0
+  TagComponent:
+    Tag: Lamp Metal
+  TransformComponent:
+    Translation:
+    - 0
+    - 0
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: MaterialAnnex/AnisotropyBarnLamp/meshes/0c8415bce011ca13.hmesh
+    Materials:
+    - Slot: 8190cf68fc719027
+      Material: Materials/BarnLampIsotropic.hmat
+- Entity: 402
+  Relationship:
+    Parent: 400
+    Order: 1
+  TagComponent:
+    Tag: Lamp Filament
+  TransformComponent:
+    Translation:
+    - 0
+    - 0
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: MaterialAnnex/AnisotropyBarnLamp/meshes/b6a373264f3b9f3b.hmesh
+    Materials: []
+- Entity: 403
+  Relationship:
+    Parent: 400
+    Order: 2
+  TagComponent:
+    Tag: Lamp Glass
+  TransformComponent:
+    Translation:
+    - 0
+    - 0
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: MaterialAnnex/AnisotropyBarnLamp/meshes/9542f0b13a51f540.hmesh
+    Materials: []
+- Entity: 1
+  Relationship:
+    Parent: 0
+    Order: 2
+  TagComponent:
+    Tag: 01 Brushed metal comparison
+  TransformComponent:
+    Translation:
+    - 0.17
+    - -0.055
+    - 0.63
+    Rotation:
+    - 0.015
+    - 0.322
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  CameraComponent:
+    Camera:
+      ProjectionType: 0
+      PerspectiveFOV: 0.62
+      PerspectiveNear: 0.01
+      PerspectiveFar: 50
+      OrthographicSize: 0.35
+      OrthographicNear: 0.01
+      OrthographicFar: 50
+    Primary: true
+    FixedAspectRatio: false
+- Entity: 2
+  Relationship:
+    Parent: 0
+    Order: 3
+  TagComponent:
+    Tag: Soft daylight key
+  TransformComponent:
+    Translation:
+    - 0
+    - 0
+    - 0
+    Rotation:
+    - -0.46
+    - -0.49
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  DirectionalLightComponent:
+    Enabled: true
+    Color:
+    - 0.84
+    - 0.92
+    - 1
+    Intensity: 1.4

@@ -66,3 +66,12 @@ mask are original Hazel assets under Apache-2.0.
 - The Dispersion Diagnostic uses the unchanged Dispersion Test GLB, © 2023
   AGI, by Ed Mackey under CC BY 4.0.
   [Dispersion Test source and credits](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/4995a638c96dbc94376d3d6164e70fee3ac7f7a2/Models/DispersionTest)
+
+- The Barn Lamp is by Eric Chadwick, © 2023 Wayfair, LLC, under
+  CC BY 4.0. The source GLB is unchanged. The native project cooks the
+  original material and texture payloads and adds a strength-zero material
+  override for the comparison. [Barn Lamp source and credits](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/e124e8d8d7330a5372bc2b4d00d39a4a9d7997ea/Models/AnisotropyBarnLamp)
+- Anisotropy Rotation Test and Anisotropy Disc Test are included as
+  original Khronos GLBs. The native scenes supply the cameras and lighting.
+  [Rotation Test source and credits](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/e124e8d8d7330a5372bc2b4d00d39a4a9d7997ea/Models/AnisotropyRotationTest)
+  [Disc Test source and credits](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/e124e8d8d7330a5372bc2b4d00d39a4a9d7997ea/Models/AnisotropyDiscTest)

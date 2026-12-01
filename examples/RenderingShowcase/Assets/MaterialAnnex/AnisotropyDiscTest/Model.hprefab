@@ -1,0 +1,198 @@
+PrefabVersion: 3
+PrefabRoot: 10573675841028892874
+SceneVersion: 3
+Scene: Imported model
+Presentation:
+  Mode: DisplayReferred
+  Background: [0.0100228256, 0.0100228256, 0.0100228256, 1]
+Entities:
+  - Entity: 10573675841028892874
+    Relationship:
+      Parent: 0
+      Order: 0
+    TagComponent:
+      Tag: Imported model
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+  - Entity: 15733910836704646750
+    Relationship:
+      Parent: 10573675841028892874
+      Order: 0
+    TagComponent:
+      Tag: Box001
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/AnisotropyDiscTest/meshes/3af4161f46f57588.hmesh
+      Materials:
+        []
+  - Entity: 6209893667098842273
+    Relationship:
+      Parent: 10573675841028892874
+      Order: 1
+    TagComponent:
+      Tag: Box002
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/AnisotropyDiscTest/meshes/af7fa35475cbfd23.hmesh
+      Materials:
+        []
+  - Entity: 10439022667941987950
+    Relationship:
+      Parent: 10573675841028892874
+      Order: 2
+    TagComponent:
+      Tag: Box003
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/AnisotropyDiscTest/meshes/5442d39577549216.hmesh
+      Materials:
+        []
+  - Entity: 11907843545641857388
+    Relationship:
+      Parent: 10573675841028892874
+      Order: 3
+    TagComponent:
+      Tag: Box004
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/AnisotropyDiscTest/meshes/983223dff02d59e3.hmesh
+      Materials:
+        []
+  - Entity: 18310196824923206665
+    Relationship:
+      Parent: 10573675841028892874
+      Order: 4
+    TagComponent:
+      Tag: Box005
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/AnisotropyDiscTest/meshes/777833abac1c0973.hmesh
+      Materials:
+        []
+  - Entity: 7478625376790952540
+    Relationship:
+      Parent: 10573675841028892874
+      Order: 5
+    TagComponent:
+      Tag: Box006
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/AnisotropyDiscTest/meshes/5945d030e9d5e014.hmesh
+      Materials:
+        []
+  - Entity: 1378853455808885086
+    Relationship:
+      Parent: 10573675841028892874
+      Order: 6
+    TagComponent:
+      Tag: Box007
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/AnisotropyDiscTest/meshes/eaa8f459243b217f.hmesh
+      Materials:
+        []
+  - Entity: 15107772772100096267
+    Relationship:
+      Parent: 10573675841028892874
+      Order: 7
+    TagComponent:
+      Tag: Box008
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/AnisotropyDiscTest/meshes/ab89a42e01f8edb4.hmesh
+      Materials:
+        []
+  - Entity: 16344876254562386108
+    Relationship:
+      Parent: 10573675841028892874
+      Order: 8
+    TagComponent:
+      Tag: Box009
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/AnisotropyDiscTest/meshes/78f92fe5fdf83b0e.hmesh
+      Materials:
+        []
+  - Entity: 12822553031641079612
+    Relationship:
+      Parent: 10573675841028892874
+      Order: 9
+    TagComponent:
+      Tag: Box010
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/AnisotropyDiscTest/meshes/15fc32b9925eb5a8.hmesh
+      Materials:
+        []
+  - Entity: 2249607239798422075
+    Relationship:
+      Parent: 10573675841028892874
+      Order: 10
+    TagComponent:
+      Tag: Text
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [1.57079673, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/AnisotropyDiscTest/meshes/d42aee737876a2bb.hmesh
+      Materials:
+        []
+  - Entity: 12677067072231309472
+    Relationship:
+      Parent: 10573675841028892874
+      Order: 11
+    TagComponent:
+      Tag: Box000
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/AnisotropyDiscTest/meshes/78894e5847960345.hmesh
+      Materials:
+        []

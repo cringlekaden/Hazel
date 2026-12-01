@@ -82,22 +82,21 @@ OpenGLTextureCube::OpenGLTextureCube(const LightingImage &d)
         throw;
     }
 }
-OpenGLTextureCube::OpenGLTextureCube(const LightingCosineArray::Images &images,
-                                    LightingCosineArray::Layout layout) : m_Array(true)
+OpenGLTextureCube::OpenGLTextureCube(const LightingCubeArray::Images &images,
+                                    LightingCubeArray::Layout layout) : m_Array(true)
 {
     constexpr GLenum target = GL_TEXTURE_CUBE_MAP_ARRAY;
     const GLint layers = GLint(6 * layout.CubeCount);
     if (layout.Side > OpenGLCapabilities::Get().MaxCubeSize)
-        throw std::runtime_error("Probe cosine array exceeds detected cube size");
+        throw std::runtime_error("Lighting cube array exceeds detected cube size");
     const CubeUpload upload(target);
     glGenTextures(1, &m_ID);
     if (!m_ID)
-        throw std::runtime_error("Cannot allocate probe cosine array identity");
+        throw std::runtime_error("Cannot allocate lighting cube array identity");
     try
     {
-        const auto last = layout.LastLevel();
-        CubeParameters(target, m_ID, GLint(last), GL_LINEAR_MIPMAP_NEAREST);
-        for (unsigned mip = 0; mip <= last; ++mip)
+        CubeParameters(target, m_ID, GLint(layout.Levels - 1), GL_LINEAR_MIPMAP_NEAREST);
+        for (unsigned mip = 0; mip < layout.Levels; ++mip)
         {
             const auto side = GLsizei(layout.Side >> mip);
             glTexImage3D(target, GLint(mip), GL_RGB32F, side, side, layers, 0, GL_RGB, GL_FLOAT, nullptr);
@@ -106,15 +105,18 @@ OpenGLTextureCube::OpenGLTextureCube(const LightingCosineArray::Images &images,
             glGetTexLevelParameteriv(target, GLint(mip), GL_TEXTURE_DEPTH, &depth);
             glGetTexLevelParameteriv(target, GLint(mip), GL_TEXTURE_INTERNAL_FORMAT, &format);
             if (width != side || depth != layers || format != GL_RGB32F)
-                throw std::runtime_error("OpenGL probe cosine array storage allocation failed");
+                throw std::runtime_error("OpenGL lighting cube array storage allocation failed");
         }
         for (unsigned i = 0; i < layout.CubeCount; ++i)
         {
             if (const auto *image = images[i])
             {
-                const auto side = GLsizei(image->Side);
-                glTexSubImage3D(target, GLint(layout.Mips[i]), 0, 0, GLint(i * 6), side, side, 6,
-                                GL_RGB, GL_FLOAT, image->Mips.front().data());
+                for (unsigned mip = 0; mip < image->Mips.size(); ++mip)
+                {
+                    const auto side = GLsizei(image->Side >> mip);
+                    glTexSubImage3D(target, GLint(layout.Mips[i] + mip), 0, 0, GLint(i * 6), side, side, 6,
+                                    GL_RGB, GL_FLOAT, image->Mips[mip].data());
+                }
             }
         }
     }

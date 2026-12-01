@@ -24,9 +24,9 @@ Ref<UniformBuffer> motionBuffer, shadowBuffer, spotShadowBuffer, pointShadowBuff
 Ref<UniformBuffer> environmentBuffer, glLightingBuffer;
 Ref<VertexArray> skyTriangle;
 Ref<EnvironmentResources> emptyEnvironment;
-Ref<LightingCosineArray> emptyLightingCosines;
+Ref<LightingCubeArray> emptyLightingCosines, emptyLocalSpecular;
 Ref<UniformBuffer> cameraBuffer, objectBuffer, materialBuffer, localLightBuffer;
-Ref<Texture2D> white;
+Ref<Texture2D> white, anisotropicEnergy;
 void Retain(const std::shared_ptr<void>& resource)
 {
 #ifdef HZ_PLATFORM_MACOS
@@ -82,8 +82,10 @@ void EnsureResources()
     auto complete = CreateRef<EnvironmentResources>(defaults);
     if (RendererAPI::GetAPI() == RendererAPI::API::OpenGL)
     {
-        const LightingCosineArray::Images images{&defaults.Irradiance, nullptr, nullptr};
-        emptyLightingCosines = CreateRef<LightingCosineArray>(images, LightingCosineArray::Describe(images));
+        const LightingCubeArray::Images images{&defaults.Irradiance, nullptr, nullptr};
+        emptyLightingCosines = CreateRef<LightingCubeArray>(images, LightingCubeArray::Describe(images, LightingImageKind::Irradiance));
+        const LightingCubeArray::Images noProbes{&defaults.Specular, nullptr, nullptr};
+        emptyLocalSpecular = CreateRef<LightingCubeArray>(noProbes, LightingCubeArray::Describe(noProbes, LightingImageKind::Specular));
     }
     skyShader = std::move(sky);
     environmentBuffer = std::move(env);
@@ -102,6 +104,8 @@ void Renderer3D::Shutdown()
 {
     emptyEnvironment.reset();
     emptyLightingCosines.reset();
+    emptyLocalSpecular.reset();
+    anisotropicEnergy.reset();
     skyTriangle.reset();
     environmentBuffer.reset();
     glLightingBuffer.reset();
@@ -159,14 +163,17 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
         {
             const bool metal = RendererAPI::GetAPI() == RendererAPI::API::Metal;
             static_assert(MaxReflectionProbes == 2, "Lighting bindings have two local cosine layers");
-            Ref<LightingCosineArray> cosines;
+            Ref<LightingCubeArray> cosines, localSpecular;
             if (!metal) {
                 const auto global = instance.Lighting ? frame.Environment : nullptr;
                 const auto first = probes && (*probes)[0] ? frame.ReflectionProbes[0].Environment : nullptr;
                 const auto second = probes && (*probes)[1] ? frame.ReflectionProbes[1].Environment : nullptr;
                 cosines = global || first || second ?
-                    frame.Assets->RealizeLightingCosines(global, first, second) : emptyLightingCosines;
+                    frame.Assets->RealizeLightingCubes(LightingImageKind::Irradiance, {global, first, second}) : emptyLightingCosines;
                 cosines->Texture->Bind(8);
+                localSpecular = first || second ? frame.Assets->RealizeLightingCubes(
+                    LightingImageKind::Specular, {first, second, nullptr}) : emptyLocalSpecular;
+                localSpecular->Texture->Bind(13);
                 globalCosineMip = cosines->Texels.Mips[0];
             }
             for (unsigned i = 0; i < MaxReflectionProbes; ++i)
@@ -180,12 +187,15 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
                     env.Probes[4 * i + 1] = glm::vec4(probe.InfluenceHalfSize, float(probe.Environment->Specular.Mips.size() - 1));
                     env.Probes[4 * i + 2] = glm::vec4(probe.ProjectionOffset,
                                                      metal ? 0 : float(cosines->Texels.Mips[i + 1]));
-                    env.Probes[4 * i + 3] = glm::vec4(probe.ProjectionHalfSize, 0);
+                    env.Probes[4 * i + 3] = glm::vec4(probe.ProjectionHalfSize, metal ? 0.f : float(localSpecular->Texels.Mips[i]));
                     env.Options.w += 1;
                 }
-                (resource ? resource->Specular : emptyEnvironment->Specular)->Bind(13 + i);
                 if (metal)
-                    (resource ? resource->Cosine : emptyEnvironment->Irradiance)->Bind(15 + i);
+                {
+                    (resource ? resource->Specular : emptyEnvironment->Specular)->Bind(13 + i);
+                    (resource ? resource->Cosine : emptyEnvironment->Irradiance)->Bind(
+                        i == 0 ? ForwardMetalBindings::ProbeCosine0 : 16u);
+                }
             }
         }
         environmentBuffer->Bind();
@@ -276,11 +286,12 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
             metal ? ForwardMetalBindings::SpecularColor : 15u,
             metal ? ForwardMetalBindings::ClearcoatWeight : 5u,
             metal ? ForwardMetalBindings::ClearcoatRoughness : 11u,
-            metal ? ForwardMetalBindings::ClearcoatNormal : 12u};
+            metal ? ForwardMetalBindings::ClearcoatNormal : 12u,
+            metal ? ForwardMetalBindings::Anisotropy : 14u};
         static constexpr std::array<const char *, ForwardMaterialTextureCount> names{
             "u_Base", "u_MetalRough", "u_Normal", "u_Occlusion", "u_Emissive",
             "u_SpecularWeightMap", "u_SpecularColorMap",
-            "u_ClearcoatWeightMap", "u_ClearcoatRoughnessMap", "u_ClearcoatNormalMap"};
+            "u_ClearcoatWeightMap", "u_ClearcoatRoughnessMap", "u_ClearcoatNormalMap", "u_AnisotropyMap"};
         const unsigned roles = fullMaterial ? ForwardMaterialTextureCount : 1u;
         if (resolvingTransmission) {
             activeShader->SetInt("u_TransmissionMap", 0);
@@ -312,6 +323,7 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
                 activeShader->SetInt(names[i], int(units[i]));
         }
         unsigned currentOptionalMaps = 0;
+        bool anisotropicEnergyBound = false;
         if(fullMaterial) {
             shader->SetInt("u_Specular", 6);
             shader->SetInt("u_BRDF", 7);
@@ -320,6 +332,7 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
             else
             {
                 shader->SetInt("u_LightingCosines", 8);
+                shader->SetInt("u_LocalSpecular", 13);
                 shader->SetInt("u_ShadowAtlas", 10);
                 const auto &origins = frame.ShadowAtlasOrigins;
                 const std::array<glm::vec4, 2> lightingData{
@@ -411,6 +424,20 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
                 if (fullMaterial)
                     values.Clearcoat = {material.ClearcoatFactor, material.ClearcoatRoughness,
                                         material.ClearcoatNormalScale, 0};
+                if (fullMaterial)
+                {
+                    const bool anisotropic = material.AnisotropyStrength > 0;
+                    if (anisotropic)
+                        values.Anisotropy = {material.AnisotropyStrength, std::cos(material.AnisotropyRotation),
+                                             std::sin(material.AnisotropyRotation), 0};
+                    if (anisotropicEnergyBound != anisotropic)
+                    {
+                        if (anisotropic && !anisotropicEnergy)
+                            anisotropicEnergy = CreateAnisotropicEnergyAtlas();
+                        (anisotropic ? anisotropicEnergy : lighting->BRDF)->Bind(7);
+                        anisotropicEnergyBound = anisotropic;
+                    }
+                }
                 int maps = 0;
                 const unsigned tangentSet = (range.Attributes & MeshTangentUV1) ? 1 : 0;
                 for (unsigned role = 0; role < roles; ++role)
@@ -419,7 +446,10 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
                     if (role >= CoreMaterialTextureCount)
                     {
                         const unsigned map = 1u << role;
-                        if (image.Image.empty() || (role >= PreClearcoatTextureCount && material.ClearcoatFactor == 0))
+                        const bool enabled = role < PreClearcoatTextureCount ||
+                            (role < PreAnisotropyTextureCount ? material.ClearcoatFactor > 0 :
+                                                             material.AnisotropyStrength > 0);
+                        if (image.Image.empty() || !enabled)
                         {
                             if ((currentOptionalMaps & map) != 0)
                                 white->Bind(units[role]);

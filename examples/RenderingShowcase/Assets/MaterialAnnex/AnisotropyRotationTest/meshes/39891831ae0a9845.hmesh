@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: 39891831ae0a9845
+  Name: Aniso Mesh Tangents Only
+  Import: MaterialAnnex/AnisotropyRotationTest/Import.himport
+  Slots:
+    - ID: a3b75fc6e2fbb2d7
+      Name: Surface 1
+      Material: MaterialAnnex/AnisotropyRotationTest/materials/0492b0bc08cdebe3.hmat

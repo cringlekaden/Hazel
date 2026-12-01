@@ -1,0 +1,245 @@
+Import:
+  Version: 1
+  Recipe: StaticMesh_v1
+  Producer: GLB2/TinyGLTF-0d9ce1a9561688c6c6e7471430d15a50a0b15f1a/Mikk-3e895b49d05ea07e4c2133156cfa94369e19e409
+  SourceNotice: CC0 http://creativecommons.org/publicdomain/zero/1.0/. Model and texture created by Eric Chadwick.
+  ID: c6eb71d6297c18a2
+  Generation: b764cf1fb23daaeb
+  PrefabRoot: 92bd3e27daa828ca
+  Source: MaterialAnnex/AnisotropyDiscTest/Source.glb
+  SourceHash: 649b47c896f078fa56070f0ddaf07c57d6a7d109324acdd7d9f2d6748d9842ec
+  Scene: -1
+  Prefab: MaterialAnnex/AnisotropyDiscTest/Model.hprefab
+  PrefabSource: cca650882780c95522a00414245e4030881be5e4ea22d74bd7dbd105c3c7a79d
+  PrefabAcceptedHash: 7a410cf0f6987a2f4036c8eac7ebf37b6ac78a914f62ea39207b537ddc6ddc65
+  Materials:
+    - ID: f658d45dfd0eb02a
+      Source: c5a125792c62094523f80ee209927f097b8c101d03e16720838c8a25dc9e31d7
+      Output: MaterialAnnex/AnisotropyDiscTest/materials/f658d45dfd0eb02a.hmat
+      AcceptedHash: 4977303fe42f42da45c12e4a17cff55b584ce9887d4369c5975fdcb5afdb83bc
+      SourceKey: material:0
+    - ID: 6e8ccdb4368667ba
+      Source: 71c0e6c7986eab4b6553e8d4e649f71a77eb46ec8c913e258d8314fe91604069
+      Output: MaterialAnnex/AnisotropyDiscTest/materials/6e8ccdb4368667ba.hmat
+      AcceptedHash: 9cf2c29f06c24494da52a211cdf9e8e6dc757bbc16d4bff9365dfdbbad0cbd93
+      SourceKey: material:1
+    - ID: 69cd77380ddf276a
+      Source: 65c92d97c2dba2742a9d9318b5c3dc55234ab9a5ba2e8d30c09bd6bdee74078e
+      Output: MaterialAnnex/AnisotropyDiscTest/materials/69cd77380ddf276a.hmat
+      AcceptedHash: 369e570385853b8cb3866275982e978cf554656e47ea73cdd2c37f5ae7f03f0d
+      SourceKey: material:2
+    - ID: e9ec8f64a0d221ab
+      Source: d5690fdda12e8a2a1cf6e0823ea94606999093582a902e6866625802c8d6bfec
+      Output: MaterialAnnex/AnisotropyDiscTest/materials/e9ec8f64a0d221ab.hmat
+      AcceptedHash: bdc6bc4347a931329bc96ab65974e8c8519c62e5c1151f0bfef2d1bf4a591c26
+      SourceKey: material:3
+    - ID: df5bf5e041e1eeb6
+      Source: 28d4ce48900e3299f889b9fea6f6d56c0c01354a21cda15b4fa79266fe21a5b7
+      Output: MaterialAnnex/AnisotropyDiscTest/materials/df5bf5e041e1eeb6.hmat
+      AcceptedHash: 1879f367ae9a18dee350eab707bd9120e4d69118968c6ba8d4113e5f992e9308
+      SourceKey: material:4
+    - ID: ca7be5a2509ba3ab
+      Source: b5d01f8eb53d10144776721116e1682a3f320ddf8aa81ea7cc25b28931aef59d
+      Output: MaterialAnnex/AnisotropyDiscTest/materials/ca7be5a2509ba3ab.hmat
+      AcceptedHash: fe5d52450980829747fc70aae84053df18e4d083a28e330bd48a35d77e830879
+      SourceKey: material:5
+    - ID: 3bef6575dd26eac0
+      Source: a0034f1ea73db222c6f4b101a704f144f9bfe9884530c719b4d9f8e66107010c
+      Output: MaterialAnnex/AnisotropyDiscTest/materials/3bef6575dd26eac0.hmat
+      AcceptedHash: 01bf4d13cb49b77f9ac97f0ec78a51c0baa6a329b11c50f37477efec890f7831
+      SourceKey: material:6
+    - ID: 886e242394877d04
+      Source: 0e8901c86785bb3f856f3bc6cba8c402c5b1371614f3153ec8f8890520ce5ba5
+      Output: MaterialAnnex/AnisotropyDiscTest/materials/886e242394877d04.hmat
+      AcceptedHash: 3f39090b59731bf2944470fa04f689a0cec9e3fb4d1f082c289733496cf72779
+      SourceKey: material:7
+    - ID: 7849dc2c09c2228e
+      Source: d8198e3711596f039b7f3903fee36d052aca8d1fce5c1d45121897613824f2b9
+      Output: MaterialAnnex/AnisotropyDiscTest/materials/7849dc2c09c2228e.hmat
+      AcceptedHash: 888c6eb1294cfeba15cb00fe098e362ac9ce82e3ac32882a182a837aaedbfe65
+      SourceKey: material:8
+    - ID: cf8b717119505ddf
+      Source: c9f5920bfc68a23a28be32c37618c7a54df11e5d6d54547bb060c4fe9455f367
+      Output: MaterialAnnex/AnisotropyDiscTest/materials/cf8b717119505ddf.hmat
+      AcceptedHash: 94e98dc9df6ee7792b24ea3d816663bea75919fd047a9f47f34f251dd6214cc7
+      SourceKey: material:9
+    - ID: e0afce188fda3f8f
+      Source: 892d8f6273b9750d6418ca9636f203b9bde7313846fc0d94a250b8225cad5c63
+      Output: MaterialAnnex/AnisotropyDiscTest/materials/e0afce188fda3f8f.hmat
+      AcceptedHash: dfc24f2103463e2a8f6056de2aa95722f580505d21175b6070c091abb6d514d8
+      SourceKey: material:10
+    - ID: 8d6cbda9517d0737
+      Source: aad02a67188718da6f714e1950fd74f05c448d50358eed71baa0df960d97b5cb
+      Output: MaterialAnnex/AnisotropyDiscTest/materials/8d6cbda9517d0737.hmat
+      AcceptedHash: c8172c4e455b96d043819df6125f1cd4856e3829f80dd70e18b028f1ce8a47bd
+      SourceKey: material:11
+  Meshes:
+    - ID: 3af4161f46f57588
+      Source: 33feca2eb5fd5061a61d55dd84038d2f8e851f7c3c00a03ac6a60e506d87b30e
+      Output: MaterialAnnex/AnisotropyDiscTest/meshes/3af4161f46f57588.hmesh
+      Geometry: MaterialAnnex/AnisotropyDiscTest/generations/b764cf1fb23daaeb/3af4161f46f57588.hgeom
+      GeometryHash: ee70c6a7c55caf30a947228a9ac93e12ca6c40f84f536c998ae3aded5958b91d
+      SourceKey: mesh:0
+      Slots:
+        - ID: 9065eca08848242a
+          Source: ec316dced3c1b0773feac2d186622245c31653b7244a29afa59d574dd9579a7f
+          SourceKey: mesh:0/primitive:0
+          Material: MaterialAnnex/AnisotropyDiscTest/materials/f658d45dfd0eb02a.hmat
+    - ID: af7fa35475cbfd23
+      Source: 72910bbad9e8eb08997a1a5df987d57be34fd4404f0e66c821e9c4bdf73e9670
+      Output: MaterialAnnex/AnisotropyDiscTest/meshes/af7fa35475cbfd23.hmesh
+      Geometry: MaterialAnnex/AnisotropyDiscTest/generations/b764cf1fb23daaeb/af7fa35475cbfd23.hgeom
+      GeometryHash: 96f7dc3e90eda2eb8264228b266448a6627c6445a5e47afa33586dbe6c6209cc
+      SourceKey: mesh:1
+      Slots:
+        - ID: c949ac5f82cfc41b
+          Source: 1a6013827ee0a7a5b6d0b98d63aa90d6488d3dbaf45056d1f14070aeb6f08464
+          SourceKey: mesh:1/primitive:0
+          Material: MaterialAnnex/AnisotropyDiscTest/materials/6e8ccdb4368667ba.hmat
+    - ID: 5442d39577549216
+      Source: 26ec9f661644242ccd01f4f363ea3bdba7bf153d299e5ec72f514cbcf2d4f3aa
+      Output: MaterialAnnex/AnisotropyDiscTest/meshes/5442d39577549216.hmesh
+      Geometry: MaterialAnnex/AnisotropyDiscTest/generations/b764cf1fb23daaeb/5442d39577549216.hgeom
+      GeometryHash: 94673b1bef25ca98ebfbe0896a5a6a0a7c8abdb9f2434d70f56e030dd77c084c
+      SourceKey: mesh:2
+      Slots:
+        - ID: 7cbda89a03c11e10
+          Source: e1e5837721b4e01e2e0d1d007a6d4077425591378ba2089c0cefcc3b0acb0d48
+          SourceKey: mesh:2/primitive:0
+          Material: MaterialAnnex/AnisotropyDiscTest/materials/69cd77380ddf276a.hmat
+    - ID: 983223dff02d59e3
+      Source: 21435f2c334e75596b643e087b4bf3955f97f6a27f9456f760ac31496c17ee1c
+      Output: MaterialAnnex/AnisotropyDiscTest/meshes/983223dff02d59e3.hmesh
+      Geometry: MaterialAnnex/AnisotropyDiscTest/generations/b764cf1fb23daaeb/983223dff02d59e3.hgeom
+      GeometryHash: 1f0c9ed9f57da4fbdfecedf71e4278ca4e64e222e1255c9227a98b60e01fb74a
+      SourceKey: mesh:3
+      Slots:
+        - ID: d9723bb108e4e95a
+          Source: 56820e74afb33905365d4c07a7c3e8776492a2da2f5ad2f6ed0578ba7a595139
+          SourceKey: mesh:3/primitive:0
+          Material: MaterialAnnex/AnisotropyDiscTest/materials/e9ec8f64a0d221ab.hmat
+    - ID: 777833abac1c0973
+      Source: 5e1444b4715b2a4e68c161135b10b2cbbdf265d5f1727986c4f789814da3054a
+      Output: MaterialAnnex/AnisotropyDiscTest/meshes/777833abac1c0973.hmesh
+      Geometry: MaterialAnnex/AnisotropyDiscTest/generations/b764cf1fb23daaeb/777833abac1c0973.hgeom
+      GeometryHash: 34ca51bbc6cf836e946122e0a8c8ff379ff04b1af18dd6868e598a70480e7fb2
+      SourceKey: mesh:4
+      Slots:
+        - ID: 8472c82d27801566
+          Source: 5b12326d8ff28b6215743ed609c2bb1980b3d000e9138e94708b54832bfc1700
+          SourceKey: mesh:4/primitive:0
+          Material: MaterialAnnex/AnisotropyDiscTest/materials/df5bf5e041e1eeb6.hmat
+    - ID: 5945d030e9d5e014
+      Source: e5a78521832286ec44e56af87f13b83fa39270bcd016c452c6a1b7b8d48d95cd
+      Output: MaterialAnnex/AnisotropyDiscTest/meshes/5945d030e9d5e014.hmesh
+      Geometry: MaterialAnnex/AnisotropyDiscTest/generations/b764cf1fb23daaeb/5945d030e9d5e014.hgeom
+      GeometryHash: 301d94bfd90cd924cec0c7333cf00deee6f47a27882abcc6841e637d884f71b9
+      SourceKey: mesh:5
+      Slots:
+        - ID: 7bc55422c5bc8ffc
+          Source: 91b79ad70745065061d97174625b5f86226f93d1f004d1ad031a131a711cf238
+          SourceKey: mesh:5/primitive:0
+          Material: MaterialAnnex/AnisotropyDiscTest/materials/ca7be5a2509ba3ab.hmat
+    - ID: eaa8f459243b217f
+      Source: 2fe46b4fb8f5539cfe4ce8913be454c633e8cbe8e6b4e0003b1a4b5f84da2bb3
+      Output: MaterialAnnex/AnisotropyDiscTest/meshes/eaa8f459243b217f.hmesh
+      Geometry: MaterialAnnex/AnisotropyDiscTest/generations/b764cf1fb23daaeb/eaa8f459243b217f.hgeom
+      GeometryHash: 3307ce7c37ff9be58e674bdc4c5d9d503b93090844d6cef0ee881b2e65931b19
+      SourceKey: mesh:6
+      Slots:
+        - ID: af779cb59349c9c7
+          Source: 543aea18149334ab8dc8c2d43943bd8a6d3722cad9e740334dae1977833d7ff0
+          SourceKey: mesh:6/primitive:0
+          Material: MaterialAnnex/AnisotropyDiscTest/materials/3bef6575dd26eac0.hmat
+    - ID: ab89a42e01f8edb4
+      Source: 3a0843b418779fecd082d846f2d98973b3685da8e71de212653b82279b2a324e
+      Output: MaterialAnnex/AnisotropyDiscTest/meshes/ab89a42e01f8edb4.hmesh
+      Geometry: MaterialAnnex/AnisotropyDiscTest/generations/b764cf1fb23daaeb/ab89a42e01f8edb4.hgeom
+      GeometryHash: f3ff99ebc8004153d73230aca63d996170f9aab7384327405c7d98744197709d
+      SourceKey: mesh:7
+      Slots:
+        - ID: e44db5686f71e8ef
+          Source: 09ebe1cf2d5d4be88c5eb4d80e6e98bd960051773b70e4cdfbc9f953e1ba2c04
+          SourceKey: mesh:7/primitive:0
+          Material: MaterialAnnex/AnisotropyDiscTest/materials/886e242394877d04.hmat
+    - ID: 78f92fe5fdf83b0e
+      Source: 2689e1f36af328a383fe4b1f469ab35d79362fbcea5dbefd6862e05549fe64a8
+      Output: MaterialAnnex/AnisotropyDiscTest/meshes/78f92fe5fdf83b0e.hmesh
+      Geometry: MaterialAnnex/AnisotropyDiscTest/generations/b764cf1fb23daaeb/78f92fe5fdf83b0e.hgeom
+      GeometryHash: 06eb180b4c688d7f8e29afa90a9dfea2b3d8cf9a3793128c062f2411547b1bea
+      SourceKey: mesh:8
+      Slots:
+        - ID: 817bd9c003e4b808
+          Source: b1d859ee39a15a04946a82352fce7f23fbf56183ba4c9168224161a0188914d3
+          SourceKey: mesh:8/primitive:0
+          Material: MaterialAnnex/AnisotropyDiscTest/materials/7849dc2c09c2228e.hmat
+    - ID: 15fc32b9925eb5a8
+      Source: d6bdb4da33726070bf5bfb1910365efe2b03a2e89b87469b8d1feb826d004219
+      Output: MaterialAnnex/AnisotropyDiscTest/meshes/15fc32b9925eb5a8.hmesh
+      Geometry: MaterialAnnex/AnisotropyDiscTest/generations/b764cf1fb23daaeb/15fc32b9925eb5a8.hgeom
+      GeometryHash: f8039faf01dd806bf3ca806880f82e6137660aebd62a10757568a3709ef6e7e0
+      SourceKey: mesh:9
+      Slots:
+        - ID: 884b41f688a4a9ed
+          Source: 815fad54b8a035d10ea949b210aaacb5501ab4b8188099e02f78cdf2917acf04
+          SourceKey: mesh:9/primitive:0
+          Material: MaterialAnnex/AnisotropyDiscTest/materials/cf8b717119505ddf.hmat
+    - ID: d42aee737876a2bb
+      Source: ad351442a7806729be8ead24b870d7b2b11fb5dea0a199d63ea53152060b2c7a
+      Output: MaterialAnnex/AnisotropyDiscTest/meshes/d42aee737876a2bb.hmesh
+      Geometry: MaterialAnnex/AnisotropyDiscTest/generations/b764cf1fb23daaeb/d42aee737876a2bb.hgeom
+      GeometryHash: bde6dee1b412463a768b14470763d0df45e8da5480055f52949177b282d277fa
+      SourceKey: mesh:10
+      Slots:
+        - ID: df51fc51d708d723
+          Source: 66da2ad541f4644124d56f2d57ff16c98998dd5bb16d4c0c1a9d0cc6ac813fd3
+          SourceKey: mesh:10/primitive:0
+          Material: MaterialAnnex/AnisotropyDiscTest/materials/e0afce188fda3f8f.hmat
+    - ID: 78894e5847960345
+      Source: 0d88d00535b39cc4e6d70f0b13316aad9a0b98c1486d63475fcc24b9cc7cf18d
+      Output: MaterialAnnex/AnisotropyDiscTest/meshes/78894e5847960345.hmesh
+      Geometry: MaterialAnnex/AnisotropyDiscTest/generations/b764cf1fb23daaeb/78894e5847960345.hgeom
+      GeometryHash: a25e3ba19d76e4eac7c88b0b612e6acbc050137eeeddac3d435f50fbee64adce
+      SourceKey: mesh:11
+      Slots:
+        - ID: 993dd55ba7018a65
+          Source: f0ad54b8486dc5ab97441158782f07ccae6796918a178612ad0cf61de9c90d6c
+          SourceKey: mesh:11/primitive:0
+          Material: MaterialAnnex/AnisotropyDiscTest/materials/8d6cbda9517d0737.hmat
+  Nodes:
+    - ID: da5a148b4d73165e
+      Source: 71f89b5c2281041bd140482864bebafcc4941fc3d812037b21124358b6532937
+      SourceKey: node:0
+    - ID: 562df963885fd4a1
+      Source: 06c91b72a212e1b02c6303ae93195ec8679c501cf4038323159b4bd7c4048896
+      SourceKey: node:1
+    - ID: 90dedbcee4eec66e
+      Source: b08dae2532fe3018986491e24f184423ba2998cdc0ace1a2e24358d54df7ef06
+      SourceKey: node:2
+    - ID: a541289d42e9316c
+      Source: 3cbb2ef1586d48d18a9960b0ad8b65680eb7a33839bedcdc0acf17f8f3bc589a
+      SourceKey: node:3
+    - ID: fe1ae3002d087409
+      Source: 8646dff2ec5fd52be5d8c68ff3524111da2e6f8d3b7758c27937ff2534c898b3
+      SourceKey: node:4
+    - ID: 67c96a281fd8ba5c
+      Source: 952dd19887d6060fb5fa2400713e77adbd36c883ff5734d3480be7d9902b13e1
+      SourceKey: node:5
+    - ID: 1322abe99ecef15e
+      Source: 0d10450670732e5418fa34468a7fbd7bc77de0f8e5905057db3347dbc824eda2
+      SourceKey: node:6
+    - ID: d1a9974ab458410b
+      Source: 1b2834e2c0ce361ceddc3ddcf25ab1cf63eebf40dd8e53394acef195f788e55a
+      SourceKey: node:7
+    - ID: e2d4aa5acae880bc
+      Source: 937b141ec952382503b5c8f4fb6faea35c8ad4f5b6f26cbc582030aba9bb3d09
+      SourceKey: node:8
+    - ID: b1f2dc0ba4931f3c
+      Source: 6dca4ea8d694ec77877c276f630c66fd1ce45ee74137c6be9bcd0bd6196f8873
+      SourceKey: node:9
+    - ID: 1f3835dd9c54fa3b
+      Source: f726452c2b033d584df48106cc3f32b32aac463dc208da8b603590350fcba93a
+      SourceKey: node:10
+    - ID: afedfd56122600a0
+      Source: 022d819487c5b5fc80d6f09c1670ac72c9022c038c4f492fdbe8c8bc0912cb84
+      SourceKey: node:11

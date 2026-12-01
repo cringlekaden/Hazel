@@ -227,6 +227,8 @@ GeometryData CookMesh(const ImportedMeshData &mesh,
         const bool coatNormal = material && material->Images[coatNormalSlot] >= 0;
         Require(!coatNormal || baseNormal || (p.Normals && p.Tangents),
                 "Clearcoat normal mapping requires NORMAL and TANGENT, or a base normal texture");
+        Require(!material || !material->Anisotropy || baseNormal || (p.Normals && p.Tangents),
+                "Anisotropy requires NORMAL and TANGENT, or a base normal texture");
         const bool normalMap = baseNormal || coatNormal;
         const unsigned tangentUV = normalMap
             ? material->Values.Textures[baseNormal ? normalSlot : coatNormalSlot].Coordinates.Set
@@ -266,8 +268,15 @@ GeometryData CookMesh(const ImportedMeshData &mesh,
                     Require(glm::dot(t, t) > 1e-12f && (v.Tangent.w == 1 || v.Tangent.w == -1),
                             "Invalid source tangent/sign");
                     t = glm::normalize(t);
-                    Require(std::abs(glm::dot(t, v.Normal)) < .0001f,
-                            "Source tangent is not orthogonal to its normal");
+                    const float alignment = glm::dot(t, v.Normal);
+                    if (std::abs(alignment) >= .0001f)
+                    {
+                        // The source normal and tangent are separately normalized.
+                        // Encoded/exported tangents can retain a normal component.
+                        t -= alignment * v.Normal;
+                        Require(glm::dot(t, t) > 1e-12f, "Source tangent is parallel to its normal");
+                        t = glm::normalize(t);
+                    }
                     v.Tangent = {t, v.Tangent.w};
                 }
             }

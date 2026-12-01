@@ -19,6 +19,7 @@ struct ImportedMaterialData
 {
     std::string SourceKey;
     MaterialDefinition Values;
+    bool Anisotropy = false; // Source extension requires an authored or generated tangent frame.
     std::array<int, MaterialTextureCount> Images = [] {
         std::array<int, MaterialTextureCount> images;
         images.fill(-1);

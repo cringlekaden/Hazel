@@ -29,12 +29,14 @@ enum class MaterialTexture : uint8_t
     ClearcoatWeight,
     ClearcoatRoughness,
     ClearcoatNormal,
+    Anisotropy,
     Transmission,
     Thickness,
     Count
 };
 inline constexpr unsigned CoreMaterialTextureCount = unsigned(MaterialTexture::SpecularWeight);
 inline constexpr unsigned PreClearcoatTextureCount = unsigned(MaterialTexture::ClearcoatWeight);
+inline constexpr unsigned PreAnisotropyTextureCount = unsigned(MaterialTexture::Anisotropy);
 inline constexpr unsigned ForwardMaterialTextureCount = unsigned(MaterialTexture::Transmission);
 inline constexpr unsigned MaterialTextureCount = unsigned(MaterialTexture::Count);
 const char *MaterialTextureName(MaterialTexture slot);
@@ -78,6 +80,7 @@ struct MaterialDefinition
     float SpecularFactor = 1;
     glm::vec3 SpecularColorFactor{1}; // Linear multiplier before the dielectric F0 clamp.
     float ClearcoatFactor = 0, ClearcoatRoughness = 0, ClearcoatNormalScale = 1;
+    float AnisotropyStrength = 0, AnisotropyRotation = 0; // Radians from the tangent toward the bitangent.
     float TransmissionFactor = 0;
     float ThicknessFactor = 0; // Mesh-space thickness beneath the boundary.
     float AttenuationDistance = std::numeric_limits<float>::infinity(); // World units.
