@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: 7ec296b771d5062c
+  Name: Labels_Mesh.003
+  Import: MaterialAnnex/ClearCoatTest/Import.himport
+  Slots:
+    - ID: 3b88988d5e011d6d
+      Name: Surface 1
+      Material: MaterialAnnex/ClearCoatTest/materials/1b094ac658b40362.hmat

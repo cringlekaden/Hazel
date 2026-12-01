@@ -631,6 +631,15 @@ a packaged diagnostic through a single change to that control's coverage
 mode and declares clearcoat required. All four mapped cases retain their
 original extension inputs and texture bytes.
 
+The [Clearcoat Diagnostic project](../../examples/RenderingShowcase/RenderingShowcase-ClearcoatDiagnostic.hproj)
+ships the cooked comparison grid for offline inspection. At 1920×1080,
+the two native backends differ by one 8-bit display code in only five
+channels. The middle column shows the partial weight map, the roughness
+stripes, and separate or shared normal maps under the same studio lighting.
+Both offscreen renderers reproduced the diagnostic from the signed Nutella
+archive with the original asset sources, checkout and SDK reads absent.
+[Matched native diagnostic capture](../../examples/RenderingShowcase/evidence/material-annex/04-clearcoat-diagnostic.jpg)
+
 | Gate | Result |
 | --- | --- |
 | Import, native documents and authoring history | PASS in Debug and Release. Schema v1–v6 remain readable. The v7 map bindings and normal scale survive Save, Undo and Redo. The source-free native asset audit passes. |
@@ -645,11 +654,11 @@ original extension inputs and texture bytes.
 
 The 1080p ordinary-material comparison ran five Pavilion windows, six warmups
 and 18 measured frames per window. Against the available Debug `545ab99`
-host, Metal's median forward times changed by +0.08 to +0.86 ms. OpenGL's
-whole-frame query changed by +0.59 to +10.16 ms. Four OpenGL windows changed
-by at most +1.07 ms. The long window needs repetition on an idle host, and
-the historical host comparison includes the OpenGL lighting binding change.
-These are GPU measurements from offscreen fixtures.
+host, Metal's median forward times changed by +0.08 to +0.86 ms. The first
+OpenGL run had one +10.16 ms outlier. An isolated repeat measured +0.08 to
++1.24 ms across all five windows. The historical host comparison also
+includes the OpenGL lighting binding change. These are GPU measurements
+from offscreen fixtures.
 
 The 1080p Release Annex comparison isolates the authored wicker coat normal
 map by removing that one map in the control. Metal forward medians changed

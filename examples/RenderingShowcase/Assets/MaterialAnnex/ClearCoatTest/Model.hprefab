@@ -1,0 +1,483 @@
+PrefabVersion: 3
+PrefabRoot: 15323816842754508724
+SceneVersion: 3
+Scene: Imported model
+Presentation:
+  Mode: DisplayReferred
+  Background: [0.0100228256, 0.0100228256, 0.0100228256, 1]
+Entities:
+  - Entity: 15323816842754508724
+    Relationship:
+      Parent: 0
+      Order: 0
+    TagComponent:
+      Tag: Imported model
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+  - Entity: 389712886029310079
+    Relationship:
+      Parent: 15323816842754508724
+      Order: 0
+    TagComponent:
+      Tag: R0_SimpleCoatTest
+    TransformComponent:
+      Translation: [0, 5.25, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+  - Entity: 58857941122823159
+    Relationship:
+      Parent: 389712886029310079
+      Order: 0
+    TagComponent:
+      Tag: BaseLayerSample
+    TransformComponent:
+      Translation: [-2.0999999, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/ClearCoatTest/meshes/fde18002b3a601fb.hmesh
+      Materials:
+        []
+  - Entity: 12297828550168076103
+    Relationship:
+      Parent: 389712886029310079
+      Order: 1
+    TagComponent:
+      Tag: ClearCoatSample
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/ClearCoatTest/meshes/dbefda29d04b4519.hmesh
+      Materials:
+        []
+  - Entity: 15708124768121300753
+    Relationship:
+      Parent: 389712886029310079
+      Order: 2
+    TagComponent:
+      Tag: CoatOnlySample
+    TransformComponent:
+      Translation: [2.0999999, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/ClearCoatTest/meshes/6d7a1b60c51f4232.hmesh
+      Materials:
+        []
+  - Entity: 138503452585233520
+    Relationship:
+      Parent: 15323816842754508724
+      Order: 1
+    TagComponent:
+      Tag: R1_PartialCoatTest
+    TransformComponent:
+      Translation: [0, 3.1500001, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+  - Entity: 8968714956767106942
+    Relationship:
+      Parent: 138503452585233520
+      Order: 0
+    TagComponent:
+      Tag: R1_BaseLayerSample
+    TransformComponent:
+      Translation: [-2.0999999, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/ClearCoatTest/meshes/59e696d923df34c7.hmesh
+      Materials:
+        []
+  - Entity: 12721214052376824986
+    Relationship:
+      Parent: 138503452585233520
+      Order: 1
+    TagComponent:
+      Tag: R1_ClearCoatSample
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/ClearCoatTest/meshes/fb74f595e893d1f6.hmesh
+      Materials:
+        []
+  - Entity: 1999596624004841038
+    Relationship:
+      Parent: 138503452585233520
+      Order: 2
+    TagComponent:
+      Tag: R1_CoatOnlySample
+    TransformComponent:
+      Translation: [2.0999999, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/ClearCoatTest/meshes/a12316398c2f1d25.hmesh
+      Materials:
+        []
+  - Entity: 6520638232878739740
+    Relationship:
+      Parent: 15323816842754508724
+      Order: 2
+    TagComponent:
+      Tag: R2_RoughnessVariations
+    TransformComponent:
+      Translation: [0, 1.04999995, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+  - Entity: 1141460265726080117
+    Relationship:
+      Parent: 6520638232878739740
+      Order: 0
+    TagComponent:
+      Tag: R2_BaseLayerSample
+    TransformComponent:
+      Translation: [-2.0999999, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/ClearCoatTest/meshes/3367724690107420.hmesh
+      Materials:
+        []
+  - Entity: 6974247986950748213
+    Relationship:
+      Parent: 6520638232878739740
+      Order: 1
+    TagComponent:
+      Tag: R2_ClearCoatSample
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/ClearCoatTest/meshes/247e98545588169a.hmesh
+      Materials:
+        []
+  - Entity: 14457013511851983496
+    Relationship:
+      Parent: 6520638232878739740
+      Order: 2
+    TagComponent:
+      Tag: R2_CoatOnlySample
+    TransformComponent:
+      Translation: [2.0999999, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/ClearCoatTest/meshes/07127382520a4b63.hmesh
+      Materials:
+        []
+  - Entity: 18233827088217632851
+    Relationship:
+      Parent: 15323816842754508724
+      Order: 3
+    TagComponent:
+      Tag: R3_BaseNormals
+    TransformComponent:
+      Translation: [0, -1.04999995, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+  - Entity: 15587267088944763718
+    Relationship:
+      Parent: 18233827088217632851
+      Order: 0
+    TagComponent:
+      Tag: R3_BaseLayerSample
+    TransformComponent:
+      Translation: [-2.0999999, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/ClearCoatTest/meshes/fce887d73e7c28c3.hmesh
+      Materials:
+        []
+  - Entity: 2584118702906716546
+    Relationship:
+      Parent: 18233827088217632851
+      Order: 1
+    TagComponent:
+      Tag: R3_ClearCoatSample
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/ClearCoatTest/meshes/522e6fef3125c0f2.hmesh
+      Materials:
+        []
+  - Entity: 16645459820802981062
+    Relationship:
+      Parent: 18233827088217632851
+      Order: 2
+    TagComponent:
+      Tag: R3_CoatOnlySample
+    TransformComponent:
+      Translation: [2.0999999, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/ClearCoatTest/meshes/fd5a29b2d1218662.hmesh
+      Materials:
+        []
+  - Entity: 11060990366271846777
+    Relationship:
+      Parent: 15323816842754508724
+      Order: 4
+    TagComponent:
+      Tag: R4_CoatNormals
+    TransformComponent:
+      Translation: [0, -5.25, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+  - Entity: 12908275351511489730
+    Relationship:
+      Parent: 11060990366271846777
+      Order: 0
+    TagComponent:
+      Tag: R4_BaseLayerSample
+    TransformComponent:
+      Translation: [-2.0999999, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/ClearCoatTest/meshes/1ad197609085584d.hmesh
+      Materials:
+        []
+  - Entity: 12055377050397069718
+    Relationship:
+      Parent: 11060990366271846777
+      Order: 1
+    TagComponent:
+      Tag: R4_ClearCoatSample
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/ClearCoatTest/meshes/f406356362600d0b.hmesh
+      Materials:
+        []
+  - Entity: 9028003809966384686
+    Relationship:
+      Parent: 11060990366271846777
+      Order: 2
+    TagComponent:
+      Tag: R4_CoatOnlySample
+    TransformComponent:
+      Translation: [2.0999999, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/ClearCoatTest/meshes/c5dc0cec091727ed.hmesh
+      Materials:
+        []
+  - Entity: 8446871504904707949
+    Relationship:
+      Parent: 15323816842754508724
+      Order: 5
+    TagComponent:
+      Tag: R5_SharedNormals
+    TransformComponent:
+      Translation: [0, -3.1500001, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+  - Entity: 17669381591758808630
+    Relationship:
+      Parent: 8446871504904707949
+      Order: 0
+    TagComponent:
+      Tag: R5_BaseLayerSample
+    TransformComponent:
+      Translation: [-2.0999999, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/ClearCoatTest/meshes/c7a0783ce10dca79.hmesh
+      Materials:
+        []
+  - Entity: 1123490853603763600
+    Relationship:
+      Parent: 8446871504904707949
+      Order: 1
+    TagComponent:
+      Tag: R5_ClearCoatSample
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/ClearCoatTest/meshes/57227d3396225447.hmesh
+      Materials:
+        []
+  - Entity: 12478433075627325849
+    Relationship:
+      Parent: 8446871504904707949
+      Order: 2
+    TagComponent:
+      Tag: R5_CoatOnlySample
+    TransformComponent:
+      Translation: [2.0999999, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/ClearCoatTest/meshes/7a149ceb0e45b3b2.hmesh
+      Materials:
+        []
+  - Entity: 3201564023326070772
+    Relationship:
+      Parent: 15323816842754508724
+      Order: 6
+    TagComponent:
+      Tag: X2_Label_CoatingOnly
+    TransformComponent:
+      Translation: [2.07128048, 6.61950016, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/ClearCoatTest/meshes/6310b4f8e5d20812.hmesh
+      Materials:
+        []
+  - Entity: 4952923657173239084
+    Relationship:
+      Parent: 15323816842754508724
+      Order: 7
+    TagComponent:
+      Tag: Y0_Label_SimpleCoating
+    TransformComponent:
+      Translation: [-5.35780334, 5.25, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/ClearCoatTest/meshes/5540810b6cb55686.hmesh
+      Materials:
+        []
+  - Entity: 15215088812709044269
+    Relationship:
+      Parent: 15323816842754508724
+      Order: 8
+    TagComponent:
+      Tag: Y1_Label_PartialCoating
+    TransformComponent:
+      Translation: [-5.35780334, 3.16732001, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/ClearCoatTest/meshes/1d013843cdeaaf23.hmesh
+      Materials:
+        []
+  - Entity: 4317308023883789964
+    Relationship:
+      Parent: 15323816842754508724
+      Order: 9
+    TagComponent:
+      Tag: Y2_Label_Roughness
+    TransformComponent:
+      Translation: [-5.35780334, 1.13838995, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/ClearCoatTest/meshes/7ec296b771d5062c.hmesh
+      Materials:
+        []
+  - Entity: 16403126956056902790
+    Relationship:
+      Parent: 15323816842754508724
+      Order: 10
+    TagComponent:
+      Tag: Y3_Label_BaseNormals
+    TransformComponent:
+      Translation: [-5.35780334, -1.09942997, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/ClearCoatTest/meshes/6e7583e64a15c21a.hmesh
+      Materials:
+        []
+  - Entity: 13170891303561596725
+    Relationship:
+      Parent: 15323816842754508724
+      Order: 11
+    TagComponent:
+      Tag: Y4_Label_CoatNormals
+    TransformComponent:
+      Translation: [-5.35780334, -5.25250006, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/ClearCoatTest/meshes/9d7b6ecef55be02f.hmesh
+      Materials:
+        []
+  - Entity: 139563431493135420
+    Relationship:
+      Parent: 15323816842754508724
+      Order: 12
+    TagComponent:
+      Tag: Y5_Label_SharedNormals
+    TransformComponent:
+      Translation: [-5.35780334, -3.19630003, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/ClearCoatTest/meshes/07ab837d1776bd15.hmesh
+      Materials:
+        []
+  - Entity: 12965294236709345995
+    Relationship:
+      Parent: 15323816842754508724
+      Order: 13
+    TagComponent:
+      Tag: X0_Label_BaseLayer
+    TransformComponent:
+      Translation: [-2.0870316, 6.61623001, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/ClearCoatTest/meshes/940faf9b29021f91.hmesh
+      Materials:
+        []
+  - Entity: 14469409483082034818
+    Relationship:
+      Parent: 15323816842754508724
+      Order: 14
+    TagComponent:
+      Tag: X1_Label_Coated
+    TransformComponent:
+      Translation: [0, 6.61415005, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/ClearCoatTest/meshes/96e9b96e7617f745.hmesh
+      Materials:
+        []

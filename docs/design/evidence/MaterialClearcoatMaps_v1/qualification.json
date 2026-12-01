@@ -389,6 +389,62 @@
           "p95": 14.249
         }
       }
+    },
+    "ordinaryOpenGLRepeat": {
+      "opengl-baseline": {
+        "0": {
+          "samples": 18,
+          "median": 41.65155,
+          "p95": 42.2336
+        },
+        "1": {
+          "samples": 18,
+          "median": 43.84445,
+          "p95": 44.704
+        },
+        "2": {
+          "samples": 18,
+          "median": 39.7575,
+          "p95": 40.6342
+        },
+        "3": {
+          "samples": 18,
+          "median": 39.76995,
+          "p95": 40.9045
+        },
+        "4": {
+          "samples": 18,
+          "median": 42.12375,
+          "p95": 43.2279
+        }
+      },
+      "opengl-ordinary": {
+        "0": {
+          "samples": 18,
+          "median": 42.88885,
+          "p95": 43.5523
+        },
+        "1": {
+          "samples": 18,
+          "median": 44.74405,
+          "p95": 45.4281
+        },
+        "2": {
+          "samples": 18,
+          "median": 39.842150000000004,
+          "p95": 40.8285
+        },
+        "3": {
+          "samples": 18,
+          "median": 39.9456,
+          "p95": 41.1358
+        },
+        "4": {
+          "samples": 18,
+          "median": 42.85185,
+          "p95": 44.8275
+        }
+      }
     }
   },
   "metalPeakFrameBytes": {
@@ -460,5 +516,13 @@
       "numInfos": 27,
       "numHints": 0
     }
-  ]
+  ],
+  "clearcoatDiagnostic": {
+    "width": 1920,
+    "height": 1080,
+    "maxBackendDisplayCodeError": 1,
+    "differingChannels": 5,
+    "metalArchiveMatchesCheckout": true,
+    "openglArchiveMatchesCheckout": true
+  }
 }

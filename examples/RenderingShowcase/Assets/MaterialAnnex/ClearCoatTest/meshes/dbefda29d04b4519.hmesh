@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: dbefda29d04b4519
+  Name: ClearCoatSampleMesh
+  Import: MaterialAnnex/ClearCoatTest/Import.himport
+  Slots:
+    - ID: fb14715ff4823fa2
+      Name: Surface 1
+      Material: MaterialAnnex/ClearCoatTest/materials/2f37a734e1434b43.hmat

@@ -40,3 +40,10 @@ mask are original Hazel assets under Apache-2.0.
   Studio Small 09 HDRI by Sergej Majboroda under CC0 1.0.
   [Repository license](../../LICENSE) ·
   [Studio Small 09](https://polyhaven.com/a/studio_small_09)
+- The Clearcoat Diagnostic uses ClearCoatTest, © 2020 Analytical Graphics,
+  Inc., model and textures by Ed Mackey, under CC BY 4.0. The diagnostic
+  changes `Partial_Coating` from blend to mask with cutoff 0.5 and makes
+  `KHR_materials_clearcoat` required. The binary payload, coat factors,
+  textures, samplers and geometry come from the pinned Khronos original.
+  [ClearCoatTest source and credits](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/4995a638c96dbc94376d3d6164e70fee3ac7f7a2/Models/ClearCoatTest) ·
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)

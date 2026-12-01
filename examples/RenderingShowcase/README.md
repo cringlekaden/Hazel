@@ -106,12 +106,18 @@ python3 scripts/hazel.py run Nutella --config Release --metal --project "$projec
 
 Use `--opengl` for Apple OpenGL 4.1. The Annex starts at a fixed camera.
 
+Open `RenderingShowcase-ClearcoatDiagnostic.hproj` for the Khronos
+comparison grid. Its columns isolate the base, the coated surface, and
+the coat alone. The rows exercise partial coat coverage, roughness stripes,
+and separate or shared normal maps. The single blended comparison control
+uses a mask in this offline project. [Native capture](evidence/material-annex/04-clearcoat-diagnostic.jpg)
+
 ### Feature-to-scene mapping
 
 | Feature | Where to inspect it |
 | --- | --- |
 | Metallic/roughness PBR, core maps, direct and environment lighting | Annex airfoils, Studio copper sweep, Pavilion helmet paint and courtyard sculpture |
-| Clearcoat factors, normal map, and material editing | Annex airfoils and wicker close-up. The Khronos ClearCoatTest fixture covers the weight and roughness maps. |
+| Clearcoat factors, maps, and material editing | Annex airfoils and wicker close-up. The Clearcoat Diagnostic shows the weight, roughness and normal maps in independent comparisons. |
 | Directional, spot and point shadows | Pavilion courtyard, exhibit key lights and passage practicals. The RenderingReference combined-shadow project isolates enablement and motion. |
 | Local reflection probes, SSR and fallback | Pavilion reflection sweep and threshold. The Diagnostic descriptor starts at the reflection camera. |
 | XeGTAO and TAA | Metal 4 Ultra or High. See the thin rails, orbital sculpture and floor seams in motion. |

@@ -4,8 +4,10 @@ import argparse
 from collections import defaultdict
 from copy import deepcopy
 import hashlib
+import json
 from math import cos, radians, sin, sqrt, tau
 from pathlib import Path
+import struct
 import subprocess
 import tempfile
 
@@ -17,6 +19,7 @@ from author_pavilion import ASSETS, PROJECT, Architecture, orient, vector, write
 SAMPLES = 'MaterialAnnex'
 PAINT_HASH = '4d4b32f2ef6d341191f6b6d6834f2b192762c878cd25d44e6b4b14514cd4be93'
 WICKER_HASH = 'f162b0cd7f8e6b7cef211eec57762165a78039676b8592ce1f965e2ddb34e843'
+COAT_TEST_HASH = 'c3a1cbe318cd043b937130af4eb83ec2ea0b03613387b1b7d769dfab4ac15948'
 
 
 def load(path):
@@ -190,16 +193,54 @@ def compose(importer, paint_source, wicker_source):
                Entities=objects))
 
 
+def compose_diagnostic(importer, test_source):
+    original = test_source.read_bytes()
+    json_size = struct.unpack_from('<I', original, 12)[0]
+    document = json.loads(original[20:20+json_size])
+    binary_chunk = original[20+json_size:]
+    blend, = [m for m in document['materials'] if m.get('alphaMode') == 'BLEND']
+    if blend['name'] != 'Partial_Coating':
+        raise ValueError('Expected the Khronos partial-coating blend control')
+    blend.update(alphaMode='MASK', alphaCutoff=.5)
+    document['extensionsRequired'] = ['KHR_materials_clearcoat']
+    metadata = json.dumps(document, separators=(',', ':')).encode()
+    metadata += b' ' * (-len(metadata) % 4)
+    with tempfile.TemporaryDirectory(prefix='hazel-clearcoat-diagnostic-') as tmp:
+        source = Path(tmp) / 'ClearCoatTestMaskControl.glb'
+        source.write_bytes(struct.pack('<4sIIII', b'glTF', 2, 20 + len(metadata) + len(binary_chunk),
+                                       len(metadata), 0x4e4f534a) + metadata + binary_chunk)
+        entities = import_model(importer, source, 'ClearCoatTest')
+    entities.append(dict(Entity=1, Relationship=dict(Parent=0, Order=1),
+        TagComponent=dict(Tag='01 Clearcoat'),
+        TransformComponent=dict(Translation=vector((0,0,14)), Rotation=vector((0,0,0)), Scale=vector((1,1,1))),
+        CameraComponent=dict(Camera=dict(ProjectionType=1, PerspectiveFOV=.75, PerspectiveNear=.01,
+            PerspectiveFar=100, OrthographicSize=13.8, OrthographicNear=.01, OrthographicFar=100),
+            Primary=True, FixedAspectRatio=False)))
+    scene_path = 'Scenes/ClearcoatDiagnostic.hazel'
+    write(ASSETS / scene_path, dict(SceneVersion=3, Scene='Clearcoat diagnostic',
+        Presentation=dict(Mode='SceneReferred', Exposure=0, Background=vector((.035,.035,.035,1)),
+            Environment=dict(Asset='Environments/Studio.henv', Yaw=-.6, Gain=1,
+                             Lighting=True, Background=False)),
+        Entities=entities))
+    descriptor = load(PROJECT / 'RenderingShowcase-Annex.hproj')
+    descriptor['Project'].update(Name='The Pavilion | Clearcoat Diagnostic', StartScene=scene_path)
+    write(PROJECT / 'RenderingShowcase-ClearcoatDiagnostic.hproj', descriptor)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--importer', type=Path, required=True)
     parser.add_argument('--paint', type=Path, required=True)
     parser.add_argument('--wicker', type=Path, required=True)
+    parser.add_argument('--clearcoat-test', type=Path,
+                        default=PROJECT.parents[1] / 'tests/fixtures/gltf/ClearCoatTest.glb')
     args = parser.parse_args()
-    for path, expected in ((args.paint, PAINT_HASH), (args.wicker, WICKER_HASH)):
+    for path, expected in ((args.paint, PAINT_HASH), (args.wicker, WICKER_HASH),
+                           (args.clearcoat_test, COAT_TEST_HASH)):
         if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
             parser.error(f'source digest differs for {path}')
     compose(args.importer.resolve(), args.paint.resolve(), args.wicker.resolve())
+    compose_diagnostic(args.importer.resolve(), args.clearcoat_test.resolve())
 
 
 if __name__ == '__main__':
