@@ -117,6 +117,17 @@ inline void AssetCookingChecks()
     auto olderOptical = opticalText;
     olderOptical[olderOptical.find("Version: 8") + 9] = '7';
     rejects([&] { ReadMaterialText(olderOptical); });
+    auto volume = optical;
+    volume.ThicknessFactor = .8f;
+    volume.AttenuationDistance = 2.5f;
+    volume.AttenuationColor = glm::vec3(.25f,.5f,.75f);
+    volume.Textures[unsigned(MaterialTexture::Thickness)] = specularTint;
+    const auto volumeText=WriteMaterialText(volume);
+    Check(volumeText.find("Version: 9")!=std::string::npos && ReadMaterialText(volumeText)==volume &&
+          MaterialTextureEncoding(MaterialTexture::Thickness)==TextureEncoding::Linear,
+          "Volume parameters or thickness texture changed during material round trip");
+    volume.AttenuationDistance=0;
+    rejects([&] { WriteMaterialText(volume); });
     auto colorSpec = MaterialTextureSpecification(MaterialTexture::BaseColor, material.Textures[0]);
     auto dataSpec = MaterialTextureSpecification(MaterialTexture::Normal, material.Textures[2]);
     Check(colorSpec.Format == ImageFormat::RGBA8 && dataSpec.Format == ImageFormat::RGBA8 &&
@@ -124,7 +135,7 @@ inline void AssetCookingChecks()
               dataSpec.Encoding == TextureEncoding::Linear,
           "Material file interpretation does not specify canonical color/data realizations");
     auto future = YAML::Load(WriteMaterialText(material));
-    future["Material"]["Version"] = 9;
+    future["Material"]["Version"] = 10;
     YAML::Emitter out;
     out << future;
     rejects([&] { ReadMaterialText(out.c_str()); });

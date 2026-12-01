@@ -63,7 +63,7 @@ separate native run.
 | Existing IOR/specular and opaque controls | PASS for the 135 matched Release captures and per-case FP64 IOR, weighted-specular and IBL oracles. |
 | Showcase | VISUAL CANDIDATE. Ultra and High switch to the original Helmet. The standalone Khronos diagnostic adds masked and mapped thin interfaces under the visible Studio environment. Its 1280×720 Metal and OpenGL captures differ by one 8-bit code in 22 channels. [Diagnostic capture](../../examples/RenderingShowcase/evidence/material-annex/06-transmission-diagnostic.jpg) [Pavilion comparison](../../examples/RenderingShowcase/evidence/material-annex/05-pavilion-visor-comparison.jpg) |
 | Native completion and relocation | PASS for the offscreen workload. The 1080p Metal comparison completed all 72 candidate submissions and retired all attachment generations with zero validation errors. Signed archives verified under a Unicode relocation path. Both offscreen backends reproduced the Helmet camera from the Nutella archive with GLB/HDR inputs absent and checkout and SDK reads denied. Metal also omitted GLSL and MSL sources. |
-| Presented playback, Inspector and owner review | BLOCKED on the locked desktop, with zero presented frames in the offscreen captures. The Material panel binds optical weight and per-slot editing through the native material document. Owner playback review remains open. |
+| Presented playback and Inspector | PASS for the native smoke and isolated Inspector checks after the desktop was unlocked. The relocated Metal Nutella Ultra run completed 65 frames, of which 62 had positive presentation timestamps. The fixed Helmet camera completed 66 frames, of which 62 were presented. Scene-linear render validation reported zero errors. Owner playback review remains open. |
 | Windows, Linux and other GPUs | NOT RUN. |
 
 Three 1920×1080 Pavilion camera windows ran six warmups and 18 samples each.
@@ -83,3 +83,54 @@ python3 scripts/macos/metal_m4.py --config Release --resources Hazel/Resources -
 
 Set `HAZEL_OPTICAL_TRANSMISSION_TEST=1` when invoking either native graphics
 runner with `--renderer3d-parity` to run the focused optical controls.
+
+## Volume extension design
+
+The transmission resolve can estimate one exit point beneath a front-facing
+volume boundary. It uses Snell's law at the entry and the authored green
+thickness channel in mesh space. The model transform converts the estimated
+ray segment to world distance for Beer–Lambert attenuation. The shading
+normal selects the transmitted ray and the geometric normal sets the
+approximate thickness plane. This keeps normal maps from changing the
+thickness axis. The resolve rejects opaque taps closer than the projected
+exit. It falls back to the global environment with the authored yaw and gain or the
+scene background color when the exit cannot be represented on screen.
+
+A backface capture was considered as a geometric thickness source. It needs
+a second visibility buffer per volume or matching front/back IDs for
+overlaps. It also disagrees with the glTF raster contract for baked thickness
+and does not identify the exit along a bent ray. The projected thickness
+model uses the same snapshot and depth ownership as the thin interface.
+It models a local slab and one exterior observer. Curved exit surfaces,
+inside-camera views, interpenetrating media and caustics remain outside its
+visibility model. Volume boundary draws ignore the double-sided flag.
+
+Qualification compares exact Beer–Lambert values and Snell's law for a slab
+with independent color, thickness, world scale and IOR. The Khronos
+Transmission Roughness Test exercises thin/volume boundaries beside the
+Pavilion lens. The thin grid remains a regression control.
+[Khronos volume](https://github.com/KhronosGroup/glTF/blob/main/extensions/2.0/Khronos/KHR_materials_volume/README.md)
+
+Both native backends passed the orthographic slab oracle for world scale,
+green-channel thickness, RGB absorption, matched IOR and off-screen fallback.
+The matched 1280×720 Attenuation Test captures are byte-identical. The
+Transmission Roughness Test captures differ by one display code in two
+channels. These two official sources were cooked unchanged. The roughness
+grid exercises unmapped collapsed UV charts whose Mikk defaults can be
+invalid. The importer now replaces only invalid generated bases on surfaces
+without normal maps. [Attenuation capture](../../examples/RenderingShowcase/evidence/material-annex/07-volume-attenuation.jpg)
+[IOR capture](../../examples/RenderingShowcase/evidence/material-annex/08-volume-ior.jpg)
+
+The live isolated Metal Hazelnut test used the imported attenuation block.
+The Material panel saved transmission `0.46` and thickness `1.25` in a v9
+document after Undo and Redo. Restoring both values reproduced the exact
+accepted material hash. The relocated 1280×720 Nutella smoke measured 22.35
+FPS over its positively presented Ultra frames. The fixed Helmet camera
+measured 34.43 FPS in a separate 1280×720 smoke. Both were short desktop
+checks. Full-tour pacing, other desktop GPUs and owner playback review
+remain open.
+
+The volume scene rendered from the signed, relocated Nutella archive on
+Metal 4 and OpenGL 4.1 with authoring GLBs and HDRIs absent. The Metal run
+also omitted shader sources. Hazelnut's signed archive passed relocation
+inventory and signature checks.

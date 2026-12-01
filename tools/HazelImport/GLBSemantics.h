@@ -5,6 +5,7 @@
 #include "Hazel/Utils/UTF8.h"
 #include <set>
 #include <cmath>
+#include <limits>
 #include <utility>
 #include <vector>
 namespace Hazel::Import::GLBPrivate
@@ -148,6 +149,7 @@ inline constexpr char TextureTransformExtension[] = "KHR_texture_transform";
 inline constexpr char SpecularExtension[] = "KHR_materials_specular";
 inline constexpr char ClearcoatExtension[] = "KHR_materials_clearcoat";
 inline constexpr char TransmissionExtension[] = "KHR_materials_transmission";
+inline constexpr char VolumeExtension[] = "KHR_materials_volume";
 inline constexpr char MeshQuantizationExtension[] = "KHR_mesh_quantization";
 struct TextureSemantics
 {
@@ -203,6 +205,8 @@ struct MaterialSemantics
     glm::vec3 SpecularColorFactor{1};
     float ClearcoatFactor = 0, ClearcoatRoughness = 0, ClearcoatNormalScale = 1;
     float TransmissionFactor = 0;
+    float ThicknessFactor = 0, AttenuationDistance = std::numeric_limits<float>::infinity();
+    glm::vec3 AttenuationColor{1};
     std::array<TextureSemantics, MaterialTextureCount> Textures;
 };
 struct DocumentSemantics
@@ -231,7 +235,7 @@ inline DocumentSemantics Preflight(const JSON &root)
         Require(name == "KHR_materials_unlit" || name == "KHR_materials_emissive_strength" ||
                     name == "KHR_materials_ior" || name == TextureTransformExtension ||
                     name == SpecularExtension || name == ClearcoatExtension || name == TransmissionExtension ||
-                    name == MeshQuantizationExtension,
+                    name == VolumeExtension || name == MeshQuantizationExtension,
                 "unsupported optional/required extension '" + name +
                     "'; material meaning cannot be approximated");
         return name;
@@ -371,7 +375,8 @@ inline DocumentSemantics Preflight(const JSON &root)
         if (auto ex = Get(n, "extensions"))
         {
             Object(*ex, {"KHR_materials_unlit", "KHR_materials_emissive_strength",
-                         "KHR_materials_ior", SpecularExtension, ClearcoatExtension, TransmissionExtension});
+                         "KHR_materials_ior", SpecularExtension, ClearcoatExtension, TransmissionExtension,
+                         VolumeExtension});
             auto unlit = Get(*ex, "KHR_materials_unlit");
             if (unlit)
             {
@@ -466,6 +471,38 @@ inline DocumentSemantics Preflight(const JSON &root)
                     const double value = Number(*field);
                     Require(value >= 0 && value <= 1, "transmissionFactor requires [0, 1]");
                     material.TransmissionFactor = float(value);
+                }
+            }
+            if (const auto volume = Get(*ex, VolumeExtension))
+            {
+                Require(used.count(VolumeExtension), "undeclared KHR_materials_volume");
+                Require(Get(*ex, TransmissionExtension) && !unlit,
+                        "KHR_materials_volume requires KHR_materials_transmission on the same material");
+                Object(*volume, {"thicknessFactor", "thicknessTexture", "attenuationColor", "attenuationDistance"});
+                textureInfo(*volume, "thicknessTexture", MaterialTexture::Thickness);
+                if (const auto field = Get(*volume, "thicknessFactor"))
+                {
+                    const auto value = Number(*field);
+                    Require(value >= 0 && value <= std::numeric_limits<float>::max(), "Invalid volume thicknessFactor");
+                    material.ThicknessFactor = float(value);
+                }
+                if (const auto field = Get(*volume, "attenuationDistance"))
+                {
+                    const auto value = Number(*field);
+                    Require(value > 0 && value <= std::numeric_limits<float>::max() && float(value) > 0,
+                            "Invalid volume attenuationDistance");
+                    material.AttenuationDistance = float(value);
+                }
+                if (const auto color = Get(*volume, "attenuationColor"))
+                {
+                    Array(*color, 3);
+                    Require(color->u.array.count == 3, "attenuationColor requires three components");
+                    for (unsigned channel = 0; channel < 3; ++channel)
+                    {
+                        const auto value = Number(color->u.array.items[channel]);
+                        Require(value >= 0 && value <= 1, "attenuationColor components require [0, 1]");
+                        material.AttenuationColor[channel] = float(value);
+                    }
                 }
             }
         }

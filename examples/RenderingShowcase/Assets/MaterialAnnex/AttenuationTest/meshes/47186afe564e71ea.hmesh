@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: 47186afe564e71ea
+  Name: Plane
+  Import: MaterialAnnex/AttenuationTest/Import.himport
+  Slots:
+    - ID: 402e6b6d2ad75b4e
+      Name: Surface 1
+      Material: MaterialAnnex/AttenuationTest/materials/f95cfd710d3d104f.hmat

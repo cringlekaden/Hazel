@@ -53,3 +53,9 @@ mask are original Hazel assets under Apache-2.0.
   camera. Its materials, samplers, geometry and BIN payload are preserved.
   The native scene supplies its own camera and environment.
   [Transmission Test source and credits](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/4995a638c96dbc94376d3d6164e70fee3ac7f7a2/Models/TransmissionTest)
+- The volume diagnostics use the original Attenuation Test and Transmission
+  Roughness Test GLBs, © 2021 Analytical Graphics, Inc., by Ed Mackey under
+  CC BY 4.0. The native scenes supply the cameras and environment.
+  [Attenuation Test](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/4995a638c96dbc94376d3d6164e70fee3ac7f7a2/Models/AttenuationTest)
+  [Transmission Roughness Test](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/4995a638c96dbc94376d3d6164e70fee3ac7f7a2/Models/TransmissionRoughnessTest)
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)

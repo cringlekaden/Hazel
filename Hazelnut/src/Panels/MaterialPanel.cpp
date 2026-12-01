@@ -4,6 +4,8 @@
 #include "Hazel/Project/Project.h"
 #include <glm/gtc/type_ptr.hpp>
 #include <imgui.h>
+#include <cmath>
+#include <limits>
 namespace Hazel
 {
 void MaterialPanel::Error(const std::exception &e)
@@ -143,6 +145,22 @@ void MaterialPanel::Properties()
         PropertyUI::SliderFloat("clearcoat-factor", "Clearcoat weight", value.ClearcoatFactor, 0, 1);
         PropertyUI::SliderFloat("clearcoat-roughness", "Clearcoat roughness", value.ClearcoatRoughness, 0, 1);
         PropertyUI::SliderFloat("transmission-factor", "Optical transmission", value.TransmissionFactor, 0, 1);
+        if (value.TransmissionFactor > 0 || value.HasVolumeProperties())
+        {
+            PropertyUI::DragFloat("volume-thickness", "Thickness (mesh units)", value.ThicknessFactor, .005f,
+                                  0, std::numeric_limits<float>::max());
+            bool absorbs = std::isfinite(value.AttenuationDistance);
+            if (PropertyUI::Checkbox("volume-absorption", "Volume absorption", absorbs))
+                value.AttenuationDistance = absorbs ? 1.f : std::numeric_limits<float>::infinity();
+            if (absorbs)
+            {
+                PropertyUI::DragFloat("volume-distance", "Attenuation distance (world units)", value.AttenuationDistance,
+                                      .01f, .000001f, std::numeric_limits<float>::max());
+                glm::vec4 color(value.AttenuationColor, 1);
+                if (PropertyUI::Color("volume-attenuation", "Attenuation color", glm::value_ptr(color), {}, false))
+                    value.AttenuationColor = glm::vec3(color);
+            }
+        }
         if (!value.Textures[unsigned(MaterialTexture::ClearcoatNormal)].Image.empty())
             PropertyUI::DragFloat("clearcoat-normal", "Clearcoat normal scale", value.ClearcoatNormalScale, .01f);
         auto emissive = glm::vec4(value.Emissive, 1);
@@ -182,6 +200,8 @@ void MaterialPanel::Properties()
             ImGui::TextDisabled("Linear green multiplies clearcoat roughness");
         else if (slot == MaterialTexture::Transmission)
             ImGui::TextDisabled("Linear red multiplies optical transmission");
+        else if (slot == MaterialTexture::Thickness)
+            ImGui::TextDisabled("Linear green multiplies volume thickness");
         else
             ImGui::TextDisabled("%s", encoding == TextureEncoding::SRGB
                                           ? "sRGB color; alpha stays linear"

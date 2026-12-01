@@ -158,9 +158,9 @@ void MetalRendererAPI::DrawIndexed(const Ref<VertexArray>& array, uint32_t count
     }
     if (m_BoundShader == "TransmissionResolve") {
         for (size_t i=0; i<draw.Uniforms.size(); ++i)
-            if (i<2 || i>4) draw.Uniforms[i].clear();
+            if (i<2 || i==5 || i>6) draw.Uniforms[i].clear();
         for (size_t i=1; i<draw.Textures.size(); ++i)
-            if (i!=8) draw.Textures[i].reset();
+            if (i!=8 && i!=10 && i!=11) draw.Textures[i].reset();
     }
     if (m_BoundShader != "EnvironmentSky") {
         if (array->GetVertexBuffers().size() != 1) throw std::invalid_argument("PBR requires one native vertex stream");

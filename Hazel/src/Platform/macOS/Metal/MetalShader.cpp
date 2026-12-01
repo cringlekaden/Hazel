@@ -311,7 +311,8 @@ void MetalShader::SetInt(const std::string& name, int value)
         {"u_Emissive",4},{"u_Irradiance",5},{"u_Specular",6},{"u_BRDF",7},{"u_Sky",5},
         {"u_SpecularWeightMap",SpecularWeight},{"u_SpecularColorMap",SpecularColor},
         {"u_ClearcoatWeightMap",ClearcoatWeight},{"u_ClearcoatRoughnessMap",ClearcoatRoughness},
-        {"u_ClearcoatNormalMap",ClearcoatNormal},{"u_TransmissionMap",0},{"u_OpticalBaseMap",8}};
+        {"u_ClearcoatNormalMap",ClearcoatNormal},{"u_TransmissionMap",0},{"u_OpticalBaseMap",8},
+        {"u_ThicknessMap",10},{"u_VolumeEnvironment",11}};
     auto found = bindings.find(name);
     if (found == bindings.end() || found->second != value)
         throw std::invalid_argument("Metal loose uniform unavailable or sampler differs from reflected GLSL binding: " + name);

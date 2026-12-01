@@ -531,7 +531,36 @@ inline void OpticalTransmissionParity(const std::filesystem::path& output,
     check("one nearest interface after resize",transmitted,-123456789,glassDepth);
     frame.Meshes.push_back(draw(field,200,.5f,.4f));
     check("opaque foreground",lit,200,(3-.55-.1)/9.9);
-    std::cout<<"PASS thin optical transmission FP64 factor, map, tint, metal, coverage, nearest interface, resize and occlusion; max RGB error="
+    frame.Meshes={draw(field,100,-.5f,1.8f),draw(glass,-123456789,.2f,1)};
+    glass->DoubleSided=true;
+    glass->ThicknessFactor=2;
+    glass->AttenuationDistance=.2f;
+    glass->AttenuationColor={.25f,.64f,0};
+    const auto attenuation=glm::dvec3(glass->AttenuationColor);
+    check("volume world scale and colored Beer-Lambert",transmitted*attenuation,-123456789,glassDepth);
+    glass->Textures[unsigned(MaterialTexture::Thickness)].Image="Transmission.tga";
+    check("volume green thickness map",
+          transmitted*glm::pow(attenuation,glm::dvec3(192./255)),-123456789,glassDepth);
+    glass->Textures[unsigned(MaterialTexture::Thickness)]={};
+    glass->AttenuationDistance=std::numeric_limits<float>::infinity();
+    const double tilt=glm::pi<double>()/6;
+    const double inwardX=-std::sin(tilt)*(std::sqrt(1-std::pow(std::sin(tilt)/1.5,2))-std::cos(tilt)/1.5);
+    const double sampleX=inwardX*.2/std::sqrt(1-std::pow(std::sin(tilt)/1.5,2));
+    if (sampleX>-.026 || sampleX<-.11)
+        throw std::runtime_error("Snell slab control misses the independent backdrop stripe");
+    frame.Meshes[0].SetWorld(glm::translate(glm::mat4(1),glm::vec3(-.11f,0,-.5f))*
+        glm::scale(glm::mat4(1),glm::vec3(.19f,1.8f,.1f)));
+    frame.Meshes[1].SetWorld(glm::translate(glm::mat4(1),glm::vec3(0,0,.2f))*
+        glm::rotate(glm::mat4(1),float(tilt),glm::vec3(0,1,0))*glm::scale(glm::mat4(1),glm::vec3(1,1,.1f)));
+    const double tiltedDepth=(3-.2-.05/std::cos(tilt)-.1)/9.9;
+    check("Snell slab shifts the center ray onto the stripe",transmitted,-123456789,tiltedDepth);
+    glass->IndexOfRefraction=1;
+    check("matched IOR leaves the center ray on the clear color",glm::dvec3(0),-123456789,tiltedDepth);
+    glass->ThicknessFactor=200;
+    frame.Presentation.Background={.1f,.2f,.3f,1};
+    check("off-screen volume falls back to scene background",
+          glm::dvec3(frame.Presentation.Background)*glm::dvec3(glass->BaseColor),-123456789,tiltedDepth);
+    std::cout<<"PASS FP64 optical transmission and volume controls, including map channels, depth, occlusion, Snell projection and absorption; max RGB error="
              <<maximumError<<'\n';
 }
 

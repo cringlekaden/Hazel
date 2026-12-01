@@ -18,7 +18,7 @@ namespace
 {
 using namespace Renderer3DUniforms;
 Ref<Shader> shader, skyShader, depthShader, motionShader, transmissionShader;
-Ref<UniformBuffer> motionBuffer, shadowBuffer, spotShadowBuffer, pointShadowBuffer, opticalMaterialBuffer;
+Ref<UniformBuffer> motionBuffer, shadowBuffer, spotShadowBuffer, pointShadowBuffer, opticalMaterialBuffer, volumeViewBuffer;
 Ref<UniformBuffer> environmentBuffer, glLightingBuffer;
 Ref<VertexArray> skyTriangle;
 Ref<EnvironmentResources> emptyEnvironment;
@@ -118,6 +118,7 @@ void Renderer3D::Shutdown()
     shadowBuffer.reset();
     transmissionShader.reset();
     opticalMaterialBuffer.reset();
+    volumeViewBuffer.reset();
 }
 void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool depthOnly, bool motionOnly,
                         const ViewReflectionProbes *probes, bool reflectionSurface, MaterialPass materialPass)
@@ -129,6 +130,7 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
     if (resolvingTransmission && !transmissionShader) {
         transmissionShader=Shader::Create((Resources::Get().Root / "shaders/TransmissionResolve.glsl").generic_u8string());
         opticalMaterialBuffer=UniformBuffer::Create(sizeof(OpticalMaterialData),4);
+        volumeViewBuffer=UniformBuffer::Create(sizeof(VolumeViewData),6);
     }
     if(depthOnly && !depthShader)
         depthShader=Shader::Create((Resources::Get().Root / "shaders/DepthPBR.glsl").generic_u8string());
@@ -280,6 +282,19 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
         if (resolvingTransmission) {
             activeShader->SetInt("u_TransmissionMap", 0);
             activeShader->SetInt("u_OpticalBaseMap", 8);
+            activeShader->SetInt("u_ThicknessMap", 10);
+            activeShader->SetInt("u_VolumeEnvironment", 11);
+            const auto& env=frame.Presentation.Environment;
+            const bool hasEnvironment=frame.Environment && (env.Background || env.Lighting);
+            lighting=hasEnvironment ? frame.Assets->RealizeEnvironment(frame.Environment) : emptyEnvironment;
+            Retain(lighting);
+            lighting->Specular->Bind(11);
+            const VolumeViewData volumeView{
+                glm::vec4(glm::vec3(frame.Presentation.Background),float(hasEnvironment)),
+                {std::cos(env.Yaw),std::sin(env.Yaw),env.Gain,
+                    hasEnvironment ? float(frame.Environment->Specular.Mips.size()-1) : 0.f}};
+            volumeViewBuffer->Bind();
+            volumeViewBuffer->SetData(&volumeView,sizeof(volumeView));
             if (!metal) {
                 activeShader->SetInt("u_OpticalBackground",1);
                 activeShader->SetInt("u_OpticalDepth",2);
@@ -345,8 +360,8 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
                 state.DepthTest = state.DepthWrite = true;
                 state.Compare = DepthCompare::Less;
                 state.Blend = false;
-                state.Cull = material.DoubleSided ? CullFace::None : CullFace::Back;
                 state.Clockwise = draw.Handedness < 0;
+                state.Cull = material.DoubleSided && material.ThicknessFactor == 0 ? CullFace::None : CullFace::Back;
                 if (resolvingTransmission) {
                     const auto bindMap = [&](MaterialTexture slot, unsigned unit, glm::vec4& x, glm::vec4& y) {
                         const auto& image = material.Textures[unsigned(slot)];
@@ -361,10 +376,13 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
                     };
                     OpticalMaterialData optical;
                     optical.Transmission = {material.TransmissionFactor, material.IndexOfRefraction,
-                        material.Alpha == MaterialAlpha::Mask ? material.AlphaCutoff : -1.f, 0};
+                        material.Alpha == MaterialAlpha::Mask ? material.AlphaCutoff : -1.f, material.ThicknessFactor};
                     optical.Base = material.BaseColor;
+                    optical.Attenuation = {material.AttenuationColor,
+                        std::isfinite(material.AttenuationDistance) ? material.AttenuationDistance : 0.f};
                     bindMap(MaterialTexture::Transmission, 0, optical.CoordinatesX, optical.CoordinatesY);
                     bindMap(MaterialTexture::BaseColor, 8, optical.BaseCoordinatesX, optical.BaseCoordinatesY);
+                    bindMap(MaterialTexture::Thickness, 10, optical.ThicknessCoordinatesX, optical.ThicknessCoordinatesY);
                     opticalMaterialBuffer->SetData(&optical, sizeof(optical));
                     RenderCommand::SetRasterState(state);
                     RenderCommand::DrawIndexed(geometry->Vertices(), range.IndexCount, range.FirstIndex);

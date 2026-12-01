@@ -1,0 +1,363 @@
+PrefabVersion: 3
+PrefabRoot: 3905207588216561328
+SceneVersion: 3
+Scene: Imported model
+Presentation:
+  Mode: DisplayReferred
+  Background: [0.0100228256, 0.0100228256, 0.0100228256, 1]
+Entities:
+  - Entity: 3905207588216561328
+    Relationship:
+      Parent: 0
+      Order: 0
+    TagComponent:
+      Tag: Imported model
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+  - Entity: 2559306645739643866
+    Relationship:
+      Parent: 3905207588216561328
+      Order: 0
+    TagComponent:
+      Tag: R2_Block_1.0
+    TransformComponent:
+      Translation: [0, 3, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/AttenuationTest/meshes/adc1a68515895c76.hmesh
+      Materials:
+        []
+  - Entity: 7935357158185928121
+    Relationship:
+      Parent: 3905207588216561328
+      Order: 1
+    TagComponent:
+      Tag: R2_Block_1.5
+    TransformComponent:
+      Translation: [2.5, 3, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/AttenuationTest/meshes/dbb0a0d5e8b77a39.hmesh
+      Materials:
+        []
+  - Entity: 4361776022248034555
+    Relationship:
+      Parent: 3905207588216561328
+      Order: 2
+    TagComponent:
+      Tag: R2_Block_2.0
+    TransformComponent:
+      Translation: [6, 3, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/AttenuationTest/meshes/29b72826b20465fa.hmesh
+      Materials:
+        []
+  - Entity: 11568126904916255705
+    Relationship:
+      Parent: 3905207588216561328
+      Order: 3
+    TagComponent:
+      Tag: R2_Block_0.50
+    TransformComponent:
+      Translation: [-2, 3, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/AttenuationTest/meshes/44191835f9bcd59d.hmesh
+      Materials:
+        []
+  - Entity: 3295740799972898703
+    Relationship:
+      Parent: 3905207588216561328
+      Order: 4
+    TagComponent:
+      Tag: R2_Block_0.25
+    TransformComponent:
+      Translation: [-3.5, 3, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/AttenuationTest/meshes/d3d8cbc4b76a0519.hmesh
+      Materials:
+        []
+  - Entity: 7742447421994028634
+    Relationship:
+      Parent: 3905207588216561328
+      Order: 5
+    TagComponent:
+      Tag: Labels
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/AttenuationTest/meshes/ba6c57919bccf479.hmesh
+      Materials:
+        []
+  - Entity: 645445639966303098
+    Relationship:
+      Parent: 3905207588216561328
+      Order: 6
+    TagComponent:
+      Tag: R4_Block_1.0
+    TransformComponent:
+      Translation: [0, -3, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/AttenuationTest/meshes/adc1a68515895c76.hmesh
+      Materials:
+        []
+  - Entity: 7894163632355647341
+    Relationship:
+      Parent: 3905207588216561328
+      Order: 7
+    TagComponent:
+      Tag: R4_Block_1.5
+    TransformComponent:
+      Translation: [2.5, -3, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1.5, 1.5, 1.5]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/AttenuationTest/meshes/adc1a68515895c76.hmesh
+      Materials:
+        []
+  - Entity: 4909776442422784336
+    Relationship:
+      Parent: 3905207588216561328
+      Order: 8
+    TagComponent:
+      Tag: R4_Block_2.0
+    TransformComponent:
+      Translation: [6, -3, 0]
+      Rotation: [0, -0, 0]
+      Scale: [2, 2, 2]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/AttenuationTest/meshes/adc1a68515895c76.hmesh
+      Materials:
+        []
+  - Entity: 5809705547953514585
+    Relationship:
+      Parent: 3905207588216561328
+      Order: 9
+    TagComponent:
+      Tag: R4_Block_0.50
+    TransformComponent:
+      Translation: [-2, -3, 0]
+      Rotation: [0, -0, 0]
+      Scale: [0.5, 0.5, 0.5]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/AttenuationTest/meshes/adc1a68515895c76.hmesh
+      Materials:
+        []
+  - Entity: 2502191487535894169
+    Relationship:
+      Parent: 3905207588216561328
+      Order: 10
+    TagComponent:
+      Tag: R4_Block_0.25
+    TransformComponent:
+      Translation: [-3.5, -3, 0]
+      Rotation: [0, -0, 0]
+      Scale: [0.25, 0.25, 0.25]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/AttenuationTest/meshes/adc1a68515895c76.hmesh
+      Materials:
+        []
+  - Entity: 5691464362762509070
+    Relationship:
+      Parent: 3905207588216561328
+      Order: 11
+    TagComponent:
+      Tag: R3_Block_Row
+    TransformComponent:
+      Translation: [-3.5, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/AttenuationTest/meshes/25d22b16d0989ab6.hmesh
+      Materials:
+        []
+  - Entity: 4864784913608422666
+    Relationship:
+      Parent: 3905207588216561328
+      Order: 12
+    TagComponent:
+      Tag: R5_Block_1.0
+    TransformComponent:
+      Translation: [0, -6, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/AttenuationTest/meshes/18f3d1558a014cc0.hmesh
+      Materials:
+        []
+  - Entity: 3548543290102975087
+    Relationship:
+      Parent: 3905207588216561328
+      Order: 13
+    TagComponent:
+      Tag: R5_Block_1.5
+    TransformComponent:
+      Translation: [2.5, -6, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/AttenuationTest/meshes/78a072e40f557c91.hmesh
+      Materials:
+        []
+  - Entity: 11432117514507140725
+    Relationship:
+      Parent: 3905207588216561328
+      Order: 14
+    TagComponent:
+      Tag: R5_Block_2.0
+    TransformComponent:
+      Translation: [6, -6, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/AttenuationTest/meshes/33218e6757df7bf3.hmesh
+      Materials:
+        []
+  - Entity: 14032717170799381788
+    Relationship:
+      Parent: 3905207588216561328
+      Order: 15
+    TagComponent:
+      Tag: R5_Block_0.50
+    TransformComponent:
+      Translation: [-2, -6, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/AttenuationTest/meshes/4379d34e85ef6361.hmesh
+      Materials:
+        []
+  - Entity: 7302367910711303880
+    Relationship:
+      Parent: 3905207588216561328
+      Order: 16
+    TagComponent:
+      Tag: R5_Block_0.25
+    TransformComponent:
+      Translation: [-3.5, -6, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/AttenuationTest/meshes/ec421398aae4e99a.hmesh
+      Materials:
+        []
+  - Entity: 4774910915573975434
+    Relationship:
+      Parent: 3905207588216561328
+      Order: 17
+    TagComponent:
+      Tag: MeterGrid
+    TransformComponent:
+      Translation: [0, 0, -2]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/AttenuationTest/meshes/47186afe564e71ea.hmesh
+      Materials:
+        []
+  - Entity: 8008445083344873498
+    Relationship:
+      Parent: 3905207588216561328
+      Order: 18
+    TagComponent:
+      Tag: R1_Sample_1.0
+    TransformComponent:
+      Translation: [0, 6, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/AttenuationTest/meshes/79dd0bfdcbf01433.hmesh
+      Materials:
+        []
+  - Entity: 11229757085785023231
+    Relationship:
+      Parent: 3905207588216561328
+      Order: 19
+    TagComponent:
+      Tag: R1_Sample_1.5
+    TransformComponent:
+      Translation: [2.5, 6, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/AttenuationTest/meshes/e17263cd3c5d5b36.hmesh
+      Materials:
+        []
+  - Entity: 5868340510217505814
+    Relationship:
+      Parent: 3905207588216561328
+      Order: 20
+    TagComponent:
+      Tag: R1_Sample_2.0
+    TransformComponent:
+      Translation: [6, 6, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/AttenuationTest/meshes/2c84b94abde8df7a.hmesh
+      Materials:
+        []
+  - Entity: 14004698816765686093
+    Relationship:
+      Parent: 3905207588216561328
+      Order: 21
+    TagComponent:
+      Tag: R1_Sample_0.50
+    TransformComponent:
+      Translation: [-2, 6, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/AttenuationTest/meshes/1e888c5a8f200129.hmesh
+      Materials:
+        []
+  - Entity: 3750498402647131569
+    Relationship:
+      Parent: 3905207588216561328
+      Order: 22
+    TagComponent:
+      Tag: R1_Sample_0.25
+    TransformComponent:
+      Translation: [-3.5, 6, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/AttenuationTest/meshes/8307037799b47fd3.hmesh
+      Materials:
+        []

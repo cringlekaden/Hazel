@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: befc24c8abcaa195
+  Name: Flat Backdrop Mesh
+  Import: MaterialAnnex/TransmissionRoughnessTest/Import.himport
+  Slots:
+    - ID: adb7745aa1a1f12a
+      Name: Surface 1
+      Material: MaterialAnnex/TransmissionRoughnessTest/materials/91e47fdf3e654c5e.hmat

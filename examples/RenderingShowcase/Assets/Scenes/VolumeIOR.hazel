@@ -1,0 +1,292 @@
+SceneVersion: 3
+Scene: IOR and transmission roughness
+Presentation:
+  Mode: SceneReferred
+  Exposure: -0.25
+  Background:
+  - 0.04
+  - 0.04
+  - 0.04
+  - 1
+  Environment:
+    Asset: Environments/Studio.henv
+    Yaw: -0.55
+    Gain: 1
+    Lighting: true
+    Background: true
+Entities:
+- Entity: 13461764302499138165
+  Relationship:
+    Parent: 0
+    Order: 0
+  TagComponent:
+    Tag: Imported model
+  TransformComponent:
+    Translation:
+    - 0
+    - 0
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+- Entity: 3854327480537073219
+  Relationship:
+    Parent: 13461764302499138165
+    Order: 0
+  TagComponent:
+    Tag: Labels
+  TransformComponent:
+    Translation:
+    - -0.550000012
+    - 0
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: MaterialAnnex/TransmissionRoughnessTest/meshes/9b7c2e8fd8090957.hmesh
+    Materials: []
+- Entity: 17404047786442987030
+  Relationship:
+    Parent: 13461764302499138165
+    Order: 1
+  TagComponent:
+    Tag: SampleRoot
+  TransformComponent:
+    Translation:
+    - 0.200000003
+    - 0
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+- Entity: 17061583026491466295
+  Relationship:
+    Parent: 17404047786442987030
+    Order: 0
+  TagComponent:
+    Tag: IOR_1.0
+  TransformComponent:
+    Translation:
+    - 0
+    - -0.219999999
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: MaterialAnnex/TransmissionRoughnessTest/meshes/5138eb67cb858cf8.hmesh
+    Materials: []
+- Entity: 9934919755920015179
+  Relationship:
+    Parent: 17404047786442987030
+    Order: 1
+  TagComponent:
+    Tag: IOR_1.33
+  TransformComponent:
+    Translation:
+    - 0
+    - -0.109999999
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: MaterialAnnex/TransmissionRoughnessTest/meshes/0bcccfbdce90268c.hmesh
+    Materials: []
+- Entity: 12194914066342888341
+  Relationship:
+    Parent: 17404047786442987030
+    Order: 2
+  TagComponent:
+    Tag: IOR_1.50
+  TransformComponent:
+    Translation:
+    - 0
+    - 0
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: MaterialAnnex/TransmissionRoughnessTest/meshes/7c892eaf8c890a76.hmesh
+    Materials: []
+- Entity: 15292407248748440613
+  Relationship:
+    Parent: 17404047786442987030
+    Order: 3
+  TagComponent:
+    Tag: IOR_1.76
+  TransformComponent:
+    Translation:
+    - 0
+    - 0.109999999
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: MaterialAnnex/TransmissionRoughnessTest/meshes/da4942a0973d7729.hmesh
+    Materials: []
+- Entity: 140951004947077120
+  Relationship:
+    Parent: 17404047786442987030
+    Order: 4
+  TagComponent:
+    Tag: IOR_2.42
+  TransformComponent:
+    Translation:
+    - 0
+    - 0.219999999
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: MaterialAnnex/TransmissionRoughnessTest/meshes/a25c32e8d90f1b88.hmesh
+    Materials: []
+- Entity: 11778876792344800452
+  Relationship:
+    Parent: 17404047786442987030
+    Order: 5
+  TagComponent:
+    Tag: Opaque
+  TransformComponent:
+    Translation:
+    - 0
+    - -0.330000013
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: MaterialAnnex/TransmissionRoughnessTest/meshes/a671e8dfd3171e38.hmesh
+    Materials: []
+- Entity: 2435790682680715229
+  Relationship:
+    Parent: 13461764302499138165
+    Order: 2
+  TagComponent:
+    Tag: Flat Backdrop
+  TransformComponent:
+    Translation:
+    - 0
+    - 0
+    - 0.100000001
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: MaterialAnnex/TransmissionRoughnessTest/meshes/befc24c8abcaa195.hmesh
+    Materials: []
+- Entity: 11142905996966445556
+  Relationship:
+    Parent: 13461764302499138165
+    Order: 3
+  TagComponent:
+    Tag: SmoothRoughLabels
+  TransformComponent:
+    Translation:
+    - 0
+    - 0
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: MaterialAnnex/TransmissionRoughnessTest/meshes/f111ca30d6a104cf.hmesh
+    Materials: []
+- Entity: 1
+  Relationship:
+    Parent: 0
+    Order: 1
+  TagComponent:
+    Tag: 01 IOR and roughness
+  TransformComponent:
+    Translation:
+    - -0.065
+    - -0.055
+    - 2.2
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  CameraComponent:
+    Camera:
+      ProjectionType: 1
+      PerspectiveFOV: 0.65
+      PerspectiveNear: 0.02
+      PerspectiveFar: 100
+      OrthographicSize: 0.95
+      OrthographicNear: 0.02
+      OrthographicFar: 100
+    Primary: true
+    FixedAspectRatio: false

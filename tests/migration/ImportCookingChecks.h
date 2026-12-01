@@ -140,6 +140,24 @@ inline void ImportCookingChecks()
     for (const char* value : {"\"transmissionFactor\":-0.1", "\"transmissionFactor\":1.1",
                               "\"transmissionTexture\":{\"index\":4096}"})
         rejects([&] { transmission(value); });
+    auto volume = [&](const std::string& fields, bool transmissive) {
+        auto source=json;
+        const std::string volumeName="\"KHR_materials_volume\"";
+        const std::string transmissionName="\"KHR_materials_transmission\"";
+        source.insert(source.rfind(']'),","+volumeName+(transmissive?","+transmissionName:""));
+        source.insert(source.find("\"pbrMetallicRoughness\""),"\"extensions\":{"+volumeName+":{"+fields+"}"+
+                      (transmissive?","+transmissionName+":{\"transmissionFactor\":1}":"")+"},");
+        return ReadGLB(ImportGLB(source,bin),-1).Materials.front().Values;
+    };
+    const auto absorption=volume("\"thicknessFactor\":0.75,\"attenuationDistance\":1.25,"
+                                 "\"attenuationColor\":[0.125,0.5,1]",true);
+    Check(absorption.ThicknessFactor==.75f && absorption.AttenuationDistance==1.25f &&
+          absorption.AttenuationColor==glm::vec3(.125f,.5f,1.f) &&
+          !volume("",true).HasVolumeProperties(),"Volume GLB values or defaults changed");
+    rejects([&] { volume("",false); });
+    for (const char* value : {"\"thicknessFactor\":-1", "\"attenuationDistance\":0",
+                              "\"attenuationDistance\":1e-99", "\"attenuationColor\":[0,1,1.1]"})
+        rejects([&] { volume(value,true); });
     // Four interleaved quantized vertices, followed by distinct strip and fan
     // index streams. The signed minimum must decode to exactly -1.
     const std::string quantizedJSON = R"({
@@ -271,6 +289,19 @@ inline void ImportCookingChecks()
     }
     Check(split.Vertices.size() == 6 && positive && negative,
           "Mikk per-corner mirror split/reindex failed");
+    auto collapsed=data.Meshes[0].Primitives[0];
+    collapsed.Normals=true;
+    collapsed.Tangents=false;
+    for (auto& vertex : collapsed.Vertices)
+    {
+        vertex.Position=glm::vec3(vertex.Position.z,vertex.Position.y,-vertex.Position.x);
+        vertex.Normal={1,0,0};
+        vertex.UV={0,0};
+    }
+    const auto fallback=CookMesh({"collapsed", "Collapsed UV chart", {collapsed}},data.Materials,73,{74});
+    for (const auto& vertex : fallback.Vertices)
+        Check(std::abs(glm::dot(vertex.Normal,glm::vec3(vertex.Tangent)))<=.0001f,
+              "Unmapped degenerate UVs did not receive a valid tangent frame");
     ImportedImageData image{
         "exact", "Diagnostic", {2, 1, ImageFormat::RGBA8, {255, 0, 0, 63, 0, 255, 0, 192}}};
     auto tga = CookImage(image);

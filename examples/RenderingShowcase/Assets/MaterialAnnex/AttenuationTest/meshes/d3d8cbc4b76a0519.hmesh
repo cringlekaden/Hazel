@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: d3d8cbc4b76a0519
+  Name: Block_0.25
+  Import: MaterialAnnex/AttenuationTest/Import.himport
+  Slots:
+    - ID: f8ff67c82bc6cf9f
+      Name: Surface 1
+      Material: MaterialAnnex/AttenuationTest/materials/6d091ec8feaa1b18.hmat

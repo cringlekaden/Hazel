@@ -288,6 +288,18 @@ GeometryData CookMesh(const ImportedMeshData &mesh,
             auto ok = genTangSpaceDefault(&context);
             Require(ok && !hz_import_memory_failed() && !hz_import_memory_live(),
                     "Mikk tangent generation exceeded its 64 MiB allocation limit or failed");
+            for (auto& v : corners)
+            {
+                const glm::vec3 tangent(v.Tangent);
+                if (std::abs(glm::dot(tangent,tangent)-1) <= .0001f &&
+                    std::abs(glm::dot(v.Normal,tangent)) <= .0001f &&
+                    (v.Tangent.w == 1 || v.Tangent.w == -1))
+                    continue;
+                // Mikk's default for a collapsed UV chart can be parallel to
+                // the surface normal. An unmapped surface only needs a valid basis.
+                Require(!normalMap, "Generated tangent is invalid for a normal-mapped surface");
+                v.Tangent=Fallback(v.Normal);
+            }
         }
         CheckCancelled(cancel);
         std::vector<uint32_t> order(corners.size()), remap(corners.size());

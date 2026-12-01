@@ -124,6 +124,17 @@ visor and full-resolution maps. The older bronze lens remains available in
 the diagnostic and stress projects for comparisons.
 [Matched Pavilion comparison](evidence/material-annex/05-pavilion-visor-comparison.jpg)
 
+Open `RenderingShowcase-VolumeDiagnostic.hproj` to compare the Khronos
+Attenuation Test rows. The author-supplied swatches, thickness factor,
+thickness map, mesh scale and attenuation distance produce matching transitions
+from pale to deep blue under the same visible environment.
+[Native attenuation capture](evidence/material-annex/07-volume-attenuation.jpg)
+
+Open `RenderingShowcase-VolumeIOR.hproj` to compare IOR from 1.0 through 2.42
+across a roughness ramp. Select a tile's material to edit IOR, thickness and
+absorption against the patterned background.
+[Native IOR capture](evidence/material-annex/08-volume-ior.jpg)
+
 ### Feature-to-scene mapping
 
 | Feature | Where to inspect it |
@@ -131,6 +142,7 @@ the diagnostic and stress projects for comparisons.
 | Metallic/roughness PBR, core maps, direct and environment lighting | Annex airfoils, Studio copper sweep, Pavilion helmet paint and courtyard sculpture |
 | Clearcoat factors, maps, and material editing | Annex airfoils and wicker close-up. The Clearcoat Diagnostic shows the weight, roughness and normal maps in independent comparisons. |
 | Thin optical transmission | Pavilion Flight Helmet and the Transmission Diagnostic grid. The nearest optical surface transmits the opaque scene behind it. |
+| IOR and volume | Volume IOR and Volume Diagnostic compare roughness, optical thickness and Beer–Lambert attenuation. |
 | Directional, spot and point shadows | Pavilion courtyard, exhibit key lights and passage practicals. The RenderingReference combined-shadow project isolates enablement and motion. |
 | Local reflection probes, SSR and fallback | Pavilion reflection sweep and threshold. The Diagnostic descriptor starts at the reflection camera. |
 | XeGTAO and TAA | Metal 4 Ultra or High. See the thin rails, orbital sculpture and floor seams in motion. |

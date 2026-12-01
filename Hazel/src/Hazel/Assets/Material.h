@@ -3,6 +3,7 @@
 #include "Hazel/Renderer/Resources/Texture.h"
 #include <glm/glm.hpp>
 #include <array>
+#include <limits>
 namespace Hazel
 {
 enum class MaterialModel : uint8_t
@@ -28,6 +29,7 @@ enum class MaterialTexture : uint8_t
     ClearcoatRoughness,
     ClearcoatNormal,
     Transmission,
+    Thickness,
     Count
 };
 inline constexpr unsigned CoreMaterialTextureCount = unsigned(MaterialTexture::SpecularWeight);
@@ -76,6 +78,9 @@ struct MaterialDefinition
     glm::vec3 SpecularColorFactor{1}; // Linear multiplier before the dielectric F0 clamp.
     float ClearcoatFactor = 0, ClearcoatRoughness = 0, ClearcoatNormalScale = 1;
     float TransmissionFactor = 0;
+    float ThicknessFactor = 0; // Mesh-space thickness beneath the boundary.
+    float AttenuationDistance = std::numeric_limits<float>::infinity(); // World units.
+    glm::vec3 AttenuationColor{1};
     float Metallic = 0, Roughness = .5f, NormalScale = 1, OcclusionStrength = 1, AlphaCutoff = .5f;
     MaterialAlpha Alpha = MaterialAlpha::Opaque;
     bool DoubleSided = false;
@@ -83,6 +88,7 @@ struct MaterialDefinition
     void Validate() const;
     float DielectricReflectance() const;
     bool HasSpecularFactors() const;
+    bool HasVolumeProperties() const;
     bool operator==(const MaterialDefinition &b) const;
 };
 MaterialDefinition ReadMaterialText(const std::string &bytes);

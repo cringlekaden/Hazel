@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: f111ca30d6a104cf
+  Name: SmoothRoughLabels
+  Import: MaterialAnnex/TransmissionRoughnessTest/Import.himport
+  Slots:
+    - ID: 6da02f3c3413e3f6
+      Name: Surface 1
+      Material: MaterialAnnex/TransmissionRoughnessTest/materials/483c39d604ee9910.hmat
