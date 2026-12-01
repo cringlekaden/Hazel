@@ -17,3 +17,10 @@ Microsoft's 2018 test asset at the same revision. The GLB conversion changes
 the container and URI references. The model is under
 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 [Khronos source and credits](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/4995a638c96dbc94376d3d6164e70fee3ac7f7a2/Models/TextureTransformTest)
+
+`SpecularTest.glb` is the unmodified Khronos model at the same revision.
+Copyright 2021 Analytical Graphics, Inc. Model and textures by Ed Mackey.
+Licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+The factor-only derivative used by qualification removes the three texture
+rows and requires the extension. The original GLB is preserved here.
+[Khronos source and credits](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/4995a638c96dbc94376d3d6164e70fee3ac7f7a2/Models/SpecularTest)

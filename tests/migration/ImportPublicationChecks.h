@@ -198,6 +198,8 @@ inline void ImportPublicationChecks()
     afterMaterial.Name = "Edited natively";
     afterMaterial.EmissiveStrength = 16;
     afterMaterial.IndexOfRefraction = 2.42f;
+    afterMaterial.SpecularFactor = .375f;
+    afterMaterial.SpecularColorFactor = {.125f, 2, 25};
     afterMaterial.Textures[0].Coordinates = {1, {.3f, .2f}, {-2, 1}, .5f};
     materialDocument.Edit(afterMaterial);
     Check(materialDocument.Dirty() && materialDocument.CanUndo(),
@@ -209,7 +211,7 @@ inline void ImportPublicationChecks()
     materialDocument.Redo();
     Check(!materialDocument.Dirty() && materialDocument.Draft() == afterMaterial &&
               ReadMaterial(assets / next.Materials[0].Output) == afterMaterial,
-          "Material redo/save did not restore authored emission, IOR and texture coordinates");
+          "Material redo/save did not restore authored emission, IOR, specular and texture coordinates");
     afterMaterial.Roughness = .6f;
     materialDocument.Begin();
     materialDocument.Preview(afterMaterial);

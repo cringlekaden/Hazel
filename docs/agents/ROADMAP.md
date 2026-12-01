@@ -11,7 +11,7 @@ Metal M1–M6 are historical checkpoints. Apple Silicon Automatic Metal qualific
 ## Active production program
 
 1. **Pavilion production polish.** Use authored geometry, lighting, photographic camera settings and measured drawable cadence to improve the 80-second tour. Retain ordinary Metal TAA and full-rate XeGTAO. The previous spatial and rendering investigations remain available as research controls. [Production record](../design/pavilion-production-polish.md) [Stage 1 investigations](../design/rendering-production-recovery.md)
-2. **glTF and materials.** Native GLB supports emissive strength, dielectric IOR, UV0/UV1 transforms and the Helmet's full-resolution opaque texture preview. Extend the dielectric lobe with specular textures and qualify the next material layers. The visor depends on qualified transmission. [Materials implementation and qualification](../design/advanced-materials.md) [Pavilion asset audit](../../examples/RenderingShowcase/GLTF-AUDIT.md)
+2. **glTF and materials.** Native GLB supports emissive strength, dielectric IOR, specular factors, UV0/UV1 transforms and the Helmet's full-resolution opaque texture preview. Add the two specular textures and qualify the next material layers. The visor depends on qualified transmission. [Materials implementation and qualification](../design/advanced-materials.md) [Pavilion asset audit](../../examples/RenderingShowcase/GLTF-AUDIT.md)
 
 For the base M4 Pavilion, prefer a well-paced 30 FPS. A demanding Ultra
 configuration can qualify at approximately 20–30 FPS with convincing

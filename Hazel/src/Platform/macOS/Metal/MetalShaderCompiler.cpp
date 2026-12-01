@@ -35,9 +35,12 @@ Layout CPUContract(const std::string& name)
     if (name == "Material" || name == "ForwardMaterial") {
         const size_t size = name == "ForwardMaterial" ? sizeof(MaterialData) :
             offsetof(MaterialData, Coordinates) + 2 * sizeof(glm::vec4);
-        return {size, {offsetof(MaterialData, Base), offsetof(MaterialData, Emissive),
+        Layout layout{size, {offsetof(MaterialData, Base), offsetof(MaterialData, Emissive),
             offsetof(MaterialData, Surface), offsetof(MaterialData, Options),
             offsetof(MaterialData, Dielectric), offsetof(MaterialData, Coordinates)}};
+        if (name == "ForwardMaterial")
+            layout.Offsets.push_back(offsetof(MaterialData, Specular));
+        return layout;
     }
     if (name == "Environment") return {sizeof(EnvironmentData), {offsetof(EnvironmentData, InverseVP), offsetof(EnvironmentData, RotationGain), offsetof(EnvironmentData, Options), offsetof(EnvironmentData, Probes)}};
     if (name == "Camera") return {sizeof(glm::mat4), {0}};

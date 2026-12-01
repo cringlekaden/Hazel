@@ -54,6 +54,7 @@ struct MaterialDefinition
 {
     static constexpr float MaxEmissiveStrength = 1000;
     static constexpr float DefaultIOR = 1.5f, MaxIOR = 1000000.f;
+    static constexpr float MaxSpecularColor = 1000000.f;
 
     std::string Name = "New material";
     MaterialModel Model = MaterialModel::MetallicRoughness;
@@ -61,12 +62,15 @@ struct MaterialDefinition
     float EmissiveStrength = 1; // Linear radiance multiplier.
     glm::vec3 Emissive{};   // Linear nonnegative, no transfer on gains.
     float IndexOfRefraction = DefaultIOR; // Zero is glTF's constant-Fresnel compatibility mode.
+    float SpecularFactor = 1;
+    glm::vec3 SpecularColorFactor{1}; // Linear multiplier before the dielectric F0 clamp.
     float Metallic = 0, Roughness = .5f, NormalScale = 1, OcclusionStrength = 1, AlphaCutoff = .5f;
     MaterialAlpha Alpha = MaterialAlpha::Opaque;
     bool DoubleSided = false;
     std::array<MaterialImage, 5> Textures;
     void Validate() const;
     float DielectricReflectance() const;
+    bool HasSpecularFactors() const;
     bool operator==(const MaterialDefinition &b) const;
 };
 MaterialDefinition ReadMaterialText(const std::string &bytes);

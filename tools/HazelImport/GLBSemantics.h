@@ -144,6 +144,7 @@ template <class F> void Each(const JSON &root, const char *name, size_t max, F v
     }
 }
 inline constexpr char TextureTransformExtension[] = "KHR_texture_transform";
+inline constexpr char SpecularExtension[] = "KHR_materials_specular";
 inline MaterialCoordinates TextureInfo(const JSON &n, const std::set<std::string> &used,
                                        MaterialTexture role)
 {
@@ -187,6 +188,8 @@ struct MaterialSemantics
     MaterialModel Model = MaterialModel::MetallicRoughness;
     float EmissiveStrength = 1;
     float IndexOfRefraction = MaterialDefinition::DefaultIOR;
+    float SpecularFactor = 1;
+    glm::vec3 SpecularColorFactor{1};
     std::array<MaterialCoordinates, unsigned(MaterialTexture::Count)> Coordinates;
 };
 inline std::vector<MaterialSemantics> Preflight(const JSON &root)
@@ -208,7 +211,8 @@ inline std::vector<MaterialSemantics> Preflight(const JSON &root)
     auto extensionName = [](const JSON &e) {
         auto name = Text(e);
         Require(name == "KHR_materials_unlit" || name == "KHR_materials_emissive_strength" ||
-                    name == "KHR_materials_ior" || name == TextureTransformExtension,
+                    name == "KHR_materials_ior" || name == TextureTransformExtension ||
+                    name == SpecularExtension,
                 "unsupported optional/required extension '" + name +
                     "'; material meaning cannot be approximated");
         return name;
@@ -324,7 +328,8 @@ inline std::vector<MaterialSemantics> Preflight(const JSON &root)
         }
         if (auto ex = Get(n, "extensions"))
         {
-            Object(*ex, {"KHR_materials_unlit", "KHR_materials_emissive_strength", "KHR_materials_ior"});
+            Object(*ex, {"KHR_materials_unlit", "KHR_materials_emissive_strength",
+                         "KHR_materials_ior", SpecularExtension});
             auto unlit = Get(*ex, "KHR_materials_unlit");
             if (unlit)
             {
@@ -358,6 +363,32 @@ inline std::vector<MaterialSemantics> Preflight(const JSON &root)
                     Require(ior == 0 || (ior >= 1 && ior <= MaterialDefinition::MaxIOR),
                             "KHR_materials_ior requires zero or a value in [1, 1000000]");
                     material.IndexOfRefraction = float(ior);
+                }
+            }
+            if (auto specular = Get(*ex, SpecularExtension))
+            {
+                Require(used.count(SpecularExtension), "undeclared KHR_materials_specular");
+                Require(!unlit, "KHR_materials_specular cannot be combined with unlit");
+                Object(*specular, {"specularFactor", "specularColorFactor",
+                                   "specularTexture", "specularColorTexture"});
+                Require(!Get(*specular, "specularTexture") && !Get(*specular, "specularColorTexture"),
+                        "KHR_materials_specular textures are not supported");
+                if (auto strength = Get(*specular, "specularFactor"))
+                {
+                    const auto factor = Number(*strength);
+                    Require(factor >= 0 && factor <= 1, "KHR_materials_specular factor requires [0, 1]");
+                    material.SpecularFactor = float(factor);
+                }
+                if (auto color = Get(*specular, "specularColorFactor"))
+                {
+                    Vector(*color, 3);
+                    for (int channel = 0; channel < 3; ++channel)
+                    {
+                        const auto factor = Number(color->u.array.items[channel]);
+                        Require(factor >= 0 && factor <= MaterialDefinition::MaxSpecularColor,
+                                "KHR_materials_specular color factor is outside Hazel's supported range");
+                        material.SpecularColorFactor[channel] = float(factor);
+                    }
                 }
             }
         }

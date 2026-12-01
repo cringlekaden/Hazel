@@ -262,6 +262,11 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
                                      float(material.Alpha == MaterialAlpha::Mask), 0,
                                      float(material.DoubleSided)},
                                     {material.DielectricReflectance(), 0, 0, 0}};
+                if (!depthOnly && !motionOnly && material.HasSpecularFactors())
+                {
+                    values.Dielectric.w = 1;
+                    values.Specular = {material.SpecularColorFactor, material.SpecularFactor};
+                }
                 int maps = 0;
                 for (unsigned role = 0; role < ((depthOnly || motionOnly) ? 1u : 5u); ++role)
                 {

@@ -59,6 +59,9 @@ void MaterialDefinition::Validate() const
     range(EmissiveStrength, 0, MaxEmissiveStrength);
     if (IndexOfRefraction != 0)
         range(IndexOfRefraction, 1, MaxIOR);
+    range(SpecularFactor, 0, 1);
+    for (int i = 0; i < 3; ++i)
+        range(SpecularColorFactor[i], 0, MaxSpecularColor);
     range(Metallic, 0, 1);
     range(Roughness, 0, 1);
     range(NormalScale, -16, 16);
@@ -85,7 +88,7 @@ void MaterialDefinition::Validate() const
     if (Model == MaterialModel::Unlit &&
         (!Textures[1].Image.empty() || !Textures[2].Image.empty() || !Textures[3].Image.empty() ||
          !Textures[4].Image.empty() || Emissive != glm::vec3(0) || EmissiveStrength != 1 ||
-         IndexOfRefraction != DefaultIOR))
+         IndexOfRefraction != DefaultIOR || HasSpecularFactors()))
         throw std::runtime_error("Unlit materials support base color and alpha only");
 }
 float MaterialDefinition::DielectricReflectance() const
@@ -96,6 +99,10 @@ float MaterialDefinition::DielectricReflectance() const
     const auto amplitude = (ior - 1) / (ior + 1);
     return float(amplitude * amplitude);
 }
+bool MaterialDefinition::HasSpecularFactors() const
+{
+    return SpecularFactor != 1 || SpecularColorFactor != glm::vec3(1);
+}
 bool MaterialDefinition::operator==(const MaterialDefinition &b) const
 {
     auto same = [](float a, float b) { return std::memcmp(&a, &b, sizeof(float)) == 0; };
@@ -103,9 +110,13 @@ bool MaterialDefinition::operator==(const MaterialDefinition &b) const
     for (int i = 0; i < 4; ++i)
         values &= same(BaseColor[i], b.BaseColor[i]);
     for (int i = 0; i < 3; ++i)
+    {
         values &= same(Emissive[i], b.Emissive[i]);
+        values &= same(SpecularColorFactor[i], b.SpecularColorFactor[i]);
+    }
     return values && same(EmissiveStrength, b.EmissiveStrength) &&
-           same(IndexOfRefraction, b.IndexOfRefraction) && Name == b.Name && Model == b.Model &&
+           same(IndexOfRefraction, b.IndexOfRefraction) && same(SpecularFactor, b.SpecularFactor) &&
+           Name == b.Name && Model == b.Model &&
            same(Metallic, b.Metallic) &&
            same(Roughness, b.Roughness) && same(NormalScale, b.NormalScale) &&
            same(OcclusionStrength, b.OcclusionStrength) && same(AlphaCutoff, b.AlphaCutoff) &&
@@ -139,15 +150,18 @@ MaterialDefinition ReadMaterialText(const std::string &bytes)
     DocumentSchema::Keys(n,
                          {"Version", "Name", "Model", "BaseColor", "Emissive", "EmissiveStrength", "Metallic",
                           "Roughness", "NormalScale", "OcclusionStrength", "Alpha", "AlphaCutoff",
-                          "DoubleSided", "Textures", "IndexOfRefraction"},
+                          "DoubleSided", "Textures", "IndexOfRefraction", "SpecularFactor",
+                          "SpecularColorFactor"},
                          "Material");
     const auto version = n["Version"].as<unsigned>();
-    if (version < 1 || version > 3)
+    if (version < 1 || version > 4)
         throw std::runtime_error("Unsupported Material.Version");
     if (version == 1 && n["IndexOfRefraction"])
         throw std::runtime_error("IndexOfRefraction requires Material.Version 2");
     if (version == 2 && !n["IndexOfRefraction"])
         throw std::runtime_error("Material.Version 2 requires IndexOfRefraction");
+    if (version < 4 && (n["SpecularFactor"] || n["SpecularColorFactor"]))
+        throw std::runtime_error("Specular factors require Material.Version 4");
     MaterialDefinition d;
     d.Name = n["Name"].as<std::string>();
     auto model = n["Model"].as<std::string>();
@@ -163,6 +177,10 @@ MaterialDefinition ReadMaterialText(const std::string &bytes)
         d.EmissiveStrength = n["EmissiveStrength"].as<float>();
     if (n["IndexOfRefraction"])
         d.IndexOfRefraction = n["IndexOfRefraction"].as<float>();
+    if (n["SpecularFactor"])
+        d.SpecularFactor = n["SpecularFactor"].as<float>();
+    if (n["SpecularColorFactor"])
+        ReadVector(n["SpecularColorFactor"], d.SpecularColorFactor);
     d.Metallic = n["Metallic"].as<float>();
     d.Roughness = n["Roughness"].as<float>();
     d.NormalScale = n["NormalScale"].as<float>();
@@ -215,8 +233,11 @@ std::string WriteMaterialText(const MaterialDefinition &d)
     o.SetFloatPrecision(9);
     const bool customCoordinates = std::any_of(d.Textures.begin(), d.Textures.end(),
         [](const MaterialImage &texture) { return !(texture.Coordinates == MaterialCoordinates{}); });
-    const int version = customCoordinates ? 3 :
-        (d.IndexOfRefraction == MaterialDefinition::DefaultIOR ? 1 : 2);
+    int version = d.IndexOfRefraction == MaterialDefinition::DefaultIOR ? 1 : 2;
+    if (customCoordinates)
+        version = 3;
+    if (d.HasSpecularFactors())
+        version = 4;
     o << YAML::BeginMap << YAML::Key << "Material" << YAML::Value << YAML::BeginMap << YAML::Key
       << "Version" << YAML::Value << version
       << YAML::Key << "Name" << YAML::Value << d.Name << YAML::Key
@@ -229,6 +250,13 @@ std::string WriteMaterialText(const MaterialDefinition &d)
         o << YAML::Key << "EmissiveStrength" << YAML::Value << d.EmissiveStrength;
     if (d.IndexOfRefraction != MaterialDefinition::DefaultIOR)
         o << YAML::Key << "IndexOfRefraction" << YAML::Value << d.IndexOfRefraction;
+    if (d.SpecularFactor != 1)
+        o << YAML::Key << "SpecularFactor" << YAML::Value << d.SpecularFactor;
+    if (d.SpecularColorFactor != glm::vec3(1))
+    {
+        o << YAML::Key << "SpecularColorFactor" << YAML::Value;
+        WriteVector(o, d.SpecularColorFactor);
+    }
     o << YAML::Key << "Metallic" << YAML::Value << d.Metallic << YAML::Key << "Roughness"
       << YAML::Value << d.Roughness << YAML::Key << "NormalScale" << YAML::Value << d.NormalScale
       << YAML::Key << "OcclusionStrength" << YAML::Value << d.OcclusionStrength << YAML::Key

@@ -20,6 +20,43 @@
 #include <string_view>
 #include <limits>
 #include <stdexcept>
+#include <utility>
+
+namespace Renderer3DParityReference
+{
+struct SpecularCase
+{
+    float Weight, IOR;
+    glm::vec3 Color;
+};
+inline const std::array<SpecularCase, 4> SpecularCases{{
+    {0, 1.5f, {1, 1, 1}},
+    {.38f, 1.76f, {.15f, 2.f, 25.f}},
+    {1, 1.5f, {.25f, 1.f, 2.f}},
+    {.7f, 0, {1, 1, 1}},
+}};
+inline std::pair<glm::dvec3, double> SetSpecularCase(Hazel::MaterialDefinition& material,
+                                                   const SpecularCase& parameters)
+{
+    material.SpecularFactor = parameters.Weight;
+    material.SpecularColorFactor = parameters.Color;
+    material.IndexOfRefraction = parameters.IOR;
+    const double ior = parameters.IOR;
+    const double weight = parameters.Weight, metal = material.Metallic;
+    const double reflectance = ior == 0 ? 1 : std::pow((ior - 1) / (ior + 1), 2);
+    glm::dvec3 f0;
+    for (int c = 0; c < 3; ++c)
+        f0[c] = (1 - metal) * weight * std::min(1., reflectance * parameters.Color[c]) +
+                metal * material.BaseColor[c];
+    return {f0, metal + weight * (1 - metal)};
+}
+inline void ResetSpecular(Hazel::MaterialDefinition& material)
+{
+    material.SpecularFactor = 1;
+    material.SpecularColorFactor = glm::vec3(1);
+    material.IndexOfRefraction = Hazel::MaterialDefinition::DefaultIOR;
+}
+} // namespace Renderer3DParityReference
 
 // This isolated HDR gate compares the five cooked Khronos reference cubes to
 // independent scene-linear values before any exposure or display transform.
@@ -249,6 +286,7 @@ inline void Renderer3DParity(const std::filesystem::path& output,
     const std::function<Hazel::Ref<const Hazel::FramebufferReadback>(const Hazel::Ref<Hazel::Framebuffer>&)>& capture)
 {
     using namespace Hazel;
+    using namespace Renderer3DParityReference;
     std::filesystem::create_directories(output);
     if (const auto emissive = FileSystem::GetEnvironmentPath("HAZEL_IMPORT_EMISSIVE_PROJECT"); !emissive.empty())
     {
@@ -350,8 +388,45 @@ inline void Renderer3DParity(const std::filesystem::path& output,
         }
         std::cout << "PASS: native direct dielectric IOR FP64 oracle, 90 cases, max RGB error="
                   << maxDirectIORError << ", reciprocity error=" << maxIORReciprocityError << '\n';
+        double maxSpecularDirectError = 0, maxSpecularReciprocityError = 0;
+        const auto grazing = glm::normalize(glm::vec3(.65f, .73f, .18f));
+        for (const auto& parameters : SpecularCases) for (float metal : {0.f, .45f, 1.f})
+            for (float roughness : {.17f, .55f, 1.f})
+            {
+                material->Metallic = metal;
+                material->Roughness = roughness;
+                const auto [f0, f90] = SetSpecularCase(*material, parameters);
+                glm::dvec3 referenceDirection(0);
+                for (bool swap : {false, true})
+                {
+                    const auto illumination = swap ? grazing : light;
+                    const auto viewing = swap ? light : grazing;
+                    frame.Camera.ToCamera = viewing;
+                    frame.Light = SubmittedDirectional{illumination, glm::vec3(2)};
+                    const auto image = render();
+                    const size_t pixel = size_t(spec.Height/2)*spec.Width + spec.Width/2;
+                    const auto expected = OracleSpecularMultiscatteringBRDF(
+                        glm::dvec3(material->BaseColor), metal, roughness, {0,0,1},
+                        glm::dvec3(viewing), glm::dvec3(illumination), f0, f90) * 2.;
+                    const glm::dvec3 actual = glm::dvec3(image->Color[pixel]);
+                    const auto brdf = actual / double(illumination.z);
+                    if (!swap) referenceDirection = brdf;
+                    for (int c = 0; c < 3; ++c)
+                    {
+                        const double error = std::abs(actual[c] - expected[c]);
+                        const double reciprocal = std::abs(brdf[c] - referenceDirection[c]);
+                        if (!std::isfinite(error) || error > .002 || reciprocal > .00002 ||
+                            image->Entity[pixel] != draw.Picking)
+                            throw std::runtime_error("Native weighted dielectric BRDF or reciprocity failed");
+                        maxSpecularDirectError = std::max(maxSpecularDirectError, error);
+                        maxSpecularReciprocityError = std::max(maxSpecularReciprocityError, reciprocal);
+                    }
+                }
+            }
+        std::cout << "PASS: weighted dielectric direct FP64 oracle, 72 cases, max RGB error="
+                  << maxSpecularDirectError << ", reciprocity error=" << maxSpecularReciprocityError << '\n';
+        ResetSpecular(*material);
         frame.Camera.ToCamera = {0,0,1};
-        material->IndexOfRefraction = MaterialDefinition::DefaultIOR;
         material->Model=MaterialModel::Unlit; frame.Debug=SurfaceView::BaseColor; frame.LinearLightingInspection=false;
         for (const auto scale : {glm::vec3(1),glm::vec3(-1,1,1),glm::vec3(1,.5f,2)}) {
             frame.Meshes[0].SetWorld(glm::scale(glm::mat4(1),scale));
@@ -466,6 +541,34 @@ inline void Renderer3DParity(const std::filesystem::path& output,
         }
         std::cout << "PASS: native dielectric IOR colored IBL FP64 oracle, max RGB error="
                   << maxIBLIORError << '\n';
+        double maxSpecularIBL = 0;
+        for (const auto& parameters : SpecularCases) for (float metal : {0.f,.45f,1.f})
+        {
+            material->Metallic = metal;
+            const auto [f0, f90] = SetSpecularCase(*material, parameters);
+            const auto ab = ReferenceSampleRuntimeBRDF(runtimeBRDF, 1, material->Roughness);
+            const auto av = ReferenceAverageRuntimeBRDF(runtimeBRDF, material->Roughness);
+            const auto energy = ReferenceMultiscatteringEnergy(f0, ab, av, f90);
+            for (const auto term : {SurfaceView::SpecularIBL, SurfaceView::DiffuseIBL})
+            {
+                frame.Debug = term;
+                const auto image = render();
+                for (int c = 0; c < 3; ++c)
+                {
+                    const double radiance = .625 + .03125 * 4 + .00390625 * c;
+                    const double expected = term == SurfaceView::SpecularIBL
+                        ? radiance * (f0[c] * ab.x + f90 * ab.y) + .25 * energy.C[c] * (1 - ab.x - ab.y)
+                        : .25 * energy.Residual * (1 - metal) * material->BaseColor[c];
+                    const double error = std::abs(image->Color[pixel][c] - expected);
+                    if (!std::isfinite(error) || error > .0001)
+                        throw std::runtime_error("Native weighted dielectric colored IBL oracle failed");
+                    maxSpecularIBL = std::max(maxSpecularIBL, error);
+                }
+            }
+        }
+        std::cout << "PASS: weighted dielectric colored global IBL, max RGB error=" << maxSpecularIBL << '\n';
+        material->Metallic = 0;
+        ResetSpecular(*material);
         frame.Presentation.Environment.Lighting = false;
         frame.ReflectionProbes = {{401, glm::vec3(0), glm::vec3(2), glm::vec3(0), glm::vec3(2),
                                    1, environment}};
@@ -486,6 +589,23 @@ inline void Renderer3DParity(const std::filesystem::path& output,
         }
         std::cout << "PASS: native dielectric IOR local IBL FP64 oracle, max RGB error="
                   << maxProbeIORError << '\n';
+        double maxSpecularLocal = 0;
+        for (const auto& parameters : SpecularCases)
+        {
+            const auto [f0, f90] = SetSpecularCase(*material, parameters);
+            const auto ab = ReferenceSampleRuntimeBRDF(runtimeBRDF, 1, material->Roughness);
+            const auto image = render();
+            for (int c = 0; c < 3; ++c)
+            {
+                const double expected = (.625 + .03125 * 4 + .00390625 * c) * (f0[c] * ab.x + f90 * ab.y);
+                const double error = std::abs(image->Color[pixel][c] - expected);
+                if (!std::isfinite(error) || error > .0001)
+                    throw std::runtime_error("Native weighted dielectric local probe oracle failed");
+                maxSpecularLocal = std::max(maxSpecularLocal, error);
+            }
+        }
+        std::cout << "PASS: weighted dielectric local IBL, max RGB error=" << maxSpecularLocal << '\n';
+        ResetSpecular(*material);
         frame.ReflectionProbes.clear();
         frame.Presentation.Environment.Lighting = true;
         auto furnace = CreateRef<PreparedEnvironment>(*environment);
@@ -510,9 +630,31 @@ inline void Renderer3DParity(const std::filesystem::path& output,
             }
         }
         std::cout << "PASS: native dielectric IOR white furnace, max RGB error=" << maxFurnaceIORError << '\n';
+        double maxSpecularFurnace = 0;
+        for (const auto& parameters : SpecularCases)
+        {
+            const auto [f0, f90] = SetSpecularCase(*material, parameters);
+            const auto ab = ReferenceSampleRuntimeBRDF(runtimeBRDF, 1, material->Roughness);
+            const auto av = ReferenceAverageRuntimeBRDF(runtimeBRDF, material->Roughness);
+            const auto energy = ReferenceMultiscatteringEnergy(f0, ab, av, f90);
+            frame.Debug = SurfaceView::SpecularIBL;
+            const auto specular = render();
+            frame.Debug = SurfaceView::DiffuseIBL;
+            const auto diffuse = render();
+            for (int c = 0; c < 3; ++c)
+            {
+                const double actual = double(specular->Color[pixel][c]) + diffuse->Color[pixel][c];
+                const double error = std::abs(actual - (energy.Reflected[c] + energy.Residual));
+                if (!std::isfinite(error) || error > .0001 || actual > 1.0001 ||
+                    (parameters.Weight == 0 && (std::abs(actual-1) > .0001 || specular->Color[pixel][c] != 0)))
+                    throw std::runtime_error("Native weighted dielectric white furnace failed");
+                maxSpecularFurnace = std::max(maxSpecularFurnace, error);
+            }
+        }
+        std::cout << "PASS: weighted dielectric white furnace, max RGB error=" << maxSpecularFurnace << '\n';
         frame.Environment = environment;
         material->BaseColor = priorBase;
-        material->IndexOfRefraction = MaterialDefinition::DefaultIOR;
+        ResetSpecular(*material);
         frame.Debug = SurfaceView::DiffuseIBL;
         material->Metallic=1;auto conductor=render();
         for(unsigned c=0;c<3;++c)if(std::abs(conductor->Color[pixel][c])>.000001f)

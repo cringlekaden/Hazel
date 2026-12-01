@@ -104,6 +104,28 @@ inline void ImportCookingChecks()
     }
     for (const char *value : {"-1", "0.9999999999", "1000001", "true", "null"})
         rejects([&] { dielectric(value); });
+    auto specular = [&](const std::string &fields) {
+        auto source = json;
+        constexpr auto extension = "\"KHR_materials_specular\"";
+        source.insert(source.rfind(']'), std::string(",") + extension);
+        source.insert(source.find("\"extensionsUsed\""),
+                      std::string("\"extensionsRequired\":[") + extension + "],");
+        source.insert(source.find("\"pbrMetallicRoughness\""),
+                      std::string("\"extensions\":{") + extension + ":{" + fields + "}},");
+        return ReadGLB(ImportGLB(source, bin), -1).Materials.front().Values;
+    };
+    const auto authoredSpecular = specular("\"specularFactor\":0.375,\"specularColorFactor\":[0.125,2,25]");
+    const auto serializedSpecular = WriteMaterialText(authoredSpecular);
+    Check(authoredSpecular.SpecularFactor == .375f &&
+              authoredSpecular.SpecularColorFactor == glm::vec3(.125f, 2, 25) &&
+              serializedSpecular.find("Version: 4") != std::string::npos &&
+              ReadMaterialText(serializedSpecular) == authoredSpecular &&
+              !specular("").HasSpecularFactors(),
+          "Required glTF specular factors lost precision, range, defaults or native material version");
+    for (const char *fields : {"\"specularFactor\":1.1", "\"specularFactor\":-0.1",
+                               "\"specularColorFactor\":[1,2,-1]", "\"specularColorFactor\":[1,1]",
+                               "\"specularTexture\":{\"index\":0}", "\"specularColorTexture\":{\"index\":0}"})
+        rejects([&] { specular(fields); });
     for (const auto &change : std::vector<std::pair<std::string, std::string>>{
              {"\"translation\":[2,0,0]", "\"translation\":[2,0]"},
              {"\"metallicFactor\":0", "\"metallicFactor\":0,\"metallicFactor\":1"},

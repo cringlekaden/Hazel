@@ -72,18 +72,18 @@ struct MultiscatteringEnergy
     double Residual = 0, AverageResidual = 0;
 };
 inline MultiscatteringEnergy ReferenceMultiscatteringEnergy(glm::dvec3 f0,
-    glm::dvec2 ab, glm::dvec2 average)
+    glm::dvec2 ab, glm::dvec2 average, double f90 = 1)
 {
     const double e = ab.x + ab.y, ea = average.x + average.y;
-    const auto f = f0 + (1.0 - f0) / 21.;
+    const auto f = f0 + (f90 - f0) / 21.;
     MultiscatteringEnergy result;
     result.C = f * f * ea / (1.0 - f * (1.0 - ea));
-    result.Reflected = f0 * ab.x + ab.y + result.C * std::max(0., 1 - e);
+    result.Reflected = f0 * ab.x + f90 * ab.y + result.C * std::max(0., 1 - e);
     const double maximum = std::max({f0.x, f0.y, f0.z});
-    const double fm = maximum + (1 - maximum) / 21.;
+    const double fm = maximum + (f90 - maximum) / 21.;
     const double c = fm * fm * ea / (1 - fm * (1 - ea));
-    result.Residual = std::max(0., 1 - (maximum * ab.x + ab.y + c * std::max(0., 1 - e)));
-    result.AverageResidual = std::max(0., 1 - (maximum * average.x + average.y + c * (1 - ea)));
+    result.Residual = std::max(0., 1 - (maximum * ab.x + f90 * ab.y + c * std::max(0., 1 - e)));
+    result.AverageResidual = std::max(0., 1 - (maximum * average.x + f90 * average.y + c * (1 - ea)));
     return result;
 }
 inline glm::dvec3 ReferenceMultiscatteringBRDF(glm::dvec3 base, double metal, double rough,
@@ -113,6 +113,28 @@ inline glm::dvec3 OracleMultiscatteringBRDF(glm::dvec3 base, double metal, doubl
     return ReferenceMultiscatteringBRDF(base,metal,rough,n,v,l,
         MultiscatteringAlbedo(glm::dot(n,v),rough),MultiscatteringAlbedo(glm::dot(n,l),rough),
         MultiscatteringAverage(rough),dielectricF0);
+}
+inline glm::dvec3 OracleSpecularMultiscatteringBRDF(glm::dvec3 base, double metal, double rough,
+    glm::dvec3 n, glm::dvec3 v, glm::dvec3 l, glm::dvec3 f0, double f90)
+{
+    const double nv = glm::dot(n,v), nl = glm::dot(n,l), pi = std::acos(-1.);
+    if (nv <= 0 || nl <= 0) return {};
+    const auto abv = MultiscatteringAlbedo(nv, rough), abl = MultiscatteringAlbedo(nl, rough);
+    const auto average = MultiscatteringAverage(rough);
+    const auto outgoing = ReferenceMultiscatteringEnergy(f0, abv, average, f90);
+    const auto incoming = ReferenceMultiscatteringEnergy(f0, abl, average, f90);
+    const auto halfVector = glm::normalize(v + l);
+    const double schlick = std::pow(1 - std::clamp(glm::dot(v,halfVector), 0., 1.), 5);
+    auto result = OracleBRDF(glm::dvec3(1), 1, rough, n, v, l) *
+                  glm::mix(f0, glm::dvec3(f90), schlick);
+    const double missingAverage = std::max(0., 1 - average.x - average.y);
+    if (missingAverage > 0)
+        result += outgoing.C * (std::max(0., 1 - abv.x - abv.y) *
+                                std::max(0., 1 - abl.x - abl.y) * nl / (pi * missingAverage));
+    if (outgoing.AverageResidual > 0)
+        result += (1 - metal) * base *
+                  (incoming.Residual * outgoing.Residual / outgoing.AverageResidual * nl / pi);
+    return result;
 }
 // Independent CPU texture sampling plus numerical Gauss integration. This oracle
 // isolates LUT representation error from the quadrature model above.

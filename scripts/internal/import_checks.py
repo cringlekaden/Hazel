@@ -8,6 +8,13 @@ import subprocess
 import hazel as hz
 
 
+def pack_fixture(path, document, binary):
+    metadata = json.dumps(document,separators=(',',':')).encode()
+    metadata += b' ' * (-len(metadata)%4)
+    path.write_bytes(struct.pack('<4sIIII',b'glTF',2,20+len(metadata)+len(binary),len(metadata),0x4e4f534a)
+                     + metadata + binary)
+
+
 def reference_imports(configuration, working, env):
     source=hz.ROOT/'examples/RenderingReference/Assets/Reference/Import_v1'
     metadata=json.loads((source/'sources.json').read_text())
@@ -65,14 +72,8 @@ def reference_imports(configuration, working, env):
     for node in document['nodes']:
         node.pop('camera', None)
 
-    def pack_uv_fixture(path):
-        metadata = json.dumps(document,separators=(',',':')).encode()
-        metadata += b' ' * (-len(metadata)%4)
-        path.write_bytes(struct.pack('<4sIIII',b'glTF',2,20+len(metadata)+len(binary),len(metadata),0x4e4f534a)
-                         + metadata + binary)
-
     mesh_only = working/'MultiUVTestMesh.glb'
-    pack_uv_fixture(mesh_only)
+    pack_fixture(mesh_only,document,binary)
     result = run(['import-glb',descriptor,mesh_only,destination])
     if result.returncode:
         raise RuntimeError('Khronos MultiUVTest mesh import failed: '+result.stdout+result.stderr)
@@ -113,7 +114,7 @@ def reference_imports(configuration, working, env):
     document['materials'][0]['emissiveTexture'].update(
         texCoord=0, extensions={extension:{'texCoord':1,'offset':[1,0],'scale':[-1,1]}})
     override = working/'TextureCoordinatesOverride.glb'
-    pack_uv_fixture(override)
+    pack_fixture(override,document,binary)
     result = run(['import-glb',descriptor,override,'Imported/RequiredTextureTransform'])
     if result.returncode:
         raise RuntimeError('Required texture transform import failed: '+result.stdout+result.stderr)
@@ -122,6 +123,56 @@ def reference_imports(configuration, working, env):
     if material['Textures']['Emissive']['Coordinates'] != {'Set':1,'Offset':[1,0],'Scale':[-1,1],'Rotation':0}:
         raise RuntimeError('Required texture transform lost texCoord override or signed scale')
     print('PASS: Khronos texture transform fixtures, required override and signed scale',flush=True)
+
+    specular = hz.ROOT/'tests/fixtures/gltf/SpecularTest.glb'
+    original = specular.read_bytes()
+    if hashlib.sha256(original).hexdigest() != 'cf789c68c3ab4b74877da3c5992c612c213f9c901ed4fafbf9be362f434e48d9':
+        raise RuntimeError('Khronos SpecularTest source hash changed')
+    destination = Path('Imported/SpecularFactors')
+    result = run(['import-glb',descriptor,specular,destination])
+    if result.returncode == 0 or 'specular textures are not supported' not in result.stderr:
+        raise RuntimeError('Original SpecularTest must report its unsupported specular textures')
+    if (project/'Assets'/destination).exists():
+        raise RuntimeError('Rejected SpecularTest published partial output')
+    json_size = struct.unpack_from('<I',original,12)[0]
+    document = json.loads(original[20:20+json_size])
+    binary = original[20+json_size:]
+    extension = 'KHR_materials_specular'
+    dropped = {6,12,18}
+    remap = {index: value for value,index in enumerate(index for index in range(24) if index not in dropped)}
+    for key in ('meshes','materials'):
+        document[key] = [value for index,value in enumerate(document[key]) if index not in dropped]
+    for mesh in document['meshes']:
+        for primitive in mesh['primitives']:
+            primitive['material'] = remap[primitive['material']]
+    document['nodes'] = [node for index,node in enumerate(document['nodes']) if index not in dropped]
+    for node in document['nodes']:
+        if 'mesh' in node:
+            node['mesh'] = remap[node['mesh']]
+        if 'children' in node:
+            node['children'] = [remap[index] for index in node['children'] if index in remap]
+    document['scenes'][0]['nodes'] = [0, len(document['nodes'])-1]
+    document['extensionsRequired'] = [extension]
+    factor_source = working/'SpecularFactors.glb'
+    pack_fixture(factor_source,document,binary)
+    result = run(['import-glb',descriptor,factor_source,destination])
+    if result.returncode:
+        raise RuntimeError('Khronos SpecularTest scalar/color rows failed: '+result.stdout+result.stderr)
+    expected = {material['name']:material['extensions'][extension]
+                for material in document['materials'] if 'extensions' in material}
+    for path in (project/'Assets'/destination/'materials').glob('*.hmat'):
+        material = safe_load(path.read_text(encoding='utf-8'))['Material']
+        values = expected.pop(material['Name'],None)
+        if values is None:
+            continue
+        strength = values.get('specularFactor',1)
+        color = values.get('specularColorFactor',[1,1,1])
+        if (abs(material.get('SpecularFactor',1)-strength)>2e-6 or any(
+                abs(actual-value)>2e-6 for actual,value in zip(material.get('SpecularColorFactor',[1,1,1]),color))):
+            raise RuntimeError('Cooked specular factors do not match Khronos source')
+    if expected:
+        raise RuntimeError('Missing cooked Khronos specular factor materials')
+    print('PASS: all 20 Khronos SpecularTest factor cases, authored white/yellow/HDR and texture rejection',flush=True)
     assets=project/'Assets'
     inventory=working/'native-import-inventory.txt'
     files=sorted(p.relative_to(assets).as_posix() for p in assets.rglob('*') if p.is_file() and 'Intermediates' not in p.relative_to(assets).parts)

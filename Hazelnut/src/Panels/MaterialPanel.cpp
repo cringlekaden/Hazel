@@ -137,6 +137,9 @@ void MaterialPanel::Properties()
         if (!constantFresnel)
             PropertyUI::DragFloat("ior", "Index of refraction", value.IndexOfRefraction, .005f,
                                   1, MaterialDefinition::MaxIOR, "%.3f", &MaterialDefinition::DefaultIOR);
+        PropertyUI::SliderFloat("specular-factor", "Specular weight", value.SpecularFactor, 0, 1);
+        PropertyUI::Vector("specular-color-factor", "Specular color multiplier (linear)",
+                           glm::value_ptr(value.SpecularColorFactor), 3, .01f);
         auto emissive = glm::vec4(value.Emissive, 1);
         if (PropertyUI::Color("emissive", "Emissive", glm::value_ptr(emissive), {}, false))
             value.Emissive = glm::vec3(emissive);

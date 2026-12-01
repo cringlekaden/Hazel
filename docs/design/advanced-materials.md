@@ -306,3 +306,54 @@ immutable reference project used by the camera checkpoint. The IOR cases run
 inside the maintained Renderer3D parity executable with the existing controls.
 The historical CSM stress-parity and `IBLQuality_v2` limitations remain recorded
 with their original gates.
+
+## Checkpoint 2.2 — Dielectric specular factors
+
+The producer preserves the `KHR_materials_specular` scalar weight and linear
+RGB color multiplier, including color components above one. The semantic gate
+accepts required declarations for factor-only materials and rejects either
+specular texture before publication. Native version 4 material files carry
+nondefault factors, with older written versions unchanged. Hazelnut exposes
+the factors through its material document and history.
+
+The shared forward lobe clamps the tinted IOR-derived dielectric F0 before
+applying weight. F90 carries the weight. Both endpoints blend with conductor
+Fresnel by metal fraction. These endpoints feed directional and local lights,
+the existing Kulla–Conty term, global and local IBL, and the SSR
+single-scattering replacement coefficient. The diffuse residual uses
+nonnegative contributions and remains reciprocal. Materials with default
+factors use the existing residual formulation. The forward material block
+grows by 16 bytes. Coverage layouts, texture bindings and pass scheduling
+stay compatible.
+
+The source visual control is the Khronos `SpecularTest` fixture. The factor
+derivative drops the three texture-only rows and retains all 20 original
+factor material entries, sphere meshes and PNGs. It requires
+`KHR_materials_specular` and retains the original white, yellow and HDR
+ramps. The unmodified fixture remains available for a later full texture
+qualification. [Source and attribution](../../tests/fixtures/gltf/NOTICE.md)
+
+| Gate | Result |
+| --- | --- |
+| Import and material document | PASS in Apple Silicon Debug and Release. The importer checks all 20 source values, rejects textured and malformed cases before publication, and audits the cooked closure after removing the source GLBs. Native material Save, Undo, Redo and edit cancellation preserve v4 values. |
+| Native direct and reciprocity | PASS on Metal 4 and Apple OpenGL 4.1. The 72 FP64 cases cover grazing views, extreme color, zero weight, IOR, metal fraction and roughness. Maximum RGB error is `1.104e-5`, with reciprocity error below `6.27e-8`. |
+| Colored global IBL, local probe and white furnace | PASS on both backends. The weighted dielectric checks use the existing BRDF basis and an independent FP64 residual. White furnace total energy stays within one and weight zero produces a Lambertian surface. Maximum RGB error is below `9.0e-8`. |
+| Frozen references and resource retirement | PASS in Debug and Release. All 135 default Release captures match the UV checkpoint byte for byte on each backend. The Metal run retires all 445 submissions without backend errors or pending resources. |
+| Source-free archive and desktop | PASS on both Apple APIs. The relocated, signed product renders 60 frames and shuts down normally with the checkout and SDK denied. The Metal capture also omits GLSL and MSL. The 1280×720 archive renders differ by one display code in three pixels. |
+| Linux, Windows and Intel GPU | NOT RUN. |
+
+The Release performance stress arm applies weight 0.375 and linear color
+`[0.25, 1, 4]` to all 32 lit Pavilion materials in a scratch project.
+The matched default and stress arms retain the published geometry, camera
+poses, attachments and draw counts. With six warmups and 18 timed frames per
+window, Metal medians changed by −0.03 to +0.07 ms and Metal forward medians
+by −0.02 to +0.03 ms. OpenGL synchronized elapsed medians changed by −0.77
+to −0.10 ms. Both Metal arms had identical memory peaks. These differences
+are from separate runs and do not establish a speedup.
+
+The archived sample shows a black zero-weight sphere, grazing highlights on
+black-tinted dielectric spheres, yellow normal-incidence highlights, and
+the high reflectance of the largest HDR factor. The prepared lighting is
+Studio Small 09 by Sergej Majboroda, Poly Haven CC0.
+[Khronos factor rows rendered by Hazel](evidence/MaterialSpecular_v1/khronos-specular-factors.jpg)
+[Native numeric results and performance](evidence/MaterialSpecular_v1/qualification.json)

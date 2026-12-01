@@ -85,13 +85,17 @@ binding formats are compatible with existing imports. Texture slots can select
 `TEXCOORD_0` or `TEXCOORD_1` and admit `KHR_texture_transform`, including a
 required extension with a coordinate-set override. Nondefault coordinates
 are stored in material version 3 and exposed in the texture's sampling panel.
+The `KHR_materials_specular` factor subset keeps the scalar weight in [0, 1]
+and linear color multipliers in [0, 1000000]. Nondefault factors use native
+material version 4. Source materials using either specular texture receive an
+explicit diagnostic before publication.
 [Material fidelity qualification](advanced-materials.md)
 Missing normals become flat corner normals. Missing tangents use Mikk with
 per-corner splitting/reindexing; normal-mapped degenerate UVs and zero-area
 triangles reject. Skins, morphs, animation, sparse accessors, external URIs,
-compression, extra UV sets, alpha Blend, cameras/lights and material extensions
-other than explicitly translated `KHR_materials_unlit` reject. Optional extensions
-cannot silently alter material meaning.
+compression, UV sets above UV1, alpha Blend, cameras/lights and extensions
+outside the admitted subset reject. Optional extensions cannot silently alter
+material meaning.
 
 ## Qualification
 

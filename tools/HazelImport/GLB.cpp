@@ -428,6 +428,8 @@ ImportedSceneData ReadGLB(std::string_view bytes, int scene, const Cancel &cance
         v.Model = materialSemantics[i].Model;
         v.EmissiveStrength = materialSemantics[i].EmissiveStrength;
         v.IndexOfRefraction = materialSemantics[i].IndexOfRefraction;
+        v.SpecularFactor = materialSemantics[i].SpecularFactor;
+        v.SpecularColorFactor = materialSemantics[i].SpecularColorFactor;
         for (unsigned slot = 0; slot < v.Textures.size(); ++slot)
             v.Textures[slot].Coordinates = materialSemantics[i].Coordinates[slot];
         auto &p = in.pbr_metallic_roughness;

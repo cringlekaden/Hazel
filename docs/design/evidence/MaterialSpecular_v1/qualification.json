@@ -1,0 +1,316 @@
+{
+  "baseline": "23f3d1f",
+  "native": {
+    "Debug": {
+      "captures": 135,
+      "maximumDepthError": 1.7881393432617188e-07,
+      "idMismatches": 0,
+      "oracles": {
+        "metal": [
+          "PASS: weighted dielectric direct FP64 oracle, 72 cases, max RGB error=1.10037e-05, reciprocity error=6.26088e-08",
+          "PASS: weighted dielectric colored global IBL, max RGB error=6.96591e-08",
+          "PASS: weighted dielectric local IBL, max RGB error=6.50385e-08",
+          "PASS: weighted dielectric white furnace, max RGB error=4.51546e-08"
+        ],
+        "opengl": [
+          "PASS: weighted dielectric direct FP64 oracle, 72 cases, max RGB error=1.10335e-05, reciprocity error=5.14586e-08",
+          "PASS: weighted dielectric colored global IBL, max RGB error=6.96591e-08",
+          "PASS: weighted dielectric local IBL, max RGB error=6.50385e-08",
+          "PASS: weighted dielectric white furnace, max RGB error=8.9407e-08"
+        ]
+      },
+      "retirement": {
+        "submitted": 445,
+        "completed": 445,
+        "presented": 0,
+        "completed_presented": 0,
+        "errors": 0,
+        "peak_frame_bytes": 217325604,
+        "peak_attachment_bytes": 123887872,
+        "peak_allocator_bytes": 8449576,
+        "live_attachment_generations": 0,
+        "pending_bytes": 0
+      }
+    },
+    "Release": {
+      "captures": 135,
+      "maximumDepthError": 1.7881393432617188e-07,
+      "idMismatches": 0,
+      "oracles": {
+        "metal": [
+          "PASS: weighted dielectric direct FP64 oracle, 72 cases, max RGB error=1.10037e-05, reciprocity error=6.26088e-08",
+          "PASS: weighted dielectric colored global IBL, max RGB error=6.96591e-08",
+          "PASS: weighted dielectric local IBL, max RGB error=6.50385e-08",
+          "PASS: weighted dielectric white furnace, max RGB error=4.51546e-08"
+        ],
+        "opengl": [
+          "PASS: weighted dielectric direct FP64 oracle, 72 cases, max RGB error=1.10335e-05, reciprocity error=5.14586e-08",
+          "PASS: weighted dielectric colored global IBL, max RGB error=6.96591e-08",
+          "PASS: weighted dielectric local IBL, max RGB error=6.50385e-08",
+          "PASS: weighted dielectric white furnace, max RGB error=8.9407e-08"
+        ]
+      },
+      "retirement": {
+        "submitted": 445,
+        "completed": 445,
+        "presented": 0,
+        "completed_presented": 0,
+        "errors": 0,
+        "peak_frame_bytes": 217325604,
+        "peak_attachment_bytes": 123887872,
+        "peak_allocator_bytes": 8449576,
+        "live_attachment_generations": 0,
+        "pending_bytes": 0
+      }
+    }
+  },
+  "legacyRelease": {
+    "metal": {
+      "compared": 135,
+      "byteExact": 135
+    },
+    "opengl": {
+      "compared": 135,
+      "byteExact": 135
+    }
+  },
+  "archive": {
+    "resolution": [
+      1280,
+      720
+    ],
+    "differingPixels": 3,
+    "maxDisplayCodeDifference": 1,
+    "metalSourceFree": true,
+    "checkoutAndSDKDenied": true,
+    "desktopFramesPerBackend": 60
+  },
+  "pavilion": {
+    "metal": {
+      "uv": {
+        "windows": {
+          "Arrival": {
+            "medianMs": 39.3999,
+            "p95Ms": 40.4726,
+            "medianDraws": 319.0
+          },
+          "Exhibit": {
+            "medianMs": 38.4791,
+            "p95Ms": 38.691,
+            "medianDraws": 316.0
+          },
+          "Helmet": {
+            "medianMs": 45.2819,
+            "p95Ms": 46.5886,
+            "medianDraws": 242.0
+          },
+          "Archive": {
+            "medianMs": 37.2443,
+            "p95Ms": 37.8499,
+            "medianDraws": 253.0
+          },
+          "Exit": {
+            "medianMs": 31.7577,
+            "p95Ms": 33.2255,
+            "medianDraws": 306.0
+          }
+        },
+        "retirement": {
+          "submitted": 120,
+          "completed": 120,
+          "presented": 0,
+          "completed_presented": 0,
+          "errors": 0,
+          "peak_frame_bytes": 941418108,
+          "peak_attachment_bytes": 548823552,
+          "peak_allocator_bytes": 14020136,
+          "live_attachment_generations": 0,
+          "pending_bytes": 0
+        }
+      },
+      "default": {
+        "windows": {
+          "Arrival": {
+            "medianMs": 39.1742,
+            "p95Ms": 39.4517,
+            "medianDraws": 319.0,
+            "forwardMedianMs": 11.3276
+          },
+          "Exhibit": {
+            "medianMs": 38.4625,
+            "p95Ms": 38.8205,
+            "medianDraws": 316.0,
+            "forwardMedianMs": 11.6099
+          },
+          "Helmet": {
+            "medianMs": 45.1338,
+            "p95Ms": 45.4225,
+            "medianDraws": 242.0,
+            "forwardMedianMs": 16.1042
+          },
+          "Archive": {
+            "medianMs": 36.9845,
+            "p95Ms": 37.2712,
+            "medianDraws": 253.0,
+            "forwardMedianMs": 8.3569
+          },
+          "Exit": {
+            "medianMs": 31.7104,
+            "p95Ms": 33.3128,
+            "medianDraws": 306.0,
+            "forwardMedianMs": 7.4991
+          }
+        },
+        "retirement": {
+          "submitted": 120,
+          "completed": 120,
+          "presented": 0,
+          "completed_presented": 0,
+          "errors": 0,
+          "peak_frame_bytes": 941418108,
+          "peak_attachment_bytes": 548823552,
+          "peak_allocator_bytes": 13921832,
+          "live_attachment_generations": 0,
+          "pending_bytes": 0
+        }
+      },
+      "enabled": {
+        "windows": {
+          "Arrival": {
+            "medianMs": 39.2431,
+            "p95Ms": 39.4687,
+            "medianDraws": 319.0,
+            "forwardMedianMs": 11.359
+          },
+          "Exhibit": {
+            "medianMs": 38.4574,
+            "p95Ms": 38.5926,
+            "medianDraws": 316.0,
+            "forwardMedianMs": 11.6119
+          },
+          "Helmet": {
+            "medianMs": 45.1065,
+            "p95Ms": 45.3283,
+            "medianDraws": 242.0,
+            "forwardMedianMs": 16.0928
+          },
+          "Archive": {
+            "medianMs": 37.0183,
+            "p95Ms": 37.4555,
+            "medianDraws": 253.0,
+            "forwardMedianMs": 8.3337
+          },
+          "Exit": {
+            "medianMs": 31.7552,
+            "p95Ms": 33.23,
+            "medianDraws": 306.0,
+            "forwardMedianMs": 7.5085
+          }
+        },
+        "retirement": {
+          "submitted": 120,
+          "completed": 120,
+          "presented": 0,
+          "completed_presented": 0,
+          "errors": 0,
+          "peak_frame_bytes": 941418108,
+          "peak_attachment_bytes": 548823552,
+          "peak_allocator_bytes": 13921832,
+          "live_attachment_generations": 0,
+          "pending_bytes": 0
+        }
+      }
+    },
+    "opengl": {
+      "uv": {
+        "windows": {
+          "Arrival": {
+            "medianMs": 47.6702,
+            "p95Ms": 48.2653,
+            "medianDraws": 263.0
+          },
+          "Exhibit": {
+            "medianMs": 48.1111,
+            "p95Ms": 49.1632,
+            "medianDraws": 270.0
+          },
+          "Helmet": {
+            "medianMs": 45.5991,
+            "p95Ms": 46.089,
+            "medianDraws": 208.0
+          },
+          "Archive": {
+            "medianMs": 45.6457,
+            "p95Ms": 46.3793,
+            "medianDraws": 241.0
+          },
+          "Exit": {
+            "medianMs": 47.873,
+            "p95Ms": 48.7864,
+            "medianDraws": 269.0
+          }
+        }
+      },
+      "default": {
+        "windows": {
+          "Arrival": {
+            "medianMs": 47.743,
+            "p95Ms": 48.2357,
+            "medianDraws": 263.0
+          },
+          "Exhibit": {
+            "medianMs": 49.4858,
+            "p95Ms": 49.7439,
+            "medianDraws": 270.0
+          },
+          "Helmet": {
+            "medianMs": 45.9935,
+            "p95Ms": 46.7825,
+            "medianDraws": 208.0
+          },
+          "Archive": {
+            "medianMs": 45.6656,
+            "p95Ms": 46.2085,
+            "medianDraws": 241.0
+          },
+          "Exit": {
+            "medianMs": 47.8492,
+            "p95Ms": 49.0353,
+            "medianDraws": 269.0
+          }
+        }
+      },
+      "enabled": {
+        "windows": {
+          "Arrival": {
+            "medianMs": 47.2126,
+            "p95Ms": 48.4779,
+            "medianDraws": 263.0
+          },
+          "Exhibit": {
+            "medianMs": 48.7154,
+            "p95Ms": 49.6895,
+            "medianDraws": 270.0
+          },
+          "Helmet": {
+            "medianMs": 45.849,
+            "p95Ms": 46.5645,
+            "medianDraws": 208.0
+          },
+          "Archive": {
+            "medianMs": 45.3516,
+            "p95Ms": 46.3858,
+            "medianDraws": 241.0
+          },
+          "Exit": {
+            "medianMs": 47.7539,
+            "p95Ms": 48.887,
+            "medianDraws": 269.0
+          }
+        }
+      }
+    }
+  },
+  "forwardMetalArtifactSHA256": "5d8bef4a7b104096bc03a1544f78d47fd73d6a6ed89b652dd825caf69d4363f5",
+  "fixtureSHA256": "cf789c68c3ab4b74877da3c5992c612c213f9c901ed4fafbf9be362f434e48d9"
+}
