@@ -1,6 +1,7 @@
 #pragma once
 #include "Hazel/Assets/Environment.h"
 #include "Hazel/Renderer/Resources/Texture.h"
+#include <array>
 #include <vector>
 namespace Hazel
 {
@@ -23,6 +24,21 @@ struct ReflectionProbeResources
 {
     Ref<TextureCube> Specular, Cosine;
     explicit ReflectionProbeResources(const PreparedEnvironment &environment);
+};
+// OpenGL combines the two cosine cubes into one sampler. Different source
+// resolutions occupy different mips, retaining the original texel grids.
+struct ReflectionProbeCosineArray
+{
+    struct Layout
+    {
+        unsigned Side = 0, CubeCount = 0;
+        std::array<unsigned, 2> Mips{};
+        size_t Bytes() const;
+    };
+    static Layout Describe(const LightingImage &first, const LightingImage *second);
+    ReflectionProbeCosineArray(const LightingImage &first, const LightingImage *second, Layout layout);
+    const Layout Texels;
+    Ref<TextureCube> Texture;
 };
 class EnvironmentResources
 {

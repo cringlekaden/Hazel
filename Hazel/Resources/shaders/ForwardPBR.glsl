@@ -64,8 +64,7 @@ layout(binding=14) uniform samplerCube u_ProbeSpecular1;
 layout(binding=15) uniform samplerCube u_ProbeCosine0;
 layout(binding=16) uniform samplerCube u_ProbeCosine1;
 #else
-layout(binding=8) uniform samplerCube u_ProbeCosine0;
-layout(binding=9) uniform samplerCube u_ProbeCosine1;
+layout(binding=8) uniform samplerCubeArray u_ProbeCosines;
 #endif
 layout(std140,binding=6) uniform Environment {mat4 u_InverseVP;vec4 u_EnvRotationGain;vec4 u_EnvOptions;vec4 u_ReflectionProbes[8];};
 vec3 environmentDirection(vec3 d){float c=u_EnvRotationGain.x,s=u_EnvRotationGain.y;return vec3(c*d.x-s*d.z,d.y,s*d.x+c*d.z);}
@@ -108,17 +107,27 @@ vec3 probeDirection(vec3 relativePosition, vec3 direction, vec3 center, vec3 hal
     vec3 projected = relativePosition + distance * direction;
     return dot(projected, projected) > 1e-12 ? projected : direction;
 }
-vec3 probePrefilter(samplerCube specular, samplerCube cosine, vec3 direction, float roughness, float lastLevel)
+vec3 probeCosine(int slot, vec3 direction)
+{
+#ifdef HZ_METAL
+    return (slot == 0 ? textureLod(u_ProbeCosine0, direction, 0).rgb :
+                        textureLod(u_ProbeCosine1, direction, 0).rgb) / PI;
+#else
+    float mip = u_ReflectionProbes[slot + 2].w;
+    return textureLod(u_ProbeCosines, vec4(direction, float(slot / 4)), mip).rgb / PI;
+#endif
+}
+vec3 probePrefilter(int slot, samplerCube specular, vec3 direction, float roughness, float lastLevel)
 {
     float lod = roughness * lastLevel, level = floor(lod);
     if (level >= lastLevel)
-        return textureLod(cosine, direction, 0).rgb / PI;
+        return probeCosine(slot, direction);
     vec3 lower = textureLod(specular, direction, level).rgb;
-    vec3 upper = level + 1 >= lastLevel ? textureLod(cosine, direction, 0).rgb / PI :
+    vec3 upper = level + 1 >= lastLevel ? probeCosine(slot, direction) :
                                         textureLod(specular, direction, level + 1).rgb;
     return mix(lower, upper, fract(lod));
 }
-vec4 sampleProbe(int slot, samplerCube specular, samplerCube cosine, vec3 direction, float roughness)
+vec4 sampleProbe(int slot, samplerCube specular, vec3 direction, float roughness)
 {
     vec4 capture = u_ReflectionProbes[slot];
     vec4 influence = u_ReflectionProbes[slot + 1];
@@ -129,7 +138,7 @@ vec4 sampleProbe(int slot, samplerCube specular, samplerCube cosine, vec3 direct
         return vec4(0);
     vec3 corrected = probeDirection(position, direction, u_ReflectionProbes[slot + 2].xyz,
                                     u_ReflectionProbes[slot + 3].xyz);
-    return vec4(probePrefilter(specular, cosine, corrected, roughness, influence.w) * weight, weight);
+    return vec4(probePrefilter(slot, specular, corrected, roughness, influence.w) * weight, weight);
 }
 vec3 resolveShadingNormal(vec3 N,vec3 Ng,vec3 V){
     // Raster coverage belongs to the geometric surface. Interpolated/mapped
@@ -525,9 +534,9 @@ void main(){
                 vec4 localSpecular=vec4(0);
                 if (u_EnvOptions.w > 0 && dot(N,V) > 0)
                 {
-                    localSpecular = sampleProbe(0, u_ProbeSpecular0, u_ProbeCosine0, worldReflection, r);
+                    localSpecular = sampleProbe(0, u_ProbeSpecular0, worldReflection, r);
                     if (u_EnvOptions.w > 1)
-                        localSpecular += sampleProbe(4, u_ProbeSpecular1, u_ProbeCosine1, worldReflection, r);
+                        localSpecular += sampleProbe(4, u_ProbeSpecular1, worldReflection, r);
                 }
                 vec3 irradiance=globalEnabled?texture(u_Irradiance,environmentDirection(N)).rgb/PI:vec3(0);
                 diffuseTerm=irradiance*base.rgb*(1-metal)*energy.diffuseScale*energy.diffuseShape;

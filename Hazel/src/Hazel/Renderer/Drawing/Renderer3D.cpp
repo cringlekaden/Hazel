@@ -22,6 +22,7 @@ Ref<UniformBuffer> motionBuffer, shadowBuffer, spotShadowBuffer, pointShadowBuff
 Ref<UniformBuffer> environmentBuffer;
 Ref<VertexArray> skyTriangle;
 Ref<EnvironmentResources> emptyEnvironment;
+Ref<ReflectionProbeCosineArray> emptyProbeCosines;
 Ref<UniformBuffer> cameraBuffer, objectBuffer, materialBuffer, localLightBuffer;
 Ref<Texture2D> white;
 void Retain(const std::shared_ptr<void>& resource)
@@ -72,6 +73,12 @@ void EnsureResources()
     }
     // EnvironmentResources supplies RuntimeBRDF_v2 even without an environment.
     auto complete = CreateRef<EnvironmentResources>(defaults);
+    if (RendererAPI::GetAPI() == RendererAPI::API::OpenGL)
+    {
+        const auto &irradiance = defaults.Irradiance;
+        emptyProbeCosines = CreateRef<ReflectionProbeCosineArray>(irradiance, nullptr,
+            ReflectionProbeCosineArray::Describe(irradiance, nullptr));
+    }
     skyShader = std::move(sky);
     environmentBuffer = std::move(env);
     skyTriangle = std::move(triangle);
@@ -87,6 +94,7 @@ void EnsureResources()
 void Renderer3D::Shutdown()
 {
     emptyEnvironment.reset();
+    emptyProbeCosines.reset();
     skyTriangle.reset();
     environmentBuffer.reset();
     skyShader.reset();
@@ -128,7 +136,13 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
              !depthOnly && frame.Presentation.AmbientOcclusion.Enabled ? float(frame.AmbientOcclusionView) : 0.f, 0}};
         if (!frame.Meshes.empty())
         {
-            const unsigned cosineSlot = RendererAPI::GetAPI() == RendererAPI::API::Metal ? 15 : 8;
+            const bool metal = RendererAPI::GetAPI() == RendererAPI::API::Metal;
+            static_assert(MaxReflectionProbes == 2, "Probe bindings have two cosine layers");
+            const auto cosines = !metal && probes && (*probes)[0] ?
+                frame.Assets->RealizeReflectionProbeCosines(frame.ReflectionProbes[0].Environment,
+                    (*probes)[1] ? frame.ReflectionProbes[1].Environment : nullptr) : emptyProbeCosines;
+            if (!metal)
+                cosines->Texture->Bind(8);
             for (unsigned i = 0; i < MaxReflectionProbes; ++i)
             {
                 const auto resource = probes ? (*probes)[i] : nullptr;
@@ -138,12 +152,14 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
                     const auto &probe = frame.ReflectionProbes[i];
                     env.Probes[4 * i] = glm::vec4(probe.Position, probe.BlendDistance);
                     env.Probes[4 * i + 1] = glm::vec4(probe.InfluenceHalfSize, float(probe.Environment->Specular.Mips.size() - 1));
-                    env.Probes[4 * i + 2] = glm::vec4(probe.ProjectionOffset, 0);
+                    env.Probes[4 * i + 2] = glm::vec4(probe.ProjectionOffset,
+                                                     metal ? 0 : float(cosines->Texels.Mips[i]));
                     env.Probes[4 * i + 3] = glm::vec4(probe.ProjectionHalfSize, 0);
                     env.Options.w += 1;
                 }
                 (resource ? resource->Specular : emptyEnvironment->Specular)->Bind(13 + i);
-                (resource ? resource->Cosine : emptyEnvironment->Irradiance)->Bind(cosineSlot + i);
+                if (metal)
+                    (resource ? resource->Cosine : emptyEnvironment->Irradiance)->Bind(15 + i);
             }
         }
         environmentBuffer->Bind();

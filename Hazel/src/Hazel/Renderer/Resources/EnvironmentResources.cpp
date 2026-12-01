@@ -72,7 +72,47 @@ ReflectionProbeResources::ReflectionProbeResources(const PreparedEnvironment &en
 {
     ValidateReflectionProbeEnvironment(environment);
     Specular = TextureCube::Create(environment.Specular);
-    Cosine = TextureCube::Create(environment.Irradiance);
+    if (Renderer::GetAPI() == RendererAPI::API::Metal)
+        Cosine = TextureCube::Create(environment.Irradiance);
+}
+size_t ReflectionProbeCosineArray::Layout::Bytes() const
+{
+    size_t texels = 0;
+    const auto last = std::max(Mips[0], Mips[1]);
+    for (unsigned mip = 0; mip <= last; ++mip)
+    {
+        const auto side = Side >> mip;
+        texels += size_t(side) * side;
+    }
+    return texels * CubeCount * 6 * 4 * sizeof(float);
+}
+ReflectionProbeCosineArray::Layout ReflectionProbeCosineArray::Describe(
+    const LightingImage &first, const LightingImage *second)
+{
+    const auto validate = [](const LightingImage &image) {
+        image.Validate();
+        if (image.Kind != LightingImageKind::Irradiance)
+            throw std::runtime_error("Reflection probe array requires prepared cosine cubemaps");
+    };
+    validate(first);
+    if (second)
+        validate(*second);
+    Layout result;
+    result.Side = second ? std::max(first.Side, second->Side) : first.Side;
+    result.CubeCount = second ? 2 : 1;
+    for (auto side = result.Side; side > first.Side; side >>= 1)
+        ++result.Mips[0];
+    if (second)
+        for (auto side = result.Side; side > second->Side; side >>= 1)
+            ++result.Mips[1];
+    return result;
+}
+ReflectionProbeCosineArray::ReflectionProbeCosineArray(const LightingImage &first,
+    const LightingImage *second, Layout layout) : Texels(layout)
+{
+    if (Renderer::GetAPI() != RendererAPI::API::OpenGL)
+        throw std::logic_error("Probe cosine array is specific to OpenGL");
+    Texture = CreateRef<OpenGLTextureCube>(first, second, layout);
 }
 
 EnvironmentResources::EnvironmentResources(const PreparedEnvironment &a)

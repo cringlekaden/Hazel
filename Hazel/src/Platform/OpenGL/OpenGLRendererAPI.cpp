@@ -101,7 +101,7 @@ namespace Hazel {
         glGetIntegerv(GL_DEPTH_FUNC, &depthFunc);
         glGetIntegerv(GL_CULL_FACE_MODE, &cull);
         glGetIntegerv(GL_FRONT_FACE, &front);
-        std::array<GLint, 32> textures{}, cubes{}, samplers{};
+        std::array<GLint, 32> textures{}, cubes{}, cubeArrays{}, samplers{};
         const auto textureCount = std::min(32u, GetCapabilities().MaxTextureSlots);
         std::array<GLint, 7> ubos{};
         std::array<GLint, 6> blend{};
@@ -110,6 +110,7 @@ namespace Hazel {
             glActiveTexture(GL_TEXTURE0 + i);
             glGetIntegerv(GL_TEXTURE_BINDING_2D, &textures[i]);
             glGetIntegerv(GL_TEXTURE_BINDING_CUBE_MAP, &cubes[i]);
+            glGetIntegerv(GL_TEXTURE_BINDING_CUBE_MAP_ARRAY, &cubeArrays[i]);
             glGetIntegerv(GL_SAMPLER_BINDING, &samplers[i]);
         }
         glActiveTexture(active);
@@ -140,6 +141,7 @@ namespace Hazel {
                 glActiveTexture(GL_TEXTURE0 + i);
                 glBindTexture(GL_TEXTURE_2D, textures[i]);
                 glBindTexture(GL_TEXTURE_CUBE_MAP, cubes[i]);
+                glBindTexture(GL_TEXTURE_CUBE_MAP_ARRAY, cubeArrays[i]);
                 glBindSampler(i, samplers[i]);
             }
             glActiveTexture(active);

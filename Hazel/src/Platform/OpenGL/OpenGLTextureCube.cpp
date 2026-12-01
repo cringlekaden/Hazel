@@ -4,52 +4,60 @@
 #include <glad/glad.h>
 namespace Hazel
 {
+namespace
+{
+struct CubeUpload
+{
+    GLenum Target;
+    GLint Texture, Buffer;
+    static constexpr std::array<GLenum, 7> Unpack{
+        GL_UNPACK_ALIGNMENT, GL_UNPACK_ROW_LENGTH, GL_UNPACK_SKIP_ROWS, GL_UNPACK_SKIP_PIXELS,
+        GL_UNPACK_SWAP_BYTES, GL_UNPACK_IMAGE_HEIGHT, GL_UNPACK_SKIP_IMAGES};
+    std::array<GLint, Unpack.size()> Saved{};
+    explicit CubeUpload(GLenum target) : Target(target)
+    {
+        glGetIntegerv(target == GL_TEXTURE_CUBE_MAP ? GL_TEXTURE_BINDING_CUBE_MAP :
+                                                     GL_TEXTURE_BINDING_CUBE_MAP_ARRAY, &Texture);
+        glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &Buffer);
+        for (size_t i = 0; i < Unpack.size(); ++i)
+        {
+            glGetIntegerv(Unpack[i], &Saved[i]);
+            glPixelStorei(Unpack[i], Unpack[i] == GL_UNPACK_ALIGNMENT ? 1 : 0);
+        }
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+    }
+    ~CubeUpload()
+    {
+        glBindTexture(Target, Texture);
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, Buffer);
+        for (size_t i = 0; i < Unpack.size(); ++i)
+            glPixelStorei(Unpack[i], Saved[i]);
+    }
+};
+void CubeParameters(GLenum target, GLuint id, GLint last, GLint minFilter)
+{
+    glBindTexture(target,id);
+    glTexParameteri(target, GL_TEXTURE_BASE_LEVEL, 0);
+    glTexParameteri(target, GL_TEXTURE_MAX_LEVEL, last);
+    glTexParameteri(target, GL_TEXTURE_MIN_FILTER, minFilter);
+    glTexParameteri(target, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    for (auto wrap : {GL_TEXTURE_WRAP_S, GL_TEXTURE_WRAP_T, GL_TEXTURE_WRAP_R})
+        glTexParameteri(target, wrap, GL_CLAMP_TO_EDGE);
+}
+} // namespace
 OpenGLTextureCube::OpenGLTextureCube(const LightingImage &d)
 {
     d.Validate();
     if (d.Faces() != 6 || d.Side > OpenGLCapabilities::Get().MaxCubeSize)
         throw std::runtime_error("Cubemap exceeds detected cube size or has invalid faces");
-    GLint previous, buffer, alignment, row, rows, pixels, swap;
-    glGetIntegerv(GL_TEXTURE_BINDING_CUBE_MAP, &previous);
-    glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &buffer);
-    glGetIntegerv(GL_UNPACK_ALIGNMENT, &alignment);
-    glGetIntegerv(GL_UNPACK_ROW_LENGTH, &row);
-    glGetIntegerv(GL_UNPACK_SKIP_ROWS, &rows);
-    glGetIntegerv(GL_UNPACK_SKIP_PIXELS, &pixels);
-    glGetIntegerv(GL_UNPACK_SWAP_BYTES, &swap);
-    struct Restore
-    {
-        GLint Texture, Buffer, Alignment, Row, Rows, Pixels, Swap;
-        ~Restore()
-        {
-            glBindTexture(GL_TEXTURE_CUBE_MAP, Texture);
-            glBindBuffer(GL_PIXEL_UNPACK_BUFFER, Buffer);
-            glPixelStorei(GL_UNPACK_ALIGNMENT, Alignment);
-            glPixelStorei(GL_UNPACK_ROW_LENGTH, Row);
-            glPixelStorei(GL_UNPACK_SKIP_ROWS, Rows);
-            glPixelStorei(GL_UNPACK_SKIP_PIXELS, Pixels);
-            glPixelStorei(GL_UNPACK_SWAP_BYTES, Swap);
-        }
-    } restore{previous, buffer, alignment, row, rows, pixels, swap};
+    const CubeUpload upload(GL_TEXTURE_CUBE_MAP);
     glGenTextures(1, &m_ID);
     if (!m_ID)
         throw std::runtime_error("Cannot allocate cubemap identity");
     try
     {
-        glBindTexture(GL_TEXTURE_CUBE_MAP, m_ID);
-        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
-        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-        glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
-        glPixelStorei(GL_UNPACK_SKIP_ROWS, 0);
-        glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
-        glPixelStorei(GL_UNPACK_SWAP_BYTES, GL_FALSE);
-        glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_BASE_LEVEL, 0);
-        glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAX_LEVEL, GLint(d.Mips.size() - 1));
-        glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER,
-                        d.Mips.size() > 1 ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR);
-        glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-        for (auto wrap : {GL_TEXTURE_WRAP_S, GL_TEXTURE_WRAP_T, GL_TEXTURE_WRAP_R})
-            glTexParameteri(GL_TEXTURE_CUBE_MAP, wrap, GL_CLAMP_TO_EDGE);
+        CubeParameters(GL_TEXTURE_CUBE_MAP, m_ID, GLint(d.Mips.size() - 1),
+                       d.Mips.size() > 1 ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR);
         unsigned side = d.Side;
         for (unsigned mip = 0; mip < d.Mips.size(); ++mip)
         {
@@ -74,6 +82,48 @@ OpenGLTextureCube::OpenGLTextureCube(const LightingImage &d)
         throw;
     }
 }
+OpenGLTextureCube::OpenGLTextureCube(const LightingImage &first, const LightingImage *second,
+                                    ReflectionProbeCosineArray::Layout layout) : m_Array(true)
+{
+    constexpr GLenum target = GL_TEXTURE_CUBE_MAP_ARRAY;
+    const GLint layers = GLint(6 * layout.CubeCount);
+    if (layout.Side > OpenGLCapabilities::Get().MaxCubeSize)
+        throw std::runtime_error("Probe cosine array exceeds detected cube size");
+    const CubeUpload upload(target);
+    glGenTextures(1, &m_ID);
+    if (!m_ID)
+        throw std::runtime_error("Cannot allocate probe cosine array identity");
+    try
+    {
+        const auto last = std::max(layout.Mips[0], layout.Mips[1]);
+        CubeParameters(target, m_ID, GLint(last), GL_LINEAR_MIPMAP_NEAREST);
+        for (unsigned mip = 0; mip <= last; ++mip)
+        {
+            const auto side = GLsizei(layout.Side >> mip);
+            glTexImage3D(target, GLint(mip), GL_RGB32F, side, side, layers, 0, GL_RGB, GL_FLOAT, nullptr);
+            GLint width = 0, depth = 0, format = 0;
+            glGetTexLevelParameteriv(target, GLint(mip), GL_TEXTURE_WIDTH, &width);
+            glGetTexLevelParameteriv(target, GLint(mip), GL_TEXTURE_DEPTH, &depth);
+            glGetTexLevelParameteriv(target, GLint(mip), GL_TEXTURE_INTERNAL_FORMAT, &format);
+            if (width != side || depth != layers || format != GL_RGB32F)
+                throw std::runtime_error("OpenGL probe cosine array storage allocation failed");
+        }
+        const std::array<const LightingImage *, 2> inputs{&first, second};
+        for (unsigned i = 0; i < layout.CubeCount; ++i)
+        {
+            const auto &image = *inputs[i];
+            const auto side = GLsizei(image.Side);
+            glTexSubImage3D(target, GLint(layout.Mips[i]), 0, 0, GLint(i * 6), side, side, 6,
+                            GL_RGB, GL_FLOAT, image.Mips.front().data());
+        }
+    }
+    catch (...)
+    {
+        glDeleteTextures(1, &m_ID);
+        m_ID = 0;
+        throw;
+    }
+}
 OpenGLTextureCube::~OpenGLTextureCube()
 {
     if (m_ID)
@@ -84,7 +134,7 @@ void OpenGLTextureCube::Bind(uint32_t slot) const
     if (slot >= OpenGLCapabilities::Get().MaxTextureBindings)
         throw std::runtime_error("Cubemap sampler slot exceeds device limit");
     glActiveTexture(GL_TEXTURE0 + slot);
-    glBindTexture(GL_TEXTURE_CUBE_MAP, m_ID);
+    glBindTexture(m_Array ? GL_TEXTURE_CUBE_MAP_ARRAY : GL_TEXTURE_CUBE_MAP, m_ID);
     glBindSampler(slot, 0);
 }
 } // namespace Hazel

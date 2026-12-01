@@ -35,12 +35,15 @@ struct FamilyResolution {
 class MeshGeometry;
 class EnvironmentResources;
 struct ReflectionProbeResources;
+struct ReflectionProbeCosineArray;
 class ProjectAssets {
 public:
   struct EnvironmentResolution {Ref<const PreparedEnvironment> Accepted;std::string Error;};
   EnvironmentResolution Environment(const std::filesystem::path &reference);
   Ref<EnvironmentResources> RealizeEnvironment(const Ref<const PreparedEnvironment> &environment);
   Ref<ReflectionProbeResources> RealizeReflectionProbe(const Ref<const PreparedEnvironment> &environment);
+  Ref<ReflectionProbeCosineArray> RealizeReflectionProbeCosines(
+      const Ref<const PreparedEnvironment> &first, const Ref<const PreparedEnvironment> &second);
   Ref<MeshGeometry> RealizeMesh(const Ref<const MeshAsset> &mesh);
   explicit ProjectAssets(std::filesystem::path root)
       : m_Root(std::filesystem::weakly_canonical(root))
@@ -78,6 +81,9 @@ private:
   struct ProbeGPUEntry { Ref<ReflectionProbeResources> Resource; size_t Bytes; };
   std::unordered_map<std::string, ProbeGPUEntry> m_ReflectionProbeGPU;
   size_t m_ReflectionProbeGPUBytes = 0;
+  std::unordered_map<std::string, Ref<ReflectionProbeCosineArray>> m_ReflectionProbeCosineGPU;
+  bool EvictReflectionProbe();
+  bool EvictReflectionProbeCosines();
   void ReloadEnvironment(const std::string &key,EnvironmentEntry &entry);
   void RefreshEnvironments();
   struct GPUEntry

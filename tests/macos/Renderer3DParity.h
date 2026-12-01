@@ -612,6 +612,38 @@ inline void Renderer3DParity(const std::filesystem::path& output,
         }
         std::cout << "PASS: weighted dielectric local IBL, max RGB error=" << maxSpecularLocal << '\n';
         ResetSpecular(*material);
+        auto secondProbe = CreateRef<PreparedEnvironment>(*environment);
+        secondProbe->Identity += "-independent-cosine";
+        auto& secondCosine = secondProbe->Irradiance;
+        secondCosine.Side = environment->Irradiance.Side == 4 ? 16 : 4;
+        secondCosine.Mips.front().resize(size_t(secondCosine.Side) * secondCosine.Side * 18);
+        const glm::vec3 secondRadiance(.6f, .3f, .9f);
+        for (size_t i = 0; i < secondCosine.Mips.front().size(); ++i)
+            secondCosine.Mips.front()[i] = secondRadiance[i % 3] * glm::pi<float>();
+        auto secondVolume = frame.ReflectionProbes.front();
+        secondVolume.Identity += 1;
+        secondVolume.Environment = secondProbe;
+        secondVolume.InfluenceHalfSize.z = 1;
+        frame.ReflectionProbes.push_back(secondVolume);
+        frame.Debug = SurfaceView::PrefilteredIBL;
+        const float priorRoughness = material->Roughness;
+        material->Roughness = 1;
+        const glm::vec3 initialRadiance(.25f);
+        for (bool swap : {false, true, false})
+        {
+            frame.ReflectionProbes[0].Environment = swap ? secondProbe : environment;
+            frame.ReflectionProbes[1].Environment = swap ? environment : secondProbe;
+            const auto capture = render();
+            // The front cube face is at z=.5. The second probe's one-unit
+            // blend interval yields weight .5 there, while the first is fully weighted.
+            const glm::vec3 expectedCosine = swap
+                ? (secondRadiance + .5f * initialRadiance) / 1.5f
+                : (initialRadiance + .5f * secondRadiance) / 1.5f;
+            if (glm::length(glm::vec3(capture->Color[pixel]) - expectedCosine) > 1e-5f)
+                throw std::runtime_error("Independent local probe cosine resolutions or layer selection failed");
+        }
+        material->Roughness = priorRoughness;
+        std::cout << "PASS: local probe cosine kernels at different resolutions and swapped slots\n";
         frame.ReflectionProbes.clear();
         frame.Presentation.Environment.Lighting = true;
         auto furnace = CreateRef<PreparedEnvironment>(*environment);

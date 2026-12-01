@@ -359,9 +359,31 @@ Studio Small 09 by Sergej Majboroda, Poly Haven CC0.
 [Khronos factor rows rendered by Hazel](evidence/MaterialSpecular_v1/khronos-specular-factors.jpg)
 [Native numeric results and performance](evidence/MaterialSpecular_v1/qualification.json)
 
-An independent Apple OpenGL 4.1 prototype compared the proposed cosine cube
-array with standalone 16- and 4-texel cubemaps. Twenty face, seam and corner
-directions matched exactly. Integrating the array and qualifying the two
-specular textures are the next checkpoints. The integrated array candidate
-was saved under `build/qualification-checkpoints/probe-cosine-array` during
-the halo investigation.
+## Checkpoint 2.3 — OpenGL probe texture units
+
+The OpenGL forward shader now binds one cube-map array for the two local
+cosine kernels. Each accepted image goes into the layer for its probe
+and the mip matching its native resolution. Texels, face orientation and
+hardware cube filtering are preserved. The array is cached by the two
+accepted generation identities. The cache shares the existing 128 MiB
+probe resource budget and OpenGL state restoration includes array bindings.
+Metal still binds two individual cosine textures. Slots 9 and 15 are
+available for the upcoming OpenGL specular maps.
+
+An independent Apple OpenGL 4.1 prototype compared 20 face, seam and corner
+directions from 16- and 4-texel cubemaps with the same inputs in the array.
+The results match exactly. The integrated native oracle exercises overlapping
+probes with different resolutions and a swap in slot assignments. Both native
+backends pass the frozen 135-capture Debug and Release suite. All 135 Release
+files per backend are byte-identical to the previous matched runs. Metal
+retires all 448 submissions in each parity run. The packaged forward shader
+passes its offline compile, ABI and identity checks.
+
+In 1080p matched Pavilion sampling, whole-frame median differences range
+from +0.00 to +0.13 ms on Metal and +0.19 to +0.63 ms on OpenGL. Peak
+tracked Metal storage is unchanged. OpenGL same-resolution pairs use the
+same logical backing as two individual cubes. Mismatched pairs allocate
+additional layer and mip backing within the shared cache budget. The
+standalone 16/4 prototype's conservative RGBA32F estimate is 64,512 bytes
+for the array and 26,112 bytes for the independent sources. Native Windows
+and Linux execution is untested for this change.
