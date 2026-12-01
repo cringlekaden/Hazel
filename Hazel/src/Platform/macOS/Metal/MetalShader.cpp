@@ -75,10 +75,32 @@ std::string ValidateReflection(MTL::RenderPipelineState* pipeline, const MetalSh
             }
         }
         const auto resources = source.get_shader_resources();
+        using namespace Renderer3DUniforms::ForwardMetalBindings;
         for (const auto& images : {resources.sampled_images, resources.separate_images})
             for (const auto& resource : images)
             {
                 if (name == "Renderer2D_Quad-32" && stage == "fragment") continue;
+                if (source.get_decoration(resource.id, spv::DecorationDescriptorSet) == MaterialDescriptorSet)
+                {
+                    Check(name == "ForwardPBR" && stage == "fragment" &&
+                        buffers.count(MaterialDescriptorBuffer), "Native forward material map table missing");
+                    const auto* buffer = buffers.at(MaterialDescriptorBuffer);
+                    const auto* structure = buffer->bufferStructType();
+                    constexpr size_t mapBytes = ForwardMaterialTextureCount * sizeof(MTL::ResourceID);
+                    Check(buffer->bufferDataSize() == 2 * mapBytes &&
+                        buffer->bufferAlignment() == alignof(uint64_t) && structure &&
+                        structure->members()->count() == 2, "Native forward map table ABI differs\n" + output.str());
+                    for (size_t i = 0; i < 2; ++i)
+                    {
+                        auto* member = structure->members()->object<MTL::StructMember>(i);
+                        const auto* array = member->arrayType();
+                        Check(array && array->arrayLength() == ForwardMaterialTextureCount &&
+                            array->argumentIndexStride() == 1 && member->offset() == i * mapBytes &&
+                            member->argumentIndex() == i * ForwardMaterialTextureCount,
+                            "Native forward material map or sampler layout differs");
+                    }
+                    continue;
+                }
                 const auto index = source.get_decoration(resource.id, spv::DecorationBinding);
                 const auto& type = source.get_type(resource.type_id);
                 bool found = false, samplerFound = false;
@@ -97,7 +119,6 @@ std::string ValidateReflection(MTL::RenderPipelineState* pipeline, const MetalSh
                 }
                 Check(found, stage + " native texture binding missing: " + resource.name);
                 // Integer texelFetch needs no sampler. Float sampled images use a paired sampler.
-                using namespace Renderer3DUniforms::ForwardMetalBindings;
                 if (IsTexelLoad(resource.name, index) || UsesFixedSampler(resource.name))
                     Check(!samplerFound, "Expected no dynamic sampler for " + resource.name);
                 else if (source.get_type(type.image.type).basetype == spirv_cross::SPIRType::Float)

@@ -98,3 +98,39 @@ Clearcoat + Anisotropy + core inventory has a maximum of 16 calculated slots.
 Future two-map sheen and iridescence each cost two additional units with those
 maps present. These counts are projections until those shaders are implemented
 and linked.
+
+## Metal material table design
+
+Move the forward surface maps into descriptor set 1. Vulkan SPIR-V uses
+constant indices by material role, and SPIRV-Cross lowers that set to
+a Tier 2 argument buffer with texture handles followed by sampler handles.
+Renderer resources keep their existing discrete set 0 bindings. The active
+clearcoat and anisotropy flags continue to select cached native pipelines.
+Map presence remains draw data on Metal, where the map table is independent of
+the per-stage direct sampler count.
+
+Use the draw packet's immutable texture versions to populate the table, with
+the same defaults as the original forward path. Pack the handles beside the
+draw's existing immutable uniform uploads and retain that upload plus all
+referenced textures until completion. Validate member layout using native
+pipeline reflection. The table fits in one aligned 256-byte upload for the
+current map inventory. Preserve the separate base-map/resolve bindings used by
+depth, motion and optical composite. Compare the old and new pipelines on the
+same scenes, including cleanup with three in-flight draws and package loads.
+
+The Release Metal pipeline reflected a 176-byte map table at fragment buffer 8.
+The eleven 2D texture handles start at byte 0 and the eleven sampler handles
+at byte 88. The forward fragment entry point now has twelve direct textures
+and four directly bound samplers. The remaining material inputs reside in the
+map table. The prior path used 23 direct textures and 15 direct samplers for
+the complete forward signature. The clearcoat and anisotropy switch controls
+computation and sample execution. The Tier 2 table layout is shared by all the
+Metal feature variants. There is no dynamically indexed sampler array in the
+GLSL 4.1 path.
+
+The Metal table Release run matched all 135 preceding Metal captures exactly.
+It completed 510 submissions with Metal API and shader validation enabled.
+The final validation error count, pending bytes and live attachment generations
+were all zero. Per-draw packet cost increases by 176 bytes before allocator
+rounding. The observed GPU and process costs in the full exhibition depend on
+the scene and are measured separately.

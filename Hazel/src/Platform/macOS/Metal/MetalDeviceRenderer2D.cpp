@@ -585,6 +585,21 @@ void MetalDevice::PrepareRenderer2DFrame(const std::shared_ptr<MetalRenderer2DFr
                 upload.insert(upload.end(), draw.Uniforms[binding].begin(), draw.Uniforms[binding].end());
                 upload.resize((upload.size() + 255) & ~size_t(255));
             }
+            const size_t materialOffset = upload.size();
+            if (draw.LocalLights)
+            {
+                constexpr size_t mapCount = ForwardMaterialTextureCount;
+                std::array<MTL::ResourceID, 2 * mapCount> handles{};
+                for (size_t role = 0; role < mapCount; ++role)
+                {
+                    const auto& image = draw.Textures[MaterialTextureUnits[role]];
+                    Check(bool(image), "Forward draw is missing a material map or its default");
+                    handles[role] = image->Texture->gpuResourceID();
+                    handles[mapCount + role] = image->Sampler->gpuResourceID();
+                }
+                const auto* bytes = reinterpret_cast<const uint8_t*>(handles.data());
+                upload.insert(upload.end(), bytes, bytes + sizeof(handles));
+            }
             Check(!upload.empty(), "Indexed draw has no captured uniforms");
             auto buffer = AcquireRenderer2DBuffer(upload.size(), upload.data());
             for (size_t binding = 0; binding < draw.Uniforms.size(); ++binding) if (!draw.Uniforms[binding].empty()) {
@@ -597,14 +612,18 @@ void MetalDevice::PrepareRenderer2DFrame(const std::shared_ptr<MetalRenderer2DFr
             }
             if (draw.LocalLights) {
                 fragment->setAddress(draw.LocalLights->Buffer->gpuAddress(),7);
+                fragment->setAddress(buffer->gpuAddress() + materialOffset, MaterialDescriptorBuffer);
                 fragment->setTexture(draw.LocalLights->Tiles->gpuResourceID(), LightTiles);
             }
             if (draw.MeshVertices) vertex->setAddress(draw.MeshVertices->gpuAddress(), 16);
             for (size_t binding = 0; binding < DrawTextures; ++binding) if (auto texture = draw.Textures[binding]) {
                 Check(texture->Texture->device() == m_Device.get(), "Material texture belongs to another device");
+                if (textures.insert(texture->Texture.get()).second) quad->Residency->addAllocation(texture->Texture.get());
+                if (draw.LocalLights && std::find(MaterialTextureUnits.begin(), MaterialTextureUnits.end(),
+                                                  binding) != MaterialTextureUnits.end())
+                    continue;
                 fragment->setTexture(texture->Texture->gpuResourceID(), binding);
                 if (binding < DynamicSamplerCount) fragment->setSamplerState(texture->Sampler->gpuResourceID(), binding);
-                if (textures.insert(texture->Texture.get()).second) quad->Residency->addAllocation(texture->Texture.get());
             }
             if(draw.LocalLights && draw.Textures[0]) {
                 const std::shared_ptr<MetalRenderer2DFrame> producers[]{

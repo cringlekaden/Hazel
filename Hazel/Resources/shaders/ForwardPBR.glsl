@@ -646,99 +646,92 @@ mat3 derivativeFrame(mat3 fallbackFrame,vec3 positionDx,vec3 positionDy,vec2 uvD
     return mat3(tangent,dot(bitangent,axisV)<0?-bitangent:bitangent,normal);
 }
 #ifdef HZ_METAL
-#define HZ_BASE_BINDING 0
+// Constant material-role indices in a native Tier 2 descriptor buffer.
+layout(set=1,binding=0) uniform sampler2D u_MaterialMaps[11];
 #endif
-#ifdef HZ_BASE_BINDING
+#ifdef HZ_METAL
+#define HZ_SAMPLE_BASE texture(u_MaterialMaps[0],materialUV(0))
+#elif defined(HZ_BASE_BINDING)
 layout(binding=HZ_BASE_BINDING) uniform sampler2D u_Base;
 #define HZ_SAMPLE_BASE texture(u_Base,materialUV(0))
 #else
 #define HZ_SAMPLE_BASE vec4(1)
 #endif
 #ifdef HZ_METAL
-#define HZ_METAL_ROUGH_BINDING 1
-#endif
-#ifdef HZ_METAL_ROUGH_BINDING
+#define HZ_SAMPLE_METAL_ROUGH materialSample(u_MaterialMaps[1],1,uvDx,uvDy)
+#elif defined(HZ_METAL_ROUGH_BINDING)
 layout(binding=HZ_METAL_ROUGH_BINDING) uniform sampler2D u_MetalRough;
 #define HZ_SAMPLE_METAL_ROUGH materialSample(u_MetalRough,1,uvDx,uvDy)
 #else
 #define HZ_SAMPLE_METAL_ROUGH vec4(1)
 #endif
 #ifdef HZ_METAL
-#define HZ_NORMAL_BINDING 2
-#endif
-#ifdef HZ_NORMAL_BINDING
+#define HZ_SAMPLE_NORMAL materialSample(u_MaterialMaps[2],2,uvDx,uvDy)
+#elif defined(HZ_NORMAL_BINDING)
 layout(binding=HZ_NORMAL_BINDING) uniform sampler2D u_Normal;
 #define HZ_SAMPLE_NORMAL materialSample(u_Normal,2,uvDx,uvDy)
 #else
 #define HZ_SAMPLE_NORMAL vec4(1)
 #endif
 #ifdef HZ_METAL
-#define HZ_OCCLUSION_BINDING 3
-#endif
-#ifdef HZ_OCCLUSION_BINDING
+#define HZ_SAMPLE_OCCLUSION materialSample(u_MaterialMaps[3],3,uvDx,uvDy)
+#elif defined(HZ_OCCLUSION_BINDING)
 layout(binding=HZ_OCCLUSION_BINDING) uniform sampler2D u_Occlusion;
 #define HZ_SAMPLE_OCCLUSION materialSample(u_Occlusion,3,uvDx,uvDy)
 #else
 #define HZ_SAMPLE_OCCLUSION vec4(1)
 #endif
 #ifdef HZ_METAL
-#define HZ_EMISSIVE_BINDING 4
-#endif
-#ifdef HZ_EMISSIVE_BINDING
+#define HZ_SAMPLE_EMISSIVE materialSample(u_MaterialMaps[4],4,uvDx,uvDy)
+#elif defined(HZ_EMISSIVE_BINDING)
 layout(binding=HZ_EMISSIVE_BINDING) uniform sampler2D u_Emissive;
 #define HZ_SAMPLE_EMISSIVE materialSample(u_Emissive,4,uvDx,uvDy)
 #else
 #define HZ_SAMPLE_EMISSIVE vec4(1)
 #endif
 #ifdef HZ_METAL
-#define HZ_SPECULAR_WEIGHT_BINDING 8
-#endif
-#ifdef HZ_SPECULAR_WEIGHT_BINDING
+#define HZ_SAMPLE_SPECULAR_WEIGHT materialSample(u_MaterialMaps[5],5,uvDx,uvDy)
+#elif defined(HZ_SPECULAR_WEIGHT_BINDING)
 layout(binding=HZ_SPECULAR_WEIGHT_BINDING) uniform sampler2D u_SpecularWeightMap;
 #define HZ_SAMPLE_SPECULAR_WEIGHT materialSample(u_SpecularWeightMap,5,uvDx,uvDy)
 #else
 #define HZ_SAMPLE_SPECULAR_WEIGHT vec4(1)
 #endif
 #ifdef HZ_METAL
-#define HZ_SPECULAR_COLOR_BINDING 9
-#endif
-#ifdef HZ_SPECULAR_COLOR_BINDING
+#define HZ_SAMPLE_SPECULAR_COLOR materialSample(u_MaterialMaps[6],6,uvDx,uvDy)
+#elif defined(HZ_SPECULAR_COLOR_BINDING)
 layout(binding=HZ_SPECULAR_COLOR_BINDING) uniform sampler2D u_SpecularColorMap;
 #define HZ_SAMPLE_SPECULAR_COLOR materialSample(u_SpecularColorMap,6,uvDx,uvDy)
 #else
 #define HZ_SAMPLE_SPECULAR_COLOR vec4(1)
 #endif
 #ifdef HZ_METAL
-#define HZ_CLEARCOAT_WEIGHT_BINDING 10
-#endif
-#ifdef HZ_CLEARCOAT_WEIGHT_BINDING
+#define HZ_SAMPLE_CLEARCOAT_WEIGHT coatSample(u_MaterialMaps[7],coatWeightSlot,uvDx,uvDy)
+#elif defined(HZ_CLEARCOAT_WEIGHT_BINDING)
 layout(binding=HZ_CLEARCOAT_WEIGHT_BINDING) uniform sampler2D u_ClearcoatWeightMap;
 #define HZ_SAMPLE_CLEARCOAT_WEIGHT coatSample(u_ClearcoatWeightMap,coatWeightSlot,uvDx,uvDy)
 #else
 #define HZ_SAMPLE_CLEARCOAT_WEIGHT vec4(1)
 #endif
 #ifdef HZ_METAL
-#define HZ_CLEARCOAT_ROUGHNESS_BINDING 11
-#endif
-#ifdef HZ_CLEARCOAT_ROUGHNESS_BINDING
+#define HZ_SAMPLE_CLEARCOAT_ROUGHNESS coatSample(u_MaterialMaps[8],coatRoughnessSlot,uvDx,uvDy)
+#elif defined(HZ_CLEARCOAT_ROUGHNESS_BINDING)
 layout(binding=HZ_CLEARCOAT_ROUGHNESS_BINDING) uniform sampler2D u_ClearcoatRoughnessMap;
 #define HZ_SAMPLE_CLEARCOAT_ROUGHNESS coatSample(u_ClearcoatRoughnessMap,coatRoughnessSlot,uvDx,uvDy)
 #else
 #define HZ_SAMPLE_CLEARCOAT_ROUGHNESS vec4(1)
 #endif
 #ifdef HZ_METAL
-#define HZ_CLEARCOAT_NORMAL_BINDING 12
-#endif
-#ifdef HZ_CLEARCOAT_NORMAL_BINDING
+#define HZ_SAMPLE_CLEARCOAT_NORMAL coatSample(u_MaterialMaps[9],coatNormalSlot,uvDx,uvDy)
+#elif defined(HZ_CLEARCOAT_NORMAL_BINDING)
 layout(binding=HZ_CLEARCOAT_NORMAL_BINDING) uniform sampler2D u_ClearcoatNormalMap;
 #define HZ_SAMPLE_CLEARCOAT_NORMAL coatSample(u_ClearcoatNormalMap,coatNormalSlot,uvDx,uvDy)
 #else
 #define HZ_SAMPLE_CLEARCOAT_NORMAL vec4(1)
 #endif
 #ifdef HZ_METAL
-#define HZ_ANISOTROPY_BINDING 15
-#endif
-#ifdef HZ_ANISOTROPY_BINDING
+#define HZ_SAMPLE_ANISOTROPY materialSample(u_MaterialMaps[10],anisotropySlot,uvDx,uvDy)
+#elif defined(HZ_ANISOTROPY_BINDING)
 layout(binding=HZ_ANISOTROPY_BINDING) uniform sampler2D u_AnisotropyMap;
 #define HZ_SAMPLE_ANISOTROPY materialSample(u_AnisotropyMap,anisotropySlot,uvDx,uvDy)
 #else

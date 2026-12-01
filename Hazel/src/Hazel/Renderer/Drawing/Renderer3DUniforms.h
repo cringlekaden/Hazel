@@ -28,6 +28,11 @@ namespace ForwardMetalBindings
     inline constexpr unsigned TextureCount = ProbeCosine0 + 1;
     inline constexpr unsigned DynamicSamplerCount = 16;
     inline constexpr unsigned DrawTextures = TextureCount;
+    inline constexpr unsigned MaterialDescriptorSet = 1;
+    inline constexpr unsigned MaterialDescriptorBuffer = 8;
+    inline constexpr std::array<unsigned, ForwardMaterialTextureCount> MaterialTextureUnits{
+        0, 1, 2, 3, 4, SpecularWeight, SpecularColor, ClearcoatWeight, ClearcoatRoughness,
+        ClearcoatNormal, Anisotropy};
 
     constexpr bool UsesFixedSampler(std::string_view name)
     {

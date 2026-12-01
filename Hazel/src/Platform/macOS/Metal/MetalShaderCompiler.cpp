@@ -127,6 +127,7 @@ void Reflect(spirv_cross::CompilerMSL& cross, std::ostream& output)
     for (const auto& resource : resources.sampled_images)
     {
         const auto binding = cross.get_decoration(resource.id, spv::DecorationBinding);
+        const auto set = cross.get_decoration(resource.id, spv::DecorationDescriptorSet);
         const auto& type = cross.get_type(resource.type_id);
         Check(!type.image.arrayed && (type.image.dim == spv::Dim2D || type.image.dim == spv::DimCube), "Unqualified sampled-image dimension");
         const auto scalar = cross.get_type(type.image.type).basetype;
@@ -137,8 +138,15 @@ void Reflect(spirv_cross::CompilerMSL& cross, std::ostream& output)
             Check(type.array_size_literal[i] && type.array[i] > 0 && type.array[i] <= 32 / count, "Unbounded sampled-image array");
             count *= type.array[i];
         }
-        Check(cross.get_decoration(resource.id, spv::DecorationDescriptorSet) == 0 &&
-            binding < 32 && count <= 32 - binding, "Texture table exceeds qualification bounds");
+        if (set == MaterialDescriptorSet)
+        {
+            Check(resource.name == "u_MaterialMaps" && binding == 0 &&
+                count == ForwardMaterialTextureCount && type.image.dim == spv::Dim2D &&
+                scalar == spirv_cross::SPIRType::Float, "Invalid forward material map table");
+            output << "material_maps count=" << count << " buffer=" << MaterialDescriptorBuffer << '\n';
+            continue;
+        }
+        Check(set == 0 && binding < 32 && count <= 32 - binding, "Texture table exceeds qualification bounds");
         for (uint32_t i = 0; i < count; ++i)
             Check(textures.insert(binding + i).second, "Colliding texture binding");
         output << "sampled_image " << resource.name << " texture=" << binding << " sampler="
@@ -222,10 +230,22 @@ MetalShaderArtifact CompileMetalShader(const std::string& name, const std::strin
             mslOptions.platform = spirv_cross::CompilerMSL::Options::macOS;
             mslOptions.set_msl_version(3, 0);
             mslOptions.enable_decoration_binding = false;
-            const bool argumentBuffer = (name == "Renderer2D_Quad" && slots == 32) && stage == "fragment";
-            mslOptions.argument_buffers = argumentBuffer;
+            using namespace Renderer3DUniforms::ForwardMetalBindings;
+            const bool quadTable = name == "Renderer2D_Quad" && slots == 32 && stage == "fragment";
+            const bool materialTable = name == "ForwardPBR" && stage == "fragment";
+            mslOptions.argument_buffers = quadTable || materialTable;
             mslOptions.argument_buffers_tier = spirv_cross::CompilerMSL::Options::ArgumentBuffersTier::Tier2;
             cross.set_msl_options(mslOptions);
+            if (materialTable)
+            {
+                cross.add_discrete_descriptor_set(0);
+                spirv_cross::MSLResourceBinding mapping;
+                mapping.stage = spv::ExecutionModelFragment;
+                mapping.desc_set = MaterialDescriptorSet;
+                mapping.binding = spirv_cross::kArgumentBufferBinding;
+                mapping.msl_buffer = MaterialDescriptorBuffer;
+                cross.add_msl_resource_binding(mapping);
+            }
             auto common = cross.get_common_options();
             common.vertex.fixup_clipspace = true; // OpenGL [-w,w] -> Metal [0,w].
             // Offscreen attachments retain OpenGL lower-left rows. Final window output
@@ -234,27 +254,32 @@ MetalShaderArtifact CompileMetalShader(const std::string& name, const std::strin
             cross.set_common_options(common);
             std::ostringstream reflection;
             Reflect(cross, reflection);
-            if (argumentBuffer) reflection << "tier2_argument_buffer fragment_buffer=0 textures_id=0 count=32 samplers_id=32 count=32\n";
+            if (quadTable) reflection << "tier2_argument_buffer fragment_buffer=0 textures_id=0 count=32 samplers_id=32 count=32\n";
             const auto reflected = cross.get_shader_resources();
-            std::set<uint32_t> mapped;
+            std::set<std::pair<uint32_t, uint32_t>> mapped;
             for (const auto& list : {reflected.uniform_buffers, reflected.sampled_images, reflected.separate_images})
                 for (const auto& resource : list)
                 {
                     const auto binding = cross.get_decoration(resource.id, spv::DecorationBinding);
-                    if (!mapped.insert(binding).second) continue;
+                    const auto set = cross.get_decoration(resource.id, spv::DecorationDescriptorSet);
+                    if (!mapped.emplace(set, binding).second) continue;
                     spirv_cross::MSLResourceBinding mapping;
                     mapping.stage = stage == "vertex" ? spv::ExecutionModelVertex : spv::ExecutionModelFragment;
+                    mapping.desc_set = set;
                     mapping.binding = binding;
-                    mapping.msl_buffer = binding; mapping.msl_texture = binding; mapping.msl_sampler = argumentBuffer ? 32 + binding : binding;
+                    mapping.msl_buffer = binding;
+                    mapping.msl_texture = binding;
+                    mapping.msl_sampler = set == MaterialDescriptorSet ? ForwardMaterialTextureCount :
+                        (quadTable ? 32 + binding : binding);
                     cross.add_msl_resource_binding(mapping);
                 }
-            using namespace Renderer3DUniforms::ForwardMetalBindings;
             for (const auto& resource : reflected.sampled_images)
             {
                 if (!UsesFixedSampler(resource.name))
                 {
                     const auto binding = cross.get_decoration(resource.id, spv::DecorationBinding);
-                    Check(argumentBuffer || binding < 16, "Metal dynamic sampler binding exceeds native range");
+                    Check(quadTable || cross.get_decoration(resource.id, spv::DecorationDescriptorSet) == MaterialDescriptorSet ||
+                          binding < 16, "Metal dynamic sampler binding exceeds native range");
                     continue;
                 }
                 spirv_cross::MSLConstexprSampler sampler;
@@ -272,7 +297,10 @@ MetalShaderArtifact CompileMetalShader(const std::string& name, const std::strin
                     const auto binding = cross.get_decoration(resource.id, spv::DecorationBinding);
                     Check(cross.get_automatic_msl_resource_binding(resource.id) == binding, "MSL texture mapping differs");
                     if (IsTexelLoad(resource.name, binding) || UsesFixedSampler(resource.name)) continue;
-                    Check(cross.get_automatic_msl_resource_binding_secondary(resource.id) == (argumentBuffer ? 32u : 0u) + binding, "MSL sampler mapping differs");
+                    const auto set = cross.get_decoration(resource.id, spv::DecorationDescriptorSet);
+                    const auto sampler = set == MaterialDescriptorSet ? ForwardMaterialTextureCount :
+                        (quadTable ? 32 + binding : binding);
+                    Check(cross.get_automatic_msl_resource_binding_secondary(resource.id) == sampler, "MSL sampler mapping differs");
                 }
             auto& data = artifact.Stages[stage == "vertex" ? 0 : 1];
             data.Source = source; data.Spirv = std::move(words);
