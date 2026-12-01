@@ -13,7 +13,8 @@ const char *MaterialTextureName(MaterialTexture s)
 {
     static constexpr std::array<const char *, MaterialTextureCount> names{
         "BaseColor", "MetallicRoughness", "Normal", "Occlusion", "Emissive", "SpecularWeight",
-        "SpecularColor", "ClearcoatWeight", "ClearcoatRoughness", "ClearcoatNormal", "Anisotropy", "Transmission", "Thickness"};
+        "SpecularColor", "ClearcoatWeight", "ClearcoatRoughness", "ClearcoatNormal", "Anisotropy",
+        "DiffuseTransmissionWeight", "DiffuseTransmissionColor", "Transmission", "Thickness"};
     if (unsigned(s) >= names.size())
         throw std::runtime_error("Unknown material texture slot");
     return names[unsigned(s)];
@@ -22,7 +23,7 @@ TextureEncoding MaterialTextureEncoding(MaterialTexture s)
 {
     MaterialTextureName(s);
     return s == MaterialTexture::BaseColor || s == MaterialTexture::Emissive ||
-                   s == MaterialTexture::SpecularColor
+                   s == MaterialTexture::SpecularColor || s == MaterialTexture::DiffuseTransmissionColor
                ? TextureEncoding::SRGB
                : TextureEncoding::Linear;
 }
@@ -70,6 +71,9 @@ void MaterialDefinition::Validate() const
     range(ClearcoatFactor, 0, 1);
     range(ClearcoatRoughness, 0, 1);
     range(AnisotropyStrength, 0, 1);
+    range(DiffuseTransmissionFactor, 0, 1);
+    for (int i = 0; i < 3; ++i)
+        range(DiffuseTransmissionColor[i], 0, 1);
     if (!std::isfinite(AnisotropyRotation))
         throw std::runtime_error("Anisotropy rotation must be finite");
     range(TransmissionFactor, 0, 1);
@@ -112,7 +116,8 @@ void MaterialDefinition::Validate() const
             IndexOfRefraction != DefaultIOR || HasSpecularFactors() ||
             ClearcoatFactor != 0 || ClearcoatRoughness != 0 || ClearcoatNormalScale != 1 ||
             AnisotropyStrength != 0 || AnisotropyRotation != 0 ||
-            TransmissionFactor != 0 || HasVolumeProperties() || Dispersion != 0)
+            TransmissionFactor != 0 || HasVolumeProperties() || Dispersion != 0 ||
+            DiffuseTransmissionFactor != 0 || DiffuseTransmissionColor != glm::vec3(1))
             throw std::runtime_error("Unlit materials support base color and alpha only");
     }
 }
@@ -144,12 +149,14 @@ bool MaterialDefinition::operator==(const MaterialDefinition &b) const
         values &= same(Emissive[i], b.Emissive[i]);
         values &= same(SpecularColorFactor[i], b.SpecularColorFactor[i]);
         values &= same(AttenuationColor[i], b.AttenuationColor[i]);
+        values &= same(DiffuseTransmissionColor[i], b.DiffuseTransmissionColor[i]);
     }
     return values && same(EmissiveStrength, b.EmissiveStrength) &&
            same(IndexOfRefraction, b.IndexOfRefraction) && same(SpecularFactor, b.SpecularFactor) &&
            same(ClearcoatFactor, b.ClearcoatFactor) && same(ClearcoatRoughness, b.ClearcoatRoughness) &&
            same(ClearcoatNormalScale, b.ClearcoatNormalScale) &&
            same(AnisotropyStrength, b.AnisotropyStrength) && same(AnisotropyRotation, b.AnisotropyRotation) &&
+           same(DiffuseTransmissionFactor, b.DiffuseTransmissionFactor) &&
            same(TransmissionFactor, b.TransmissionFactor) &&
            same(ThicknessFactor, b.ThicknessFactor) && same(AttenuationDistance, b.AttenuationDistance) &&
            same(Dispersion, b.Dispersion) &&
@@ -191,10 +198,11 @@ MaterialDefinition ReadMaterialText(const std::string &bytes)
                           "SpecularColorFactor", "ClearcoatFactor", "ClearcoatRoughness",
                           "ClearcoatNormalScale", "TransmissionFactor", "ThicknessFactor",
                           "AttenuationDistance", "AttenuationColor", "Dispersion",
-                          "AnisotropyStrength", "AnisotropyRotation"},
+                          "AnisotropyStrength", "AnisotropyRotation", "DiffuseTransmissionFactor",
+                          "DiffuseTransmissionColor"},
                          "Material");
     const auto version = n["Version"].as<unsigned>();
-    if (version < 1 || version > 12)
+    if (version < 1 || version > 13)
         throw std::runtime_error("Unsupported Material.Version");
     if (version == 1 && n["IndexOfRefraction"])
         throw std::runtime_error("IndexOfRefraction requires Material.Version 2");
@@ -214,6 +222,8 @@ MaterialDefinition ReadMaterialText(const std::string &bytes)
         throw std::runtime_error("Dispersion requires Material.Version 11");
     if (version < 12 && (n["AnisotropyStrength"] || n["AnisotropyRotation"]))
         throw std::runtime_error("Anisotropy factors require Material.Version 12");
+    if (version < 13 && (n["DiffuseTransmissionFactor"] || n["DiffuseTransmissionColor"]))
+        throw std::runtime_error("Diffuse transmission factors require Material.Version 13");
     MaterialDefinition d;
     d.Name = n["Name"].as<std::string>();
     auto model = n["Model"].as<std::string>();
@@ -243,6 +253,10 @@ MaterialDefinition ReadMaterialText(const std::string &bytes)
         d.AnisotropyStrength = n["AnisotropyStrength"].as<float>();
     if (n["AnisotropyRotation"])
         d.AnisotropyRotation = n["AnisotropyRotation"].as<float>();
+    if (n["DiffuseTransmissionFactor"])
+        d.DiffuseTransmissionFactor = n["DiffuseTransmissionFactor"].as<float>();
+    if (n["DiffuseTransmissionColor"])
+        ReadVector(n["DiffuseTransmissionColor"], d.DiffuseTransmissionColor);
     if (n["TransmissionFactor"])
         d.TransmissionFactor = n["TransmissionFactor"].as<float>();
     if (n["ThicknessFactor"])
@@ -272,7 +286,8 @@ MaterialDefinition ReadMaterialText(const std::string &bytes)
     DocumentSchema::Keys(textures,
                          {"BaseColor", "MetallicRoughness", "Normal", "Occlusion", "Emissive",
                           "SpecularWeight", "SpecularColor", "ClearcoatWeight", "ClearcoatRoughness",
-                          "ClearcoatNormal", "Anisotropy", "Transmission", "Thickness"},
+                          "ClearcoatNormal", "Anisotropy", "DiffuseTransmissionWeight",
+                          "DiffuseTransmissionColor", "Transmission", "Thickness"},
                          "material textures");
     for (unsigned i = 0; i < d.Textures.size(); ++i)
     {
@@ -283,6 +298,8 @@ MaterialDefinition ReadMaterialText(const std::string &bytes)
                 continue;
             if (i == unsigned(MaterialTexture::Anisotropy) && version < 12)
                 throw std::runtime_error("Anisotropy texture bindings require Material.Version 12");
+            if (i >= PreDiffuseTransmissionTextureCount && i < ForwardMaterialTextureCount && version < 13)
+                throw std::runtime_error("Diffuse transmission texture bindings require Material.Version 13");
             if (i == unsigned(MaterialTexture::Transmission) && version < 8)
                 throw std::runtime_error("Transmission texture bindings require Material.Version 8");
             if (i == unsigned(MaterialTexture::Thickness) && version < 9)
@@ -351,6 +368,11 @@ std::string WriteMaterialText(const MaterialDefinition &d)
     if (d.AnisotropyStrength != 0 || d.AnisotropyRotation != 0 ||
         !(d.Textures[unsigned(MaterialTexture::Anisotropy)] == MaterialImage{}))
         version = 12;
+    if (d.DiffuseTransmissionFactor != 0 || d.DiffuseTransmissionColor != glm::vec3(1) ||
+        std::any_of(d.Textures.begin() + PreDiffuseTransmissionTextureCount,
+                    d.Textures.begin() + ForwardMaterialTextureCount,
+                    [](const MaterialImage& texture) { return !(texture == MaterialImage{}); }))
+        version = 13;
     o << YAML::BeginMap << YAML::Key << "Material" << YAML::Value << YAML::BeginMap << YAML::Key
       << "Version" << YAML::Value << version
       << YAML::Key << "Name" << YAML::Value << d.Name << YAML::Key
@@ -380,6 +402,13 @@ std::string WriteMaterialText(const MaterialDefinition &d)
         o << YAML::Key << "AnisotropyStrength" << YAML::Value << d.AnisotropyStrength;
     if (d.AnisotropyRotation != 0)
         o << YAML::Key << "AnisotropyRotation" << YAML::Value << d.AnisotropyRotation;
+    if (d.DiffuseTransmissionFactor != 0)
+        o << YAML::Key << "DiffuseTransmissionFactor" << YAML::Value << d.DiffuseTransmissionFactor;
+    if (d.DiffuseTransmissionColor != glm::vec3(1))
+    {
+        o << YAML::Key << "DiffuseTransmissionColor" << YAML::Value;
+        WriteVector(o, d.DiffuseTransmissionColor);
+    }
     if (d.TransmissionFactor != 0)
         o << YAML::Key << "TransmissionFactor" << YAML::Value << d.TransmissionFactor;
     if (d.ThicknessFactor != 0)

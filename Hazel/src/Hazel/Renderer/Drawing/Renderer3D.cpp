@@ -2,6 +2,7 @@
 #include "Renderer3D.h"
 #include "Renderer3DUniforms.h"
 #include <algorithm>
+#include <bitset>
 #include <chrono>
 #include <unordered_map>
 #include <vector>
@@ -35,30 +36,37 @@ struct ForwardGLVariant
 {
     Ref<OpenGLShader> Program;
     std::array<unsigned, ForwardMaterialTextureCount> Units{};
+    unsigned Maps = 0;
 };
 
 constexpr unsigned ForwardClearcoat = 1u << ForwardMaterialTextureCount;
 constexpr unsigned ForwardAnisotropy = ForwardClearcoat << 1;
+constexpr unsigned ForwardDiffuseTransmission = ForwardAnisotropy << 1;
 constexpr unsigned ForwardMapMask = ForwardClearcoat - 1;
 constexpr std::array<unsigned, 5> ForwardGLLightingUnits{6, 7, 8, 10, 13};
 constexpr std::array<std::string_view, ForwardMaterialTextureCount> ForwardGLMapDefines{
     "HZ_BASE_BINDING", "HZ_METAL_ROUGH_BINDING", "HZ_NORMAL_BINDING", "HZ_OCCLUSION_BINDING",
     "HZ_EMISSIVE_BINDING", "HZ_SPECULAR_WEIGHT_BINDING", "HZ_SPECULAR_COLOR_BINDING",
     "HZ_CLEARCOAT_WEIGHT_BINDING", "HZ_CLEARCOAT_ROUGHNESS_BINDING", "HZ_CLEARCOAT_NORMAL_BINDING",
-    "HZ_ANISOTROPY_BINDING"};
+    "HZ_ANISOTROPY_BINDING", "HZ_DIFFUSE_TRANSMISSION_WEIGHT_BINDING", "HZ_DIFFUSE_TRANSMISSION_COLOR_BINDING"};
 std::unordered_map<unsigned, ForwardGLVariant> forwardGLVariants;
 
 bool ForwardMapEnabled(const MaterialDefinition& material, unsigned role)
 {
     if (role < PreClearcoatTextureCount)
         return true;
-    return role < PreAnisotropyTextureCount ? material.ClearcoatFactor > 0 : material.AnisotropyStrength > 0;
+    if (role < PreAnisotropyTextureCount)
+        return material.ClearcoatFactor > 0;
+    if (role < PreDiffuseTransmissionTextureCount)
+        return material.AnisotropyStrength > 0;
+    return material.DiffuseTransmissionFactor > 0;
 }
 
 unsigned ForwardGLKey(const MaterialDefinition& material)
 {
     unsigned key = (material.ClearcoatFactor > 0 ? ForwardClearcoat : 0) |
-                   (material.AnisotropyStrength > 0 ? ForwardAnisotropy : 0);
+                   (material.AnisotropyStrength > 0 ? ForwardAnisotropy : 0) |
+                   (material.DiffuseTransmissionFactor > 0 ? ForwardDiffuseTransmission : 0);
     for (unsigned role = 0; role < ForwardMaterialTextureCount; ++role)
         if (ForwardMapEnabled(material, role) && !material.Textures[role].Image.empty())
             key |= 1u << role;
@@ -73,6 +81,16 @@ const ForwardGLVariant& GetForwardGLVariant(unsigned key, const MaterialDefiniti
 
     const auto& caps = RenderCommand::GetCapabilities();
     const auto start = std::chrono::steady_clock::now();
+    ForwardGLVariant variant;
+    variant.Maps = key & ForwardMapMask;
+    const auto requested = ForwardGLLightingUnits.size() + std::bitset<ForwardMaterialTextureCount>(variant.Maps).count();
+    if (requested > caps.MaxTextureSlots)
+    {
+        variant.Maps &= (1u << PreDiffuseTransmissionTextureCount) - 1;
+        HZ_CORE_WARN("OpenGL forward material '{}' (variant {}) needs {} fragment samplers (limit {}). "
+            "The diffuse transmission layer uses untextured factors.",
+            material.Name, key, requested, caps.MaxTextureSlots);
+    }
     std::string defines;
     const auto define = [&](std::string_view name, unsigned value) {
         defines += "#define ";
@@ -81,16 +99,15 @@ const ForwardGLVariant& GetForwardGLVariant(unsigned key, const MaterialDefiniti
         defines += std::to_string(value);
         defines += '\n';
     };
-    define("HZ_FORWARD_MAPS", key & ForwardMapMask);
+    define("HZ_FORWARD_MAPS", variant.Maps);
     define("HZ_FORWARD_CLEARCOAT", (key & ForwardClearcoat) != 0);
     define("HZ_FORWARD_ANISOTROPY", (key & ForwardAnisotropy) != 0);
-
-    ForwardGLVariant variant;
+    define("HZ_FORWARD_DIFFUSE_TRANSMISSION", (key & ForwardDiffuseTransmission) != 0);
     unsigned nextUnit = 0;
     unsigned required = unsigned(ForwardGLLightingUnits.size());
     for (unsigned role = 0; role < ForwardMaterialTextureCount; ++role)
     {
-        if ((key & (1u << role)) == 0)
+        if ((variant.Maps & (1u << role)) == 0)
             continue;
         while (std::find(ForwardGLLightingUnits.begin(), ForwardGLLightingUnits.end(), nextUnit) !=
                ForwardGLLightingUnits.end())
@@ -378,14 +395,7 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
         auto activeShader=resolvingTransmission?transmissionShader:motionOnly?motionShader:depthOnly?depthShader:shader;
         if (activeShader)
             activeShader->Bind();
-        static constexpr std::array<unsigned, ForwardMaterialTextureCount> units{0, 1, 2, 3, 4,
-            ForwardMetalBindings::SpecularWeight, ForwardMetalBindings::SpecularColor,
-            ForwardMetalBindings::ClearcoatWeight, ForwardMetalBindings::ClearcoatRoughness,
-            ForwardMetalBindings::ClearcoatNormal, ForwardMetalBindings::Anisotropy};
-        static constexpr std::array<const char *, ForwardMaterialTextureCount> names{
-            "u_Base", "u_MetalRough", "u_Normal", "u_Occlusion", "u_Emissive",
-            "u_SpecularWeightMap", "u_SpecularColorMap",
-            "u_ClearcoatWeightMap", "u_ClearcoatRoughnessMap", "u_ClearcoatNormalMap", "u_AnisotropyMap"};
+        constexpr auto& units = ForwardMetalBindings::MaterialTextureUnits;
         const unsigned roles = fullMaterial ? ForwardMaterialTextureCount : 1u;
         if (resolvingTransmission) {
             activeShader->SetInt("u_TransmissionMap", 0);
@@ -412,9 +422,8 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
                 activeShader->SetInt("u_OpticalFrontDepth",7);
                 activeShader->SetInt("u_OpticalFrontIdentity",9);
             }
-        } else if (!specializedGL) {
-            for (unsigned i = 0; i < roles; ++i)
-                activeShader->SetInt(names[i], int(units[i]));
+        } else if (!fullMaterial) {
+            activeShader->SetInt("u_Base", 0);
         }
         unsigned currentOptionalMaps = 0;
         bool anisotropicEnergyBound = false;
@@ -532,6 +541,7 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
                                         material.ClearcoatNormalScale, 0};
                 if (fullMaterial)
                 {
+                    values.DiffuseTransmission = {material.DiffuseTransmissionColor, material.DiffuseTransmissionFactor};
                     const bool anisotropic = material.AnisotropyStrength > 0;
                     if (anisotropic)
                         values.Anisotropy = {material.AnisotropyStrength, std::cos(material.AnisotropyRotation),
@@ -551,7 +561,7 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
                     auto &image = material.Textures[role];
                     if (specializedGL)
                     {
-                        if ((glKey & (1u << role)) == 0)
+                        if ((glVariant->Maps & (1u << role)) == 0)
                             continue;
                     }
                     else if (role >= CoreMaterialTextureCount)

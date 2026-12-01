@@ -149,6 +149,7 @@ inline constexpr char TextureTransformExtension[] = "KHR_texture_transform";
 inline constexpr char SpecularExtension[] = "KHR_materials_specular";
 inline constexpr char ClearcoatExtension[] = "KHR_materials_clearcoat";
 inline constexpr char AnisotropyExtension[] = "KHR_materials_anisotropy";
+inline constexpr char DiffuseTransmissionExtension[] = "KHR_materials_diffuse_transmission";
 inline constexpr char TransmissionExtension[] = "KHR_materials_transmission";
 inline constexpr char VolumeExtension[] = "KHR_materials_volume";
 inline constexpr char DispersionExtension[] = "KHR_materials_dispersion";
@@ -208,6 +209,8 @@ struct MaterialSemantics
     float ClearcoatFactor = 0, ClearcoatRoughness = 0, ClearcoatNormalScale = 1;
     float AnisotropyStrength = 0, AnisotropyRotation = 0;
     bool Anisotropy = false;
+    float DiffuseTransmissionFactor = 0;
+    glm::vec3 DiffuseTransmissionColor{1};
     float TransmissionFactor = 0;
     float ThicknessFactor = 0, AttenuationDistance = std::numeric_limits<float>::infinity();
     glm::vec3 AttenuationColor{1};
@@ -241,6 +244,7 @@ inline DocumentSemantics Preflight(const JSON &root)
                     name == "KHR_materials_ior" || name == TextureTransformExtension ||
                     name == SpecularExtension || name == ClearcoatExtension || name == TransmissionExtension ||
                     name == VolumeExtension || name == DispersionExtension || name == AnisotropyExtension ||
+                    name == DiffuseTransmissionExtension ||
                     name == MeshQuantizationExtension,
                 "unsupported optional/required extension '" + name +
                     "'; material meaning cannot be approximated");
@@ -381,7 +385,7 @@ inline DocumentSemantics Preflight(const JSON &root)
         {
             Object(*ex, {"KHR_materials_unlit", "KHR_materials_emissive_strength",
                          "KHR_materials_ior", SpecularExtension, ClearcoatExtension, TransmissionExtension,
-                         VolumeExtension, DispersionExtension, AnisotropyExtension});
+                         VolumeExtension, DispersionExtension, AnisotropyExtension, DiffuseTransmissionExtension});
             auto unlit = Get(*ex, "KHR_materials_unlit");
             if (unlit)
             {
@@ -484,6 +488,31 @@ inline DocumentSemantics Preflight(const JSON &root)
                     Require(std::abs(value) <= std::numeric_limits<float>::max(),
                             "Anisotropy rotation exceeds FP32");
                     material.AnisotropyRotation = float(value);
+                }
+            }
+            if (const auto diffuse = Get(*ex, DiffuseTransmissionExtension))
+            {
+                Require(used.count(DiffuseTransmissionExtension), "undeclared KHR_materials_diffuse_transmission");
+                Require(!unlit, "KHR_materials_diffuse_transmission cannot be combined with unlit");
+                Object(*diffuse, {"diffuseTransmissionFactor", "diffuseTransmissionTexture",
+                                  "diffuseTransmissionColorFactor", "diffuseTransmissionColorTexture"});
+                textureInfo(*diffuse, "diffuseTransmissionTexture", MaterialTexture::DiffuseTransmissionWeight);
+                textureInfo(*diffuse, "diffuseTransmissionColorTexture", MaterialTexture::DiffuseTransmissionColor);
+                if (const auto field = Get(*diffuse, "diffuseTransmissionFactor"))
+                {
+                    const auto value = Number(*field);
+                    Require(value >= 0 && value <= 1, "diffuseTransmissionFactor requires [0, 1]");
+                    material.DiffuseTransmissionFactor = float(value);
+                }
+                if (const auto color = Get(*diffuse, "diffuseTransmissionColorFactor"))
+                {
+                    Vector(*color, 3);
+                    for (unsigned channel = 0; channel < 3; ++channel)
+                    {
+                        const auto value = Number(color->u.array.items[channel]);
+                        Require(value >= 0 && value <= 1, "diffuseTransmissionColorFactor requires [0, 1]");
+                        material.DiffuseTransmissionColor[channel] = float(value);
+                    }
                 }
             }
             if (auto transmission = Get(*ex, TransmissionExtension))

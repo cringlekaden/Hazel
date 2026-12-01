@@ -21,6 +21,7 @@ void main(){vec4 world=u_Model*vec4(a_Position,1);v_Position=world.xyz;v_Normal=
 #extension GL_EXT_samplerless_texture_functions : require
 layout(constant_id=2) const bool hzAnisotropy = true;
 layout(constant_id=1) const bool hzClearcoat = true;
+layout(constant_id=3) const bool hzDiffuseTransmission = true;
 #endif
 #ifndef HZ_METAL
 #ifndef HZ_FORWARD_MAPS
@@ -28,6 +29,7 @@ layout(constant_id=1) const bool hzClearcoat = true;
 #define HZ_FORWARD_MAPS 2047
 #define HZ_FORWARD_CLEARCOAT 1
 #define HZ_FORWARD_ANISOTROPY 1
+#define HZ_FORWARD_DIFFUSE_TRANSMISSION 0
 #define HZ_BASE_BINDING 0
 #define HZ_METAL_ROUGH_BINDING 1
 #define HZ_NORMAL_BINDING 2
@@ -42,6 +44,7 @@ layout(constant_id=1) const bool hzClearcoat = true;
 #endif
 const bool hzAnisotropy = HZ_FORWARD_ANISOTROPY != 0;
 const bool hzClearcoat = HZ_FORWARD_CLEARCOAT != 0;
+const bool hzDiffuseTransmission = HZ_FORWARD_DIFFUSE_TRANSMISSION != 0;
 #endif
 layout(location=0) in vec3 v_Position;
 layout(location=1) in vec3 v_Normal;
@@ -55,7 +58,7 @@ layout(location=3) out vec4 o_ReflectionWeight;
 layout(location=4) out vec4 o_ReflectionFallback;
 layout(std140,binding=2) uniform View {mat4 u_VP;vec4 u_Eye;vec4 u_ToCamera;vec4 u_Light;vec4 u_Incident;};
 layout(std140,binding=3) uniform Object {mat4 u_Model;mat4 u_NormalMatrix;ivec4 u_Identity;};
-layout(std140,binding=4) uniform ForwardMaterial {vec4 u_BaseFactor;vec4 u_EmissionCutoff;vec4 u_Surface;vec4 u_Options;vec4 u_Dielectric;vec4 u_TextureCoordinates[22];vec4 u_SpecularFactors;vec4 u_Anisotropy;vec4 u_Clearcoat;};
+layout(std140,binding=4) uniform ForwardMaterial {vec4 u_BaseFactor;vec4 u_EmissionCutoff;vec4 u_Surface;vec4 u_Options;vec4 u_Dielectric;vec4 u_TextureCoordinates[26];vec4 u_SpecularFactors;vec4 u_Anisotropy;vec4 u_Clearcoat;vec4 u_DiffuseTransmission;};
 layout(std140,binding=7) uniform LocalLights {vec4 u_LocalMeta;vec4 u_LocalLights[960];};
 layout(std140,binding=5) uniform DirectionalShadows {
     mat4 u_ShadowVP[4];vec4 u_ShadowSplits;vec4 u_ShadowEye;vec4 u_ShadowForward;
@@ -349,7 +352,7 @@ vec3 ggxSingle(vec3 f0,float f90,float a2,vec3 N,vec3 V,vec3 H,float nv,float nl
     vec3 F=f0+(f90-f0)*pow(1-vh,5);
     return D*visibility*F;
 }
-vec3 direct(vec3 base,float metal,float rough,vec3 f0,float f90,vec3 N,vec3 V,vec3 L,SurfaceEnergy energy,AnisotropicLobe lobe,out vec3 diffuseTerm){
+vec3 direct(vec3 base,float metal,float rough,vec3 f0,float f90,vec3 N,vec3 V,vec3 L,SurfaceEnergy energy,AnisotropicLobe lobe,float diffuseTransmission,out vec3 diffuseTerm){
     diffuseTerm=vec3(0);
     float nl=clamp(dot(N,L),0,1),nv=clamp(dot(N,V),0,1);if(nl<=0||nv<=0)return vec3(0);
     vec3 sum=V+L;if(dot(sum,sum)<1e-12)return vec3(0);vec3 H=normalize(sum);
@@ -366,6 +369,8 @@ vec3 direct(vec3 base,float metal,float rough,vec3 f0,float f90,vec3 N,vec3 V,ve
     float diffuse=energy.diffuseAverage>0?
         energy.diffuseScale*energy.diffuseShape*diffuseLight/(PI*energy.diffuseAverage):0;
     vec3 diffuseBRDF=(1-metal)*base*diffuse;
+    if(hzDiffuseTransmission)
+        diffuseBRDF*=1-diffuseTransmission;
     diffuseTerm=diffuseBRDF*nl;
     return (diffuseBRDF+single+multiple)*nl;
 }
@@ -379,6 +384,17 @@ struct ClearcoatLighting {
     float multipleFresnel;
     float viewTransmission;
 };
+vec3 backDiffuse(vec3 color,float amount,float metal,float rough,vec3 N,vec3 L,
+                 SurfaceEnergy energy,AnisotropicLobe lobe)
+{
+    float nl=clamp(dot(N,-L),0,1);
+    if(nl<=0 || energy.diffuseAverage<=0)
+        return vec3(0);
+    vec2 ab=baseEnergyTable(-L,nl,rough,lobe).rg;
+    float incident=dot(energy.diffuseAB,ab)+energy.diffuseK*max(1-ab.x-ab.y,0);
+    float residual=energy.diffuseScale*energy.diffuseShape*incident/(PI*energy.diffuseAverage);
+    return (1-metal)*amount*color*(residual*nl);
+}
 float coatReflectance(vec2 table,float multipleFresnel)
 {
     return .04*table.x+table.y+multipleFresnel*max(1-table.x-table.y,0);
@@ -647,7 +663,7 @@ mat3 derivativeFrame(mat3 fallbackFrame,vec3 positionDx,vec3 positionDy,vec2 uvD
 }
 #ifdef HZ_METAL
 // Constant material-role indices in a native Tier 2 descriptor buffer.
-layout(set=1,binding=0) uniform sampler2D u_MaterialMaps[11];
+layout(set=1,binding=0) uniform sampler2D u_MaterialMaps[13];
 #endif
 #ifdef HZ_METAL
 #define HZ_SAMPLE_BASE texture(u_MaterialMaps[0],materialUV(0))
@@ -736,6 +752,22 @@ layout(binding=HZ_ANISOTROPY_BINDING) uniform sampler2D u_AnisotropyMap;
 #define HZ_SAMPLE_ANISOTROPY materialSample(u_AnisotropyMap,anisotropySlot,uvDx,uvDy)
 #else
 #define HZ_SAMPLE_ANISOTROPY vec4(1)
+#endif
+#ifdef HZ_METAL
+#define HZ_SAMPLE_DIFFUSE_WEIGHT materialSample(u_MaterialMaps[11],11,uvDx,uvDy).a
+#elif defined(HZ_DIFFUSE_TRANSMISSION_WEIGHT_BINDING)
+layout(binding=HZ_DIFFUSE_TRANSMISSION_WEIGHT_BINDING) uniform sampler2D u_DiffuseTransmissionWeightMap;
+#define HZ_SAMPLE_DIFFUSE_WEIGHT materialSample(u_DiffuseTransmissionWeightMap,11,uvDx,uvDy).a
+#else
+#define HZ_SAMPLE_DIFFUSE_WEIGHT 1
+#endif
+#ifdef HZ_METAL
+#define HZ_SAMPLE_DIFFUSE_COLOR materialSample(u_MaterialMaps[12],12,uvDx,uvDy).rgb
+#elif defined(HZ_DIFFUSE_TRANSMISSION_COLOR_BINDING)
+layout(binding=HZ_DIFFUSE_TRANSMISSION_COLOR_BINDING) uniform sampler2D u_DiffuseTransmissionColorMap;
+#define HZ_SAMPLE_DIFFUSE_COLOR materialSample(u_DiffuseTransmissionColorMap,12,uvDx,uvDy).rgb
+#else
+#define HZ_SAMPLE_DIFFUSE_COLOR vec3(1)
 #endif
 void main(){
     int diagnostic=int(u_ToCamera.w);
@@ -830,6 +862,17 @@ void main(){
         SurfaceEnergy directEnergy=surfaceEnergy(f0,f90,customSpecular,
             baseEnergyTable(V,clamp(dot(directNormal,V),0,1),r,directLobe));
         ClearcoatLighting directCoat, indirectCoat;
+        float diffuseTransmission=0;
+        vec3 transmittedColor=vec3(1);
+        if(hzDiffuseTransmission)
+        {
+            diffuseTransmission=u_DiffuseTransmission.a;
+            transmittedColor=u_DiffuseTransmission.rgb;
+            if((maps&(1<<11))!=0)
+                diffuseTransmission*=HZ_SAMPLE_DIFFUSE_WEIGHT;
+            if((maps&(1<<12))!=0)
+                transmittedColor*=HZ_SAMPLE_DIFFUSE_COLOR;
+        }
         float emissionTransmission=1;
         float coatWeight=u_Clearcoat.x;
         if (hasCoat && (maps&coatWeightMap)!=0)
@@ -871,12 +914,22 @@ void main(){
             vec3 lightRadiance=u_Incident.rgb*directionalVisibility(v_Position,geometricNormal,L);
             vec3 diffuse;
             float visibility=(maps&4)!=0?surfaceVisibility(surfaceNormal,directNormal,L):1;
-            directTerm=direct(base.rgb,metal,rough,f0,f90,directNormal,V,L,directEnergy,directLobe,diffuse)*lightRadiance*visibility;
+            directTerm=direct(base.rgb,metal,rough,f0,f90,directNormal,V,L,directEnergy,directLobe,diffuseTransmission,diffuse)*lightRadiance*visibility;
             float layerTransmission=1;
             if(hasCoat)
                 directTerm=integrateCoatDirect(directTerm,lightRadiance,directCoat,V,L,layerTransmission);
             if(optical)
                 opticalDiffuse=diffuse*lightRadiance*visibility*layerTransmission;
+        }
+        else if(hzDiffuseTransmission && diffuseTransmission>0 &&
+                dot(surfaceNormal,V)>0 && dot(surfaceNormal,L)<0)
+        {
+            float visibility=(maps&4)!=0?surfaceVisibility(-surfaceNormal,-directNormal,L):1;
+            vec3 radiance=u_Incident.rgb*directionalVisibility(v_Position,-geometricNormal,L);
+            if(hasCoat) visibility*=directCoat.viewTransmission;
+            directTerm=backDiffuse(transmittedColor,diffuseTransmission,metal,r,directNormal,L,directEnergy,directLobe)*
+                radiance*visibility;
+            if(optical) opticalDiffuse=directTerm;
         }
         vec3 directionalTerm=directTerm;
         int localCount=int(u_LocalMeta.x),listCount=localCount;
@@ -898,7 +951,9 @@ void main(){
             float distanceSquared=dot(delta,delta),rangeSquared=positionRange.w*positionRange.w;
             if(distanceSquared>=rangeSquared || distanceSquared==0)continue;
             vec3 localL=delta*inversesqrt(distanceSquared);
-            if(dot(surfaceNormal,localL)<=0)continue;
+            bool rear=dot(surfaceNormal,localL)<=0;
+            if(rear && (!hzDiffuseTransmission || diffuseTransmission<=0))continue;
+            vec3 lightFacingNormal=rear?-geometricNormal:geometricNormal;
             // Smooth finite range and smooth finite source core (one centimetre).
             // No max-distance brightness step; the undefined direction at exact coincidence
             // is assigned zero, with a continuous zero-energy limit inside the source core.
@@ -914,16 +969,26 @@ void main(){
                 int light = index + 1;
                 for (int slot = 0; slot < 4; ++slot) {
                     if (u_SpotLightIndices[slot] == light) {
-                        attenuation *= spotVisibility(slot, -delta, geometricNormal, localL, directionOuter.xyz, positionRange.w);
+                        attenuation *= spotVisibility(slot, -delta, lightFacingNormal, localL, directionOuter.xyz, positionRange.w);
                         break;
                     }
                 }
             }
             if (index + 1 == int(u_PointShadowParameters.x))
-                attenuation *= pointVisibility(-delta, geometricNormal, localL, distanceSquared, positionRange.w);
+                attenuation *= pointVisibility(-delta, lightFacingNormal, localL, distanceSquared, positionRange.w);
+            if(hzDiffuseTransmission && rear)
+            {
+                float visibility=(maps&4)!=0?surfaceVisibility(-surfaceNormal,-directNormal,localL):1;
+                if(hasCoat) visibility*=directCoat.viewTransmission;
+                vec3 back=backDiffuse(transmittedColor,diffuseTransmission,metal,r,directNormal,localL,directEnergy,directLobe)*
+                    incidentInner.rgb*attenuation*visibility;
+                directTerm+=back;
+                if(optical) opticalDiffuse+=back;
+                continue;
+            }
             vec3 diffuse;
             float visibility=(maps&4)!=0?surfaceVisibility(surfaceNormal,directNormal,localL):1;
-            vec3 contribution=direct(base.rgb,metal,rough,f0,f90,directNormal,V,localL,directEnergy,directLobe,diffuse)*incidentInner.rgb*attenuation*visibility;
+            vec3 contribution=direct(base.rgb,metal,rough,f0,f90,directNormal,V,localL,directEnergy,directLobe,diffuseTransmission,diffuse)*incidentInner.rgb*attenuation*visibility;
             float layerTransmission=1;
             if(hasCoat)
                 contribution=integrateCoatDirect(contribution,incidentInner.rgb*attenuation,directCoat,V,localL,layerTransmission);
@@ -961,6 +1026,8 @@ void main(){
                 }
                 vec3 irradiance=globalEnabled?globalCosine(environmentDirection(N))/PI:vec3(0);
                 diffuseTerm=irradiance*base.rgb*(1-metal)*energy.diffuseScale*energy.diffuseShape;
+                if(hzDiffuseTransmission)
+                    diffuseTerm*=1-diffuseTransmission;
                 vec2 ab=energy.table.xy;
                 vec3 singleReflectance=f0*ab.x+f90*ab.y;
                 vec3 prefiltered=vec3(0);
@@ -1013,6 +1080,20 @@ void main(){
                 if(u_EnvOptions.y>0) diffuseAO=min(ao,mix(1,texelFetch(u_ScreenAO,ivec2(gl_FragCoord.xy),0).r,u_EnvOptions.y));
     #endif
                 diffuseTerm*=diffuseAO*globalGain;
+                if(hzDiffuseTransmission && diffuseTransmission>0)
+                {
+                    vec4 localBack=vec4(0);
+                    if(u_EnvOptions.w>0)
+                        localBack=sampleProbe(0,-N,vec3(0),vec3(0),1);
+                    if(u_EnvOptions.w>1)
+                        localBack+=sampleProbe(4,-N,vec3(0),vec3(0),1);
+                    vec3 back=localBack.rgb/max(1,localBack.w);
+                    if(globalEnabled)
+                        back+=globalCosine(environmentDirection(-N))/PI*globalGain*max(1-localBack.w,0);
+                    float coatTransmission=hasCoat?indirectCoat.viewTransmission:1;
+                    diffuseTerm+=back*transmittedColor*(diffuseTransmission*(1-metal)*energy.diffuseScale*
+                        energy.diffuseShape*ao*coatTransmission);
+                }
             }
         }
         if(optical && dot(geometricNormal,V)>0)

@@ -142,6 +142,17 @@ inline void AssetCookingChecks()
     auto olderBrushed = brushedText;
     olderBrushed.replace(olderBrushed.find("Version: 12"), 11, "Version: 11");
     rejects([&] { ReadMaterialText(olderBrushed); });
+    auto transmitting = brushed;
+    transmitting.DiffuseTransmissionFactor = .625f;
+    transmitting.DiffuseTransmissionColor = {.4f, .2f, .7f};
+    transmitting.Textures[unsigned(MaterialTexture::DiffuseTransmissionWeight)] = specularTint;
+    transmitting.Textures[unsigned(MaterialTexture::DiffuseTransmissionColor)] = specularTint;
+    const auto diffuseText = WriteMaterialText(transmitting);
+    Check(diffuseText.find("Version: 13") != std::string::npos &&
+              ReadMaterialText(diffuseText) == transmitting &&
+              MaterialTextureEncoding(MaterialTexture::DiffuseTransmissionWeight) == TextureEncoding::Linear &&
+              MaterialTextureEncoding(MaterialTexture::DiffuseTransmissionColor) == TextureEncoding::SRGB,
+          "Diffuse transmission lost authored factors, weight/color encodings or UV transform");
     volume.AttenuationDistance=0;
     rejects([&] { WriteMaterialText(volume); });
     auto colorSpec = MaterialTextureSpecification(MaterialTexture::BaseColor, material.Textures[0]);
@@ -151,7 +162,7 @@ inline void AssetCookingChecks()
               dataSpec.Encoding == TextureEncoding::Linear,
           "Material file interpretation does not specify canonical color/data realizations");
     auto future = YAML::Load(WriteMaterialText(material));
-    future["Material"]["Version"] = 13;
+    future["Material"]["Version"] = 14;
     YAML::Emitter out;
     out << future;
     rejects([&] { ReadMaterialText(out.c_str()); });

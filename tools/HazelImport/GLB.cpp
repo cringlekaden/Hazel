@@ -507,6 +507,8 @@ ImportedSceneData ReadGLB(std::string_view bytes, int scene, const Cancel &cance
         v.ClearcoatNormalScale = materialSemantics[i].ClearcoatNormalScale;
         v.AnisotropyStrength = materialSemantics[i].AnisotropyStrength;
         v.AnisotropyRotation = materialSemantics[i].AnisotropyRotation;
+        v.DiffuseTransmissionFactor = materialSemantics[i].DiffuseTransmissionFactor;
+        v.DiffuseTransmissionColor = materialSemantics[i].DiffuseTransmissionColor;
         out.Anisotropy = materialSemantics[i].Anisotropy;
         v.TransmissionFactor = materialSemantics[i].TransmissionFactor;
         v.ThicknessFactor = materialSemantics[i].ThicknessFactor;

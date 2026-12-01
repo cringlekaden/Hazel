@@ -203,11 +203,16 @@ inline void ImportPublicationChecks()
     afterMaterial.ClearcoatFactor = .625f;
     afterMaterial.ClearcoatRoughness = .125f;
     afterMaterial.ClearcoatNormalScale = .5f;
+    afterMaterial.DiffuseTransmissionFactor = .625f;
+    afterMaterial.DiffuseTransmissionColor = {.25f, .6f, .8f};
     afterMaterial.Textures[0].Coordinates = {1, {.3f, .2f}, {-2, 1}, .5f};
     const ImportedImageData specularImage{"specular", "Specular authoring image",
                                          {1, 1, ImageFormat::RGBA8, {32, 128, 220, 64}}};
     write(assets / "Specular.tga", CookImage(specularImage));
     afterMaterial.Textures[unsigned(MaterialTexture::SpecularColor)].Image = "Specular.tga";
+    auto& diffuse = afterMaterial.Textures[unsigned(MaterialTexture::DiffuseTransmissionWeight)];
+    diffuse.Image = "Specular.tga";
+    diffuse.Coordinates = {0, {.4f, .1f}, {2, -1}, .3f};
     auto &coatNormal = afterMaterial.Textures[unsigned(MaterialTexture::ClearcoatNormal)];
     coatNormal.Image = "Specular.tga";
     coatNormal.Coordinates = {1, {.25f, .75f}, {2, -1}, -.5f};

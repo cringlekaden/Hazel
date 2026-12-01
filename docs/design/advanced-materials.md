@@ -21,6 +21,10 @@ camera, package and frozen lighting controls are recorded independently.
 
 ## Texture bindings
 
+The current OpenGL specialization, Metal material descriptor table and native
+resource measurements are recorded in [Forward material shader variants](material-shader-variants.md).
+The earlier slot experiments below describe the path to this design.
+
 The five core material roles each bind an image and sampler. Core import
 preserves 8-bit encoded channels and alpha at full decoded
 resolution. Base and emission use sRGB RGB sampling with straight linear alpha.

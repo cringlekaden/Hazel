@@ -10,6 +10,7 @@
 #include "../migration/MultiscatteringReference.h"
 #include "SphereHaloQualification.h"
 #include "AnisotropicMaterialQualification.h"
+#include "DiffuseTransmissionQualification.h"
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/constants.hpp>
 #include <algorithm>
@@ -601,6 +602,11 @@ inline void Renderer3DParity(const std::filesystem::path& output,
     using namespace Hazel;
     using namespace Renderer3DParityReference;
     std::filesystem::create_directories(output);
+    if (!FileSystem::GetEnvironmentPath("HAZEL_DIFFUSE_TRANSMISSION_TEST").empty())
+    {
+        DiffuseTransmissionQualification::Run(output,capture);
+        return;
+    }
     if (!FileSystem::GetEnvironmentPath("HAZEL_ANISOTROPY_TEST").empty())
     {
         AnisotropicMaterialQualification::Run(output,capture);

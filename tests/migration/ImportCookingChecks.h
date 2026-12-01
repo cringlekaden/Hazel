@@ -156,6 +156,27 @@ inline void ImportCookingChecks()
     for (const char* value : {"\"transmissionFactor\":-0.1", "\"transmissionFactor\":1.1",
                               "\"transmissionTexture\":{\"index\":4096}"})
         rejects([&] { transmission(value); });
+    const auto diffuse = [&](const std::string& fields) {
+        auto source = json;
+        const std::string extension = "\"KHR_materials_diffuse_transmission\"";
+        source.insert(source.rfind(']'), "," + extension);
+        source.insert(source.find("\"extensionsUsed\""), "\"extensionsRequired\":[" + extension + "],");
+        source.insert(source.find("\"pbrMetallicRoughness\""),
+                      "\"extensions\":{" + extension + ":{" + fields + "}},");
+        return ReadGLB(ImportGLB(source, bin), -1).Materials.front().Values;
+    };
+    const auto backlit = diffuse("\"diffuseTransmissionFactor\":0.625,"
+                                "\"diffuseTransmissionColorFactor\":[0.75,0.5,0.125]");
+    const auto defaults = diffuse("");
+    Check(backlit.DiffuseTransmissionFactor == .625f &&
+              backlit.DiffuseTransmissionColor == glm::vec3(.75f, .5f, .125f) &&
+              defaults.DiffuseTransmissionFactor == 0 &&
+              defaults.DiffuseTransmissionColor == glm::vec3(1),
+          "Required diffuse transmission lost authored or default factors");
+    for (const char* fields : {"\"diffuseTransmissionFactor\":1.25",
+                               "\"diffuseTransmissionColorFactor\":[1,-0.25,0]",
+                               "\"diffuseTransmissionTexture\":{\"index\":4096}"})
+        rejects([&] { diffuse(fields); });
     auto volume = [&](const std::string& fields, bool transmissive) {
         auto source=json;
         const std::string volumeName="\"KHR_materials_volume\"";

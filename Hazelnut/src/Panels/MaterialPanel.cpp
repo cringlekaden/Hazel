@@ -147,6 +147,11 @@ void MaterialPanel::Properties()
         PropertyUI::SliderFloat("clearcoat-factor", "Clearcoat weight", value.ClearcoatFactor, 0, 1);
         PropertyUI::SliderFloat("clearcoat-roughness", "Clearcoat roughness", value.ClearcoatRoughness, 0, 1);
         PropertyUI::SliderFloat("transmission-factor", "Optical transmission", value.TransmissionFactor, 0, 1);
+        PropertyUI::SliderFloat("diffuse-transmission-factor", "Diffuse transmission", value.DiffuseTransmissionFactor, 0, 1);
+        glm::vec4 diffuseColor(value.DiffuseTransmissionColor, 1);
+        if (PropertyUI::Color("diffuse-transmission-color", "Diffuse transmission color",
+                              glm::value_ptr(diffuseColor), {}, false))
+            value.DiffuseTransmissionColor = glm::vec3(diffuseColor);
         if (value.TransmissionFactor > 0 || value.HasVolumeProperties() || value.Dispersion != 0)
         {
             PropertyUI::DragFloat("volume-thickness", "Thickness (mesh units)", value.ThicknessFactor, .005f,
@@ -205,6 +210,8 @@ void MaterialPanel::Properties()
             ImGui::TextDisabled("Linear green multiplies clearcoat roughness");
         else if (slot == MaterialTexture::Anisotropy)
             ImGui::TextDisabled("Linear RG direction, blue multiplies strength");
+        else if (slot == MaterialTexture::DiffuseTransmissionWeight)
+            ImGui::TextDisabled("Linear alpha multiplies diffuse transmission");
         else if (slot == MaterialTexture::Transmission)
             ImGui::TextDisabled("Linear red multiplies optical transmission");
         else if (slot == MaterialTexture::Thickness)

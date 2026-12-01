@@ -143,7 +143,7 @@ std::string ValidateReflection(MTL::RenderPipelineState* pipeline, const MetalSh
     return output.str();
 }
 }
-MetalShader::MetalShader(std::shared_ptr<MetalDevice> deviceOwner, const std::string& shaderName, uint32_t slots, bool drawableOutput, const RasterState* raster, bool reflectionSurface, bool clearcoat, bool anisotropy)
+MetalShader::MetalShader(std::shared_ptr<MetalDevice> deviceOwner, const std::string& shaderName, uint32_t slots, bool drawableOutput, const RasterState* raster, bool reflectionSurface, bool clearcoat, bool anisotropy, bool diffuseTransmission)
     : m_Device(std::move(deviceOwner))
 {
     auto pool = NS::TransferPtr(NS::AutoreleasePool::alloc()->init());
@@ -212,13 +212,18 @@ MetalShader::MetalShader(std::shared_ptr<MetalDevice> deviceOwner, const std::st
             const bool canSelectAnisotropy = hasConstant(anisotropyIndex);
             Check(!clearcoat || canSelectClearcoat, "Clearcoat shader constant is unavailable");
             Check(!anisotropy || canSelectAnisotropy, "Anisotropy shader constant is unavailable");
-            if (canSelectClearcoat || canSelectAnisotropy)
+            constexpr NS::UInteger diffuseTransmissionIndex = 3;
+            const bool canSelectDiffuseTransmission = hasConstant(diffuseTransmissionIndex);
+            Check(!diffuseTransmission || canSelectDiffuseTransmission, "Diffuse transmission shader constant is unavailable");
+            if (canSelectClearcoat || canSelectAnisotropy || canSelectDiffuseTransmission)
             {
                 auto constants = NS::TransferPtr(MTL::FunctionConstantValues::alloc()->init());
                 if (canSelectClearcoat)
                     constants->setConstantValue(&clearcoat, MTL::DataTypeBool, clearcoatIndex);
                 if (canSelectAnisotropy)
                     constants->setConstantValue(&anisotropy, MTL::DataTypeBool, anisotropyIndex);
+                if (canSelectDiffuseTransmission)
+                    constants->setConstantValue(&diffuseTransmission, MTL::DataTypeBool, diffuseTransmissionIndex);
                 auto specialized = NS::TransferPtr(MTL4::SpecializedFunctionDescriptor::alloc()->init());
                 specialized->setFunctionDescriptor(fs.get());
                 specialized->setConstantValues(constants.get());
