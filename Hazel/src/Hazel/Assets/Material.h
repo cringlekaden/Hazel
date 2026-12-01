@@ -24,9 +24,13 @@ enum class MaterialTexture : uint8_t
     Emissive,
     SpecularWeight,
     SpecularColor,
+    ClearcoatWeight,
+    ClearcoatRoughness,
+    ClearcoatNormal,
     Count
 };
 inline constexpr unsigned CoreMaterialTextureCount = unsigned(MaterialTexture::SpecularWeight);
+inline constexpr unsigned PreClearcoatTextureCount = unsigned(MaterialTexture::ClearcoatWeight);
 inline constexpr unsigned MaterialTextureCount = unsigned(MaterialTexture::Count);
 const char *MaterialTextureName(MaterialTexture slot);
 TextureEncoding MaterialTextureEncoding(MaterialTexture slot);
@@ -68,7 +72,7 @@ struct MaterialDefinition
     float IndexOfRefraction = DefaultIOR; // Zero is glTF's constant-Fresnel compatibility mode.
     float SpecularFactor = 1;
     glm::vec3 SpecularColorFactor{1}; // Linear multiplier before the dielectric F0 clamp.
-    float ClearcoatFactor = 0, ClearcoatRoughness = 0;
+    float ClearcoatFactor = 0, ClearcoatRoughness = 0, ClearcoatNormalScale = 1;
     float Metallic = 0, Roughness = .5f, NormalScale = 1, OcclusionStrength = 1, AlphaCutoff = .5f;
     MaterialAlpha Alpha = MaterialAlpha::Opaque;
     bool DoubleSided = false;

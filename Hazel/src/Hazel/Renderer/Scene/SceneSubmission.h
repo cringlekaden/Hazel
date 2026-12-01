@@ -132,6 +132,7 @@ struct SceneSubmission
     DirectionalShadowData Shadows;
     SpotShadowData SpotShadows;
     PointShadowData PointShadows;
+    std::array<glm::uvec2, 3> ShadowAtlasOrigins{}; // OpenGL directional, spot and point regions.
     std::optional<SubmittedDirectional> Light;
     std::vector<SubmittedLocalLight> LocalLights;
     double LightCollectionMilliseconds=0;

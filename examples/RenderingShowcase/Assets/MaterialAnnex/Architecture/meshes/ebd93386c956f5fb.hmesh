@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: ebd93386c956f5fb
+  Name: Brass inset / Edge trim
+  Import: MaterialAnnex/Architecture/Import.himport
+  Slots:
+    - ID: 79cfd44570d0235f
+      Name: Surface 1
+      Material: MaterialAnnex/Architecture/materials/df25c33a02bb9bc5.hmat

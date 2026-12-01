@@ -93,6 +93,7 @@ class SceneRenderView
     SurfaceView Debug = SurfaceView::Shaded; // Private view inspection; never scene/history.
     ViewReflectionProbes ReflectionProbes;
     Ref<Framebuffer> ShadowDepth, SpotShadowDepth, PointShadowDepth;
+    Ref<Framebuffer> SharedShadowDepth;
     Ref<Framebuffer> AmbientDepth; // Per-view masked mesh depth preparation.
     BloomPyramid Bloom;
     ExposureViewState Exposure;
@@ -123,6 +124,7 @@ class SceneRenderView
         WarnedUnsupportedTAA=false;
         AmbientDepth.reset();
         ShadowDepth.reset();SpotShadowDepth.reset();PointShadowDepth.reset();
+        SharedShadowDepth.reset();
         AmbientTiming=std::make_shared<AmbientOcclusionTiming>();
         WarnedUnsupportedAO=false;
     }

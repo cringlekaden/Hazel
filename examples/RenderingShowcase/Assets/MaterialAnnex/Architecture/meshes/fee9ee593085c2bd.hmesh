@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: fee9ee593085c2bd
+  Name: Airfoil end caps / Edge trim
+  Import: MaterialAnnex/Architecture/Import.himport
+  Slots:
+    - ID: fd117a6d6e42ea54
+      Name: Surface 1
+      Material: MaterialAnnex/Architecture/materials/df25c33a02bb9bc5.hmat

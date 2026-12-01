@@ -395,7 +395,9 @@ inline void PointShadowQualification(const std::filesystem::path& output,
         if (metal) PointCheck(view.AmbientDepth && view.Jittered && view.Temporal.Submitted &&
             view.Temporal.Submitted->load() && view.Temporal.Phase == (step == 1 ? 2u : 1u),
             "Point motion AO/TAA did not compose or reset");
-        if (step == 3) PointCheck(!view.PointShadowDepth, "Disabled point atlas retained by view");
+        if (step == 3)
+            PointCheck(!view.PointShadowDepth && frame.LocalMetrics->PointShadows == 0,
+                "Disabled point shadow storage remained active");
         save("motion-" + std::to_string(step), image);
     }
     auto study = project->LoadScene("Scenes/PointShadows_v1.hazel");

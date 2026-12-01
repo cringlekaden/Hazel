@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: e36864c413654ac5
+  Name: Swept airfoil coupon / Coated paint
+  Import: MaterialAnnex/Architecture/Import.himport
+  Slots:
+    - ID: a5cf4229bb4cdde8
+      Name: Surface 1
+      Material: MaterialAnnex/Architecture/materials/df25c33a02bb9bc5.hmat

@@ -154,14 +154,15 @@ struct TextureSemantics
 inline TextureSemantics TextureInfo(const JSON &n, const std::set<std::string> &used,
                                     MaterialTexture role)
 {
-    Object(n, {"index", "texCoord", "extensions", role == MaterialTexture::Normal ? "scale" : "",
+    const bool normal = role == MaterialTexture::Normal || role == MaterialTexture::ClearcoatNormal;
+    Object(n, {"index", "texCoord", "extensions", normal ? "scale" : "",
                role == MaterialTexture::Occlusion ? "strength" : ""});
     TextureSemantics texture;
     texture.Index = int(Integer(Need(n, "index"), 4095));
     auto &uvCoordinates = texture.Coordinates;
     if (auto uv = Get(n, "texCoord"))
         uvCoordinates.Set = unsigned(Integer(*uv, 1));
-    if (role == MaterialTexture::Normal)
+    if (normal)
         NumField(n, "scale");
     if (role == MaterialTexture::Occlusion)
         NumField(n, "strength");
@@ -197,7 +198,7 @@ struct MaterialSemantics
     float IndexOfRefraction = MaterialDefinition::DefaultIOR;
     float SpecularFactor = 1;
     glm::vec3 SpecularColorFactor{1};
-    float ClearcoatFactor = 0, ClearcoatRoughness = 0;
+    float ClearcoatFactor = 0, ClearcoatRoughness = 0, ClearcoatNormalScale = 1;
     std::array<TextureSemantics, MaterialTextureCount> Textures;
 };
 inline std::vector<MaterialSemantics> Preflight(const JSON &root)
@@ -405,8 +406,12 @@ inline std::vector<MaterialSemantics> Preflight(const JSON &root)
                 Require(!unlit, "KHR_materials_clearcoat cannot be combined with unlit");
                 Object(*coat, {"clearcoatFactor", "clearcoatRoughnessFactor", "clearcoatTexture",
                                "clearcoatRoughnessTexture", "clearcoatNormalTexture"});
-                Require(!Get(*coat, "clearcoatTexture") && !Get(*coat, "clearcoatRoughnessTexture") &&
-                        !Get(*coat, "clearcoatNormalTexture"), "KHR_materials_clearcoat textures are unsupported");
+                textureInfo(*coat, "clearcoatTexture", MaterialTexture::ClearcoatWeight);
+                textureInfo(*coat, "clearcoatRoughnessTexture", MaterialTexture::ClearcoatRoughness);
+                textureInfo(*coat, "clearcoatNormalTexture", MaterialTexture::ClearcoatNormal);
+                if (const auto normal = Get(*coat, "clearcoatNormalTexture"))
+                    if (const auto scale = Get(*normal, "scale"))
+                        material.ClearcoatNormalScale = float(Number(*scale));
                 const auto factor = [&](const char* name) {
                     const auto field = Get(*coat, name);
                     const double value = field ? Number(*field) : 0;

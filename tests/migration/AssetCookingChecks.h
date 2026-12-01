@@ -93,6 +93,20 @@ inline void AssetCookingChecks()
     Check(coatText.find("Version: 6") != std::string::npos &&
               ReadMaterialText(coatText) == clearcoat,
           "Clearcoat factors did not coexist with specular bindings in the native material");
+    clearcoat.ClearcoatNormalScale = -.75f;
+    for (const auto role : {MaterialTexture::ClearcoatWeight, MaterialTexture::ClearcoatRoughness,
+                            MaterialTexture::ClearcoatNormal})
+    {
+        clearcoat.Textures[unsigned(role)] = specularTint;
+        Check(MaterialTextureEncoding(role) == TextureEncoding::Linear, "Clearcoat maps require linear data");
+    }
+    const auto mappedCoat = WriteMaterialText(clearcoat);
+    Check(mappedCoat.find("Version: 7") != std::string::npos &&
+              ReadMaterialText(mappedCoat) == clearcoat,
+          "Clearcoat maps, sampling or normal scale changed during material round trip");
+    auto olderCoat = mappedCoat;
+    olderCoat[olderCoat.find("Version: 7") + 9] = '6';
+    rejects([&] { ReadMaterialText(olderCoat); });
     auto colorSpec = MaterialTextureSpecification(MaterialTexture::BaseColor, material.Textures[0]);
     auto dataSpec = MaterialTextureSpecification(MaterialTexture::Normal, material.Textures[2]);
     Check(colorSpec.Format == ImageFormat::RGBA8 && dataSpec.Format == ImageFormat::RGBA8 &&
@@ -100,7 +114,7 @@ inline void AssetCookingChecks()
               dataSpec.Encoding == TextureEncoding::Linear,
           "Material file interpretation does not specify canonical color/data realizations");
     auto future = YAML::Load(WriteMaterialText(material));
-    future["Material"]["Version"] = 7;
+    future["Material"]["Version"] = 8;
     YAML::Emitter out;
     out << future;
     rejects([&] { ReadMaterialText(out.c_str()); });

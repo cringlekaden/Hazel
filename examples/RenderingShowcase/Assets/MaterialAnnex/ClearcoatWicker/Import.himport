@@ -1,0 +1,36 @@
+Import:
+  Version: 1
+  Recipe: StaticMesh_v1
+  Producer: GLB2/TinyGLTF-0d9ce1a9561688c6c6e7471430d15a50a0b15f1a/Mikk-3e895b49d05ea07e4c2133156cfa94369e19e409
+  SourceNotice: CC0, No Rights Reserved. Model and textures created by Eric Chadwick.
+  ID: 56fbadd2b7239ec5
+  Generation: 5dc3c7830d5f9983
+  PrefabRoot: 58e5566c5d8a399d
+  Source: MaterialAnnex/ClearcoatWicker/Source.glb
+  SourceHash: f162b0cd7f8e6b7cef211eec57762165a78039676b8592ce1f965e2ddb34e843
+  Scene: -1
+  Prefab: MaterialAnnex/ClearcoatWicker/Model.hprefab
+  PrefabSource: 47d291575586d44142eee15e710853f020bb3367124d90d453da30352344e12c
+  PrefabAcceptedHash: c2996ac22d2264fab68df42e6f5f662308df0a626db6c6fba16c569dd575e712
+  Materials:
+    - ID: 75f9aa9073da3300
+      Source: 1829bb2699b7f62db15709ec62ea7d7887787d199715e41a49e2a6223d151a6b
+      Output: MaterialAnnex/ClearcoatWicker/materials/75f9aa9073da3300.hmat
+      AcceptedHash: c487edc4f41f43d4f5b443f4336ffb9dac4d521678eba1d5b70532690ec0ba9c
+      SourceKey: material:0
+  Meshes:
+    - ID: a9252f5018b67966
+      Source: b016a6bf26c69191ffb4b60f90c1288ba8d984b5cc825d29c8709e61a4642f6b
+      Output: MaterialAnnex/ClearcoatWicker/meshes/a9252f5018b67966.hmesh
+      Geometry: MaterialAnnex/ClearcoatWicker/generations/5dc3c7830d5f9983/a9252f5018b67966.hgeom
+      GeometryHash: 574b55857c96f9742fae61629d5da4957c70453d9238adf5cf131745fed4f00f
+      SourceKey: mesh:0
+      Slots:
+        - ID: 518f14e19738d3ad
+          Source: cd93c7f5aa52f4a9fcf28443be0c2902a21001ebea45f57874d54949cf5c1491
+          SourceKey: mesh:0/primitive:0
+          Material: MaterialAnnex/ClearcoatWicker/materials/75f9aa9073da3300.hmat
+  Nodes:
+    - ID: d7307784d45df4db
+      Source: ffa28051436d1d814bf262866d2034c5c9a73a5c89e57a7bf838195f5b839e11
+      SourceKey: node:0

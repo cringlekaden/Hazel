@@ -1,7 +1,8 @@
 # Pavilion glTF fidelity audit
 
-The checked-in architecture and Flight Helmet are the only glTF-family inputs.
-The helmet's [download ledger](Assets/Pavilion/asset-downloads.json) pins the
+The main Pavilion uses imported architecture and the Flight Helmet.
+The Materials Annex also uses the Khronos Clear Coat Car Paint and Clearcoat
+Wicker sources. The helmet's [download ledger](Assets/Pavilion/asset-downloads.json) pins the
 Khronos source to `4995a638`. I inspected both original JSON and the GLB JSON/BIN
 chunks, and followed the compiled mesh slots into their native material files.
 The authoring contract is [GLBSemantics.h](../../tools/HazelImport/GLBSemantics.h),
@@ -51,7 +52,7 @@ engine feature with no current glTF translation.
 | `KHR_materials_specular` | Absent | Scalar weight, linear RGB multiplier, linear alpha weight map and sRGB RGB color map, with independent sampler/UV state | Weighted dielectric Fresnel in direct light, global/local IBL and SSR weighting | Original Khronos SpecularTest imports with all three textured rows | Maintained |
 | `KHR_materials_transmission` | Lens in original | Rejects | No BTDF or refractive PBR pass | Intentional opaque substitute. Largest visible source loss | P2 |
 | `KHR_materials_volume` | Absent | Rejects | No thickness/absorption path | No Beer–Lambert attenuated transmission | P2, after thin transmission |
-| `KHR_materials_clearcoat` | Absent | Admits coat weight and roughness, including required declarations. Rejects all three coat map bindings | Independent clearcoat GGX lobe over the base in direct and image-based lighting | Original Khronos ClearCoatCarPaint runs with its transformed base normal. Coat maps remain pending | P2 |
+| `KHR_materials_clearcoat` | Materials Annex | Admits weight, roughness and independent normal maps with their own sampler and UV state | Independent clearcoat GGX lobe and base attenuation in direct and image-based lighting | ClearCoatCarPaint and ClearcoatWicker are unchanged sources. The ClearCoatTest comparison derivative uses a mask for its separate blend control. | Maintained |
 | `KHR_materials_anisotropy` | Absent | Rejects | Isotropic GGX | No directional coat or brushed lobe | P3 |
 | `KHR_materials_sheen` | Absent | Rejects | No Charlie fabric lobe | Fabric receives core roughness only | P3 |
 | `KHR_materials_iridescence` | Absent | Rejects | No thin-film Fresnel | No angle-dependent interference color | P3 |
@@ -113,6 +114,8 @@ own pipeline. Use feature-specific Khronos cases to qualify Hazel.
 [Filament materials](https://google.github.io/filament/Materials.md.html) ·
 [Khronos glTF specification](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html) ·
 [Extension registry](https://github.com/KhronosGroup/glTF/blob/main/extensions/README.md)
+
+See the [current importer and runtime capability matrix](../../docs/design/gltf-capabilities.md).
 
 ## Source-fidelity preparation checkpoint
 

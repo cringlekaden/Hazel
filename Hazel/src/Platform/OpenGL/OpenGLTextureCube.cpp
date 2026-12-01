@@ -82,8 +82,8 @@ OpenGLTextureCube::OpenGLTextureCube(const LightingImage &d)
         throw;
     }
 }
-OpenGLTextureCube::OpenGLTextureCube(const LightingImage &first, const LightingImage *second,
-                                    ReflectionProbeCosineArray::Layout layout) : m_Array(true)
+OpenGLTextureCube::OpenGLTextureCube(const LightingCosineArray::Images &images,
+                                    LightingCosineArray::Layout layout) : m_Array(true)
 {
     constexpr GLenum target = GL_TEXTURE_CUBE_MAP_ARRAY;
     const GLint layers = GLint(6 * layout.CubeCount);
@@ -95,7 +95,7 @@ OpenGLTextureCube::OpenGLTextureCube(const LightingImage &first, const LightingI
         throw std::runtime_error("Cannot allocate probe cosine array identity");
     try
     {
-        const auto last = std::max(layout.Mips[0], layout.Mips[1]);
+        const auto last = layout.LastLevel();
         CubeParameters(target, m_ID, GLint(last), GL_LINEAR_MIPMAP_NEAREST);
         for (unsigned mip = 0; mip <= last; ++mip)
         {
@@ -108,13 +108,14 @@ OpenGLTextureCube::OpenGLTextureCube(const LightingImage &first, const LightingI
             if (width != side || depth != layers || format != GL_RGB32F)
                 throw std::runtime_error("OpenGL probe cosine array storage allocation failed");
         }
-        const std::array<const LightingImage *, 2> inputs{&first, second};
         for (unsigned i = 0; i < layout.CubeCount; ++i)
         {
-            const auto &image = *inputs[i];
-            const auto side = GLsizei(image.Side);
-            glTexSubImage3D(target, GLint(layout.Mips[i]), 0, 0, GLint(i * 6), side, side, 6,
-                            GL_RGB, GL_FLOAT, image.Mips.front().data());
+            if (const auto *image = images[i])
+            {
+                const auto side = GLsizei(image->Side);
+                glTexSubImage3D(target, GLint(layout.Mips[i]), 0, 0, GLint(i * 6), side, side, 6,
+                                GL_RGB, GL_FLOAT, image->Mips.front().data());
+            }
         }
     }
     catch (...)

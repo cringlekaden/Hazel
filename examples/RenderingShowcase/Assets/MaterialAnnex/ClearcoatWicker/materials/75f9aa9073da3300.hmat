@@ -1,0 +1,52 @@
+Material:
+  Version: 7
+  Name: ClearcoatWicker
+  Model: MetallicRoughness
+  BaseColor: [1, 1, 1, 1]
+  Emissive: [0, 0, 0]
+  ClearcoatFactor: 1
+  ClearcoatRoughness: 0.100000001
+  Metallic: 1
+  Roughness: 1
+  NormalScale: 1
+  OcclusionStrength: 1
+  Alpha: Opaque
+  AlphaCutoff: 0.5
+  DoubleSided: false
+  Textures:
+    BaseColor:
+      Image: MaterialAnnex/ClearcoatWicker/images/0.tga
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    MetallicRoughness:
+      Image: MaterialAnnex/ClearcoatWicker/images/2.tga
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    Normal:
+      Image: MaterialAnnex/ClearcoatWicker/images/1.tga
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    Occlusion:
+      Image: MaterialAnnex/ClearcoatWicker/images/2.tga
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    Emissive:
+      Image: ""
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    ClearcoatNormal:
+      Image: MaterialAnnex/ClearcoatWicker/images/3.tga
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat

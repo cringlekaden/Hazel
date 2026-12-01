@@ -142,6 +142,8 @@ void MaterialPanel::Properties()
                            glm::value_ptr(value.SpecularColorFactor), 3, .01f);
         PropertyUI::SliderFloat("clearcoat-factor", "Clearcoat weight", value.ClearcoatFactor, 0, 1);
         PropertyUI::SliderFloat("clearcoat-roughness", "Clearcoat roughness", value.ClearcoatRoughness, 0, 1);
+        if (!value.Textures[unsigned(MaterialTexture::ClearcoatNormal)].Image.empty())
+            PropertyUI::DragFloat("clearcoat-normal", "Clearcoat normal scale", value.ClearcoatNormalScale, .01f);
         auto emissive = glm::vec4(value.Emissive, 1);
         if (PropertyUI::Color("emissive", "Emissive", glm::value_ptr(emissive), {}, false))
             value.Emissive = glm::vec3(emissive);
@@ -173,6 +175,10 @@ void MaterialPanel::Properties()
         const auto encoding = MaterialTextureEncoding(slot);
         if (slot == MaterialTexture::SpecularWeight)
             ImGui::TextDisabled("Linear alpha multiplies specular weight");
+        else if (slot == MaterialTexture::ClearcoatWeight)
+            ImGui::TextDisabled("Linear red multiplies clearcoat weight");
+        else if (slot == MaterialTexture::ClearcoatRoughness)
+            ImGui::TextDisabled("Linear green multiplies clearcoat roughness");
         else
             ImGui::TextDisabled("%s", encoding == TextureEncoding::SRGB
                                           ? "sRGB color; alpha stays linear"

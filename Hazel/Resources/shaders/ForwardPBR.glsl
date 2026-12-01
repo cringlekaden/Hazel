@@ -36,7 +36,7 @@ layout(location=3) out vec4 o_ReflectionWeight;
 layout(location=4) out vec4 o_ReflectionFallback;
 layout(std140,binding=2) uniform View {mat4 u_VP;vec4 u_Eye;vec4 u_ToCamera;vec4 u_Light;vec4 u_Incident;};
 layout(std140,binding=3) uniform Object {mat4 u_Model;mat4 u_NormalMatrix;ivec4 u_Identity;};
-layout(std140,binding=4) uniform ForwardMaterial {vec4 u_BaseFactor;vec4 u_EmissionCutoff;vec4 u_Surface;vec4 u_Options;vec4 u_Dielectric;vec4 u_TextureCoordinates[14];vec4 u_SpecularFactors;vec4 u_Clearcoat;};
+layout(std140,binding=4) uniform ForwardMaterial {vec4 u_BaseFactor;vec4 u_EmissionCutoff;vec4 u_Surface;vec4 u_Options;vec4 u_Dielectric;vec4 u_TextureCoordinates[20];vec4 u_SpecularFactors;vec4 u_Clearcoat;};
 layout(std140,binding=7) uniform LocalLights {vec4 u_LocalMeta;vec4 u_LocalLights[960];};
 layout(std140,binding=5) uniform DirectionalShadows {
     mat4 u_ShadowVP[4];vec4 u_ShadowSplits;vec4 u_ShadowEye;vec4 u_ShadowForward;
@@ -46,6 +46,10 @@ layout(std140,binding=5) uniform DirectionalShadows {
 layout(binding=19) uniform texture2D u_ShadowAtlas;
 #else
 layout(binding=10) uniform sampler2D u_ShadowAtlas;
+layout(std140,binding=8) uniform OpenGLForwardLighting {
+    vec4 u_DirectionalSpotOrigins;
+    vec4 u_PointOriginCosineMip;
+};
 #endif
 layout(std140,binding=1) uniform SpotShadows {
     mat4 u_SpotVP[4];
@@ -55,13 +59,13 @@ layout(std140,binding=1) uniform SpotShadows {
 #ifdef HZ_METAL
 layout(binding=20) uniform texture2D u_SpotShadowAtlas;
 #else
-layout(binding=11) uniform sampler2D u_SpotShadowAtlas;
+#define u_SpotShadowAtlas u_ShadowAtlas
 #endif
 layout(std140,binding=0) uniform PointShadows {vec4 u_PointShadowParameters;};
 #ifdef HZ_METAL
 layout(binding=21) uniform texture2D u_PointShadowAtlas;
 #else
-layout(binding=12) uniform sampler2D u_PointShadowAtlas;
+#define u_PointShadowAtlas u_ShadowAtlas
 #endif
 #ifdef HZ_METAL
 layout(binding=18) uniform utexture2D u_LightTiles;
@@ -74,11 +78,17 @@ layout(binding=4) uniform sampler2D u_Emissive;
 #ifdef HZ_METAL
 layout(binding=8) uniform sampler2D u_SpecularWeightMap;
 layout(binding=9) uniform sampler2D u_SpecularColorMap;
+layout(binding=10) uniform sampler2D u_ClearcoatWeightMap;
+layout(binding=11) uniform sampler2D u_ClearcoatRoughnessMap;
+layout(binding=12) uniform sampler2D u_ClearcoatNormalMap;
+layout(binding=5) uniform samplerCube u_Irradiance;
 #else
 layout(binding=9) uniform sampler2D u_SpecularWeightMap;
 layout(binding=15) uniform sampler2D u_SpecularColorMap;
+layout(binding=5) uniform sampler2D u_ClearcoatWeightMap;
+layout(binding=11) uniform sampler2D u_ClearcoatRoughnessMap;
+layout(binding=12) uniform sampler2D u_ClearcoatNormalMap;
 #endif
-layout(binding=5) uniform samplerCube u_Irradiance;
 layout(binding=6) uniform samplerCube u_Specular;
 layout(binding=7) uniform sampler2D u_BRDF;
 #ifdef HZ_METAL
@@ -90,7 +100,7 @@ layout(binding=14) uniform samplerCube u_ProbeSpecular1;
 layout(binding=15) uniform samplerCube u_ProbeCosine0;
 layout(binding=16) uniform samplerCube u_ProbeCosine1;
 #else
-layout(binding=8) uniform samplerCubeArray u_ProbeCosines;
+layout(binding=8) uniform samplerCubeArray u_LightingCosines;
 #endif
 layout(std140,binding=6) uniform Environment {mat4 u_InverseVP;vec4 u_EnvRotationGain;vec4 u_EnvOptions;vec4 u_ReflectionProbes[8];};
 vec3 environmentDirection(vec3 d){float c=u_EnvRotationGain.x,s=u_EnvRotationGain.y;return vec3(c*d.x-s*d.z,d.y,s*d.x+c*d.z);}
@@ -109,13 +119,29 @@ vec4 materialSample(sampler2D image,int slot,vec4 uvDx,vec4 uvDy){
     return textureGrad(image,materialUV(slot),vec2(dot(rowX.xy,dx),dot(rowY.xy,dx)),
                        vec2(dot(rowX.xy,dy),dot(rowY.xy,dy)));
 }
+vec2 materialGradient(int slot,vec4 derivative){
+    vec4 rowX=u_TextureCoordinates[2*slot],rowY=u_TextureCoordinates[2*slot+1];
+    if(rowY.w<.5) return derivative.xy;
+    vec2 delta=rowX.w>.5?derivative.zw:derivative.xy;
+    return vec2(dot(rowX.xy,delta),dot(rowY.xy,delta));
+}
+vec4 coatSample(sampler2D image,int slot,vec4 uvDx,vec4 uvDy){
+    return textureGrad(image,materialUV(slot),materialGradient(slot,uvDx),materialGradient(slot,uvDy));
+}
 const float PI=3.141592653589793;
+vec3 globalCosine(vec3 direction){
+#ifdef HZ_METAL
+    return textureLod(u_Irradiance,direction,0).rgb;
+#else
+    return textureLod(u_LightingCosines,vec4(direction,0),u_PointOriginCosineMip.z).rgb;
+#endif
+}
 vec3 specularLevel(vec3 direction,float level){
     // At r=1, normalized GGX with V=N is exactly the cosine kernel E/pi.
     // Reconstruct that signal from its dense irradiance representation instead
     // of the 4x4 specular tail. Preserve the existing split-sum lookup direction,
     // lobe, HDR energy and LUT; no new bake, extra blur or lighting model.
-    if(level>=u_EnvRotationGain.w)return textureLod(u_Irradiance,direction,0).rgb/PI;
+    if(level>=u_EnvRotationGain.w)return globalCosine(direction)/PI;
     return textureLod(u_Specular,direction,level).rgb;
 }
 // The influence box is contained by the proxy, and the capture lies inside both.
@@ -140,7 +166,7 @@ vec3 probeCosine(int slot, vec3 direction)
                         textureLod(u_ProbeCosine1, direction, 0).rgb) / PI;
 #else
     float mip = u_ReflectionProbes[slot + 2].w;
-    return textureLod(u_ProbeCosines, vec4(direction, float(slot / 4)), mip).rgb / PI;
+    return textureLod(u_LightingCosines, vec4(direction, float(1 + slot / 4)), mip).rgb / PI;
 #endif
 }
 vec3 probePrefilter(int slot, samplerCube specular, vec3 direction, float roughness, float lastLevel)
@@ -285,12 +311,12 @@ float coatReflectance(vec2 table,float multipleFresnel)
 {
     return .04*table.x+table.y+multipleFresnel*max(1-table.x-table.y,0);
 }
-ClearcoatLighting prepareClearcoat(vec3 normal,vec3 view)
+ClearcoatLighting prepareClearcoat(vec3 normal,vec3 view,float weight,float roughness)
 {
     ClearcoatLighting coat;
     coat.normal=normal;
-    coat.weight=u_Clearcoat.x;
-    coat.roughness=max(u_Clearcoat.y,.045);
+    coat.weight=weight;
+    coat.roughness=max(roughness,.045);
     coat.noView=clamp(dot(normal,view),0,1);
     coat.table=sampleBRDF(coat.noView,coat.roughness);
     coat.averageMissing=max(1-coat.table.z-coat.table.w,0);
@@ -345,7 +371,7 @@ vec3 coatIndirect(ClearcoatLighting coat,vec3 V,float globalGain,float ao)
     if(globalGain>0)
     {
         float missing=max(1-coat.table.x-coat.table.y,0);
-        multiple=texture(u_Irradiance,environmentDirection(coat.normal)).rgb/PI *
+        multiple=globalCosine(environmentDirection(coat.normal))/PI *
             (coat.multipleFresnel*missing*globalGain);
     }
     return (radiance*(.04*coat.table.x+coat.table.y)+multiple)*(coat.weight*ao);
@@ -362,6 +388,9 @@ float cascadeVisibility(int cascade,vec3 position,vec3 Ng,vec3 L){
     if(any(lessThan(p,vec3(0)))||any(greaterThan(p,vec3(1))))return 1;
     int resolution=int(u_ShadowParameters.x);
     ivec2 origin=ivec2(cascade%2,cascade/2)*resolution;
+#ifndef HZ_METAL
+    origin+=ivec2(u_DirectionalSpotOrigins.xy);
+#endif
     vec2 coordinate=p.xy*float(resolution)-.5;
     ivec2 centre=ivec2(floor(coordinate));vec2 fraction=fract(coordinate);
     vec3 right=normalize(vec3(matrix[0][0],matrix[1][0],matrix[2][0]));
@@ -444,6 +473,10 @@ float spotVisibility(int slot, vec3 lightRelativePosition, vec3 Ng, vec3 L, vec3
     float visibility = 0;
     // Each of 16 taps intersects a perspective ray with the geometric plane.
     // Bound the correction near grazing incidence and contain reads in this tile.
+    ivec2 origin=ivec2(int(tile.x),0);
+#ifndef HZ_METAL
+    origin+=ivec2(u_DirectionalSpotOrigins.zw);
+#endif
     for (int y = -1; y <= 2; ++y) for (int x = -1; x <= 2; ++x) {
         ivec2 tap = clamp(centre + ivec2(x, y), ivec2(0), ivec2(resolution - 1));
         float rayDelta = dot(planeSlope, vec2(tap) - coordinate) * rayStep;
@@ -452,7 +485,7 @@ float spotVisibility(int slot, vec3 lightRelativePosition, vec3 Ng, vec3 L, vec3
         float receiver = depthScale * (1 - tile.z / receiverDepth);
         vec2 weight = vec2(x == -1 ? 1 - fraction.x : x == 2 ? fraction.x : 1,
                            y == -1 ? 1 - fraction.y : y == 2 ? fraction.y : 1) / 3;
-        visibility += (receiver <= texelFetch(u_SpotShadowAtlas, ivec2(int(tile.x), 0) + tap, 0).r ? 1 : 0)
+        visibility += (receiver <= texelFetch(u_SpotShadowAtlas, origin + tap, 0).r ? 1 : 0)
                       * weight.x * weight.y;
     }
     return mix(1, visibility, smoothstep(tile.z, 2 * tile.z, clip.w));
@@ -487,6 +520,9 @@ float pointFaceVisibility(int axis, vec3 p, vec3 normal, float cosine, float dis
     float biasedNearRatio = map.z / max(map.z, axial - .05 * texel);
     float depthScale = farDepth / (farDepth - map.z);
     ivec2 origin = ivec2(face % 3, face / 3) * side;
+#ifndef HZ_METAL
+    origin+=ivec2(u_PointOriginCosineMip.xy);
+#endif
     float visibility = 0;
     for (int y = 0; y < 2; ++y) for (int x = 0; x < 2; ++x) {
         ivec2 tap = clamp(base + ivec2(x, y), ivec2(0), ivec2(side - 1));
@@ -526,40 +562,49 @@ vec2 encodeReflectionNormal(vec3 n)
     n /= abs(n.x) + abs(n.y) + abs(n.z);
     return n.z >= 0 ? n.xy : (1 - abs(n.yx)) * mix(vec2(-1), vec2(1), greaterThanEqual(n.xy, vec2(0)));
 }
+mat3 derivativeFrame(mat3 fallbackFrame,vec3 positionDx,vec3 positionDy,vec2 uvDx,vec2 uvDy){
+    float determinant=uvDx.x*uvDy.y-uvDx.y*uvDy.x;
+    vec3 normal=fallbackFrame[2];
+    vec3 axisU=(positionDx*uvDy.y-positionDy*uvDx.y)*sign(determinant);
+    vec3 axisV=(positionDy*uvDx.x-positionDx*uvDy.x)*sign(determinant);
+    axisU-=normal*dot(axisU,normal);
+    if(dot(axisU,axisU)<=1e-24 || dot(axisV,axisV)<=1e-24) return fallbackFrame;
+    vec3 tangent=normalize(axisU), bitangent=cross(normal,tangent);
+    return mat3(tangent,dot(bitangent,axisV)<0?-bitangent:bitangent,normal);
+}
 void main(){
     int diagnostic=int(u_ToCamera.w);
     bool reflectionSurface=(diagnostic&32)!=0;
+    const int coatWeightSlot=7, coatRoughnessSlot=8, coatNormalSlot=9;
+    const int coatWeightMap=1<<coatWeightSlot, coatRoughnessMap=1<<coatRoughnessSlot, coatNormalMap=1<<coatNormalSlot;
+    int maps=int(u_Options.z);
+    bool hasCoat=hzClearcoat && u_Clearcoat.x>0;
     vec3 reflectionWeight=vec3(0), reflectionFallback=vec3(0);
     // Evaluate geometric derivatives before a potentially nonuniform mask discard.
     vec3 positionDx=dFdx(v_Position),positionDy=dFdy(v_Position);
     vec3 geometricNormal=normalize(cross(positionDx,positionDy));
     // Capture gradients before alpha discard. Offset leaves the footprint intact.
     vec4 uvDx=vec4(0),uvDy=vec4(0);
-    if(u_Dielectric.y>.5){uvDx=dFdx(v_UV);uvDy=dFdy(v_UV);}
+    if(u_Dielectric.y>.5 || (hasCoat && (maps&(coatWeightMap|coatRoughnessMap|coatNormalMap))!=0)){
+        uvDx=dFdx(v_UV);uvDy=dFdy(v_UV);
+    }
     vec2 normalDx=vec2(0),normalDy=vec2(0);
     if(u_Dielectric.z>.5){vec2 normalUV=materialUV(2);normalDx=dFdx(normalUV);normalDy=dFdy(normalUV);}
-    int maps=int(u_Options.z);vec4 base=u_BaseFactor*v_Color*texture(u_Base,materialUV(0));
+    vec4 base=u_BaseFactor*v_Color*texture(u_Base,materialUV(0));
     if(u_Options.y>.5&&base.a<u_EmissionCutoff.a)discard;
     vec3 result=base.rgb,directTerm=vec3(0),diffuseTerm=vec3(0),specularTerm=vec3(0);vec3 N=normalize(v_Normal);
     vec3 baseNormal=N;
     vec3 prefilteredProbe=vec3(0),brdfProbe=vec3(0),surfaceProbe=vec3(0),localProbe=vec3(0);
     vec3 view=u_Eye.w>.5?u_ToCamera.xyz:u_Eye.xyz-v_Position;vec3 V=dot(view,view)>1e-12?normalize(view):N;
     vec3 horizonProbe=vec3(dot(N,V),dot(geometricNormal,V),dot(N,V));
-    vec3 T=normalize(v_Tangent.xyz-N*dot(v_Tangent.xyz,N));vec3 B=cross(N,T)*v_Tangent.w;
-    if(u_Dielectric.z>.5){
-        float determinant=normalDx.x*normalDy.y-normalDx.y*normalDy.x;
-        vec3 axisU=(positionDx*normalDy.y-positionDy*normalDx.y)*sign(determinant);
-        vec3 axisV=(positionDy*normalDx.x-positionDx*normalDy.x)*sign(determinant);
-        axisU-=N*dot(axisU,N);
-        if(dot(axisU,axisU)>1e-24&&dot(axisV,axisV)>1e-24){
-            T=normalize(axisU);
-            vec3 bitangent=cross(N,T);
-            B=dot(bitangent,axisV)<0?-bitangent:bitangent;
-        }
-    }
+    vec3 T=normalize(v_Tangent.xyz-N*dot(v_Tangent.xyz,N));
+    mat3 tangentFrame=mat3(T,cross(N,T)*v_Tangent.w,N);
+    mat3 baseFrame=tangentFrame;
+    if(u_Dielectric.z>.5)
+        baseFrame=derivativeFrame(tangentFrame,positionDx,positionDy,normalDx,normalDy);
     float metal=clamp(u_Surface.x*materialSample(u_MetalRough,1,uvDx,uvDy).b,0,1),rough=clamp(u_Surface.y*materialSample(u_MetalRough,1,uvDx,uvDy).g,0,1);
     if(u_Options.x<.5){
-        if((maps&4)!=0){vec3 sampleN=materialSample(u_Normal,2,uvDx,uvDy).xyz*2-1;sampleN.xy*=u_Surface.z;if(dot(sampleN,sampleN)>1e-12)N=normalize(mat3(T,B,N)*normalize(sampleN));}
+        if((maps&4)!=0){vec3 sampleN=materialSample(u_Normal,2,uvDx,uvDy).xyz*2-1;sampleN.xy*=u_Surface.z;if(dot(sampleN,sampleN)>1e-12)N=normalize(baseFrame*normalize(sampleN));}
         if(u_Options.w>.5&&!gl_FrontFacing)N=-N;
         horizonProbe=vec3(dot(N,V),dot(geometricNormal,V),dot(N,V));
         // Direct lighting follows the authored smooth surface. Split normals
@@ -586,14 +631,40 @@ void main(){
         }
         vec3 f0=mix(dielectricF0,base.rgb,metal);
         SurfaceEnergy directEnergy=surfaceEnergy(f0,f90,customSpecular,sampleBRDF(clamp(dot(directNormal,V),0,1),r));
-        bool hasCoat=hzClearcoat && u_Clearcoat.x>0;
         ClearcoatLighting directCoat, indirectCoat;
         float emissionTransmission=1;
+        float coatWeight=u_Clearcoat.x;
+        if (hasCoat && (maps&coatWeightMap)!=0)
+            coatWeight*=coatSample(u_ClearcoatWeightMap,coatWeightSlot,uvDx,uvDy).r;
+        hasCoat=hasCoat && coatWeight>0;
         if (hasCoat)
         {
-            directCoat=prepareClearcoat(surfaceNormal,V);
-            vec3 coatNormal=resolveShadingNormal(surfaceNormal,geometricNormal,V);
-            indirectCoat=all(equal(coatNormal,surfaceNormal))?directCoat:prepareClearcoat(coatNormal,V);
+            float coatRoughness=u_Clearcoat.y;
+            if ((maps&coatRoughnessMap)!=0)
+                coatRoughness*=coatSample(u_ClearcoatRoughnessMap,coatRoughnessSlot,uvDx,uvDy).g;
+            vec3 mappedCoatNormal=surfaceNormal;
+            if ((maps&coatNormalMap)!=0)
+            {
+                mat3 coatFrame=tangentFrame;
+                if (u_Clearcoat.w>.5)
+                    coatFrame=derivativeFrame(tangentFrame,positionDx,positionDy,
+                        materialGradient(coatNormalSlot,uvDx),materialGradient(coatNormalSlot,uvDy));
+                vec3 sampleN=coatSample(u_ClearcoatNormalMap,coatNormalSlot,uvDx,uvDy).xyz*2-1;
+                float scale=u_Clearcoat.z;
+                float largest=max(max(abs(sampleN.x),abs(sampleN.y))*abs(scale),abs(sampleN.z));
+                if (largest>0)
+                {
+                    sampleN.xy=(sampleN.xy*scale)/largest;
+                    sampleN.z/=largest;
+                    mappedCoatNormal=normalize(coatFrame*sampleN);
+                    if (u_Options.w>.5&&!gl_FrontFacing) mappedCoatNormal=-mappedCoatNormal;
+                }
+            }
+            vec3 directCoatNormal=(maps&coatNormalMap)!=0?
+                resolveShadingNormal(mappedCoatNormal,surfaceNormal,V):surfaceNormal;
+            directCoat=prepareClearcoat(directCoatNormal,V,coatWeight,coatRoughness);
+            vec3 coatNormal=resolveShadingNormal(mappedCoatNormal,geometricNormal,V);
+            indirectCoat=all(equal(coatNormal,directCoatNormal))?directCoat:prepareClearcoat(coatNormal,V,coatWeight,coatRoughness);
             emissionTransmission=indirectCoat.viewTransmission;
         }
         vec3 L=normalize(u_Light.xyz);
@@ -672,7 +743,7 @@ void main(){
                     if (u_EnvOptions.w > 1)
                         localSpecular += sampleProbe(4, u_ProbeSpecular1, worldReflection, r);
                 }
-                vec3 irradiance=globalEnabled?texture(u_Irradiance,environmentDirection(N)).rgb/PI:vec3(0);
+                vec3 irradiance=globalEnabled?globalCosine(environmentDirection(N))/PI:vec3(0);
                 diffuseTerm=irradiance*base.rgb*(1-metal)*energy.diffuseScale*energy.diffuseShape;
                 vec2 ab=energy.table.xy;
                 vec3 singleReflectance=f0*ab.x+f90*ab.y;
@@ -732,7 +803,7 @@ void main(){
     int inspect=diagnostic&15;bool linearInspection=(diagnostic&16)!=0;
     if(inspect==1)result=base.rgb;
     if(inspect==2)result=N*.5+.5;
-    if(inspect==3)result=T*.5+.5;
+    if(inspect==3)result=baseFrame[0]*.5+.5;
     if(inspect==4)result=vec3(metal,rough,mix(1,materialSample(u_Occlusion,3,uvDx,uvDy).r,u_Surface.w));
     if(inspect==5)result=clamp(result,0,1); // SDR inspection of pre-exposure radiance; numeric HDR remains FP32.
     if(inspect==6)result=linearInspection?directTerm:clamp(directTerm,0,1);

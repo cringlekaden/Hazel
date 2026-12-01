@@ -1,0 +1,153 @@
+PrefabVersion: 3
+PrefabRoot: 12870845162967374767
+SceneVersion: 3
+Scene: Imported model
+Presentation:
+  Mode: DisplayReferred
+  Background: [0.0100228256, 0.0100228256, 0.0100228256, 1]
+Entities:
+  - Entity: 12870845162967374767
+    Relationship:
+      Parent: 0
+      Order: 0
+    TagComponent:
+      Tag: Imported model
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+  - Entity: 7849839140617393916
+    Relationship:
+      Parent: 12870845162967374767
+      Order: 0
+    TagComponent:
+      Tag: Honed basalt floor / Basalt
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/Architecture/meshes/61b1071401a12364.hmesh
+      Materials:
+        []
+  - Entity: 4098161358689713907
+    Relationship:
+      Parent: 12870845162967374767
+      Order: 1
+    TagComponent:
+      Tag: Teal exhibition wall / Wall
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/Architecture/meshes/8a6efede70708630.hmesh
+      Materials:
+        []
+  - Entity: 220828636284934488
+    Relationship:
+      Parent: 12870845162967374767
+      Order: 2
+    TagComponent:
+      Tag: Brass wall lettering rail / Edge trim
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/Architecture/meshes/d7fa64764f5d632b.hmesh
+      Materials:
+        []
+  - Entity: 7936214718098292793
+    Relationship:
+      Parent: 12870845162967374767
+      Order: 3
+    TagComponent:
+      Tag: Backlit reveal / Opal
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/Architecture/meshes/3db7eb542b4b3008.hmesh
+      Materials:
+        []
+  - Entity: 6382335799154994903
+    Relationship:
+      Parent: 12870845162967374767
+      Order: 4
+    TagComponent:
+      Tag: Basalt plinths / Basalt
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/Architecture/meshes/35dd3a7b3092119f.hmesh
+      Materials:
+        []
+  - Entity: 18374614965657443443
+    Relationship:
+      Parent: 12870845162967374767
+      Order: 5
+    TagComponent:
+      Tag: Pedestal caps / Wall
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/Architecture/meshes/c367f254ce0b65bf.hmesh
+      Materials:
+        []
+  - Entity: 7270874922703459164
+    Relationship:
+      Parent: 12870845162967374767
+      Order: 6
+    TagComponent:
+      Tag: Brass inset / Edge trim
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/Architecture/meshes/ebd93386c956f5fb.hmesh
+      Materials:
+        []
+  - Entity: 7291778500224932233
+    Relationship:
+      Parent: 12870845162967374767
+      Order: 7
+    TagComponent:
+      Tag: Swept airfoil coupon / Coated paint
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/Architecture/meshes/e36864c413654ac5.hmesh
+      Materials:
+        []
+  - Entity: 3217844051556089234
+    Relationship:
+      Parent: 12870845162967374767
+      Order: 8
+    TagComponent:
+      Tag: Airfoil end caps / Edge trim
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/Architecture/meshes/fee9ee593085c2bd.hmesh
+      Materials:
+        []

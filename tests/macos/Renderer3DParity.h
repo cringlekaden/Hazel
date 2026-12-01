@@ -338,6 +338,55 @@ inline void MaterialCoordinateParity(const std::filesystem::path& output,
     std::cout << "PASS: native specular alpha and sRGB textures with independent UVs, max RGB error="
               << maxSpecularTextureError << '\n';
 
+    const std::array<uint8_t, 4> red{64,128,0,240}, green{58,147,200,255};
+    std::array<uint8_t, 16> coatScalars{};
+    for (unsigned i = 0; i < 4; ++i)
+    {
+        coatScalars[4*i] = 23;
+        coatScalars[4*i+1] = green[i];
+        coatScalars[4*i+2] = red[i];
+        coatScalars[4*i+3] = 19;
+    }
+    writeTexture("coat.tga",2,coatScalars);
+    auto &coatWeightMap = material->Textures[unsigned(MaterialTexture::ClearcoatWeight)];
+    auto &coatRoughnessMap = material->Textures[unsigned(MaterialTexture::ClearcoatRoughness)];
+    auto &coatNormalMap = material->Textures[unsigned(MaterialTexture::ClearcoatNormal)];
+    coatWeightMap = weight;
+    coatWeightMap.Image = "coat.tga";
+    coatRoughnessMap = coatWeightMap;
+    coatRoughnessMap.Coordinates = tint.Coordinates;
+    coatNormalMap = coatRoughnessMap;
+    coatNormalMap.Image = "normal.tga";
+    material->ClearcoatFactor = .75f;
+    material->ClearcoatRoughness = .8f;
+    material->ClearcoatNormalScale = -.5f;
+    const auto mapped = render(false, false);
+    const glm::dvec3 surfaceN(0,0,1);
+    const auto coatN = glm::normalize(glm::dvec3(.5/255, .5, 1));
+    double mappedError = 0;
+    for (unsigned y : {16u,48u}) for (unsigned x : {16u,48u})
+    {
+        const size_t pixel = size_t(y)*spec.Width + x;
+        const unsigned original = (y>32 ? 2u : 0u) + (x>32 ? 1u : 0u);
+        const unsigned transformed = (x>32 ? 2u : 0u) + (y>32 ? 1u : 0u);
+        const double strength = double(material->ClearcoatFactor) * red[original] / 255;
+        const double roughness = double(material->ClearcoatRoughness) * green[transformed] / 255;
+        const double cosine = glm::dot(surfaceN,coatN);
+        const auto ab = MultiscatteringAlbedo(cosine,roughness);
+        const auto avg = MultiscatteringAverage(roughness);
+        const double pass = 1 - strength*ReferenceMultiscatteringEnergy(glm::dvec3(.04),ab,avg).Reflected.x;
+        const auto coat = OracleMultiscatteringBRDF(glm::dvec3(.04),1,roughness,coatN,surfaceN,surfaceN);
+        const auto expected = glm::dvec3(textured->Color[pixel])*(pass*pass)+coat*strength;
+        const double error = glm::length(glm::dvec3(mapped->Color[pixel])-expected);
+        if (!std::isfinite(error) || error > .0001 || mapped->Entity[pixel] != draw.Picking)
+            throw std::runtime_error("Mapped clearcoat channels, normal scale or transformed UV1 frame differ");
+        mappedError = std::max(mappedError,error);
+    }
+    coatWeightMap = coatRoughnessMap = coatNormalMap = {};
+    material->ClearcoatNormalScale = 1;
+    std::cout << "PASS: mapped clearcoat R/G, independent mirrored UV1 normal and simultaneous specular maps, max RGB error="
+              << mappedError << '\n';
+
     weight.Image.clear();
     tint.Image.clear();
     material->SpecularFactor = 1;

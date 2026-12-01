@@ -221,9 +221,15 @@ GeometryData CookMesh(const ImportedMeshData &mesh,
             corners.push_back(p.Vertices[i]);
         }
         constexpr auto normalSlot = unsigned(MaterialTexture::Normal);
-        const bool normalMap = p.Material >= 0 && materials.at(p.Material).Images[normalSlot] >= 0;
+        constexpr auto coatNormalSlot = unsigned(MaterialTexture::ClearcoatNormal);
+        const auto *material = p.Material >= 0 ? &materials.at(p.Material) : nullptr;
+        const bool baseNormal = material && material->Images[normalSlot] >= 0;
+        const bool coatNormal = material && material->Images[coatNormalSlot] >= 0;
+        Require(!coatNormal || baseNormal || (p.Normals && p.Tangents),
+                "Clearcoat normal mapping requires NORMAL and TANGENT, or a base normal texture");
+        const bool normalMap = baseNormal || coatNormal;
         const unsigned tangentUV = normalMap
-            ? materials.at(p.Material).Values.Textures[normalSlot].Coordinates.Set
+            ? material->Values.Textures[baseNormal ? normalSlot : coatNormalSlot].Coordinates.Set
             : unsigned(!p.UV0 && p.UV1);
         const bool hasTangentUV = tangentUV == 0 ? p.UV0 : p.UV1;
         Require(!normalMap || hasTangentUV, "Normal mapping requires the selected UV set");

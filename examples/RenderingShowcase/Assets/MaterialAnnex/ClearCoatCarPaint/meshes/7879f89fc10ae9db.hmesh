@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: 7879f89fc10ae9db
+  Name: Sphere
+  Import: MaterialAnnex/ClearCoatCarPaint/Import.himport
+  Slots:
+    - ID: 9710e18bfbac8a92
+      Name: Surface 1
+      Material: MaterialAnnex/ClearCoatCarPaint/materials/5fd7b00f7e8443de.hmat

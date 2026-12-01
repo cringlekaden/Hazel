@@ -23,3 +23,20 @@ Open Sans fonts under their [bundled license](../../Hazel/Resources/fonts/opensa
 Static reflection captures contain rendered views of these same assets.
 The beveled rings, exhibition diffuser, cove geometry and cinematic dirt
 mask are original Hazel assets under Apache-2.0.
+
+## Materials Annex
+
+- Clear Coat Car Paint and Clearcoat Wicker are by Eric Chadwick under CC0 1.0.
+  Both GLBs are unchanged sources pinned to Khronos glTF Sample Assets
+  `4995a638c96dbc94376d3d6164e70fee3ac7f7a2`. Their native prebakes preserve
+  the source texture channels and dimensions. The checked-in import manifests
+  track the source hashes and cooked assets.
+  [Clear Coat Car Paint](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/4995a638c96dbc94376d3d6164e70fee3ac7f7a2/Models/ClearCoatCarPaint) ·
+  [Clearcoat Wicker](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/4995a638c96dbc94376d3d6164e70fee3ac7f7a2/Models/ClearcoatWicker) ·
+  [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
+- The airfoil coupons, pedestals and walls were made for Hazel and are covered
+  by the repository license. The airfoils use the imported car paint and a
+  native variant with the clearcoat removed. The gallery uses the existing
+  Studio Small 09 HDRI by Sergej Majboroda under CC0 1.0.
+  [Repository license](../../LICENSE) ·
+  [Studio Small 09](https://polyhaven.com/a/studio_small_09)

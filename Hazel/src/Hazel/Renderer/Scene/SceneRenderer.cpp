@@ -15,6 +15,40 @@
 namespace Hazel
 {
 namespace {
+struct PackedShadowAtlas
+{
+    glm::uvec2 Extent{0};
+    std::array<glm::uvec2, 3> Origins{};
+};
+PackedShadowAtlas PackShadowAtlas(const std::array<glm::uvec2, 3>& sizes, unsigned limit)
+{
+    PackedShadowAtlas best;
+    uint64_t bestArea = std::numeric_limits<uint64_t>::max();
+    std::array<unsigned, 3> order{0, 1, 2};
+    // Evaluate horizontal/vertical cuts between the first two rectangles and
+    // between that pair and the third. Empty regions take up no space.
+    do {
+        for (unsigned inner = 0; inner < 2; ++inner)
+            for (unsigned outer = 0; outer < 2; ++outer) {
+                auto pair = glm::max(sizes[order[0]], sizes[order[1]]);
+                pair[inner] = sizes[order[0]][inner] + sizes[order[1]][inner];
+                auto extent = glm::max(pair, sizes[order[2]]);
+                extent[outer] = pair[outer] + sizes[order[2]][outer];
+                if (extent.x > limit || extent.y > limit) continue;
+                const auto area = uint64_t(extent.x) * extent.y;
+                if (area > bestArea || (area == bestArea &&
+                    std::max(extent.x, extent.y) >= std::max(best.Extent.x, best.Extent.y))) continue;
+                bestArea = area;
+                best = {};
+                best.Extent = extent;
+                best.Origins[order[1]][inner] = sizes[order[0]][inner];
+                best.Origins[order[2]][outer] = pair[outer];
+            }
+    } while (std::next_permutation(order.begin(), order.end()));
+    if (!best.Extent.x || !best.Extent.y)
+        throw std::runtime_error("Combined OpenGL shadow atlas exceeds the detected texture size; reduce shadow resolutions");
+    return best;
+}
 float Halton(unsigned index,unsigned base) {
     float value=0,fraction=1;
     while(index){fraction/=float(base);value+=fraction*float(index%base);index/=base;}return value;
@@ -138,10 +172,12 @@ void SceneRenderer::Render(const SceneSubmission &input, SceneRenderView &view,
     const bool spotShadows = spotLayout.Count != 0;
     const bool pointShadows = pointLayout.Side != 0;
     const bool anyShadows = shadows || spotShadows || pointShadows;
+    const bool sharedShadows = anyShadows && RendererAPI::GetAPI() == RendererAPI::API::OpenGL;
     const auto& frame = anyShadows ? shadowed : input;
-    if (!shadows) view.ShadowDepth.reset();
-    if (!spotShadows) view.SpotShadowDepth.reset();
-    if (!pointShadows) view.PointShadowDepth.reset();
+    if (!shadows || sharedShadows) view.ShadowDepth.reset();
+    if (!spotShadows || sharedShadows) view.SpotShadowDepth.reset();
+    if (!pointShadows || sharedShadows) view.PointShadowDepth.reset();
+    if (!sharedShadows) view.SharedShadowDepth.reset();
     if (frame.LocalMetrics) {
         frame.LocalMetrics->PointShadows = pointShadows ? 1 : 0;
         frame.LocalMetrics->RequestedPointShadows = pointLayout.Requested;
@@ -150,7 +186,9 @@ void SceneRenderer::Render(const SceneSubmission &input, SceneRenderView &view,
         frame.LocalMetrics->RequestedSpotShadows = spotLayout.Requested;
         frame.LocalMetrics->SpotShadowBytes = uint64_t(spotLayout.Extent.x) * spotLayout.Extent.y * sizeof(float);
     }
-    auto renderShadowAtlas = [&](Ref<Framebuffer>& atlas, glm::uvec2 extent, unsigned count, auto tile, bool localAtlas = false) {
+    const auto directionalExtent = glm::uvec2(shadows ? 2 * frame.Presentation.Shadows.Resolution : 0);
+    const auto pointExtent = glm::uvec2(3, 2) * pointLayout.Side;
+    auto renderShadowAtlas = [&](Ref<Framebuffer>& atlas, glm::uvec2 extent, auto drawTiles) {
         FramebufferSpecification size;
         size.Width = extent.x;
         size.Height = extent.y;
@@ -170,65 +208,88 @@ void SceneRenderer::Render(const SceneSubmission &input, SceneRenderView &view,
                 RenderCommand::SetClearColor(glm::vec4(0));
                 RenderCommand::Clear();
             }
-            SceneSubmission depth;
-            depth.Assets = frame.Assets;
-            for (unsigned index = 0; index < count; ++index) {
-                glm::vec3 origin(0);
-                const auto viewport = tile(index, depth.Camera.ViewProjection, origin);
-                RenderCommand::SetViewport(viewport.x, viewport.y, viewport.z, viewport.w);
-                if (localAtlas) {
-                    auto tileRaster = RenderCommand::GetRasterState();
-                    tileRaster.ClipEnabled = true;
-                    tileRaster.ClipRect = glm::ivec4(viewport);
-                    RenderCommand::SetRasterState(tileRaster);
-                }
-                depth.Meshes.clear();
-                for (const auto& draw : frame.ShadowCasters) {
-                    const auto& bounds = draw.Geometry->Geometry.Bounds;
-                    auto model = draw.World;
-                    if (localAtlas) model[3] -= glm::vec4(origin, 0);
-                    if (ShadowCasterVisible(bounds.Min, bounds.Max, depth.Camera.ViewProjection * model)) {
-                        depth.Meshes.push_back(draw);
-                        depth.Meshes.back().World = model;
-                    }
-                }
-                if (!depth.Meshes.empty()) Renderer3D::Render(depth, false, true);
-            }
+            drawTiles();
         } catch (...) {
             atlas->Unbind();
             throw;
         }
         atlas->Unbind();
     };
+    auto drawShadowTiles = [&](glm::uvec2 offset, unsigned count, auto tile, bool localAtlas) {
+        SceneSubmission depth;
+        depth.Assets = frame.Assets;
+        for (unsigned index = 0; index < count; ++index) {
+            glm::vec3 origin(0);
+            auto viewport = tile(index, depth.Camera.ViewProjection, origin);
+            viewport.x += offset.x;
+            viewport.y += offset.y;
+            RenderCommand::SetViewport(viewport.x, viewport.y, viewport.z, viewport.w);
+            if (localAtlas || sharedShadows) {
+                auto tileRaster = RenderCommand::GetRasterState();
+                tileRaster.ClipEnabled = true;
+                tileRaster.ClipRect = glm::ivec4(viewport);
+                RenderCommand::SetRasterState(tileRaster);
+            }
+            depth.Meshes.clear();
+            for (const auto& draw : frame.ShadowCasters) {
+                const auto& bounds = draw.Geometry->Geometry.Bounds;
+                auto model = draw.World;
+                if (localAtlas) model[3] -= glm::vec4(origin, 0);
+                if (ShadowCasterVisible(bounds.Min, bounds.Max, depth.Camera.ViewProjection * model)) {
+                    depth.Meshes.push_back(draw);
+                    depth.Meshes.back().World = model;
+                }
+            }
+            if (!depth.Meshes.empty()) Renderer3D::Render(depth, false, true);
+        }
+    };
     auto renderShadows = [&] {
         if (!anyShadows) return;
         RenderCommand::StateScope restoreRaster;
-        if (shadows) {
-            const unsigned side = frame.Presentation.Shadows.Resolution;
-            renderShadowAtlas(view.ShadowDepth, glm::uvec2(side * 2), 4, [&](unsigned index, glm::mat4& vp, glm::vec3&) {
+        const auto directional = [&](glm::uvec2 offset) {
+            const unsigned side = directionalExtent.x / 2;
+            drawShadowTiles(offset, 4, [&](unsigned index, glm::mat4& vp, glm::vec3&) {
                 vp = frame.Shadows.VP[index];
                 return glm::uvec4((index % 2) * side, (index / 2) * side, side, side);
-            });
-        }
-        if (spotShadows) {
-            renderShadowAtlas(view.SpotShadowDepth, spotLayout.Extent, spotLayout.Count, [&](unsigned index, glm::mat4& vp, glm::vec3& origin) {
+            }, false);
+        };
+        const auto spot = [&](glm::uvec2 offset) {
+            drawShadowTiles(offset, spotLayout.Count, [&](unsigned index, glm::mat4& vp, glm::vec3& origin) {
                 vp = frame.SpotShadows.VP[index];
                 origin = frame.LocalLights[frame.SpotShadows.LightIndices[index] - 1].Position;
                 const auto& tile = frame.SpotShadows.Tiles[index];
                 return glm::uvec4(unsigned(tile.x), 0, unsigned(tile.y), unsigned(tile.y));
             }, true);
-        }
-        if (pointShadows) {
+        };
+        const auto point = [&](glm::uvec2 offset) {
             const unsigned side = pointLayout.Side;
-            renderShadowAtlas(view.PointShadowDepth, {3 * side, 2 * side}, PointShadowFaces,
+            drawShadowTiles(offset, PointShadowFaces,
                 [&](unsigned face, glm::mat4& vp, glm::vec3& origin) {
                     vp = pointLayout.VP[face];
                     origin = frame.LocalLights[pointLayout.LightIndex].Position;
                     return glm::uvec4((face % 3) * side, (face / 3) * side, side, side);
                 }, true);
+        };
+        if (sharedShadows) {
+            const auto packed = PackShadowAtlas({directionalExtent, spotLayout.Extent, pointExtent},
+                                                RenderCommand::GetCapabilities().MaxTextureSize);
+            shadowed.ShadowAtlasOrigins = packed.Origins;
+            renderShadowAtlas(view.SharedShadowDepth, packed.Extent, [&] {
+                if (shadows) directional(packed.Origins[0]);
+                if (spotShadows) spot(packed.Origins[1]);
+                if (pointShadows) point(packed.Origins[2]);
+            });
+            return;
         }
+        if (shadows) renderShadowAtlas(view.ShadowDepth, directionalExtent, [&] { directional(glm::uvec2(0)); });
+        if (spotShadows) renderShadowAtlas(view.SpotShadowDepth, spotLayout.Extent, [&] { spot(glm::uvec2(0)); });
+        if (pointShadows) renderShadowAtlas(view.PointShadowDepth, pointExtent, [&] { point(glm::uvec2(0)); });
     };
     auto prepareShadowDepth = [&](const Ref<Framebuffer>& target) {
+        if (sharedShadows) {
+            target->PrepareShadowDepth(view.SharedShadowDepth, ShadowMapKind::Directional);
+            return;
+        }
         if (shadows) target->PrepareShadowDepth(view.ShadowDepth, ShadowMapKind::Directional);
         if (spotShadows) target->PrepareShadowDepth(view.SpotShadowDepth, ShadowMapKind::Spot);
         if (pointShadows) target->PrepareShadowDepth(view.PointShadowDepth, ShadowMapKind::Point);

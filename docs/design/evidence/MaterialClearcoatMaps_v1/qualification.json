@@ -1,0 +1,464 @@
+{
+  "comparisonBase": "6197d88",
+  "platform": "Apple M4, Apple OpenGL 4.1 Metal - 91.7, Metal 4, macOS 27.3 (26C5056a)",
+  "canonicalForwardArtifactSHA256": "892b6dfc9e5d96e4bf5bc2c1580ea0fee7e170faffb978a9d1cb8c175a2f646c",
+  "capturedWorktreeForwardArtifactSHA256": "e2a0d676313f0a1b48bf49900a9c4e4656bea3af3ac1ad7c27fc2429b0a36cbd",
+  "mappedCoatFP64MaxRGB": {
+    "metal": 3.23393e-08,
+    "opengl": 3.12805e-08
+  },
+  "frozenForward": {
+    "metal": {
+      "exact": 135,
+      "changed": {},
+      "maxRGB": 0,
+      "ids": 0,
+      "maxDepth": 0
+    },
+    "opengl": {
+      "exact": 129,
+      "changed": {
+        "IBL-Combined-linear-6.bin": {
+          "rgb": {
+            "median": 0.0,
+            "p95": 0.0
+          },
+          "p99RGB": 7.450580596923828e-09,
+          "maxRGB": 9.5367431640625e-07,
+          "above003": 0,
+          "ids": 0,
+          "maxDepth": 0.0
+        },
+        "IBL-DirectOnly-linear-6.bin": {
+          "rgb": {
+            "median": 0.0,
+            "p95": 0.0
+          },
+          "p99RGB": 7.450580596923828e-09,
+          "maxRGB": 9.5367431640625e-07,
+          "above003": 0,
+          "ids": 0,
+          "maxDepth": 0.0
+        },
+        "Direct-PerspectivePBR-linear-6.bin": {
+          "rgb": {
+            "median": 0.0,
+            "p95": 0.0
+          },
+          "p99RGB": 7.450580596923828e-09,
+          "maxRGB": 9.5367431640625e-07,
+          "above003": 0,
+          "ids": 0,
+          "maxDepth": 0.0
+        },
+        "Direct-SurfaceConventions-linear-6.bin": {
+          "rgb": {
+            "median": 0.0,
+            "p95": 0.0
+          },
+          "p99RGB": 3.725290298461914e-09,
+          "maxRGB": 1.1920928955078125e-07,
+          "above003": 0,
+          "ids": 0,
+          "maxDepth": 0.0
+        },
+        "Direct-OrthographicPBR.bin": {
+          "rgb": {
+            "median": 0.0,
+            "p95": 0.0
+          },
+          "p99RGB": 0.0,
+          "maxRGB": 0.0001220703125,
+          "above003": 0,
+          "ids": 0,
+          "maxDepth": 0.0
+        },
+        "Direct-OrthographicPBR-linear-6.bin": {
+          "rgb": {
+            "median": 0.0,
+            "p95": 0.0
+          },
+          "p99RGB": 1.862645149230957e-09,
+          "maxRGB": 4.76837158203125e-07,
+          "above003": 0,
+          "ids": 0,
+          "maxDepth": 0.0
+        }
+      },
+      "maxRGB": 0.0001220703125,
+      "ids": 0,
+      "maxDepth": 0.0
+    }
+  },
+  "frozenCombinedShadows": {
+    "metal": {
+      "exact": 13,
+      "changed": {},
+      "maxRGB": 0,
+      "ids": 0,
+      "maxDepth": 0
+    },
+    "opengl": {
+      "exact": 0,
+      "changed": {
+        "control.bin": {
+          "rgb": {
+            "median": 0.0,
+            "p95": 0.0
+          },
+          "p99RGB": 2.9802322387695312e-08,
+          "maxRGB": 1.7881393432617188e-07,
+          "above003": 0,
+          "ids": 0,
+          "maxDepth": 0.0
+        },
+        "motion-control-3.bin": {
+          "rgb": {
+            "median": 0.0,
+            "p95": 0.0
+          },
+          "p99RGB": 2.9802322387695312e-08,
+          "maxRGB": 1.1920928955078125e-07,
+          "above003": 0,
+          "ids": 0,
+          "maxDepth": 0.0
+        },
+        "combined.bin": {
+          "rgb": {
+            "median": 0.0,
+            "p95": 0.0
+          },
+          "p99RGB": 2.9802322387695312e-08,
+          "maxRGB": 1.7881393432617188e-07,
+          "above003": 0,
+          "ids": 0,
+          "maxDepth": 0.0
+        },
+        "motion-directional-3.bin": {
+          "rgb": {
+            "median": 0.0,
+            "p95": 0.0
+          },
+          "p99RGB": 2.9802322387695312e-08,
+          "maxRGB": 1.1920928955078125e-07,
+          "above003": 0,
+          "ids": 0,
+          "maxDepth": 0.0
+        },
+        "motion-local-3.bin": {
+          "rgb": {
+            "median": 0.0,
+            "p95": 0.0
+          },
+          "p99RGB": 2.9802322387695312e-08,
+          "maxRGB": 1.1920928955078125e-07,
+          "above003": 0,
+          "ids": 0,
+          "maxDepth": 0.0
+        },
+        "motion-0.bin": {
+          "rgb": {
+            "median": 0.0,
+            "p95": 0.0
+          },
+          "p99RGB": 2.9802322387695312e-08,
+          "maxRGB": 1.7881393432617188e-07,
+          "above003": 0,
+          "ids": 0,
+          "maxDepth": 0.0
+        },
+        "motion-1.bin": {
+          "rgb": {
+            "median": 0.0,
+            "p95": 0.0
+          },
+          "p99RGB": 2.9802322387695312e-08,
+          "maxRGB": 1.2636184692382812e-05,
+          "above003": 0,
+          "ids": 0,
+          "maxDepth": 0.0
+        },
+        "motion-3.bin": {
+          "rgb": {
+            "median": 0.0,
+            "p95": 0.0
+          },
+          "p99RGB": 2.9802322387695312e-08,
+          "maxRGB": 3.621727228164673e-05,
+          "above003": 0,
+          "ids": 0,
+          "maxDepth": 0.0
+        },
+        "motion-2.bin": {
+          "rgb": {
+            "median": 0.0,
+            "p95": 0.0
+          },
+          "p99RGB": 2.9802322387695312e-08,
+          "maxRGB": 1.1920928955078125e-07,
+          "above003": 0,
+          "ids": 0,
+          "maxDepth": 0.0
+        }
+      },
+      "maxRGB": 3.621727228164673e-05,
+      "ids": 0,
+      "maxDepth": 0.0
+    }
+  },
+  "timing1080p": {
+    "warmups": 6,
+    "measurementsPerCamera": 18,
+    "ordinaryTimingBase": "545ab99, Debug",
+    "ordinaryCandidate": "Debug",
+    "annex": "Release",
+    "mediansAndP95Ms": {
+      "metal-baseline": {
+        "0": {
+          "samples": 18,
+          "median": 10.6698,
+          "p95": 11.3965
+        },
+        "1": {
+          "samples": 18,
+          "median": 10.9697,
+          "p95": 11.7472
+        },
+        "2": {
+          "samples": 18,
+          "median": 15.4191,
+          "p95": 16.0622
+        },
+        "3": {
+          "samples": 18,
+          "median": 7.69325,
+          "p95": 8.32129
+        },
+        "4": {
+          "samples": 18,
+          "median": 7.11256,
+          "p95": 8.22183
+        }
+      },
+      "metal-ordinary": {
+        "0": {
+          "samples": 18,
+          "median": 10.840050000000002,
+          "p95": 11.4304
+        },
+        "1": {
+          "samples": 18,
+          "median": 11.17285,
+          "p95": 11.7592
+        },
+        "2": {
+          "samples": 18,
+          "median": 16.2814,
+          "p95": 20.4041
+        },
+        "3": {
+          "samples": 18,
+          "median": 7.768644999999999,
+          "p95": 8.28571
+        },
+        "4": {
+          "samples": 18,
+          "median": 7.193855,
+          "p95": 8.57492
+        }
+      },
+      "metal-coat-factor": {
+        "4": {
+          "samples": 18,
+          "median": 3.0149600000000003,
+          "p95": 3.74921
+        },
+        "7": {
+          "samples": 18,
+          "median": 4.044585,
+          "p95": 4.66121
+        },
+        "8": {
+          "samples": 18,
+          "median": 4.6484749999999995,
+          "p95": 5.35225
+        }
+      },
+      "metal-coat-maps": {
+        "4": {
+          "samples": 18,
+          "median": 3.066225,
+          "p95": 3.43346
+        },
+        "7": {
+          "samples": 18,
+          "median": 3.99221,
+          "p95": 4.71083
+        },
+        "8": {
+          "samples": 18,
+          "median": 4.655125,
+          "p95": 5.22325
+        }
+      },
+      "opengl-baseline": {
+        "0": {
+          "samples": 18,
+          "median": 40.919200000000004,
+          "p95": 41.73
+        },
+        "1": {
+          "samples": 18,
+          "median": 42.54855,
+          "p95": 43.3207
+        },
+        "2": {
+          "samples": 18,
+          "median": 38.3613,
+          "p95": 38.7144
+        },
+        "3": {
+          "samples": 18,
+          "median": 38.661950000000004,
+          "p95": 39.9236
+        },
+        "4": {
+          "samples": 18,
+          "median": 40.98755,
+          "p95": 42.0489
+        }
+      },
+      "opengl-ordinary": {
+        "0": {
+          "samples": 18,
+          "median": 41.7374,
+          "p95": 42.3296
+        },
+        "1": {
+          "samples": 18,
+          "median": 52.70395,
+          "p95": 60.7984
+        },
+        "2": {
+          "samples": 18,
+          "median": 39.19755,
+          "p95": 40.012
+        },
+        "3": {
+          "samples": 18,
+          "median": 39.7311,
+          "p95": 40.1817
+        },
+        "4": {
+          "samples": 18,
+          "median": 41.5775,
+          "p95": 44.3795
+        }
+      },
+      "opengl-coat-factor": {
+        "4": {
+          "samples": 18,
+          "median": 10.76445,
+          "p95": 12.4328
+        },
+        "7": {
+          "samples": 18,
+          "median": 12.07035,
+          "p95": 12.4857
+        },
+        "8": {
+          "samples": 18,
+          "median": 13.1586,
+          "p95": 14.2185
+        }
+      },
+      "opengl-coat-maps": {
+        "4": {
+          "samples": 18,
+          "median": 11.19055,
+          "p95": 12.0306
+        },
+        "7": {
+          "samples": 18,
+          "median": 12.16265,
+          "p95": 12.3938
+        },
+        "8": {
+          "samples": 18,
+          "median": 13.397549999999999,
+          "p95": 14.249
+        }
+      }
+    }
+  },
+  "metalPeakFrameBytes": {
+    "ordinaryControl": 823885140,
+    "ordinaryCandidate": 823885140,
+    "annexFactor": 518610476,
+    "annexMappedNormal": 520035884
+  },
+  "relocatedAnnexDisplayComparison": {
+    "metal": {
+      "01.ppm": {
+        "maxDisplayCode": 0,
+        "differingChannels": 0
+      },
+      "02.ppm": {
+        "maxDisplayCode": 1,
+        "differingChannels": 1
+      },
+      "03.ppm": {
+        "maxDisplayCode": 1,
+        "differingChannels": 4
+      }
+    },
+    "opengl": {
+      "01.ppm": {
+        "maxDisplayCode": 0,
+        "differingChannels": 0
+      },
+      "02.ppm": {
+        "maxDisplayCode": 0,
+        "differingChannels": 0
+      },
+      "03.ppm": {
+        "maxDisplayCode": 0,
+        "differingChannels": 0
+      }
+    }
+  },
+  "validator": [
+    {
+      "fixture": "ClearCoatCarPaint.glb",
+      "version": "2.0.0-dev.3.10",
+      "numErrors": 0,
+      "numWarnings": 1,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "fixture": "ClearCoatTest.glb",
+      "version": "2.0.0-dev.3.10",
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 27,
+      "numHints": 0
+    },
+    {
+      "fixture": "ClearcoatWicker.glb",
+      "version": "2.0.0-dev.3.10",
+      "numErrors": 0,
+      "numWarnings": 1,
+      "numInfos": 0,
+      "numHints": 0
+    },
+    {
+      "fixture": "ClearCoatTestMaskControl.glb",
+      "version": "2.0.0-dev.3.10",
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 27,
+      "numHints": 0
+    }
+  ]
+}

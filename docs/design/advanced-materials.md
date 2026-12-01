@@ -574,3 +574,107 @@ The desktop pass for the clearcoat factors remains recorded at checkpoint
 2.5. The historical CSM stress-parity and `IBLQuality_v2` records retain
 their original results.
 [Exact capture counts, timing groups and residency results](evidence/MetalShadowInputs_v1/qualification.json)
+
+## Mapped clearcoat and OpenGL binding design
+
+The OpenGL forward program uses all 16 fragment texture units. Keep independent
+material image objects and native samplers. Use a view-owned depth texture for
+directional, spot and point shadows on OpenGL. Clear it once, render the existing
+tiles at allocated integer origins, and apply those origins after each PCF tap
+is clamped to its own tile. Metal retains its three samplerless depth textures
+and command-buffer lifetime. Store global and local cosine cubes in an OpenGL
+cube array, with each source at the mip corresponding to its native resolution.
+Use accepted lighting generations in the array cache key. These changes free
+three units without adding texture reads or resampling any source data.
+
+Packing authored material maps together would couple dimensions, addressing,
+filters or mip footprints. An extra lighting pass would need additional surface
+and energy transport data and could not independently reconstruct the existing
+SSR fallback. Consolidating read-only lighting resources keeps the current
+forward, probe capture and SSR contracts. Further material layers will need a
+new binding-budget decision. Metal retains the disabled-coat specialization.
+
+Material v7 adds three linear slots and an independent coat normal scale.
+Files using earlier properties keep their existing encodings. Clearcoat uses
+its own normal before direct and probe integration. The existing SSR ray still
+represents the base lobe through the coat. Coverage and picking keep their
+existing material-alpha source. Reverting the binding change requires restoring
+the old forward shaders and disabling map admission together.
+
+Adoption gates are combined shadows against the separate-target captures,
+including legal atlas dimensions and changes in view size or shadow resolution,
+matching IBL and probe controls, and authored clearcoat controls against the
+Khronos maps and FP64 factor and normal cases. Compare warmed GPU timings and
+allocated bytes in matched mapped and uncoated scenes. The shadow atlas saves
+two bindings and can allocate up to 16 MiB of padding in the existing layout
+enumeration. The cosine array adds storage at up to three source-grid layers
+and retains the existing cache bound. Check both signed relocated products,
+including source-free Metal shader artifacts, before marking the checkpoint
+qualified.
+
+### Mapped clearcoat qualification
+
+Native v7 materials serialize three independent clearcoat slots and the coat
+normal scale. Linear red multiplies weight, green multiplies perceptual
+roughness, and RGB supplies the separate tangent normal. An absent weight or
+roughness map contributes one. An absent coat normal uses the unperturbed
+authored surface even when the base has a normal map. The sampled coat
+changes the directional attenuation, emission transmission, and base
+reflection weight consistently. SSR uses its existing base-lobe ray.
+
+The [Materials Annex](../../examples/RenderingShowcase/README.md#materials-annex)
+includes the unmodified Clear Coat Car Paint and Clearcoat Wicker sources.
+The wicker source exercises independent base and coat normal inputs. The
+ClearCoatTest source has a separate alpha-blended comparison material.
+Hazel rejects the original at the blend gate. The maintained test derives
+a packaged diagnostic through a single change to that control's coverage
+mode and declares clearcoat required. All four mapped cases retain their
+original extension inputs and texture bytes.
+
+| Gate | Result |
+| --- | --- |
+| Import, native documents and authoring history | PASS in Debug and Release. Schema v1–v6 remain readable. The v7 map bindings and normal scale survive Save, Undo and Redo. The source-free native asset audit passes. |
+| Khronos glTF Validator | Zero errors for ClearCoatCarPaint, ClearcoatWicker, ClearCoatTest and the mask derivative. The two Eric Chadwick samples each report one warning. |
+| Native mapped-coat FP64 oracle | PASS on Metal 4 and OpenGL 4.1 in Debug and Release. Simultaneous specular inputs, independent R/G channels, zero-weight texels, mirrored and rotated UV1, and negative coat normal scale were exercised. The maximum RGB-vector errors were 3.24e-8 and 3.13e-8 respectively. |
+| Forward controls and lighting | PASS. All 135 frozen Release Metal frames match byte for byte. 129 OpenGL frames match byte for byte. Five differ in FP32 direct inspection by at most 9.54e-7 and one displayed frame differs by one FP16 step. Depth and IDs match. Existing independent direct, global/local IBL and furnace oracles pass. |
+| Shared shadow storage | PASS on Apple OpenGL 4.1. Nine combined-shadow controls keep the original depth and IDs with maximum RGB difference 3.63e-5. The runtime exercises enablement, moving lights and casters, and a 1080p resize with 2048-resolution cascades followed by return to the original size and image. All 13 Metal shadow captures are byte-exact. The independent spot and point projection, seam, alpha-mask and motion suites pass on both backends. |
+| Lifetime | PASS for the offscreen native suite. Metal retired all 510 submissions and three gated mesh/material frames with zero errors and zero pending bytes. |
+| Source-isolated relocation | PASS for both offscreen Annex renderers. Signed Hazelnut and Nutella bundles passed archive verification. The relocated Nutella resource layout ran three camera views per backend with original project sources, checkout and SDK reads absent. Metal also omitted shader sources. |
+| Native desktop and owner acceptance | BLOCKED for native desktop interaction and presented timings because the Apple console was locked. Live Inspector interaction, actual desktop application launches and owner visual review remain open. |
+| Windows, Linux and other GPUs | NOT RUN. |
+
+The 1080p ordinary-material comparison ran five Pavilion windows, six warmups
+and 18 measured frames per window. Against the available Debug `545ab99`
+host, Metal's median forward times changed by +0.08 to +0.86 ms. OpenGL's
+whole-frame query changed by +0.59 to +10.16 ms. Four OpenGL windows changed
+by at most +1.07 ms. The long window needs repetition on an idle host, and
+the historical host comparison includes the OpenGL lighting binding change.
+These are GPU measurements from offscreen fixtures.
+
+The 1080p Release Annex comparison isolates the authored wicker coat normal
+map by removing that one map in the control. Metal forward medians changed
+by −0.05 to +0.06 ms. OpenGL whole-frame medians changed by +0.09 to +0.43 ms.
+Metal peak tracked frame storage grew by 1,425,408 bytes with no change in
+attachment or allocator peaks. These timings cover the wicker scene with its
+normal map. Per-feature map costs for the diagnostic grid remain open.
+
+The tracked ForwardPBR artifact was built separately from the scoped shared
+GLSL. The canonical artifact passed all 135 Release forward cases and the
+spot and point shadow suites. The combined resize, benchmark and relocation
+work used the coexisting worktree shaders with the same material bindings.
+The original assets and frozen references retain their recorded digests.
+
+```sh
+python3 scripts/hazel.py build --config Release --tests --target HazelProject \
+  --target SpriteAssetAudit --target MigrationSceneFoundationSmoke \
+  --target MetalRenderer2DQuadSmoke --target MigrationRenderer2DSmoke
+python3 scripts/hazel.py test --config Release --suite cpu --only SceneFoundationSmoke
+python3 scripts/macos/metal_m4.py --config Release --resources Hazel/Resources \
+  --output build/clearcoat-map-forward
+python3 scripts/macos/combined_shadows.py --config Release --resources Hazel/Resources \
+  --output build/clearcoat-map-shadows
+```
+
+Repeat with Debug and fresh output directories. The [machine-readable
+evidence](evidence/MaterialClearcoatMaps_v1/qualification.json) records the
+camera groups, archive readbacks, capture differences, and shader identities.

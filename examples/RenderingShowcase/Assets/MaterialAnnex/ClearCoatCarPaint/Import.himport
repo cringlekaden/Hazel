@@ -1,0 +1,36 @@
+Import:
+  Version: 1
+  Recipe: StaticMesh_v1
+  Producer: GLB2/TinyGLTF-0d9ce1a9561688c6c6e7471430d15a50a0b15f1a/Mikk-3e895b49d05ea07e4c2133156cfa94369e19e409
+  SourceNotice: CC0, No Rights Reserved. Model and texture created by Eric Chadwick
+  ID: 31358386820d8d24
+  Generation: 3bc0b97b07f72ab6
+  PrefabRoot: 9a1d180b67006b1c
+  Source: MaterialAnnex/ClearCoatCarPaint/Source.glb
+  SourceHash: 4d4b32f2ef6d341191f6b6d6834f2b192762c878cd25d44e6b4b14514cd4be93
+  Scene: -1
+  Prefab: MaterialAnnex/ClearCoatCarPaint/Model.hprefab
+  PrefabSource: 8234d2a7054225d67212fd9fd87a92d0e3e6176a0964f7de749049c75f58da54
+  PrefabAcceptedHash: b63e12ed3ecbb2b69b02757bea9cb36bc182cfce7bdb175b195faeac42af0a42
+  Materials:
+    - ID: 5fd7b00f7e8443de
+      Source: b7e359c4b4a6dbbdb72b21289fd299f8aefcbe4e61491a09db01399381cc1425
+      Output: MaterialAnnex/ClearCoatCarPaint/materials/5fd7b00f7e8443de.hmat
+      AcceptedHash: dce9cf55dfbb6db7ee58500c759c20834521e785936e2bb3e768cd14fbe700c2
+      SourceKey: material:0
+  Meshes:
+    - ID: 7879f89fc10ae9db
+      Source: 83f6c36ee94c0e027dcb6a4160650a0ecb45700297ecb95894daaa1bbfd02efe
+      Output: MaterialAnnex/ClearCoatCarPaint/meshes/7879f89fc10ae9db.hmesh
+      Geometry: MaterialAnnex/ClearCoatCarPaint/generations/3bc0b97b07f72ab6/7879f89fc10ae9db.hgeom
+      GeometryHash: 79abd1a963c6f6de10d5d2c40ad6df44f8dedc39fa2ed8994a76d0a3bbaa7901
+      SourceKey: mesh:0
+      Slots:
+        - ID: 9710e18bfbac8a92
+          Source: 2628f9d2ce5fd7efd104bafe5e964d6af11130ed91f4fef383f76d4fd6aeea76
+          SourceKey: mesh:0/primitive:0
+          Material: MaterialAnnex/ClearCoatCarPaint/materials/5fd7b00f7e8443de.hmat
+  Nodes:
+    - ID: 10b8b9fd8775e74a
+      Source: b1804a8a25170330e344da1026747489898706dfbe0ca98cc2ea3e8dc02d5a4c
+      SourceKey: node:0

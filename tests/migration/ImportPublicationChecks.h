@@ -202,11 +202,15 @@ inline void ImportPublicationChecks()
     afterMaterial.SpecularColorFactor = {.125f, 2, 25};
     afterMaterial.ClearcoatFactor = .625f;
     afterMaterial.ClearcoatRoughness = .125f;
+    afterMaterial.ClearcoatNormalScale = .5f;
     afterMaterial.Textures[0].Coordinates = {1, {.3f, .2f}, {-2, 1}, .5f};
     const ImportedImageData specularImage{"specular", "Specular authoring image",
                                          {1, 1, ImageFormat::RGBA8, {32, 128, 220, 64}}};
     write(assets / "Specular.tga", CookImage(specularImage));
     afterMaterial.Textures[unsigned(MaterialTexture::SpecularColor)].Image = "Specular.tga";
+    auto &coatNormal = afterMaterial.Textures[unsigned(MaterialTexture::ClearcoatNormal)];
+    coatNormal.Image = "Specular.tga";
+    coatNormal.Coordinates = {1, {.25f, .75f}, {2, -1}, -.5f};
     materialDocument.Edit(afterMaterial);
     Check(materialDocument.Dirty() && materialDocument.CanUndo(),
           "Material authored edit/history missing");
@@ -217,7 +221,7 @@ inline void ImportPublicationChecks()
     materialDocument.Redo();
     Check(!materialDocument.Dirty() && materialDocument.Draft() == afterMaterial &&
               ReadMaterial(assets / next.Materials[0].Output) == afterMaterial,
-          "Material redo/save did not restore the specular bindings and clearcoat factors");
+          "Material redo/save did not restore the specular and clearcoat bindings and factors");
     afterMaterial.Roughness = .6f;
     materialDocument.Begin();
     materialDocument.Preview(afterMaterial);

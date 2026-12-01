@@ -959,7 +959,7 @@ uint32_t OpenGLFramebuffer::GetColorAttachmentRendererID(uint32_t index) const
 }
 
 namespace Hazel {
-void OpenGLFramebuffer::PrepareShadowDepth(const Ref<Framebuffer>& depth, ShadowMapKind kind)
+void OpenGLFramebuffer::PrepareShadowDepth(const Ref<Framebuffer>& depth, ShadowMapKind)
 {
     auto source=std::dynamic_pointer_cast<OpenGLFramebuffer>(depth);
     GLint bound=0;glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING,&bound);
@@ -967,7 +967,7 @@ void OpenGLFramebuffer::PrepareShadowDepth(const Ref<Framebuffer>& depth, Shadow
        !source->m_DepthAttachment || source->m_Specification.Samples!=1)
         throw std::logic_error("Shadows require a distinct depth-only producer and bound lighting view");
     GLint active=0;glGetIntegerv(GL_ACTIVE_TEXTURE,&active);
-    const GLuint binding = kind == ShadowMapKind::Directional ? 10 : kind == ShadowMapKind::Spot ? 11 : 12;
+    constexpr GLuint binding = 10;
     glActiveTexture(GL_TEXTURE0 + binding);
     glBindTexture(GL_TEXTURE_2D, source->m_DepthAttachment);
     glBindSampler(binding, 0);

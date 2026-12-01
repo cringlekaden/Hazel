@@ -1,0 +1,33 @@
+PrefabVersion: 3
+PrefabRoot: 6405621068430195101
+SceneVersion: 3
+Scene: Imported model
+Presentation:
+  Mode: DisplayReferred
+  Background: [0.0100228256, 0.0100228256, 0.0100228256, 1]
+Entities:
+  - Entity: 6405621068430195101
+    Relationship:
+      Parent: 0
+      Order: 0
+    TagComponent:
+      Tag: Imported model
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+  - Entity: 15506024929418933467
+    Relationship:
+      Parent: 6405621068430195101
+      Order: 0
+    TagComponent:
+      Tag: Sphere
+    TransformComponent:
+      Translation: [0, 0.5, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/ClearcoatWicker/meshes/a9252f5018b67966.hmesh
+      Materials:
+        []

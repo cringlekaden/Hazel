@@ -83,6 +83,42 @@ The previous Studio scene and its fixed material studies are available through
 `RenderingShowcase-SurfaceDetail.hproj`. Their fixed poses remain recorded in
 [views.yaml](Assets/views.yaml).
 
+## Materials Annex
+
+The Annex compares bare metallic-flake paint with lacquer on two matching
+swept airfoil coupons. The original Khronos car paint and coated wicker sit
+beside them under the same studio environment. Wicker uses separate normal
+maps for the weave and the wrinkled coating. In Hazelnut, use the three named
+cameras to inspect the same surfaces from repeatable viewpoints. Select an
+object's material to edit coat weight, roughness, maps, or normal scale.
+
+![Native Metal capture of the Materials Annex](evidence/material-annex/01-overview.jpg)
+
+[Airfoil comparison](evidence/material-annex/02-airfoil.jpg) ·
+[Wicker close-up](evidence/material-annex/03-wicker.jpg) ·
+[Source and license credits](NOTICE-Pavilion.md#materials-annex)
+
+```sh
+project=examples/RenderingShowcase/RenderingShowcase-Annex.hproj
+python3 scripts/hazel.py run Hazelnut --config Release --metal --project "$project"
+python3 scripts/hazel.py run Nutella --config Release --metal --project "$project"
+```
+
+Use `--opengl` for Apple OpenGL 4.1. The Annex starts at a fixed camera.
+
+### Feature-to-scene mapping
+
+| Feature | Where to inspect it |
+| --- | --- |
+| Metallic/roughness PBR, core maps, direct and environment lighting | Annex airfoils, Studio copper sweep, Pavilion helmet paint and courtyard sculpture |
+| Clearcoat factors, normal map, and material editing | Annex airfoils and wicker close-up. The Khronos ClearCoatTest fixture covers the weight and roughness maps. |
+| Directional, spot and point shadows | Pavilion courtyard, exhibit key lights and passage practicals. The RenderingReference combined-shadow project isolates enablement and motion. |
+| Local reflection probes, SSR and fallback | Pavilion reflection sweep and threshold. The Diagnostic descriptor starts at the reflection camera. |
+| XeGTAO and TAA | Metal 4 Ultra or High. See the thin rails, orbital sculpture and floor seams in motion. |
+| HDR bloom, flare, lens dirt and automatic exposure | Pavilion archive passage and courtyard-to-hall transition |
+| Physical camera, DOF and autofocus | Flight Helmet focus pull around 24 seconds |
+| Shutter motion blur, white balance, LUT and grading | Low shutter sweep and return turn. Use the tour controls for on/off and neutral comparisons. |
+
 `RenderingShowcase-Stress.hproj` runs the original 80-second path with the
 thin rings, original light setup and original scene settings for renderer
 regression work. [Pavilion production study](../../docs/design/pavilion-production-polish.md)

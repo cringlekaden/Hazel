@@ -75,10 +75,14 @@ ReflectionProbeResources::ReflectionProbeResources(const PreparedEnvironment &en
     if (Renderer::GetAPI() == RendererAPI::API::Metal)
         Cosine = TextureCube::Create(environment.Irradiance);
 }
-size_t ReflectionProbeCosineArray::Layout::Bytes() const
+unsigned LightingCosineArray::Layout::LastLevel() const
+{
+    return *std::max_element(Mips.begin(), Mips.end());
+}
+size_t LightingCosineArray::Layout::Bytes() const
 {
     size_t texels = 0;
-    const auto last = std::max(Mips[0], Mips[1]);
+    const auto last = LastLevel();
     for (unsigned mip = 0; mip <= last; ++mip)
     {
         const auto side = Side >> mip;
@@ -86,39 +90,38 @@ size_t ReflectionProbeCosineArray::Layout::Bytes() const
     }
     return texels * CubeCount * 6 * 4 * sizeof(float);
 }
-ReflectionProbeCosineArray::Layout ReflectionProbeCosineArray::Describe(
-    const LightingImage &first, const LightingImage *second)
+LightingCosineArray::Layout LightingCosineArray::Describe(const Images &images)
 {
-    const auto validate = [](const LightingImage &image) {
-        image.Validate();
-        if (image.Kind != LightingImageKind::Irradiance)
-            throw std::runtime_error("Reflection probe array requires prepared cosine cubemaps");
-    };
-    validate(first);
-    if (second)
-        validate(*second);
     Layout result;
-    result.Side = second ? std::max(first.Side, second->Side) : first.Side;
-    result.CubeCount = second ? 2 : 1;
-    for (auto side = result.Side; side > first.Side; side >>= 1)
-        ++result.Mips[0];
-    if (second)
-        for (auto side = result.Side; side > second->Side; side >>= 1)
-            ++result.Mips[1];
+    // Reserve layer zero for global IBL even in a local-only view.
+    result.Side = result.CubeCount = 1;
+    for (unsigned i = 0; i < images.size(); ++i)
+        if (const auto *image = images[i])
+        {
+            image->Validate();
+            if (image->Kind != LightingImageKind::Irradiance)
+                throw std::runtime_error("Lighting cosine array requires prepared irradiance cubemaps");
+            result.Side = std::max(result.Side, image->Side);
+            result.CubeCount = i + 1;
+        }
+    for (unsigned i = 0; i < images.size(); ++i)
+        if (const auto *image = images[i])
+            for (auto side = result.Side; side > image->Side; side >>= 1)
+                ++result.Mips[i];
     return result;
 }
-ReflectionProbeCosineArray::ReflectionProbeCosineArray(const LightingImage &first,
-    const LightingImage *second, Layout layout) : Texels(layout)
+LightingCosineArray::LightingCosineArray(const Images &images, Layout layout) : Texels(layout)
 {
     if (Renderer::GetAPI() != RendererAPI::API::OpenGL)
-        throw std::logic_error("Probe cosine array is specific to OpenGL");
-    Texture = CreateRef<OpenGLTextureCube>(first, second, layout);
+        throw std::logic_error("Lighting cosine array is specific to OpenGL");
+    Texture = CreateRef<OpenGLTextureCube>(images, layout);
 }
 
 EnvironmentResources::EnvironmentResources(const PreparedEnvironment &a)
 {
     Background = TextureCube::Create(a.Background);
-    Irradiance = TextureCube::Create(a.Irradiance);
+    if (Renderer::GetAPI() == RendererAPI::API::Metal)
+        Irradiance = TextureCube::Create(a.Irradiance);
     Specular = TextureCube::Create(a.Specular);
     a.BRDF.Validate();
     if (a.BRDF.Kind != LightingImageKind::BRDF)

@@ -15,6 +15,9 @@ namespace ForwardMetalBindings
     // the fixed-filter cosine endpoints do not consume dynamic sampler indices.
     inline constexpr unsigned SpecularWeight = 8;
     inline constexpr unsigned SpecularColor = 9;
+    inline constexpr unsigned ClearcoatWeight = 10;
+    inline constexpr unsigned ClearcoatRoughness = 11;
+    inline constexpr unsigned ClearcoatNormal = 12;
     inline constexpr unsigned ScreenAO = 17;
     inline constexpr unsigned LightTiles = 18;
     inline constexpr unsigned DirectionalShadow = 19;
@@ -62,9 +65,9 @@ struct alignas(16) MaterialData
     // Two rows per binding. The coverage passes consume only the base-color rows.
     std::array<glm::vec4, MaterialTextureCount * 2> Coordinates{};
     glm::vec4 Specular{1}; // RGB dielectric color multiplier and scalar weight.
-    glm::vec4 Clearcoat{}; // Coat weight and perceptual roughness.
+    glm::vec4 Clearcoat{}; // Weight, perceptual roughness, normal scale, derivative chart flag.
 };
-static_assert(sizeof(ViewData) == 128 && sizeof(ObjectData) == 144 && sizeof(MaterialData) == 336,
+static_assert(sizeof(ViewData) == 128 && sizeof(ObjectData) == 144 && sizeof(MaterialData) == 432,
               "std140 direct forward layout");
 struct alignas(16) EnvironmentData
 {

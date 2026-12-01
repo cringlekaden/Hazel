@@ -19,10 +19,10 @@ namespace
 using namespace Renderer3DUniforms;
 Ref<Shader> shader, skyShader, depthShader, motionShader;
 Ref<UniformBuffer> motionBuffer, shadowBuffer, spotShadowBuffer, pointShadowBuffer;
-Ref<UniformBuffer> environmentBuffer;
+Ref<UniformBuffer> environmentBuffer, glLightingBuffer;
 Ref<VertexArray> skyTriangle;
 Ref<EnvironmentResources> emptyEnvironment;
-Ref<ReflectionProbeCosineArray> emptyProbeCosines;
+Ref<LightingCosineArray> emptyLightingCosines;
 Ref<UniformBuffer> cameraBuffer, objectBuffer, materialBuffer, localLightBuffer;
 Ref<Texture2D> white;
 void Retain(const std::shared_ptr<void>& resource)
@@ -39,11 +39,14 @@ void EnsureResources()
     if (shader)
         return;
     const auto &caps = RenderCommand::GetCapabilities();
-    const unsigned textureUnits = RendererAPI::GetAPI() == RendererAPI::API::Metal ? ForwardMetalBindings::TextureCount : 16u;
-    if (caps.MaxTextureSlots < textureUnits || caps.MaxUniformBindings < 8 ||
+    const bool metal = RendererAPI::GetAPI() == RendererAPI::API::Metal;
+    const unsigned textureUnits = metal ? ForwardMetalBindings::TextureCount : 16u;
+    const unsigned uniformBindings = metal ? 8u : 9u;
+    if (caps.MaxTextureSlots < textureUnits || caps.MaxUniformBindings < uniformBindings ||
         caps.MaxUniformBlockBytes < sizeof(LocalLightData) || caps.MaxVertexAttributes < 6)
         throw std::runtime_error("PBR/IBL/CSM needs " + std::to_string(textureUnits) +
-            " texture slots, six vertex attributes, eight uniform bindings and a 15376-byte uniform block");
+            " texture slots, six vertex attributes, " + std::to_string(uniformBindings) +
+            " uniform bindings and a 15376-byte uniform block");
     auto candidate = Shader::Create(
         (Hazel::Resources::Get().Root / "shaders/ForwardPBR.glsl").generic_u8string());
     auto c = UniformBuffer::Create(sizeof(ViewData), 2),
@@ -61,6 +64,7 @@ void EnsureResources()
     w->SetData(&pixel, 4);
     auto sky = Shader::Create((Resources::Get().Root / "shaders/EnvironmentSky.glsl").generic_u8string());
     auto env = UniformBuffer::Create(sizeof(EnvironmentData), 6);
+    auto glLighting = metal ? nullptr : UniformBuffer::Create(2 * sizeof(glm::vec4), 8);
     auto triangle = VertexArray::Create();
     uint32_t indices[] = {0, 1, 2};
     triangle->SetIndexBuffer(IndexBuffer::Create(indices, 3));
@@ -76,12 +80,12 @@ void EnsureResources()
     auto complete = CreateRef<EnvironmentResources>(defaults);
     if (RendererAPI::GetAPI() == RendererAPI::API::OpenGL)
     {
-        const auto &irradiance = defaults.Irradiance;
-        emptyProbeCosines = CreateRef<ReflectionProbeCosineArray>(irradiance, nullptr,
-            ReflectionProbeCosineArray::Describe(irradiance, nullptr));
+        const LightingCosineArray::Images images{&defaults.Irradiance, nullptr, nullptr};
+        emptyLightingCosines = CreateRef<LightingCosineArray>(images, LightingCosineArray::Describe(images));
     }
     skyShader = std::move(sky);
     environmentBuffer = std::move(env);
+    glLightingBuffer = std::move(glLighting);
     skyTriangle = std::move(triangle);
     emptyEnvironment = std::move(complete);
     shader = std::move(candidate);
@@ -95,9 +99,10 @@ void EnsureResources()
 void Renderer3D::Shutdown()
 {
     emptyEnvironment.reset();
-    emptyProbeCosines.reset();
+    emptyLightingCosines.reset();
     skyTriangle.reset();
     environmentBuffer.reset();
+    glLightingBuffer.reset();
     skyShader.reset();
     white.reset();
     materialBuffer.reset();
@@ -123,6 +128,7 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
         motionBuffer=UniformBuffer::Create(80,5);
     }
     Ref<EnvironmentResources> lighting;
+    unsigned globalCosineMip = 0;
     if (!frame.Meshes.empty() || frame.Environment) EnsureResources();
     if (!depthOnly && !motionOnly && (!frame.Meshes.empty() || frame.Environment))
     {
@@ -138,12 +144,17 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
         if (!frame.Meshes.empty())
         {
             const bool metal = RendererAPI::GetAPI() == RendererAPI::API::Metal;
-            static_assert(MaxReflectionProbes == 2, "Probe bindings have two cosine layers");
-            const auto cosines = !metal && probes && (*probes)[0] ?
-                frame.Assets->RealizeReflectionProbeCosines(frame.ReflectionProbes[0].Environment,
-                    (*probes)[1] ? frame.ReflectionProbes[1].Environment : nullptr) : emptyProbeCosines;
-            if (!metal)
+            static_assert(MaxReflectionProbes == 2, "Lighting bindings have two local cosine layers");
+            Ref<LightingCosineArray> cosines;
+            if (!metal) {
+                const auto global = instance.Lighting ? frame.Environment : nullptr;
+                const auto first = probes && (*probes)[0] ? frame.ReflectionProbes[0].Environment : nullptr;
+                const auto second = probes && (*probes)[1] ? frame.ReflectionProbes[1].Environment : nullptr;
+                cosines = global || first || second ?
+                    frame.Assets->RealizeLightingCosines(global, first, second) : emptyLightingCosines;
                 cosines->Texture->Bind(8);
+                globalCosineMip = cosines->Texels.Mips[0];
+            }
             for (unsigned i = 0; i < MaxReflectionProbes; ++i)
             {
                 const auto resource = probes ? (*probes)[i] : nullptr;
@@ -154,7 +165,7 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
                     env.Probes[4 * i] = glm::vec4(probe.Position, probe.BlendDistance);
                     env.Probes[4 * i + 1] = glm::vec4(probe.InfluenceHalfSize, float(probe.Environment->Specular.Mips.size() - 1));
                     env.Probes[4 * i + 2] = glm::vec4(probe.ProjectionOffset,
-                                                     metal ? 0 : float(cosines->Texels.Mips[i]));
+                                                     metal ? 0 : float(cosines->Texels.Mips[i + 1]));
                     env.Probes[4 * i + 3] = glm::vec4(probe.ProjectionHalfSize, 0);
                     env.Options.w += 1;
                 }
@@ -180,7 +191,7 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
             RenderCommand::DrawIndexed(skyTriangle, 3);
             RenderCommand::SetRasterState(raster);
         }
-        lighting->Irradiance->Bind(5);
+        if (lighting->Irradiance) lighting->Irradiance->Bind(5);
         lighting->Specular->Bind(6);
         lighting->BRDF->Bind(7);
     }
@@ -198,14 +209,13 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
         cameraBuffer->SetData(&camera, sizeof(camera));
         if (!depthOnly && !motionOnly) {
             if(!shadowBuffer)shadowBuffer=UniformBuffer::Create(sizeof(DirectionalShadowData),5);
-            if(frame.Shadows.Range.z<.5f && RendererAPI::GetAPI()==RendererAPI::API::OpenGL)white->Bind(10);
+            if (RendererAPI::GetAPI() == RendererAPI::API::OpenGL && frame.Shadows.Range.z < .5f &&
+                !frame.SpotShadows.LightIndices.x && !frame.PointShadows.Parameters.x) white->Bind(10);
             shadowBuffer->Bind();shadowBuffer->SetData(&frame.Shadows,sizeof(frame.Shadows));
             if (!spotShadowBuffer) spotShadowBuffer = UniformBuffer::Create(sizeof(SpotShadowData), 1);
-            if (!frame.SpotShadows.LightIndices.x && RendererAPI::GetAPI() == RendererAPI::API::OpenGL) white->Bind(11);
             spotShadowBuffer->Bind();
             spotShadowBuffer->SetData(&frame.SpotShadows, sizeof(frame.SpotShadows));
             if (!pointShadowBuffer) pointShadowBuffer = UniformBuffer::Create(sizeof(PointShadowData), 0);
-            if (!frame.PointShadows.Parameters.x && RendererAPI::GetAPI() == RendererAPI::API::OpenGL) white->Bind(12);
             pointShadowBuffer->Bind();
             pointShadowBuffer->SetData(&frame.PointShadows, sizeof(frame.PointShadows));
             if (frame.LocalLights.size() > MaxLocalLights)
@@ -250,23 +260,33 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
         const bool metal = RendererAPI::GetAPI() == RendererAPI::API::Metal;
         const std::array<unsigned, MaterialTextureCount> units{0, 1, 2, 3, 4,
             metal ? ForwardMetalBindings::SpecularWeight : 9u,
-            metal ? ForwardMetalBindings::SpecularColor : 15u};
+            metal ? ForwardMetalBindings::SpecularColor : 15u,
+            metal ? ForwardMetalBindings::ClearcoatWeight : 5u,
+            metal ? ForwardMetalBindings::ClearcoatRoughness : 11u,
+            metal ? ForwardMetalBindings::ClearcoatNormal : 12u};
         static constexpr std::array<const char *, MaterialTextureCount> names{
             "u_Base", "u_MetalRough", "u_Normal", "u_Occlusion", "u_Emissive",
-            "u_SpecularWeightMap", "u_SpecularColorMap"};
+            "u_SpecularWeightMap", "u_SpecularColorMap",
+            "u_ClearcoatWeightMap", "u_ClearcoatRoughnessMap", "u_ClearcoatNormalMap"};
         const unsigned roles = fullMaterial ? MaterialTextureCount : 1u;
         for (unsigned i = 0; i < roles; ++i)
             activeShader->SetInt(names[i], int(units[i]));
-        unsigned currentSpecularMaps = 0;
+        unsigned currentOptionalMaps = 0;
         if(fullMaterial) {
-            shader->SetInt("u_Irradiance", 5);
             shader->SetInt("u_Specular", 6);
             shader->SetInt("u_BRDF", 7);
-            if (!metal)
+            if (metal)
+                shader->SetInt("u_Irradiance", 5);
+            else
             {
+                shader->SetInt("u_LightingCosines", 8);
                 shader->SetInt("u_ShadowAtlas", 10);
-                shader->SetInt("u_SpotShadowAtlas", 11);
-                shader->SetInt("u_PointShadowAtlas", 12);
+                const auto &origins = frame.ShadowAtlasOrigins;
+                const std::array<glm::vec4, 2> lightingData{
+                    glm::vec4(glm::vec2(origins[0]), glm::vec2(origins[1])),
+                    glm::vec4(glm::vec2(origins[2]), float(globalCosineMip), 0)};
+                glLightingBuffer->Bind();
+                glLightingBuffer->SetData(lightingData.data(), sizeof(lightingData));
             }
             Retain(white);
             for (unsigned i = CoreMaterialTextureCount; i < MaterialTextureCount; ++i)
@@ -300,22 +320,24 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
                     values.Specular = {material.SpecularColorFactor, material.SpecularFactor};
                 }
                 if (fullMaterial)
-                    values.Clearcoat = {material.ClearcoatFactor, material.ClearcoatRoughness, 0, 0};
+                    values.Clearcoat = {material.ClearcoatFactor, material.ClearcoatRoughness,
+                                        material.ClearcoatNormalScale, 0};
                 int maps = 0;
+                const unsigned tangentSet = (range.Attributes & MeshTangentUV1) ? 1 : 0;
                 for (unsigned role = 0; role < roles; ++role)
                 {
                     auto &image = material.Textures[role];
                     if (role >= CoreMaterialTextureCount)
                     {
                         const unsigned map = 1u << role;
-                        if (image.Image.empty())
+                        if (image.Image.empty() || (role >= PreClearcoatTextureCount && material.ClearcoatFactor == 0))
                         {
-                            if ((currentSpecularMaps & map) != 0)
+                            if ((currentOptionalMaps & map) != 0)
                                 white->Bind(units[role]);
-                            currentSpecularMaps &= ~map;
+                            currentOptionalMaps &= ~map;
                             continue;
                         }
-                        currentSpecularMaps |= map;
+                        currentOptionalMaps |= map;
                     }
                     auto texture = white;
                     if (!image.Image.empty())
@@ -333,11 +355,14 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
                             values.Coordinates[2 * role + 1] = {linear[0][1], linear[1][1], uv.Offset.y, 1};
                             values.Dielectric.y = 1;
                         }
-                        if (role == unsigned(MaterialTexture::Normal))
+                        if (role == unsigned(MaterialTexture::Normal) || role == unsigned(MaterialTexture::ClearcoatNormal))
                         {
-                            const unsigned tangentSet = (range.Attributes & MeshTangentUV1) ? 1 : 0;
-                            values.Dielectric.z = float(uv.Set != tangentSet || uv.Rotation != 0 ||
-                                                       uv.Scale.x <= 0 || uv.Scale.y <= 0);
+                            const float useDerivatives = float(uv.Set != tangentSet || uv.Rotation != 0 ||
+                                                               uv.Scale.x <= 0 || uv.Scale.y <= 0);
+                            if (role == unsigned(MaterialTexture::Normal))
+                                values.Dielectric.z = useDerivatives;
+                            else
+                                values.Clearcoat.w = useDerivatives;
                         }
                     }
                     Retain(texture);

@@ -25,18 +25,20 @@ struct ReflectionProbeResources
     Ref<TextureCube> Specular, Cosine;
     explicit ReflectionProbeResources(const PreparedEnvironment &environment);
 };
-// OpenGL combines the two cosine cubes into one sampler. Different source
+// OpenGL combines global and local cosine cubes into one sampler. Different source
 // resolutions occupy different mips, retaining the original texel grids.
-struct ReflectionProbeCosineArray
+struct LightingCosineArray
 {
+    using Images = std::array<const LightingImage *, 3>;
     struct Layout
     {
         unsigned Side = 0, CubeCount = 0;
-        std::array<unsigned, 2> Mips{};
+        std::array<unsigned, 3> Mips{};
+        unsigned LastLevel() const;
         size_t Bytes() const;
     };
-    static Layout Describe(const LightingImage &first, const LightingImage *second);
-    ReflectionProbeCosineArray(const LightingImage &first, const LightingImage *second, Layout layout);
+    static Layout Describe(const Images &images);
+    LightingCosineArray(const Images &images, Layout layout);
     const Layout Texels;
     Ref<TextureCube> Texture;
 };

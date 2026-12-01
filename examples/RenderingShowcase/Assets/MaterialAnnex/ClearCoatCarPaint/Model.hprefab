@@ -1,0 +1,33 @@
+PrefabVersion: 3
+PrefabRoot: 11105058693417298716
+SceneVersion: 3
+Scene: Imported model
+Presentation:
+  Mode: DisplayReferred
+  Background: [0.0100228256, 0.0100228256, 0.0100228256, 1]
+Entities:
+  - Entity: 11105058693417298716
+    Relationship:
+      Parent: 0
+      Order: 0
+    TagComponent:
+      Tag: Imported model
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+  - Entity: 1204917398872123210
+    Relationship:
+      Parent: 11105058693417298716
+      Order: 0
+    TagComponent:
+      Tag: Sphere
+    TransformComponent:
+      Translation: [0, 0.5, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/ClearCoatCarPaint/meshes/7879f89fc10ae9db.hmesh
+      Materials:
+        []

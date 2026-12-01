@@ -9,8 +9,7 @@ class OpenGLTextureCube final : public TextureCube
 
   public:
     explicit OpenGLTextureCube(const LightingImage &image);
-    OpenGLTextureCube(const LightingImage &first, const LightingImage *second,
-                      ReflectionProbeCosineArray::Layout layout);
+    OpenGLTextureCube(const LightingCosineArray::Images &images, LightingCosineArray::Layout layout);
     ~OpenGLTextureCube() override;
     void Bind(uint32_t slot) const override;
 };

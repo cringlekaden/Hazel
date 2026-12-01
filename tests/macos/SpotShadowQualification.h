@@ -351,7 +351,9 @@ inline void SpotShadowQualification(const std::filesystem::path& output,
         if (metal) SpotCheck(view.AmbientDepth && view.Jittered && view.Temporal.Submitted &&
             view.Temporal.Submitted->load() && view.Temporal.Phase == (phase == 1 ? 2u : 1u),
             "Spot AO/TAA composition or history reuse/reset failed");
-        if (phase == 3) SpotCheck(!view.SpotShadowDepth, "Disabled spot atlas retained by view");
+        if (phase == 3)
+            SpotCheck(!(metal ? view.SpotShadowDepth : view.SharedShadowDepth),
+                "Disabled spot atlas retained by view");
         save(("motion-" + std::to_string(phase)).c_str(), moved);
     }
     // Use the shipped scene and camera for the inspection image.
@@ -381,14 +383,15 @@ inline void SpotShadowQualification(const std::filesystem::path& output,
             "Spot and AO did not modulate the authored scene without changing IDs");
         frame.Presentation.AmbientOcclusion.Enabled = false;
     }
-    // Both atlases may be live in one consumer. Existing CSM references live in
-    // their own suite. Here require both resource paths without changing IDs/depth.
+    // Both shadow types contribute in one consumer, with separate Metal
+    // attachments and regions in the shared OpenGL attachment.
     frame.Presentation.Shadows.Enabled = true;
     frame.Presentation.Shadows.Distance = 20;
     frame.Presentation.Shadows.Resolution = 256;
     frame.Light = SubmittedDirectional{glm::normalize(glm::vec3(.5f, -.4f, 1)), glm::vec3(.25f)};
     const auto combined = render(SurfaceView::Shaded);
-    SpotCheck(view.SpotShadowDepth && view.ShadowDepth, "Spot and directional atlas did not coexist");
+    SpotCheck(metal ? bool(view.SpotShadowDepth && view.ShadowDepth) : bool(view.SharedShadowDepth),
+        "Spot and directional shadow storage did not coexist");
     if (metal) SpotCheck(frame.LocalMetrics->Valid && frame.LocalMetrics->SpotShadowMilliseconds > 0 &&
         frame.LocalMetrics->ShadowMilliseconds > 0, "Combined GPU shadow timing failed");
     for (auto& light : frame.LocalLights) light.CastShadows = false;

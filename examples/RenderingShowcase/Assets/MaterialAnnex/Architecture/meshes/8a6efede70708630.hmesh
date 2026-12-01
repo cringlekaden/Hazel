@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: 8a6efede70708630
+  Name: Teal exhibition wall / Wall
+  Import: MaterialAnnex/Architecture/Import.himport
+  Slots:
+    - ID: c3a496f2a20d9876
+      Name: Surface 1
+      Material: MaterialAnnex/Architecture/materials/df25c33a02bb9bc5.hmat

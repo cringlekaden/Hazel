@@ -1,0 +1,407 @@
+SceneVersion: 3
+Scene: The Pavilion | Materials Annex
+Presentation:
+  Mode: SceneReferred
+  Exposure: -0.35
+  TemporalAA: true
+  Background: [0.025, 0.039, 0.043, 1]
+  Environment:
+    Asset: Environments/Studio.henv
+    Yaw: -0.6
+    Gain: 0.8
+    Lighting: true
+    Background: true
+  Shadows:
+    Enabled: true
+    Resolution: 1024
+    Distance: 24
+    SplitLambda: 0.65
+    NormalBias: 0.2
+    DepthBias: 0.05
+    Blend: 0.15
+Entities:
+- Entity: 1
+  Relationship:
+    Parent: 0
+    Order: 0
+  TagComponent:
+    Tag: 01 Annex overview
+  TransformComponent:
+    Translation: [5.15, 3.2, 8.5]
+    Rotation: [-0.1938174, 0.5185375, 0]
+    Scale: [1, 1, 1]
+  CameraComponent:
+    Camera:
+      ProjectionType: 0
+      PerspectiveFOV: 0.7504915783575618
+      PerspectiveNear: 0.05
+      PerspectiveFar: 100
+      OrthographicSize: 8
+      OrthographicNear: 0.1
+      OrthographicFar: 100
+    Primary: true
+    FixedAspectRatio: false
+- Entity: 2
+  Relationship:
+    Parent: 0
+    Order: 1
+  TagComponent:
+    Tag: 02 Airfoil finish comparison
+  TransformComponent:
+    Translation: [-0.35, 2.7, 5.1]
+    Rotation: [-0.3397079, 0.3006057, 0]
+    Scale: [1, 1, 1]
+  CameraComponent:
+    Camera:
+      ProjectionType: 0
+      PerspectiveFOV: 0.7504915783575618
+      PerspectiveNear: 0.05
+      PerspectiveFar: 100
+      OrthographicSize: 8
+      OrthographicNear: 0.1
+      OrthographicFar: 100
+    Primary: false
+    FixedAspectRatio: false
+- Entity: 3
+  Relationship:
+    Parent: 0
+    Order: 2
+  TagComponent:
+    Tag: 03 Wicker coating close-up
+  TransformComponent:
+    Translation: [3.68, 2.04, 2.35]
+    Rotation: [-0.228498, 0.5016041, 0]
+    Scale: [1, 1, 1]
+  CameraComponent:
+    Camera:
+      ProjectionType: 0
+      PerspectiveFOV: 0.7504915783575618
+      PerspectiveNear: 0.05
+      PerspectiveFar: 100
+      OrthographicSize: 8
+      OrthographicNear: 0.1
+      OrthographicFar: 100
+    Primary: false
+    FixedAspectRatio: false
+- Entity: 4
+  Relationship:
+    Parent: 0
+    Order: 3
+  TagComponent:
+    Tag: Soft directional key
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [-0.7996858, 0.5404195, 0]
+    Scale: [1, 1, 1]
+  DirectionalLightComponent:
+    Enabled: true
+    Color: [1, 0.89, 0.77]
+    Intensity: 2.4
+- Entity: 5
+  Relationship:
+    Parent: 0
+    Order: 4
+  TagComponent:
+    Tag: Cool raking projector
+  TransformComponent:
+    Translation: [-1, 3.3, -1.9]
+    Rotation: [-0.7853982, 2.8577985, 0]
+    Scale: [1, 1, 1]
+  SpotLightComponent:
+    Enabled: true
+    Color: [0.6, 0.79, 1]
+    Intensity: 35
+    Range: 8
+    InnerCone: 0.28
+    OuterCone: 0.53
+    CastShadows: true
+    ShadowResolution: 512
+- Entity: 6
+  Relationship:
+    Parent: 0
+    Order: 5
+  TagComponent:
+    Tag: Honed basalt floor
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: MaterialAnnex/Architecture/meshes/61b1071401a12364.hmesh
+    Materials:
+    - Slot: d692145800f91a3a
+      Material: MaterialAnnex/Basalt.hmat
+- Entity: 7
+  Relationship:
+    Parent: 0
+    Order: 6
+  TagComponent:
+    Tag: Teal exhibition wall
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: MaterialAnnex/Architecture/meshes/8a6efede70708630.hmesh
+    Materials:
+    - Slot: c3a496f2a20d9876
+      Material: MaterialAnnex/Wall.hmat
+- Entity: 8
+  Relationship:
+    Parent: 0
+    Order: 7
+  TagComponent:
+    Tag: Brass wall lettering rail
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: MaterialAnnex/Architecture/meshes/d7fa64764f5d632b.hmesh
+    Materials:
+    - Slot: c8ccea21b24f4254
+      Material: MaterialAnnex/Edge trim.hmat
+- Entity: 9
+  Relationship:
+    Parent: 0
+    Order: 8
+  TagComponent:
+    Tag: Backlit reveal
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: MaterialAnnex/Architecture/meshes/3db7eb542b4b3008.hmesh
+    Materials:
+    - Slot: 15a3d1a2afdb1312
+      Material: MaterialAnnex/Opal.hmat
+- Entity: 10
+  Relationship:
+    Parent: 0
+    Order: 9
+  TagComponent:
+    Tag: Basalt plinths
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: MaterialAnnex/Architecture/meshes/35dd3a7b3092119f.hmesh
+    Materials:
+    - Slot: 00641bfaae07ee30
+      Material: MaterialAnnex/Basalt.hmat
+- Entity: 11
+  Relationship:
+    Parent: 0
+    Order: 10
+  TagComponent:
+    Tag: Pedestal caps
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: MaterialAnnex/Architecture/meshes/c367f254ce0b65bf.hmesh
+    Materials:
+    - Slot: dcd6f5c96d357377
+      Material: MaterialAnnex/Wall.hmat
+- Entity: 12
+  Relationship:
+    Parent: 0
+    Order: 11
+  TagComponent:
+    Tag: Brass inset
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: MaterialAnnex/Architecture/meshes/ebd93386c956f5fb.hmesh
+    Materials:
+    - Slot: 79cfd44570d0235f
+      Material: MaterialAnnex/Edge trim.hmat
+- Entity: 13
+  Relationship:
+    Parent: 0
+    Order: 12
+  TagComponent:
+    Tag: Swept airfoil coupon | coated
+  TransformComponent:
+    Translation: [-1.9, 0.99, -0.9]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: MaterialAnnex/Architecture/meshes/e36864c413654ac5.hmesh
+    Materials:
+    - Slot: a5cf4229bb4cdde8
+      Material: MaterialAnnex/ClearCoatCarPaint/materials/5fd7b00f7e8443de.hmat
+- Entity: 14
+  Relationship:
+    Parent: 0
+    Order: 13
+  TagComponent:
+    Tag: Swept airfoil coupon | uncoated
+  TransformComponent:
+    Translation: [-1.9, 0.99, 1.14]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: MaterialAnnex/Architecture/meshes/e36864c413654ac5.hmesh
+    Materials:
+    - Slot: a5cf4229bb4cdde8
+      Material: MaterialAnnex/Uncoated paint.hmat
+- Entity: 15
+  Relationship:
+    Parent: 0
+    Order: 14
+  TagComponent:
+    Tag: Airfoil end caps | coated
+  TransformComponent:
+    Translation: [-1.9, 0.99, -0.9]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: MaterialAnnex/Architecture/meshes/fee9ee593085c2bd.hmesh
+    Materials:
+    - Slot: fd117a6d6e42ea54
+      Material: MaterialAnnex/Edge trim.hmat
+- Entity: 16
+  Relationship:
+    Parent: 0
+    Order: 15
+  TagComponent:
+    Tag: Airfoil end caps | uncoated
+  TransformComponent:
+    Translation: [-1.9, 0.99, 1.14]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: MaterialAnnex/Architecture/meshes/fee9ee593085c2bd.hmesh
+    Materials:
+    - Slot: fd117a6d6e42ea54
+      Material: MaterialAnnex/Edge trim.hmat
+- Entity: 17
+  Relationship:
+    Parent: 0
+    Order: 16
+  TagComponent:
+    Tag: Khronos Clearcoat Wicker
+  TransformComponent:
+    Translation: [2.15, 1.36, -0.45]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: MaterialAnnex/ClearcoatWicker/meshes/a9252f5018b67966.hmesh
+    Materials: []
+- Entity: 18
+  Relationship:
+    Parent: 0
+    Order: 17
+  TagComponent:
+    Tag: Khronos Clear Coat Car Paint
+  TransformComponent:
+    Translation: [3.66, 1.36, -0.62]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: MaterialAnnex/ClearCoatCarPaint/meshes/7879f89fc10ae9db.hmesh
+    Materials: []
+- Entity: 19
+  Relationship:
+    Parent: 0
+    Order: 18
+  TagComponent:
+    Tag: Annex title
+  TransformComponent:
+    Translation: [-4.25, 2.88, -2.67]
+    Rotation: [0, 0, 0]
+    Scale: [0.3, 0.3, 0.3]
+  TextComponent:
+    TextString: MATERIALS  /  SURFACE FINISH
+    FontFamily: ''
+    FontStyle: 0
+    Color: [0.92, 0.87, 0.74, 1]
+    Kerning: 0.025
+    LineSpacing: 0
+- Entity: 20
+  Relationship:
+    Parent: 0
+    Order: 19
+  TagComponent:
+    Tag: Uncoated sample caption
+  TransformComponent:
+    Translation: [-3.36, 0.6, 1.853]
+    Rotation: [0, 0, 0]
+    Scale: [0.15, 0.15, 0.15]
+  TextComponent:
+    TextString: FLAKE PAINT
+    FontFamily: ''
+    FontStyle: 0
+    Color: [0.92, 0.87, 0.74, 1]
+    Kerning: 0.025
+    LineSpacing: 0
+- Entity: 21
+  Relationship:
+    Parent: 0
+    Order: 20
+  TagComponent:
+    Tag: Coated sample caption
+  TransformComponent:
+    Translation: [-3.36, 0.6, -0.187]
+    Rotation: [0, 0, 0]
+    Scale: [0.15, 0.15, 0.15]
+  TextComponent:
+    TextString: FLAKE PAINT + CLEARCOAT
+    FontFamily: ''
+    FontStyle: 0
+    Color: [0.92, 0.87, 0.74, 1]
+    Kerning: 0.025
+    LineSpacing: 0
+- Entity: 22
+  Relationship:
+    Parent: 0
+    Order: 21
+  TagComponent:
+    Tag: Wicker caption
+  TransformComponent:
+    Translation: [1.54, 0.6, 0.263]
+    Rotation: [0, 0, 0]
+    Scale: [0.13, 0.13, 0.13]
+  TextComponent:
+    TextString: COATED WICKER
+    FontFamily: ''
+    FontStyle: 0
+    Color: [0.92, 0.87, 0.74, 1]
+    Kerning: 0.025
+    LineSpacing: 0
+- Entity: 23
+  Relationship:
+    Parent: 0
+    Order: 22
+  TagComponent:
+    Tag: Car paint caption
+  TransformComponent:
+    Translation: [3.18, 0.6, 0.093]
+    Rotation: [0, 0, 0]
+    Scale: [0.13, 0.13, 0.13]
+  TextComponent:
+    TextString: CAR PAINT
+    FontFamily: ''
+    FontStyle: 0
+    Color: [0.92, 0.87, 0.74, 1]
+    Kerning: 0.025
+    LineSpacing: 0

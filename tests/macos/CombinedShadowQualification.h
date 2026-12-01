@@ -84,8 +84,19 @@ inline void CombinedShadowQualification(const std::filesystem::path& output,
         const auto& metrics = *frame.LocalMetrics;
         require(metrics.SpotShadows == (local ? 2u : 0u) && metrics.PointShadows == (local ? 1u : 0u),
                 "Wrong combined shadow map admission");
-        require(bool(view.ShadowDepth) == directional && bool(view.SpotShadowDepth) == local &&
-                bool(view.PointShadowDepth) == local, "Wrong combined shadow atlas lifetime");
+        require(bool(view.ShadowDepth) == (metal && directional) &&
+                bool(view.SpotShadowDepth) == (metal && local) &&
+                bool(view.PointShadowDepth) == (metal && local) &&
+                bool(view.SharedShadowDepth) == (!metal && (directional || local)),
+                "Wrong combined shadow atlas lifetime");
+        if (view.SharedShadowDepth) {
+            const auto &atlas = view.SharedShadowDepth->GetSpecification();
+            const uint64_t bytes = uint64_t(atlas.Width) * atlas.Height * sizeof(float);
+            const uint64_t used = (directional ? uint64_t(side) * side * 16 : 0) +
+                metrics.SpotShadowBytes + metrics.PointShadowBytes;
+            require(bytes >= used && (local || bytes == used),
+                    "Shared shadow atlas has inconsistent storage");
+        }
         return result;
     };
     if (timing) {
@@ -171,6 +182,21 @@ inline void CombinedShadowQualification(const std::filesystem::path& output,
             view.AmbientDepth && view.Jittered && view.Temporal.Phase == 1,
             "Combined large target failed to reset AO/TAA history");
         std::cout << "PASS 3200x1800 offscreen with Ultra CSM and AO/TAA\n";
+    } else {
+        const auto previousAtlas = view.SharedShadowDepth;
+        const glm::uvec2 largeExtent(1920, 1080);
+        target->Resize(largeExtent.x, largeExtent.y);
+        scene->OnViewportResize(largeExtent.x, largeExtent.y);
+        auto large = render(view, largeExtent, 2048, Shadows::All, false, 4);
+        require(large->Color.size() == size_t(largeExtent.x) * largeExtent.y &&
+                view.SharedShadowDepth && view.SharedShadowDepth != previousAtlas,
+                "OpenGL shared depth storage did not follow the new shadow resolution");
+        target->Resize(extent.x, extent.y);
+        scene->OnViewportResize(extent.x, extent.y);
+        const auto restored = render(view, extent, 1024, Shadows::All, false, 0);
+        require(restored->Entity == enabled->Entity && restored->Depth == enabled->Depth &&
+                restored->Color == enabled->Color, "OpenGL shared atlas changed after a resize round trip");
+        std::cout << "PASS OpenGL shared atlas resize and resolution replacement\n";
     }
     std::cout << "PASS combined admission, disable, tiling and moving camera, lights and casters\n";
 }

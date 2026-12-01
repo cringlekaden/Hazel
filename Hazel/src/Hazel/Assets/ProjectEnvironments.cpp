@@ -106,38 +106,38 @@ Ref<ReflectionProbeResources> ProjectAssets::RealizeReflectionProbe(const Ref<co
         if (!EvictReflectionProbe())
             throw std::runtime_error("Reflection probe GPU cache exceeds eight pinned generations");
     while (m_ReflectionProbeGPUBytes + bytes > MaxProbeGPUBytes)
-        if (!EvictReflectionProbeCosines() && !EvictReflectionProbe())
+        if (!EvictLightingCosines() && !EvictReflectionProbe())
             throw std::runtime_error("Pinned reflection probe resources exceed 128 MiB");
     auto resource = CreateRef<ReflectionProbeResources>(*environment);
     m_ReflectionProbeGPU.emplace(key, ProbeGPUEntry{resource, bytes});
     m_ReflectionProbeGPUBytes += bytes;
     return resource;
 }
-Ref<ReflectionProbeCosineArray> ProjectAssets::RealizeReflectionProbeCosines(
-    const Ref<const PreparedEnvironment> &first, const Ref<const PreparedEnvironment> &second)
+Ref<LightingCosineArray> ProjectAssets::RealizeLightingCosines(
+    const Ref<const PreparedEnvironment> &global, const Ref<const PreparedEnvironment> &first,
+    const Ref<const PreparedEnvironment> &second)
 {
-    if (!first)
-        throw std::logic_error("Reflection probe cosine array needs its first accepted probe");
     const auto identity = [](const Ref<const PreparedEnvironment> &value) {
         return value ? value->Identity + AssetKey(value->Generation) : std::string{};
     };
-    const auto key = identity(first) + '\0' + identity(second);
-    if (const auto entry = m_ReflectionProbeCosineGPU.find(key); entry != m_ReflectionProbeCosineGPU.end())
+    const auto key = identity(global) + '\0' + identity(first) + '\0' + identity(second);
+    if (const auto entry = m_LightingCosineGPU.find(key); entry != m_LightingCosineGPU.end())
         return entry->second;
-    const auto* secondImage = second ? &second->Irradiance : nullptr;
-    const auto layout = ReflectionProbeCosineArray::Describe(first->Irradiance, secondImage);
-    constexpr size_t maxPairs = 4;
+    const LightingCosineArray::Images images{global ? &global->Irradiance : nullptr,
+        first ? &first->Irradiance : nullptr, second ? &second->Irradiance : nullptr};
+    const auto layout = LightingCosineArray::Describe(images);
+    constexpr size_t maxArrays = 4;
     const size_t bytes = layout.Bytes();
     if (bytes > MaxProbeGPUBytes)
-        throw std::runtime_error("Reflection probe cosine array exceeds its GPU texture budget");
-    while (m_ReflectionProbeCosineGPU.size() >= maxPairs)
-        if (!EvictReflectionProbeCosines())
-            throw std::runtime_error("Reflection probe cosine cache exceeds four pinned arrays");
+        throw std::runtime_error("Lighting cosine array exceeds its GPU texture budget");
+    while (m_LightingCosineGPU.size() >= maxArrays)
+        if (!EvictLightingCosines())
+            throw std::runtime_error("Lighting cosine cache exceeds four pinned arrays");
     while (m_ReflectionProbeGPUBytes + bytes > MaxProbeGPUBytes)
-        if (!EvictReflectionProbeCosines() && !EvictReflectionProbe())
+        if (!EvictLightingCosines() && !EvictReflectionProbe())
             throw std::runtime_error("Pinned reflection probe resources exceed 128 MiB");
-    auto resource = CreateRef<ReflectionProbeCosineArray>(first->Irradiance, secondImage, layout);
-    m_ReflectionProbeCosineGPU.emplace(key, resource);
+    auto resource = CreateRef<LightingCosineArray>(images, layout);
+    m_LightingCosineGPU.emplace(key, resource);
     m_ReflectionProbeGPUBytes += bytes;
     return resource;
 }
@@ -151,14 +151,14 @@ bool ProjectAssets::EvictReflectionProbe()
     m_ReflectionProbeGPU.erase(victim);
     return true;
 }
-bool ProjectAssets::EvictReflectionProbeCosines()
+bool ProjectAssets::EvictLightingCosines()
 {
-    const auto victim = std::find_if(m_ReflectionProbeCosineGPU.begin(), m_ReflectionProbeCosineGPU.end(),
+    const auto victim = std::find_if(m_LightingCosineGPU.begin(), m_LightingCosineGPU.end(),
         [](const auto &entry) { return entry.second.use_count() == 1; });
-    if (victim == m_ReflectionProbeCosineGPU.end())
+    if (victim == m_LightingCosineGPU.end())
         return false;
     m_ReflectionProbeGPUBytes -= victim->second->Texels.Bytes();
-    m_ReflectionProbeCosineGPU.erase(victim);
+    m_LightingCosineGPU.erase(victim);
     return true;
 }
 void ProjectAssets::RefreshEnvironments()

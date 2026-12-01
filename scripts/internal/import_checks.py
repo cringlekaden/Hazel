@@ -230,13 +230,53 @@ def reference_imports(configuration, working, env):
         raise RuntimeError('Khronos ClearCoatCarPaint GLB failed: '+result.stdout+result.stderr)
     materials = [safe_load(path.read_text(encoding='utf-8'))['Material']
                  for path in (project/'Assets'/destination/'materials').glob('*.hmat')]
-    if len(materials)!=1 or materials[0]['Version']!=6 or materials[0]['ClearcoatFactor']!=1 or +            materials[0].get('ClearcoatRoughness',0)!=0 or not materials[0]['Textures']['Normal']['Image']:
+    if (len(materials) != 1 or materials[0]['Version'] != 6 or materials[0]['ClearcoatFactor'] != 1 or
+            materials[0].get('ClearcoatRoughness', 0) != 0 or not materials[0]['Textures']['Normal']['Image']):
         raise RuntimeError('Required clearcoat factors or the transformed base normal changed')
     destination = Path('Imported/ClearCoatTest')
-    result = run(['import-glb',descriptor,coat_test,destination])
-    if result.returncode==0 or 'clearcoat textures are unsupported' not in result.stderr or +            (project/'Assets'/destination).exists():
-        raise RuntimeError('A clearcoat map escaped the current semantic gate: '+result.stderr)
-    print('PASS: original Khronos ClearCoatCarPaint factors and explicit rejection of ClearCoatTest maps',flush=True)
+    result = run(['import-glb', descriptor, coat_test, destination])
+    if result.returncode == 0 or 'alpha BLEND' not in result.stderr or (project/'Assets'/destination).exists():
+        raise RuntimeError('Original ClearCoatTest must report the unsupported blend control: '+result.stderr)
+    original = coat_test.read_bytes()
+    json_size = struct.unpack_from('<I', original, 12)[0]
+    document = json.loads(original[20:20+json_size])
+    binary = original[20+json_size:]
+    blends = [m for m in document['materials'] if m.get('alphaMode') == 'BLEND']
+    if [m['name'] for m in blends] != ['Partial_Coating']:
+        raise RuntimeError('Unexpected ClearCoatTest blend controls')
+    blends[0].update(alphaMode='MASK', alphaCutoff=.5)
+    extension = 'KHR_materials_clearcoat'
+    document['extensionsRequired'] = [extension]
+    derivative = working/'ClearCoatTestMaskControl.glb'
+    pack_fixture(derivative, document, binary)
+    result = run(['import-glb', descriptor, derivative, destination])
+    if result.returncode:
+        raise RuntimeError('Khronos mapped clearcoat fixture failed: '+result.stdout+result.stderr)
+    coat_materials = {m['Name']:m for m in (
+        safe_load(path.read_text(encoding='utf-8'))['Material']
+        for path in (project/'Assets'/destination/'materials').glob('*.hmat'))}
+    checked = []
+    for source_material in document['materials']:
+        values = source_material.get('extensions', {}).get(extension, {})
+        for key, slot in (('clearcoatTexture', 'ClearcoatWeight'),
+                          ('clearcoatRoughnessTexture', 'ClearcoatRoughness'),
+                          ('clearcoatNormalTexture', 'ClearcoatNormal')):
+            if key not in values:
+                continue
+            material = coat_materials[source_material['name']]
+            source_texture = document['textures'][values[key]['index']]
+            image = source_texture['source']
+            expected = (destination/'images'/f'{image}.tga').as_posix()
+            if material['Version'] != 7 or material['Textures'][slot]['Image'] != expected:
+                raise RuntimeError('Khronos clearcoat texture lost its typed native binding: '+slot)
+            if material.get('ClearcoatFactor', 0) != values['clearcoatFactor'] or abs(
+                    material.get('ClearcoatRoughness', 0) - values['clearcoatRoughnessFactor']) > 1e-6:
+                raise RuntimeError('Khronos clearcoat texture lost its authored factor')
+            checked.append(slot)
+    if sorted(checked) != ['ClearcoatNormal', 'ClearcoatNormal', 'ClearcoatRoughness', 'ClearcoatWeight']:
+        raise RuntimeError('ClearCoatTest map inventory changed')
+    print('PASS: Khronos ClearCoatCarPaint, all four ClearCoatTest map bindings and explicit blend diagnostic',
+          flush=True)
     assets=project/'Assets'
     inventory=working/'native-import-inventory.txt'
     files=sorted(p.relative_to(assets).as_posix() for p in assets.rglob('*') if p.is_file() and 'Intermediates' not in p.relative_to(assets).parts)

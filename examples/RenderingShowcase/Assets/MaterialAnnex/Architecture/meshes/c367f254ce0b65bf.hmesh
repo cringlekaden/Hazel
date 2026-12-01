@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: c367f254ce0b65bf
+  Name: Pedestal caps / Wall
+  Import: MaterialAnnex/Architecture/Import.himport
+  Slots:
+    - ID: dcd6f5c96d357377
+      Name: Surface 1
+      Material: MaterialAnnex/Architecture/materials/df25c33a02bb9bc5.hmat
