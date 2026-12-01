@@ -141,3 +141,18 @@ Hazelnut opened the Automotive descriptor and passed the native Metal
 module was unbuilt. The Material document tests covered edit, save,
 undo, redo and reload. The live Inspector interaction checklist remains
 unrun. [Qualification record](evidence/Exhibitions_v1/qualification.json)
+
+## Mesh catalog capacity
+
+The layered exhibition contains 175 unique mesh references. Testing a build
+from committed sources exposed the older 32-entry CPU mesh cap as a launch
+failure. The cache now admits accepted meshes and materials according to their
+existing byte budgets. Negative lookups retain a separate bounded inventory.
+The 128 MiB geometry GPU cache uses byte-based admission and evicts only entries
+with no external owner. Scene submissions can retain their accepted geometry
+and material generations while later draws update the cache.
+
+The clean CPU fixture retained 70 mesh and 140 material versions concurrently.
+The mesh and material byte ceilings and the environment-specific version
+budget continue to apply. See the
+[Layered Exhibition qualification record](layered-exhibition-qualification.md).

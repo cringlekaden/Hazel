@@ -95,7 +95,7 @@ private:
   size_t m_GPUBytes = 0;
   struct AssetBudget
   {
-      std::atomic<size_t> Bytes{0}, Versions{0};
+      std::atomic<size_t> Bytes{0}, EnvironmentVersions{0};
   };
     Ref<AssetBudget> m_AssetBudget=CreateRef<AssetBudget>();
     struct MeshEntry {Ref<const MeshAsset> Accepted;std::string Error;size_t Bytes=0;};

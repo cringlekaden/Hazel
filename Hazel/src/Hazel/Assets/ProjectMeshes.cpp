@@ -9,18 +9,31 @@ namespace
 template <class T, class Budget>
 Ref<const T> Admit(T value, size_t bytes, const Ref<Budget> &budget)
 {
-    if (bytes > 128 * 1024 * 1024 || budget->Bytes.load() + bytes > 256 * 1024 * 1024 ||
-        budget->Versions.load() >= 128)
-        throw std::runtime_error("Mesh/material CPU metadata exceeds 256 MiB / 128 live versions; "
+    if (bytes > 128 * 1024 * 1024 || budget->Bytes.load() + bytes > 256 * 1024 * 1024)
+        throw std::runtime_error("Mesh/material CPU metadata exceeds the 256 MiB shared budget; "
                                  "release inactive documents and Refresh");
     auto owned = CreateScope<T>(std::move(value));
     budget->Bytes.fetch_add(bytes);
-    budget->Versions.fetch_add(1);
     return Ref<const T>(owned.release(), [budget, bytes](const T *p) {
         delete p;
         budget->Bytes.fetch_sub(bytes);
-        budget->Versions.fetch_sub(1);
     });
+}
+
+template <class Cache, class Load>
+auto ResolveGeometryMetadata(Cache& cache, const std::string& key, size_t failureLimit, Load load)
+{
+    auto [it, inserted] = cache.try_emplace(key);
+    if (inserted)
+        load(it->second);
+    auto resolution = std::pair{it->second.Accepted, it->second.Error};
+    // Malformed or unavailable paths have no charged asset allocation.
+    // Limit those negative entries independently of the accepted working set.
+    if (inserted && !resolution.first &&
+        size_t(std::count_if(cache.begin(), cache.end(), [](const auto& row) { return !row.second.Accepted; })) >
+            failureLimit)
+        cache.erase(it);
+    return resolution;
 }
 } // namespace
 Ref<MeshGeometry> ProjectAssets::RealizeMesh(const Ref<const MeshAsset> &mesh)
@@ -33,12 +46,12 @@ Ref<MeshGeometry> ProjectAssets::RealizeMesh(const Ref<const MeshAsset> &mesh)
         return found->second.Resource;
     size_t bytes = mesh->Geometry.Vertices.size() * MeshGeometry::VertexStride +
                    mesh->Geometry.Indices.size() * sizeof(uint32_t);
-    while (m_GPU.size() >= 64 || m_GPUBytes + bytes > 128 * 1024 * 1024)
+    while (m_GPUBytes + bytes > 128 * 1024 * 1024)
     {
         auto victim = std::find_if(m_GPU.begin(), m_GPU.end(),
                                    [](auto &p) { return p.second.Resource.use_count() == 1; });
         if (victim == m_GPU.end())
-            throw std::runtime_error("Mesh GPU cache exceeds 64 resources / 128 MiB");
+            throw std::runtime_error("In-use mesh geometry exceeds the 128 MiB GPU cache budget");
         m_GPUBytes -= victim->second.Bytes;
         m_GPU.erase(victim);
     }
@@ -107,30 +120,18 @@ void ProjectAssets::ReloadMaterial(const std::string &key, MaterialEntry &entry)
 ProjectAssets::MeshResolution ProjectAssets::Mesh(const std::filesystem::path &reference)
 {
     AssetPath(reference, ".hmesh");
-    auto key = reference.generic_u8string();
-    auto it = m_Meshes.find(key);
-    if (it == m_Meshes.end())
-    {
-        if (m_Meshes.size() >= 32)
-            return {{}, "Mesh cache entry limit (32); release inactive documents and Refresh"};
-        it = m_Meshes.emplace(key, MeshEntry{}).first;
-        ReloadMesh(key, it->second);
-    }
-    return {it->second.Accepted, it->second.Error};
+    const auto key = reference.generic_u8string();
+    auto [accepted, error] = ResolveGeometryMetadata(m_Meshes, key, 32,
+        [&](auto& entry) { ReloadMesh(key, entry); });
+    return {std::move(accepted), std::move(error)};
 }
 ProjectAssets::MaterialResolution ProjectAssets::Material(const std::filesystem::path &reference)
 {
     AssetPath(reference, ".hmat");
-    auto key = reference.generic_u8string();
-    auto it = m_Materials.find(key);
-    if (it == m_Materials.end())
-    {
-        if (m_Materials.size() >= 128)
-            return {{}, "Material cache entry limit (128); release inactive documents and Refresh"};
-        it = m_Materials.emplace(key, MaterialEntry{}).first;
-        ReloadMaterial(key, it->second);
-    }
-    return {it->second.Accepted, it->second.Error};
+    const auto key = reference.generic_u8string();
+    auto [accepted, error] = ResolveGeometryMetadata(m_Materials, key, 128,
+        [&](auto& entry) { ReloadMaterial(key, entry); });
+    return {std::move(accepted), std::move(error)};
 }
 void ProjectAssets::RefreshMeshes()
 {

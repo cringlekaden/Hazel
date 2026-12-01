@@ -245,6 +245,28 @@ inline void ImportPublicationChecks()
     materialDocument.Preview(afterMaterial);
     materialDocument.Finish(true);
     Check(!materialDocument.Dirty(), "Material gesture cancellation changed saved content");
+    // The byte budgets admit distinct small live assets beyond the original
+    // 32 mesh entries and 128 total CPU versions.
+    std::vector<Ref<const MeshAsset>> meshVersions;
+    std::vector<Ref<const MaterialDefinition>> materialVersions;
+    for (unsigned index = 0; index < 70; ++index)
+    {
+        const auto catalog = Import::ImportGLB(
+            {assets, source, "Capacity/Exhibit-" + std::to_string(index), -1, {}});
+        const auto selection = ReadImport(assets / catalog.Manifest);
+        const auto entry = cache->Mesh(selection.Meshes.at(0).Output);
+        Check(entry.Accepted && entry.Error.empty(), "Exhibition exceeded the live mesh working set");
+        meshVersions.push_back(entry.Accepted);
+        for (const auto& slot : selection.Materials)
+        {
+            const auto slotMaterial = cache->Material(slot.Output);
+            Check(slotMaterial.Accepted && slotMaterial.Error.empty(), "Exhibition exceeded the live material working set");
+            materialVersions.push_back(slotMaterial.Accepted);
+        }
+    }
+    Check(meshVersions.size() == 70 && materialVersions.size() == 140,
+          "Compiled asset catalog did not retain all live mesh and material versions");
+    std::cout << "PASS: 70 small meshes and 140 materials retained within shared CPU byte budgets\n";
     auto retainedDraft = materialDocument.Draft();
     write(assets / next.Materials[0].Output, materialBytes);
     rejects([&] { materialDocument.Save(); });

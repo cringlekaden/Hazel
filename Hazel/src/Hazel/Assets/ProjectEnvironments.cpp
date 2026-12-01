@@ -29,16 +29,16 @@ void ProjectAssets::ReloadEnvironment(const std::string &key, EnvironmentEntry &
         const auto bytes = Bytes(candidate);
         auto budget = m_AssetBudget;
         if (bytes > 64 * 1024 * 1024 || budget->Bytes.load() + bytes > 256 * 1024 * 1024 ||
-            budget->Versions.load() >= 128)
-            throw std::runtime_error("Environment CPU cache exceeds 256 MiB / 128 versions; "
+            budget->EnvironmentVersions.load() >= 128)
+            throw std::runtime_error("Environment CPU cache exceeds 256 MiB shared storage / 128 environment versions; "
                                      "release inactive views and Refresh");
         auto value = CreateScope<PreparedEnvironment>(std::move(candidate));
         budget->Bytes.fetch_add(bytes);
-        budget->Versions.fetch_add(1);
+        budget->EnvironmentVersions.fetch_add(1);
         entry.Accepted = Ref<const PreparedEnvironment>(value.release(), [budget, bytes](auto *p) {
             delete p;
             budget->Bytes.fetch_sub(bytes);
-            budget->Versions.fetch_sub(1);
+            budget->EnvironmentVersions.fetch_sub(1);
         });
         entry.Error.clear();
     }
