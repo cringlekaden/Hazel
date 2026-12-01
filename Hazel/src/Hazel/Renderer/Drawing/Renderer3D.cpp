@@ -54,6 +54,7 @@ constexpr std::array<std::string_view, ForwardMaterialTextureCount> ForwardGLMap
     "HZ_SHEEN_COLOR_BINDING", "HZ_SHEEN_ROUGHNESS_BINDING",
     "HZ_IRIDESCENCE_WEIGHT_BINDING", "HZ_IRIDESCENCE_THICKNESS_BINDING"};
 std::unordered_map<unsigned, ForwardGLVariant> forwardGLVariants;
+std::unordered_map<unsigned, unsigned> forwardGLFallbackLayouts;
 
 bool ForwardMapEnabled(const MaterialDefinition& material, unsigned role)
 {
@@ -85,6 +86,9 @@ unsigned ForwardGLKey(const MaterialDefinition& material)
 
 const ForwardGLVariant& GetForwardGLVariant(unsigned key, const MaterialDefinition& material)
 {
+    const auto previousFallback = forwardGLFallbackLayouts.find(key);
+    if (previousFallback != forwardGLFallbackLayouts.end())
+        key = previousFallback->second;
     const auto cached = forwardGLVariants.find(key);
     if (cached != forwardGLVariants.end())
         return cached->second;
@@ -116,9 +120,15 @@ const ForwardGLVariant& GetForwardGLVariant(unsigned key, const MaterialDefiniti
                 caps.MaxTextureSlots)
                 break;
         }
+        const unsigned requestedKey = key;
+        key = (key & ~ForwardMapMask) | variant.Maps;
+        if (requestedKey != key)
+            forwardGLFallbackLayouts.emplace(requestedKey, key);
         HZ_CORE_WARN("OpenGL forward material '{}' (variant {}) needs {} fragment samplers (limit {}). "
-            "Using untextured factors for: {}.",
-            material.Name, key, requested, caps.MaxTextureSlots, omitted);
+            "Using untextured factors for: {}. Effective layout {}.",
+            material.Name, requestedKey, requested, caps.MaxTextureSlots, omitted, key);
+        if (const auto effective = forwardGLVariants.find(key); effective != forwardGLVariants.end())
+            return effective->second;
     }
     std::string defines;
     const auto define = [&](std::string_view name, unsigned value) {
@@ -262,6 +272,7 @@ void Renderer3D::Shutdown()
     objectBuffer.reset();
     cameraBuffer.reset();
     shader.reset();
+    forwardGLFallbackLayouts.clear();
     forwardGLVariants.clear();
     depthShader.reset();
     motionShader.reset();

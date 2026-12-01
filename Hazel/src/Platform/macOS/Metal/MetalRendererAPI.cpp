@@ -5,9 +5,12 @@
 #include "MetalShader.h"
 #include "MetalBuffer.h"
 #include "MetalComputePipeline.h"
+#include "Hazel/Core/Log.h"
 #include "Hazel/Core/Resources.h"
 #include "Hazel/Renderer/Drawing/MeshGeometry.h"
 #include "Hazel/Renderer/Drawing/Renderer3DUniforms.h"
+#include <chrono>
+#include <cstdlib>
 #include <cstring>
 #include <stdexcept>
 #include <algorithm>
@@ -204,7 +207,16 @@ void MetalRendererAPI::DrawIndexed(const Ref<VertexArray>& array, uint32_t count
         std::lock_guard<std::mutex> lock(m_ShaderMutex);
         auto found = m_Shaders.find(key);
         if (found == m_Shaders.end())
+        {
+            static const bool reportVariants = std::getenv("HAZEL_FORWARD_VARIANT_REPORT") != nullptr;
+            const bool report = reportVariants && m_BoundShader == "ForwardPBR";
+            const auto start = report ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
             found = m_Shaders.emplace(key, std::make_shared<MetalShader>(m_Device, m_BoundShader, 32, false, &draw.Raster, reflectionSurface, clearcoat, anisotropy, diffuseTransmission, sheen, iridescence)).first;
+            if (report)
+                HZ_CORE_INFO("Metal forward variant {}: {} material roles, {} ms pipeline creation", key,
+                    ForwardMaterialTextureCount,
+                    std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
+        }
         draw.Shader = std::static_pointer_cast<MetalShader>(found->second);
     }
     if (frame->Draws.size() >= 65536) throw std::runtime_error("Metal frame exceeds 65536 draws");

@@ -216,6 +216,15 @@ inline void ImportPublicationChecks()
     auto &coatNormal = afterMaterial.Textures[unsigned(MaterialTexture::ClearcoatNormal)];
     coatNormal.Image = "Specular.tga";
     coatNormal.Coordinates = {1, {.25f, .75f}, {2, -1}, -.5f};
+    afterMaterial.SheenColor = {.4f, .17f, .21f};
+    afterMaterial.SheenRoughness = .63f;
+    afterMaterial.IridescenceFactor = .81f;
+    afterMaterial.IridescenceIOR = 1.35f;
+    afterMaterial.IridescenceThicknessMinimum = 309;
+    afterMaterial.IridescenceThicknessMaximum = 123;
+    for (auto slot : {MaterialTexture::SheenColor, MaterialTexture::SheenRoughness,
+                      MaterialTexture::IridescenceWeight, MaterialTexture::IridescenceThickness})
+        afterMaterial.Textures[unsigned(slot)] = diffuse;
     materialDocument.Edit(afterMaterial);
     Check(materialDocument.Dirty() && materialDocument.CanUndo(),
           "Material authored edit/history missing");
@@ -226,7 +235,11 @@ inline void ImportPublicationChecks()
     materialDocument.Redo();
     Check(!materialDocument.Dirty() && materialDocument.Draft() == afterMaterial &&
               ReadMaterial(assets / next.Materials[0].Output) == afterMaterial,
-          "Material redo/save did not restore the specular and clearcoat bindings and factors");
+          "Material redo/save did not restore the layered bindings and factors");
+    MaterialDocument reloaded(cache);
+    reloaded.Open(next.Materials[0].Output);
+    Check(reloaded.Draft() == afterMaterial && !reloaded.Dirty(),
+          "A fresh Material document did not load the saved layered parameters and textures");
     afterMaterial.Roughness = .6f;
     materialDocument.Begin();
     materialDocument.Preview(afterMaterial);

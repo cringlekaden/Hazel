@@ -84,7 +84,7 @@ inline void Run(const std::filesystem::path& output,
         frame.Camera.View = glm::lookAt(frame.Camera.Position, at, glm::vec3(0,1,0));
         frame.Camera.ViewProjection = frame.Camera.Projection * frame.Camera.View;
     };
-    const auto check = [&](glm::dvec3 expected, const char* label, double tolerance) {
+    const auto sample = [&] {
         target->Bind();
         if (metal) target->Clear(glm::vec4(0));
         else
@@ -100,7 +100,10 @@ inline void Run(const std::filesystem::path& output,
         const size_t center = size_t(image->Height / 2) * image->Width + image->Width / 2;
         if (image->Entity[center] != draw.Picking || std::abs(image->Depth[center] - (3 - .1)/9.9) > 1e-6)
             throw std::runtime_error("Thin film changed surface identity or depth");
-        const auto deviation = glm::abs(glm::dvec3(image->Color[center]) - expected);
+        return glm::dvec3(image->Color[center]);
+    };
+    const auto check = [&](glm::dvec3 expected, const char* label, double tolerance) {
+        const auto deviation = glm::abs(sample() - expected);
         const auto error = std::max({deviation.r, deviation.g, deviation.b});
         if (!std::isfinite(error) || error > tolerance)
             throw std::runtime_error(std::string(label) + " FP64 error " + std::to_string(error));
@@ -197,7 +200,75 @@ inline void Run(const std::filesystem::path& output,
     camera(1);
     check(glm::dvec3(substrateF0*.25), "Zero optical thickness collapses to the substrate", .002);
 
+    // The full material encoding has 17 map roles. Its specular response
+    // must agree with a factor-equivalent encoding on Metal. On a narrower GL
+    // the diagnostic must lead to exactly the applied untextured layer values.
+    auto solid = [&](const char* name, unsigned char blue, unsigned char green, unsigned char red) {
+        const unsigned char tga[]{0,0,2,0,0,0,0,0,0,0,0,0,1,0,1,0,32,40,blue,green,red,255};
+        std::ofstream file(root / name, std::ios::binary);
+        file.write(reinterpret_cast<const char*>(tga), sizeof(tga));
+        file.close();
+        if (!file) throw std::runtime_error("Cannot write mixed material control texture");
+    };
+    solid("White.tga",255,255,255);
+    solid("Normal.tga",255,128,128);
+    solid("Axis.tga",255,128,255);
+    const auto fill = [&](MaterialTexture role, const char* image) {
+        material->Textures[unsigned(role)].Image = image;
+    };
+    for (unsigned role=0; role<ForwardMaterialTextureCount; ++role)
+        fill(MaterialTexture(role),"White.tga");
+    fill(MaterialTexture::Normal,"Normal.tga");
+    fill(MaterialTexture::ClearcoatNormal,"Normal.tga");
+    fill(MaterialTexture::Anisotropy,"Axis.tga");
+    fill(MaterialTexture::DiffuseTransmissionWeight,"Weight.tga");
+    fill(MaterialTexture::DiffuseTransmissionColor,"Thickness.tga");
+    fill(MaterialTexture::SheenRoughness,"Thickness.tga");
+    fill(MaterialTexture::IridescenceWeight,"Weight.tga");
+    fill(MaterialTexture::IridescenceThickness,"Thickness.tga");
+    material->BaseColor={.43f,.41f,.28f,1};
+    material->Roughness=.36f;
+    material->Metallic=.28f;
+    material->ClearcoatFactor=.24f;
+    material->ClearcoatRoughness=.43f;
+    material->AnisotropyStrength=.62f;
+    material->DiffuseTransmissionFactor=.53f;
+    material->SheenColor={.64f,.22f,.07f};
+    material->SheenRoughness=.74f;
+    material->IridescenceThicknessMinimum=381;
+    material->IridescenceThicknessMaximum=93;
+    frame.CaptureRadiance=true;
+    frame.LinearLightingInspection=false;
+    frame.Debug=SurfaceView::Shaded;
+    camera(.42);
+    frame.Light=SubmittedDirectional{glm::vec3(direction(.34)),glm::vec3(.9f)};
+    const auto mixed = sample();
+    const unsigned budget = RenderCommand::GetCapabilities().MaxTextureSlots;
+    if (metal || budget>=22)
+    {
+        material->IridescenceFactor = float(factor);
+        material->IridescenceThicknessMaximum = float(path);
+        material->SheenRoughness *= 190.f/255.f;
+        material->DiffuseTransmissionFactor *= 190.f/255.f;
+        const auto decode=[](double encoded) { return float(std::pow((encoded+.055)/1.055,2.4)); };
+        material->DiffuseTransmissionColor={decode(38./255),decode(173./255),decode(71./255)};
+        for (unsigned role=PreDiffuseTransmissionTextureCount; role<ForwardMaterialTextureCount; ++role)
+            material->Textures[role]={};
+    }
+    else
+    {
+        unsigned needed = 22;
+        for (unsigned first : {PreDiffuseTransmissionTextureCount, PreSheenTextureCount, PreIridescenceTextureCount})
+        {
+            material->Textures[first]={};
+            material->Textures[first+1]={};
+            needed -= 2;
+            if (needed<=budget) break;
+        }
+    }
+    check(mixed,"Mixed material maps match the effective factor control",.0002);
+
     std::cout << "PASS thin-film Airy spectral quadrature, dielectric/metal substrates, linear R/G, reciprocal "
-              << "direct light, global/local IBL, zero thickness, picking and depth; max error=" << maxError << '\n';
+              << "direct light, global/local IBL, zero thickness, 22-resource mixed control, picking and depth; max error=" << maxError << '\n';
 }
 }

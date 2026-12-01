@@ -134,3 +134,46 @@ The final validation error count, pending bytes and live attachment generations
 were all zero. Per-draw packet cost increases by 176 bytes before allocator
 rounding. The observed GPU and process costs in the full exhibition depend on
 the scene and are measured separately.
+
+## Layered material qualification
+
+Sheen and iridescence join the clearcoat, anisotropy and diffuse-transmission
+feature flags. A material's per-texel data, factors and UVs remain draw data.
+OpenGL specializes each present map role and reads the five fixed lighting
+resources. Metal binds all forward map roles through the same Tier 2 descriptor
+table. Its 17 texture handles occupy 136 bytes and the 17 sampler handles bring
+the immutable table to 272 bytes, before 256-byte upload alignment. The public
+texture and sampler bindings, shadow bindings and optical pass ownership are
+unchanged by these material extensions.
+
+| Apple OpenGL forward control | Requested fragment units | Linked active units |
+| --- | ---: | ---: |
+| Factor-only base, coat, anisotropy or diffuse transmission | 5 | 5 |
+| Sheen color and roughness | 7 | 7 |
+| Iridescence weight and thickness | 7 | 7 |
+| Core, specular, coat and anisotropy maps | 16 | 16 |
+| Full stack plus diffuse transmission maps | 18 | 16 |
+| Full stack plus both sheen and both film maps | 22 | 16 |
+
+The 22-unit control qualified the complete texture encoding on Metal against
+a factor-equivalent encoding. OpenGL explicitly reported its 16-unit limit,
+listed each downgraded layer and matched the final untextured-factor control.
+It discards map pairs in order of diffuse transmission, sheen, then iridescence
+until the layout fits. The separate specular transmission/volume pass is
+unaffected. On the full-stack GL draw all three groups required fallback.
+The reduced request reused the same linked program, with one reported
+program creation for the effective layout. Replacing texture identities or
+factor values reused the existing specialization. Fallback is visually lossy
+and must be identified as such when auditing source fidelity.
+
+The instrumented M4 Release test reported 113 ms for a warm-cache iridescence GL
+program and 662 ms for the mixed effective program. The Metal test created three
+forward pipelines. The default and iridescent controls took 54–55 ms, and the
+first all-layer pipeline took 1.29 s. The latter remains a material-switch
+latency risk if a scene encounters that state for the first time mid-tour.
+The Metal compiler packs the complete shader into a 499,293-byte artifact.
+The device keeps its compiled programs in process. Per-program native driver
+heap size is unavailable in the sampled reports. The standard three-pending-frame
+mesh/material retirement control passed on the updated binary. The new mixed
+control measures binding equivalence after changing material maps. It is a
+separate check from the three-pending-frame lifetime control.
