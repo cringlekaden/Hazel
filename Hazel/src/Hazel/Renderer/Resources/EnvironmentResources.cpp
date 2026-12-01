@@ -68,34 +68,52 @@ std::vector<float> PackBRDFTable(const LightingImage &image)
     }
     return packed;
 }
-Ref<Texture2D> CreateAnisotropicEnergyAtlas()
+Ref<Texture2D> CreateMaterialEnergyAtlas(bool anisotropy, bool sheen)
 {
     constexpr unsigned side = 256, viewNodes = 32, angleNodes = 16, tiles = 256;
     constexpr unsigned tilesPerRow = side / viewNodes;
-    constexpr unsigned height = side + tiles / tilesPerRow * angleNodes;
+    constexpr unsigned sheenWidth = 24, sheenRows = 16;
+    const unsigned anisotropyRows = anisotropy ? tiles / tilesPerRow * angleNodes : 0;
+    const unsigned height = side + anisotropyRows + (sheen ? sheenRows : 0);
     constexpr size_t byteCount = size_t(tiles) * viewNodes * angleNodes * 4 * 2;
     const auto base = ReadRuntimeBRDF();
     if (base.Side != side)
-        throw std::runtime_error("Anisotropic energy atlas requires the 256x256 RuntimeBRDF_v2 grid");
-    const auto source = ReadAssetBytes(Resources::Resolve("BRDF/AnisotropicGGX-v1.bin"), byteCount);
-    if (source.size() != byteCount)
-        throw std::runtime_error("Anisotropic energy table has an invalid size");
+        throw std::runtime_error("Material energy atlas requires the 256x256 RuntimeBRDF_v2 grid");
     auto pixels = PackBRDFTable(base);
     pixels.resize(size_t(side) * height * 4);
-    size_t offset = 0;
-    for (unsigned tile = 0; tile < tiles; ++tile)
-        for (unsigned angle = 0; angle < angleNodes; ++angle)
-            for (unsigned view = 0; view < viewNodes; ++view)
-            {
-                const auto x = (tile % tilesPerRow) * viewNodes + view;
-                const auto y = side + (tile / tilesPerRow) * angleNodes + angle;
-                for (unsigned channel = 0; channel < 4; ++channel)
+    const auto unpack = [](const std::string& bytes, size_t& offset) {
+        const auto low = uint8_t(bytes[offset++]);
+        const auto high = uint8_t(bytes[offset++]);
+        return float(low + 256 * high) / 65535.f;
+    };
+    if (anisotropy)
+    {
+        const auto source = ReadAssetBytes(Resources::Resolve("BRDF/AnisotropicGGX-v1.bin"), byteCount);
+        if (source.size() != byteCount)
+            throw std::runtime_error("Anisotropic energy table has an invalid size");
+        size_t offset = 0;
+        for (unsigned tile = 0; tile < tiles; ++tile)
+            for (unsigned angle = 0; angle < angleNodes; ++angle)
+                for (unsigned view = 0; view < viewNodes; ++view)
                 {
-                    const auto low = uint8_t(source[offset++]);
-                    const auto high = uint8_t(source[offset++]);
-                    pixels[(y * side + x) * 4 + channel] = float(low + 256 * high) / 65535.f;
+                    const auto x = (tile % tilesPerRow) * viewNodes + view;
+                    const auto y = side + (tile / tilesPerRow) * angleNodes + angle;
+                    for (unsigned channel = 0; channel < 4; ++channel)
+                        pixels[(y * side + x) * 4 + channel] = unpack(source, offset);
                 }
-            }
+    }
+    if (sheen)
+    {
+        constexpr size_t sheenBytes = sheenWidth * sheenRows * 3 * 2;
+        const auto source = ReadAssetBytes(Resources::Resolve("BRDF/CharlieSheen-v1.bin"), sheenBytes);
+        if (source.size() != sheenBytes)
+            throw std::runtime_error("Charlie energy table has an invalid size");
+        size_t offset = 0;
+        for (unsigned y = height - sheenRows; y < height; ++y)
+            for (unsigned x = 0; x < sheenWidth; ++x)
+                for (unsigned channel = 0; channel < 3; ++channel)
+                    pixels[(y * side + x) * 4 + channel] = unpack(source, offset);
+    }
 
     TextureSpecification spec;
     spec.Width = side;

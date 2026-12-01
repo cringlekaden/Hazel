@@ -44,6 +44,7 @@ Layout CPUContract(const std::string& name)
             layout.Offsets.push_back(offsetof(MaterialData, Anisotropy));
             layout.Offsets.push_back(offsetof(MaterialData, Clearcoat));
             layout.Offsets.push_back(offsetof(MaterialData, DiffuseTransmission));
+            layout.Offsets.push_back(offsetof(MaterialData, Sheen));
         }
         return layout;
     }

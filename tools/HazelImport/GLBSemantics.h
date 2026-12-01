@@ -149,6 +149,7 @@ inline constexpr char TextureTransformExtension[] = "KHR_texture_transform";
 inline constexpr char SpecularExtension[] = "KHR_materials_specular";
 inline constexpr char ClearcoatExtension[] = "KHR_materials_clearcoat";
 inline constexpr char AnisotropyExtension[] = "KHR_materials_anisotropy";
+inline constexpr char SheenExtension[] = "KHR_materials_sheen";
 inline constexpr char DiffuseTransmissionExtension[] = "KHR_materials_diffuse_transmission";
 inline constexpr char TransmissionExtension[] = "KHR_materials_transmission";
 inline constexpr char VolumeExtension[] = "KHR_materials_volume";
@@ -211,6 +212,8 @@ struct MaterialSemantics
     bool Anisotropy = false;
     float DiffuseTransmissionFactor = 0;
     glm::vec3 DiffuseTransmissionColor{1};
+    glm::vec3 SheenColor{0};
+    float SheenRoughness = 0;
     float TransmissionFactor = 0;
     float ThicknessFactor = 0, AttenuationDistance = std::numeric_limits<float>::infinity();
     glm::vec3 AttenuationColor{1};
@@ -244,7 +247,7 @@ inline DocumentSemantics Preflight(const JSON &root)
                     name == "KHR_materials_ior" || name == TextureTransformExtension ||
                     name == SpecularExtension || name == ClearcoatExtension || name == TransmissionExtension ||
                     name == VolumeExtension || name == DispersionExtension || name == AnisotropyExtension ||
-                    name == DiffuseTransmissionExtension ||
+                    name == DiffuseTransmissionExtension || name == SheenExtension ||
                     name == MeshQuantizationExtension,
                 "unsupported optional/required extension '" + name +
                     "'; material meaning cannot be approximated");
@@ -385,7 +388,7 @@ inline DocumentSemantics Preflight(const JSON &root)
         {
             Object(*ex, {"KHR_materials_unlit", "KHR_materials_emissive_strength",
                          "KHR_materials_ior", SpecularExtension, ClearcoatExtension, TransmissionExtension,
-                         VolumeExtension, DispersionExtension, AnisotropyExtension, DiffuseTransmissionExtension});
+                         VolumeExtension, DispersionExtension, AnisotropyExtension, DiffuseTransmissionExtension, SheenExtension});
             auto unlit = Get(*ex, "KHR_materials_unlit");
             if (unlit)
             {
@@ -512,6 +515,31 @@ inline DocumentSemantics Preflight(const JSON &root)
                         const auto value = Number(color->u.array.items[channel]);
                         Require(value >= 0 && value <= 1, "diffuseTransmissionColorFactor requires [0, 1]");
                         material.DiffuseTransmissionColor[channel] = float(value);
+                    }
+                }
+            }
+            if (const auto sheen = Get(*ex, SheenExtension))
+            {
+                Require(used.count(SheenExtension), "undeclared KHR_materials_sheen");
+                Require(!unlit, "KHR_materials_sheen cannot be combined with unlit");
+                Object(*sheen, {"sheenColorFactor", "sheenColorTexture",
+                                "sheenRoughnessFactor", "sheenRoughnessTexture"});
+                textureInfo(*sheen, "sheenColorTexture", MaterialTexture::SheenColor);
+                textureInfo(*sheen, "sheenRoughnessTexture", MaterialTexture::SheenRoughness);
+                if (const auto roughness = Get(*sheen, "sheenRoughnessFactor"))
+                {
+                    const auto value = Number(*roughness);
+                    Require(value >= 0 && value <= 1, "sheenRoughnessFactor requires [0, 1]");
+                    material.SheenRoughness = float(value);
+                }
+                if (const auto color = Get(*sheen, "sheenColorFactor"))
+                {
+                    Vector(*color, 3);
+                    for (unsigned channel = 0; channel < 3; ++channel)
+                    {
+                        const auto value = Number(color->u.array.items[channel]);
+                        Require(value >= 0 && value <= 1, "sheenColorFactor requires [0, 1]");
+                        material.SheenColor[channel] = float(value);
                     }
                 }
             }

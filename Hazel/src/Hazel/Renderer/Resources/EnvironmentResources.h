@@ -9,7 +9,7 @@ namespace Hazel
 // endpoint-grid interpolant. Historical environment LUT artifacts are not rewritten.
 LightingImage ReadRuntimeBRDF();
 std::vector<float> PackBRDFTable(const LightingImage &image);
-Ref<Texture2D> CreateAnisotropicEnergyAtlas();
+Ref<Texture2D> CreateMaterialEnergyAtlas(bool anisotropy, bool sheen);
 
 // Render-thread realization; accepted CPU definitions have no backend identities.
 class TextureCube

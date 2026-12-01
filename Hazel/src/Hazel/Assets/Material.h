@@ -32,6 +32,8 @@ enum class MaterialTexture : uint8_t
     Anisotropy,
     DiffuseTransmissionWeight,
     DiffuseTransmissionColor,
+    SheenColor,
+    SheenRoughness,
     Transmission,
     Thickness,
     Count
@@ -40,6 +42,7 @@ inline constexpr unsigned CoreMaterialTextureCount = unsigned(MaterialTexture::S
 inline constexpr unsigned PreClearcoatTextureCount = unsigned(MaterialTexture::ClearcoatWeight);
 inline constexpr unsigned PreAnisotropyTextureCount = unsigned(MaterialTexture::Anisotropy);
 inline constexpr unsigned PreDiffuseTransmissionTextureCount = unsigned(MaterialTexture::DiffuseTransmissionWeight);
+inline constexpr unsigned PreSheenTextureCount = unsigned(MaterialTexture::SheenColor);
 inline constexpr unsigned ForwardMaterialTextureCount = unsigned(MaterialTexture::Transmission);
 inline constexpr unsigned MaterialTextureCount = unsigned(MaterialTexture::Count);
 const char *MaterialTextureName(MaterialTexture slot);
@@ -86,6 +89,8 @@ struct MaterialDefinition
     float AnisotropyStrength = 0, AnisotropyRotation = 0; // Radians from the tangent toward the bitangent.
     float DiffuseTransmissionFactor = 0;
     glm::vec3 DiffuseTransmissionColor{1};
+    glm::vec3 SheenColor{0};
+    float SheenRoughness = 0;
     float TransmissionFactor = 0;
     float ThicknessFactor = 0; // Mesh-space thickness beneath the boundary.
     float AttenuationDistance = std::numeric_limits<float>::infinity(); // World units.
@@ -97,6 +102,7 @@ struct MaterialDefinition
     std::array<MaterialImage, MaterialTextureCount> Textures;
     void Validate() const;
     float DielectricReflectance() const;
+    bool HasSheen() const { return SheenColor != glm::vec3(0); }
     bool HasSpecularFactors() const;
     bool HasVolumeProperties() const;
     bool operator==(const MaterialDefinition &b) const;

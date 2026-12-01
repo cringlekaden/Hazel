@@ -22,6 +22,7 @@ void main(){vec4 world=u_Model*vec4(a_Position,1);v_Position=world.xyz;v_Normal=
 layout(constant_id=2) const bool hzAnisotropy = true;
 layout(constant_id=1) const bool hzClearcoat = true;
 layout(constant_id=3) const bool hzDiffuseTransmission = true;
+layout(constant_id=4) const bool hzSheen = true;
 #endif
 #ifndef HZ_METAL
 #ifndef HZ_FORWARD_MAPS
@@ -30,6 +31,7 @@ layout(constant_id=3) const bool hzDiffuseTransmission = true;
 #define HZ_FORWARD_CLEARCOAT 1
 #define HZ_FORWARD_ANISOTROPY 1
 #define HZ_FORWARD_DIFFUSE_TRANSMISSION 0
+#define HZ_FORWARD_SHEEN 0
 #define HZ_BASE_BINDING 0
 #define HZ_METAL_ROUGH_BINDING 1
 #define HZ_NORMAL_BINDING 2
@@ -45,6 +47,7 @@ layout(constant_id=3) const bool hzDiffuseTransmission = true;
 const bool hzAnisotropy = HZ_FORWARD_ANISOTROPY != 0;
 const bool hzClearcoat = HZ_FORWARD_CLEARCOAT != 0;
 const bool hzDiffuseTransmission = HZ_FORWARD_DIFFUSE_TRANSMISSION != 0;
+const bool hzSheen = HZ_FORWARD_SHEEN != 0;
 #endif
 layout(location=0) in vec3 v_Position;
 layout(location=1) in vec3 v_Normal;
@@ -58,7 +61,7 @@ layout(location=3) out vec4 o_ReflectionWeight;
 layout(location=4) out vec4 o_ReflectionFallback;
 layout(std140,binding=2) uniform View {mat4 u_VP;vec4 u_Eye;vec4 u_ToCamera;vec4 u_Light;vec4 u_Incident;};
 layout(std140,binding=3) uniform Object {mat4 u_Model;mat4 u_NormalMatrix;ivec4 u_Identity;};
-layout(std140,binding=4) uniform ForwardMaterial {vec4 u_BaseFactor;vec4 u_EmissionCutoff;vec4 u_Surface;vec4 u_Options;vec4 u_Dielectric;vec4 u_TextureCoordinates[26];vec4 u_SpecularFactors;vec4 u_Anisotropy;vec4 u_Clearcoat;vec4 u_DiffuseTransmission;};
+layout(std140,binding=4) uniform ForwardMaterial {vec4 u_BaseFactor;vec4 u_EmissionCutoff;vec4 u_Surface;vec4 u_Options;vec4 u_Dielectric;vec4 u_TextureCoordinates[30];vec4 u_SpecularFactors;vec4 u_Anisotropy;vec4 u_Clearcoat;vec4 u_DiffuseTransmission;vec4 u_Sheen;};
 layout(std140,binding=7) uniform LocalLights {vec4 u_LocalMeta;vec4 u_LocalLights[960];};
 layout(std140,binding=5) uniform DirectionalShadows {
     mat4 u_ShadowVP[4];vec4 u_ShadowSplits;vec4 u_ShadowEye;vec4 u_ShadowForward;
@@ -374,6 +377,51 @@ vec3 direct(vec3 base,float metal,float rough,vec3 f0,float f90,vec3 N,vec3 V,ve
     diffuseTerm=diffuseBRDF*nl;
     return (diffuseBRDF+single+multiple)*nl;
 }
+
+// Charlie distribution and correlated masking by Conty Estevez and Kulla.
+float sheenFit(float x,float a)
+{
+    float t=(1-a)*(1-a);
+    vec4 c=mix(vec4(21.5473,3.82987,.19823,-1.97760),
+               vec4(25.3245,3.32435,.16801,-1.27393),t);
+    return c.x/(1+c.y*pow(x,c.z))+c.w*x+mix(-4.32054,-4.85967,t);
+}
+float sheenLambda(float cosine,float alpha)
+{
+    return exp(cosine<.5?sheenFit(cosine,alpha):2*sheenFit(.5,alpha)-sheenFit(1-cosine,alpha));
+}
+vec3 sheenIntegral(float cosine,float roughness)
+{
+    vec2 size=vec2(textureSize(u_BRDF,0));
+    vec2 position=vec2(sqrt(clamp((cosine-.001)/.999,0,1))*23,
+                       clamp((roughness-.045)/.955,0,1)*15+size.y-16);
+    vec3 moment=textureLod(u_BRDF,(position+.5)/size,0).rgb;
+    return vec3(moment.x,moment.y*2-1,moment.z);
+}
+float sheenStrength(vec3 color)
+{
+    return max(max(color.r,color.g),color.b);
+}
+float sheenBaseTransmission(vec3 color,vec3 N,vec3 V,float roughness)
+{
+    return 1-sheenStrength(color)*sheenIntegral(dot(N,V),roughness).x;
+}
+vec3 layerSheenDirect(vec3 reflected,inout vec3 diffuse,vec3 color,float roughness,vec3 N,vec3 V,vec3 L)
+{
+    float nl=clamp(dot(N,L),0,1),nv=clamp(dot(N,V),0,1);
+    if(nl<=0 || nv<=0 || sheenStrength(color)<=0) return reflected;
+    vec3 halfVector=V+L;
+    if(dot(halfVector,halfVector)<1e-12) return reflected;
+    float alpha=roughness*roughness;
+    vec3 tangentH=cross(N,normalize(halfVector));
+    float D=(2+1/alpha)*pow(clamp(dot(tangentH,tangentH),0,1),.5/alpha)/(2*PI);
+    float lobe=D/(4*max(nv,1e-4)*(1+sheenLambda(nv,alpha)+sheenLambda(nl,alpha)));
+    float transmission=min(sheenBaseTransmission(color,N,V,roughness),
+                           sheenBaseTransmission(color,N,L,roughness));
+    diffuse*=transmission;
+    return reflected*transmission+color*lobe;
+}
+
 struct ClearcoatLighting {
     vec3 normal;
     float weight;
@@ -663,7 +711,7 @@ mat3 derivativeFrame(mat3 fallbackFrame,vec3 positionDx,vec3 positionDy,vec2 uvD
 }
 #ifdef HZ_METAL
 // Constant material-role indices in a native Tier 2 descriptor buffer.
-layout(set=1,binding=0) uniform sampler2D u_MaterialMaps[13];
+layout(set=1,binding=0) uniform sampler2D u_MaterialMaps[15];
 #endif
 #ifdef HZ_METAL
 #define HZ_SAMPLE_BASE texture(u_MaterialMaps[0],materialUV(0))
@@ -769,6 +817,25 @@ layout(binding=HZ_DIFFUSE_TRANSMISSION_COLOR_BINDING) uniform sampler2D u_Diffus
 #else
 #define HZ_SAMPLE_DIFFUSE_COLOR vec3(1)
 #endif
+
+#ifdef HZ_METAL
+#define HZ_SAMPLE_SHEEN_COLOR materialSample(u_MaterialMaps[13],13,uvDx,uvDy).rgb
+#define HZ_SAMPLE_SHEEN_ROUGHNESS materialSample(u_MaterialMaps[14],14,uvDx,uvDy).a
+#else
+#ifdef HZ_SHEEN_COLOR_BINDING
+layout(binding=HZ_SHEEN_COLOR_BINDING) uniform sampler2D u_SheenColorMap;
+#define HZ_SAMPLE_SHEEN_COLOR materialSample(u_SheenColorMap,13,uvDx,uvDy).rgb
+#else
+#define HZ_SAMPLE_SHEEN_COLOR vec3(1)
+#endif
+#ifdef HZ_SHEEN_ROUGHNESS_BINDING
+layout(binding=HZ_SHEEN_ROUGHNESS_BINDING) uniform sampler2D u_SheenRoughnessMap;
+#define HZ_SAMPLE_SHEEN_ROUGHNESS materialSample(u_SheenRoughnessMap,14,uvDx,uvDy).a
+#else
+#define HZ_SAMPLE_SHEEN_ROUGHNESS 1.0
+#endif
+#endif
+
 void main(){
     int diagnostic=int(u_ToCamera.w);
     bool reflectionSurface=(diagnostic&32)!=0;
@@ -862,6 +929,18 @@ void main(){
         SurfaceEnergy directEnergy=surfaceEnergy(f0,f90,customSpecular,
             baseEnergyTable(V,clamp(dot(directNormal,V),0,1),r,directLobe));
         ClearcoatLighting directCoat, indirectCoat;
+        vec3 sheenColor=vec3(0);
+        float sheenRoughness=.045;
+        bool hasSheen=false;
+        if(hzSheen)
+        {
+            sheenColor=u_Sheen.rgb;
+            sheenRoughness=u_Sheen.w;
+            if((maps&(1<<13))!=0) sheenColor*=HZ_SAMPLE_SHEEN_COLOR;
+            if((maps&(1<<14))!=0) sheenRoughness*=HZ_SAMPLE_SHEEN_ROUGHNESS;
+            sheenRoughness=max(.045,sheenRoughness);
+            hasSheen=sheenStrength(sheenColor)>0;
+        }
         float diffuseTransmission=0;
         vec3 transmittedColor=vec3(1);
         if(hzDiffuseTransmission)
@@ -914,7 +993,10 @@ void main(){
             vec3 lightRadiance=u_Incident.rgb*directionalVisibility(v_Position,geometricNormal,L);
             vec3 diffuse;
             float visibility=(maps&4)!=0?surfaceVisibility(surfaceNormal,directNormal,L):1;
-            directTerm=direct(base.rgb,metal,rough,f0,f90,directNormal,V,L,directEnergy,directLobe,diffuseTransmission,diffuse)*lightRadiance*visibility;
+            directTerm=direct(base.rgb,metal,rough,f0,f90,directNormal,V,L,directEnergy,directLobe,diffuseTransmission,diffuse);
+            if(hasSheen)
+                directTerm=layerSheenDirect(directTerm,diffuse,sheenColor,sheenRoughness,directNormal,V,L);
+            directTerm*=lightRadiance*visibility;
             float layerTransmission=1;
             if(hasCoat)
                 directTerm=integrateCoatDirect(directTerm,lightRadiance,directCoat,V,L,layerTransmission);
@@ -927,6 +1009,7 @@ void main(){
             float visibility=(maps&4)!=0?surfaceVisibility(-surfaceNormal,-directNormal,L):1;
             vec3 radiance=u_Incident.rgb*directionalVisibility(v_Position,-geometricNormal,L);
             if(hasCoat) visibility*=directCoat.viewTransmission;
+            if(hasSheen) visibility*=sheenBaseTransmission(sheenColor,directNormal,V,sheenRoughness);
             directTerm=backDiffuse(transmittedColor,diffuseTransmission,metal,r,directNormal,L,directEnergy,directLobe)*
                 radiance*visibility;
             if(optical) opticalDiffuse=directTerm;
@@ -980,6 +1063,7 @@ void main(){
             {
                 float visibility=(maps&4)!=0?surfaceVisibility(-surfaceNormal,-directNormal,localL):1;
                 if(hasCoat) visibility*=directCoat.viewTransmission;
+                if(hasSheen) visibility*=sheenBaseTransmission(sheenColor,directNormal,V,sheenRoughness);
                 vec3 back=backDiffuse(transmittedColor,diffuseTransmission,metal,r,directNormal,localL,directEnergy,directLobe)*
                     incidentInner.rgb*attenuation*visibility;
                 directTerm+=back;
@@ -988,7 +1072,10 @@ void main(){
             }
             vec3 diffuse;
             float visibility=(maps&4)!=0?surfaceVisibility(surfaceNormal,directNormal,localL):1;
-            vec3 contribution=direct(base.rgb,metal,rough,f0,f90,directNormal,V,localL,directEnergy,directLobe,diffuseTransmission,diffuse)*incidentInner.rgb*attenuation*visibility;
+            vec3 contribution=direct(base.rgb,metal,rough,f0,f90,directNormal,V,localL,directEnergy,directLobe,diffuseTransmission,diffuse);
+            if(hasSheen)
+                contribution=layerSheenDirect(contribution,diffuse,sheenColor,sheenRoughness,directNormal,V,localL);
+            contribution*=incidentInner.rgb*attenuation*visibility;
             float layerTransmission=1;
             if(hasCoat)
                 contribution=integrateCoatDirect(contribution,incidentInner.rgb*attenuation,directCoat,V,localL,layerTransmission);
@@ -1044,6 +1131,16 @@ void main(){
                 // Retain the BRDF domain check after resolving the shading normal
                 // against visible geometry; it is not a raster visibility cutoff.
                 vec3 multiple=irradiance*energy.multipleFresnel*energy.missingView;
+                vec3 fiberIntegral=vec3(0);
+                float fiberTransmission=1;
+                if(hasSheen)
+                {
+                    fiberIntegral=sheenIntegral(nv,sheenRoughness);
+                    fiberTransmission=1-sheenStrength(sheenColor)*fiberIntegral.x;
+                    diffuseTerm*=fiberTransmission;
+                    singleReflectance*=fiberTransmission;
+                    multiple*=fiberTransmission;
+                }
                 if(hasCoat)
                 {
                     float averageCoat=coatReflectance(indirectCoat.table.zw,indirectCoat.multipleFresnel);
@@ -1066,6 +1163,35 @@ void main(){
                     prefilteredProbe = prefiltered * globalGain * max(1 - localSpecular.w, 0) +
                                        localSpecular.rgb / max(1, localSpecular.w);
                     specularTerm = (prefilteredProbe * singleReflectance + multiple * globalGain) * ao;
+                }
+                if(hasSheen && fiberIntegral.x>1e-5)
+                {
+                    // Represent the integrated fabric lobe by its first incident
+                    // direction moment. Reuse the radiance pyramid for angular blur.
+                    vec3 tangent=V-N*nv;
+                    float tangentLength=length(tangent);
+                    if(tangentLength>1e-4) tangent/=tangentLength;
+                    vec3 moment=N*fiberIntegral.z+tangent*fiberIntegral.y;
+                    float spread=clamp(1-length(moment)/fiberIntegral.x,0,1);
+                    vec3 direction=dot(moment,moment)>1e-12?normalize(moment):N;
+                    float lodRoughness=clamp(pow(spread,.25),.045,1);
+                    vec4 localSheen=vec4(0);
+                    if(u_EnvOptions.w>0)
+                        localSheen=sampleProbe(0,direction,vec3(0),vec3(0),lodRoughness);
+                    if(u_EnvOptions.w>1)
+                        localSheen+=sampleProbe(4,direction,vec3(0),vec3(0),lodRoughness);
+                    vec3 incoming=localSheen.rgb/max(1,localSheen.w);
+                    if(globalEnabled && localSheen.w<1)
+                        incoming+=globalSpecularRadiance(direction,lodRoughness)*globalGain*(1-localSheen.w);
+                    float coatTransmission=1;
+                    if(hasCoat)
+                    {
+                        float coatLightCosine=clamp(dot(indirectCoat.normal,direction),0,1);
+                        float coatOnLight=coatReflectance(sampleBRDF(coatLightCosine,indirectCoat.roughness).rg,
+                                                          indirectCoat.multipleFresnel);
+                        coatTransmission=indirectCoat.viewTransmission*(1-indirectCoat.weight*coatOnLight);
+                    }
+                    specularTerm+=incoming*sheenColor*(fiberIntegral.x*ao*coatTransmission);
                 }
                 if(hasCoat)
                     specularTerm+=coatIndirect(indirectCoat,V,globalGain,ao);
@@ -1092,7 +1218,7 @@ void main(){
                         back+=globalCosine(environmentDirection(-N))/PI*globalGain*max(1-localBack.w,0);
                     float coatTransmission=hasCoat?indirectCoat.viewTransmission:1;
                     diffuseTerm+=back*transmittedColor*(diffuseTransmission*(1-metal)*energy.diffuseScale*
-                        energy.diffuseShape*ao*coatTransmission);
+                        energy.diffuseShape*ao*coatTransmission*fiberTransmission);
                 }
             }
         }
@@ -1104,6 +1230,8 @@ void main(){
             vec3 reflected=dielectricF0*dielectric.table.x+dielectricF90*dielectric.table.y+
                 dielectric.multipleFresnel*dielectric.missingView;
             opticalThroughput=max(1-max(max(reflected.r,reflected.g),reflected.b),0)*(1-metal);
+            if(hasSheen)
+                opticalThroughput*=sheenBaseTransmission(sheenColor,N,V,sheenRoughness);
             if(hasCoat)
                 opticalThroughput*=indirectCoat.viewTransmission*indirectCoat.viewTransmission;
         }

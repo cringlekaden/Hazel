@@ -153,6 +153,19 @@ inline void AssetCookingChecks()
               MaterialTextureEncoding(MaterialTexture::DiffuseTransmissionWeight) == TextureEncoding::Linear &&
               MaterialTextureEncoding(MaterialTexture::DiffuseTransmissionColor) == TextureEncoding::SRGB,
           "Diffuse transmission lost authored factors, weight/color encodings or UV transform");
+    auto sheen = transmitting;
+    sheen.SheenColor = {.23f, .81f, .13f};
+    sheen.SheenRoughness = .67f;
+    sheen.Textures[unsigned(MaterialTexture::SheenColor)] = material.Textures[0];
+    sheen.Textures[unsigned(MaterialTexture::SheenRoughness)] = remapped.Textures[0];
+    const auto sheenText = WriteMaterialText(sheen);
+    Check(sheenText.find("Version: 14") != std::string::npos && ReadMaterialText(sheenText) == sheen &&
+              MaterialTextureEncoding(MaterialTexture::SheenColor) == TextureEncoding::SRGB &&
+              MaterialTextureEncoding(MaterialTexture::SheenRoughness) == TextureEncoding::Linear,
+          "Sheen lost native values, independent texture encodings or transformed UVs");
+    auto olderSheen = sheenText;
+    olderSheen.replace(olderSheen.find("Version: 14"), 11, "Version: 13");
+    rejects([&] { ReadMaterialText(olderSheen); });
     volume.AttenuationDistance=0;
     rejects([&] { WriteMaterialText(volume); });
     auto colorSpec = MaterialTextureSpecification(MaterialTexture::BaseColor, material.Textures[0]);
@@ -162,7 +175,7 @@ inline void AssetCookingChecks()
               dataSpec.Encoding == TextureEncoding::Linear,
           "Material file interpretation does not specify canonical color/data realizations");
     auto future = YAML::Load(WriteMaterialText(material));
-    future["Material"]["Version"] = 14;
+    future["Material"]["Version"] = 15;
     YAML::Emitter out;
     out << future;
     rejects([&] { ReadMaterialText(out.c_str()); });

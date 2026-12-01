@@ -174,7 +174,7 @@ void MetalRendererAPI::DrawIndexed(const Ref<VertexArray>& array, uint32_t count
         if (draw.Raster.ColorMask[i]) state |= 1u << (i + 1);
         if (draw.Raster.PickingMask[i]) state |= 1u << (i + 5);
     }
-    bool clearcoat = false, anisotropy = false, diffuseTransmission = false;
+    bool clearcoat = false, anisotropy = false, diffuseTransmission = false, sheen = false;
     if (m_BoundShader == "ForwardPBR") {
         using Renderer3DUniforms::MaterialData;
         auto& material = draw.Uniforms[4];
@@ -190,15 +190,18 @@ void MetalRendererAPI::DrawIndexed(const Ref<VertexArray>& array, uint32_t count
         std::memcpy(&diffuseTransmissionFactor, material.data() + offsetof(MaterialData, DiffuseTransmission) +
                     3 * sizeof(float), sizeof(diffuseTransmissionFactor));
         diffuseTransmission = diffuseTransmissionFactor > 0;
+        glm::vec4 sheenFactors;
+        std::memcpy(&sheenFactors, material.data() + offsetof(MaterialData, Sheen), sizeof(sheenFactors));
+        sheen = glm::vec3(sheenFactors) != glm::vec3(0);
     }
     const bool reflectionSurface=bool(frame->Attachments->Targets[3]);
     const auto key = m_BoundShader + "/raster/" + std::to_string(state) + (reflectionSurface ? "/ssr" : "") + (clearcoat ? "/clearcoat" : "") +
-        (anisotropy ? "/anisotropy" : "") + (diffuseTransmission ? "/diffuse-transmission" : "");
+        (anisotropy ? "/anisotropy" : "") + (diffuseTransmission ? "/diffuse-transmission" : "") + (sheen ? "/sheen" : "");
     {
         std::lock_guard<std::mutex> lock(m_ShaderMutex);
         auto found = m_Shaders.find(key);
         if (found == m_Shaders.end())
-            found = m_Shaders.emplace(key, std::make_shared<MetalShader>(m_Device, m_BoundShader, 32, false, &draw.Raster, reflectionSurface, clearcoat, anisotropy, diffuseTransmission)).first;
+            found = m_Shaders.emplace(key, std::make_shared<MetalShader>(m_Device, m_BoundShader, 32, false, &draw.Raster, reflectionSurface, clearcoat, anisotropy, diffuseTransmission, sheen)).first;
         draw.Shader = std::static_pointer_cast<MetalShader>(found->second);
     }
     if (frame->Draws.size() >= 65536) throw std::runtime_error("Metal frame exceeds 65536 draws");
