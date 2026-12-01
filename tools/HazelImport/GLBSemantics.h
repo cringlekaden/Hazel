@@ -145,6 +145,7 @@ template <class F> void Each(const JSON &root, const char *name, size_t max, F v
 }
 inline constexpr char TextureTransformExtension[] = "KHR_texture_transform";
 inline constexpr char SpecularExtension[] = "KHR_materials_specular";
+inline constexpr char ClearcoatExtension[] = "KHR_materials_clearcoat";
 struct TextureSemantics
 {
     int Index = -1;
@@ -196,6 +197,7 @@ struct MaterialSemantics
     float IndexOfRefraction = MaterialDefinition::DefaultIOR;
     float SpecularFactor = 1;
     glm::vec3 SpecularColorFactor{1};
+    float ClearcoatFactor = 0, ClearcoatRoughness = 0;
     std::array<TextureSemantics, MaterialTextureCount> Textures;
 };
 inline std::vector<MaterialSemantics> Preflight(const JSON &root)
@@ -218,7 +220,7 @@ inline std::vector<MaterialSemantics> Preflight(const JSON &root)
         auto name = Text(e);
         Require(name == "KHR_materials_unlit" || name == "KHR_materials_emissive_strength" ||
                     name == "KHR_materials_ior" || name == TextureTransformExtension ||
-                    name == SpecularExtension,
+                    name == SpecularExtension || name == ClearcoatExtension,
                 "unsupported optional/required extension '" + name +
                     "'; material meaning cannot be approximated");
         return name;
@@ -335,7 +337,7 @@ inline std::vector<MaterialSemantics> Preflight(const JSON &root)
         if (auto ex = Get(n, "extensions"))
         {
             Object(*ex, {"KHR_materials_unlit", "KHR_materials_emissive_strength",
-                         "KHR_materials_ior", SpecularExtension});
+                         "KHR_materials_ior", SpecularExtension, ClearcoatExtension});
             auto unlit = Get(*ex, "KHR_materials_unlit");
             if (unlit)
             {
@@ -396,6 +398,24 @@ inline std::vector<MaterialSemantics> Preflight(const JSON &root)
                         material.SpecularColorFactor[channel] = float(factor);
                     }
                 }
+            }
+            if (auto coat = Get(*ex, ClearcoatExtension))
+            {
+                Require(used.count(ClearcoatExtension), "undeclared KHR_materials_clearcoat");
+                Require(!unlit, "KHR_materials_clearcoat cannot be combined with unlit");
+                Object(*coat, {"clearcoatFactor", "clearcoatRoughnessFactor", "clearcoatTexture",
+                               "clearcoatRoughnessTexture", "clearcoatNormalTexture"});
+                Require(!Get(*coat, "clearcoatTexture") && !Get(*coat, "clearcoatRoughnessTexture") &&
+                        !Get(*coat, "clearcoatNormalTexture"), "KHR_materials_clearcoat textures are unsupported");
+                const auto factor = [&](const char* name) {
+                    const auto field = Get(*coat, name);
+                    const double value = field ? Number(*field) : 0;
+                    Require(value >= 0 && value <= 1,
+                            std::string("KHR_materials_clearcoat ") + name + " requires [0, 1]");
+                    return float(value);
+                };
+                material.ClearcoatFactor = factor("clearcoatFactor");
+                material.ClearcoatRoughness = factor("clearcoatRoughnessFactor");
             }
         }
         materialSemantics.push_back(material);

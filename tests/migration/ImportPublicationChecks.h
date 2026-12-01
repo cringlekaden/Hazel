@@ -200,6 +200,8 @@ inline void ImportPublicationChecks()
     afterMaterial.IndexOfRefraction = 2.42f;
     afterMaterial.SpecularFactor = .375f;
     afterMaterial.SpecularColorFactor = {.125f, 2, 25};
+    afterMaterial.ClearcoatFactor = .625f;
+    afterMaterial.ClearcoatRoughness = .125f;
     afterMaterial.Textures[0].Coordinates = {1, {.3f, .2f}, {-2, 1}, .5f};
     const ImportedImageData specularImage{"specular", "Specular authoring image",
                                          {1, 1, ImageFormat::RGBA8, {32, 128, 220, 64}}};
@@ -215,7 +217,7 @@ inline void ImportPublicationChecks()
     materialDocument.Redo();
     Check(!materialDocument.Dirty() && materialDocument.Draft() == afterMaterial &&
               ReadMaterial(assets / next.Materials[0].Output) == afterMaterial,
-          "Material redo/save did not restore the specular texture bindings and authored factors");
+          "Material redo/save did not restore the specular bindings and clearcoat factors");
     afterMaterial.Roughness = .6f;
     materialDocument.Begin();
     materialDocument.Preview(afterMaterial);

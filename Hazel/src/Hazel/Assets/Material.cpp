@@ -64,6 +64,8 @@ void MaterialDefinition::Validate() const
     range(SpecularFactor, 0, 1);
     for (int i = 0; i < 3; ++i)
         range(SpecularColorFactor[i], 0, MaxSpecularColor);
+    range(ClearcoatFactor, 0, 1);
+    range(ClearcoatRoughness, 0, 1);
     range(Metallic, 0, 1);
     range(Roughness, 0, 1);
     range(NormalScale, -16, 16);
@@ -92,7 +94,8 @@ void MaterialDefinition::Validate() const
         const bool litTextures = std::any_of(Textures.begin() + 1, Textures.end(),
             [](const MaterialImage &texture) { return !texture.Image.empty(); });
         if (litTextures || Emissive != glm::vec3(0) || EmissiveStrength != 1 ||
-            IndexOfRefraction != DefaultIOR || HasSpecularFactors())
+            IndexOfRefraction != DefaultIOR || HasSpecularFactors() ||
+            ClearcoatFactor != 0 || ClearcoatRoughness != 0)
             throw std::runtime_error("Unlit materials support base color and alpha only");
     }
 }
@@ -121,6 +124,7 @@ bool MaterialDefinition::operator==(const MaterialDefinition &b) const
     }
     return values && same(EmissiveStrength, b.EmissiveStrength) &&
            same(IndexOfRefraction, b.IndexOfRefraction) && same(SpecularFactor, b.SpecularFactor) &&
+           same(ClearcoatFactor, b.ClearcoatFactor) && same(ClearcoatRoughness, b.ClearcoatRoughness) &&
            Name == b.Name && Model == b.Model &&
            same(Metallic, b.Metallic) &&
            same(Roughness, b.Roughness) && same(NormalScale, b.NormalScale) &&
@@ -156,10 +160,10 @@ MaterialDefinition ReadMaterialText(const std::string &bytes)
                          {"Version", "Name", "Model", "BaseColor", "Emissive", "EmissiveStrength", "Metallic",
                           "Roughness", "NormalScale", "OcclusionStrength", "Alpha", "AlphaCutoff",
                           "DoubleSided", "Textures", "IndexOfRefraction", "SpecularFactor",
-                          "SpecularColorFactor"},
+                          "SpecularColorFactor", "ClearcoatFactor", "ClearcoatRoughness"},
                          "Material");
     const auto version = n["Version"].as<unsigned>();
-    if (version < 1 || version > 5)
+    if (version < 1 || version > 6)
         throw std::runtime_error("Unsupported Material.Version");
     if (version == 1 && n["IndexOfRefraction"])
         throw std::runtime_error("IndexOfRefraction requires Material.Version 2");
@@ -167,6 +171,8 @@ MaterialDefinition ReadMaterialText(const std::string &bytes)
         throw std::runtime_error("Material.Version 2 requires IndexOfRefraction");
     if (version < 4 && (n["SpecularFactor"] || n["SpecularColorFactor"]))
         throw std::runtime_error("Specular factors require Material.Version 4");
+    if (version < 6 && (n["ClearcoatFactor"] || n["ClearcoatRoughness"]))
+        throw std::runtime_error("Clearcoat factors require Material.Version 6");
     MaterialDefinition d;
     d.Name = n["Name"].as<std::string>();
     auto model = n["Model"].as<std::string>();
@@ -186,6 +192,10 @@ MaterialDefinition ReadMaterialText(const std::string &bytes)
         d.SpecularFactor = n["SpecularFactor"].as<float>();
     if (n["SpecularColorFactor"])
         ReadVector(n["SpecularColorFactor"], d.SpecularColorFactor);
+    if (n["ClearcoatFactor"])
+        d.ClearcoatFactor = n["ClearcoatFactor"].as<float>();
+    if (n["ClearcoatRoughness"])
+        d.ClearcoatRoughness = n["ClearcoatRoughness"].as<float>();
     d.Metallic = n["Metallic"].as<float>();
     d.Roughness = n["Roughness"].as<float>();
     d.NormalScale = n["NormalScale"].as<float>();
@@ -254,6 +264,8 @@ std::string WriteMaterialText(const MaterialDefinition &d)
     if (std::any_of(d.Textures.begin() + CoreMaterialTextureCount, d.Textures.end(),
                     [](const MaterialImage &texture) { return !(texture == MaterialImage{}); }))
         version = 5;
+    if (d.ClearcoatFactor != 0 || d.ClearcoatRoughness != 0)
+        version = 6;
     o << YAML::BeginMap << YAML::Key << "Material" << YAML::Value << YAML::BeginMap << YAML::Key
       << "Version" << YAML::Value << version
       << YAML::Key << "Name" << YAML::Value << d.Name << YAML::Key
@@ -273,6 +285,10 @@ std::string WriteMaterialText(const MaterialDefinition &d)
         o << YAML::Key << "SpecularColorFactor" << YAML::Value;
         WriteVector(o, d.SpecularColorFactor);
     }
+    if (d.ClearcoatFactor != 0)
+        o << YAML::Key << "ClearcoatFactor" << YAML::Value << d.ClearcoatFactor;
+    if (d.ClearcoatRoughness != 0)
+        o << YAML::Key << "ClearcoatRoughness" << YAML::Value << d.ClearcoatRoughness;
     o << YAML::Key << "Metallic" << YAML::Value << d.Metallic << YAML::Key << "Roughness"
       << YAML::Value << d.Roughness << YAML::Key << "NormalScale" << YAML::Value << d.NormalScale
       << YAML::Key << "OcclusionStrength" << YAML::Value << d.OcclusionStrength << YAML::Key

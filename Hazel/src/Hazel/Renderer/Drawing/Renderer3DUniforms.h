@@ -56,8 +56,9 @@ struct alignas(16) MaterialData
     // Two rows per binding. The coverage passes consume only the base-color rows.
     std::array<glm::vec4, MaterialTextureCount * 2> Coordinates{};
     glm::vec4 Specular{1}; // RGB dielectric color multiplier and scalar weight.
+    glm::vec4 Clearcoat{}; // Coat weight and perceptual roughness.
 };
-static_assert(sizeof(ViewData) == 128 && sizeof(ObjectData) == 144 && sizeof(MaterialData) == 320,
+static_assert(sizeof(ViewData) == 128 && sizeof(ObjectData) == 144 && sizeof(MaterialData) == 336,
               "std140 direct forward layout");
 struct alignas(16) EnvironmentData
 {

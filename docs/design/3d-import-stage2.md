@@ -89,6 +89,10 @@ are stored in material version 3 and exposed in the texture's sampling panel.
 multipliers in [0, 1000000]. Nondefault factors use native material version 4.
 Materials using the linear alpha weight map or the sRGB RGB color map use
 version 5. Each map keeps its own sampler, UV set and affine transform.
+The clearcoat factor subset stores coat weight and perceptual roughness in
+material version 6. The coat uses the unperturbed surface normal. A GLB
+that supplies any of the three clearcoat textures is rejected with a
+diagnostic.
 [Material fidelity qualification](advanced-materials.md)
 Missing normals become flat corner normals. Missing tangents use Mikk with
 per-corner splitting/reindexing; normal-mapped degenerate UVs and zero-area

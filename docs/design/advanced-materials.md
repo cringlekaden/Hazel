@@ -435,3 +435,107 @@ continues independently.
 [Native numerical, timing and residency results](evidence/MaterialSpecularTextures_v1/qualification.json)
 [Specular extension](https://github.com/KhronosGroup/glTF/blob/main/extensions/2.0/Khronos/KHR_materials_specular/README.md)
 [Test asset and attribution](../../tests/fixtures/gltf/NOTICE.md)
+
+## Checkpoint 2.5 — Clearcoat weight and roughness
+
+Use a dielectric isotropic coat with fixed IOR 1.5. Give it its own normal
+and roughness and reuse the GGX split-sum basis. The first vertical slice
+supports coat weight and roughness without maps, and uses the unperturbed
+surface normal for the coat. A mapped coat needs three independent texture
+bindings and a tangent frame from its own chart. The importer must reject
+coated materials whose maps the active implementation cannot preserve.
+
+For direct lighting, define `R(mu)` as the coat's directional hemispherical
+reflectance, including its single and multiple scattering. Multiply the
+base by `(1 - weight*R(mu_view)) * (1 - weight*R(mu_light))` and add the
+weighted coat BRDF. Both factors travel with the corresponding direction,
+which preserves reciprocity. At each view angle the remaining base energy
+is bounded by one minus the reflected coat energy. Use the outgoing
+factor for emission and apply the same attenuation to the base reflection
+weight and fallback radiance written for SSR.
+
+Convolve the coat independently for global and local IBL. Approximate the
+incoming base transmission by the cosine-weighted coat mean for diffuse
+and multiscattering, and interpolate between the reflected base direction
+and that mean for single scattering. This approximation needs FP64 and
+photographic-environment comparisons. The coat keeps its IBL/probe
+contribution while the existing SSR pass can replace only the represented
+base lobe. No new pass, target or screen-space ray is needed in this slice.
+
+The public reference models use cheaper angular attenuation and differ
+on internal IOR treatment. An FP64 Lambertian furnace prototype compared
+the view-only macro Fresnel complement with the integrated coat lobe. Its
+maximum was 1.00095 over the tested roughness, view and coat weights.
+Reciprocal directional attenuation yielded a maximum of 0.994875 for the
+same cases. The 256-to-512 integration delta stayed below 8.0e-9. These
+are model checks preceding native implementation.
+
+The full mapped implementation needs an explicit binding budget.
+Metal can move manually fetched shadow atlases to samplerless reads and
+reserve dynamic material slots for the three coat maps. Evaluate shared
+OpenGL specular cube and shadow array storage against the current native
+resolutions and memory budgets. Preserve separate authored texture
+filters, extents and transforms, including simultaneous coat and base
+maps. Qualify proposed packing and bindings before admitting the maps.
+An Apple OpenGL 4.1 prototype renders three depth regions directly into
+one `DEPTH_COMPONENT32F` texture. All 5,120 GPU `texelFetch` comparisons
+match independent depth targets, including boundaries. A separate layout
+enumeration covers 359 legal combinations of current directional, point,
+and spot extents. The largest selected side is 6,656 texels, and packed
+rectangles can use up to 16 MiB more than separate targets. The engine
+still needs a production layout, resource integration and shadow
+regression qualification for this approach.
+[Khronos clearcoat specification](https://github.com/KhronosGroup/glTF/blob/main/extensions/2.0/Khronos/KHR_materials_clearcoat/README.md)
+[Filament clear coat model](https://google.github.io/filament/main/filament.html#materialsystem/clearcoatmodel)
+
+Native material version 6 stores coat weight and perceptual roughness. The
+editor exposes both values and uses material document history. Files without
+authored coat properties keep their canonical encodings. The unmodified
+Khronos ClearCoatCarPaint imports with both required extensions. Its
+transformed base normal retains the flake pattern under a smooth coat.
+ClearCoatTest receives a diagnostic for its unsupported coat maps before
+the importer publishes assets.
+
+Metal uses one offline library and two forward pipeline specializations.
+The draw packet selects its pipeline using the owned copy of its material
+uniform. Unlit and uncoated materials reuse the disabled specialization.
+OpenGL 4.1 uses the same GLSL and selects the coat with a uniform branch.
+No additional material samplers are needed in this checkpoint.
+
+The gallery uses the photographic Studio Small 09 environment, by Sergej
+Majboroda under CC0. Left to right, it shows the textured paint, the
+unchanged Khronos coated material, and the clearcoat reflection reference
+on a black dielectric. The middle highlight preserves both the base
+metallic texture and the sharp reflections of the outer layer.
+[Native gallery](evidence/MaterialClearcoatFactors_v1/car-paint-layers.jpg)
+[Khronos assets and attribution](../../tests/fixtures/gltf/NOTICE.md)
+
+| Gate | Result |
+| --- | --- |
+| Cooking and authoring | PASS in Debug and Release. The official GLB retains its base normal and both coat factors. Native material Save, Undo and Redo preserve v6 factors alongside older specular bindings. |
+| FP64 direct lighting | PASS on Metal 4 and Apple OpenGL 4.1. The 36 cases include grazing views and reversed light/view pairs. Maximum RGB error is 0.00000121 and maximum reciprocity error is 0.0000000203. |
+| Furnace and reference radiance | PASS on both Apple backends. Maximum aggregate error in the coat and Lambertian substrate contributions is 0.0000237. The separate colored global and local probe comparison has maximum RGB error 0.000000259 and includes the diffuse-cube endpoint. |
+| Frozen controls | PASS for 135 captures per backend in Debug and Release. The previous checkpoint comparison has 135 byte-exact Metal captures and 133 byte-exact OpenGL captures. The two OpenGL differences are a sub-`6e-8` FP32 direct-light difference and one pixel differing by one FP16 step. IDs and depth match in the two files. |
+| Frame lifetime and product | Metal completes all 509 submissions per configuration with zero errors and pending bytes. Signed Nutella launches from a relocated archive on both backends, renders at least 60 frames and closes normally with the checkout and source SDK denied. The archive omits source GLBs and HDRIs. |
+| Other GPUs and operating systems | NOT RUN. |
+
+The Release performance fixture uses five 1080p Pavilion tour windows
+with six warmups and 18 measured frames each. It disables SSR in each
+scratch arm and leaves authored lighting, local probes, XeGTAO and regular
+Metal TAA active. The baseline shader uses the same enlarged uniform
+layout with no coat evaluation. The first dynamic version added
+0.91–1.78 ms to the Metal forward pass on uncoated content. The specialized
+version changes the forward medians by −0.09 to +0.22 ms in the same
+uncoated comparison. Setting coat weight 0.65 and roughness 0.22 across
+the scratch project's 40 lit material definitions raises Metal forward
+medians by 3.36–8.45 ms and whole-frame GPU medians by 3.67–8.08 ms against
+the disabled arm. Metal frame, attachment and allocator storage match in
+all three arms. OpenGL whole-frame medians change by +0.31–2.43 ms for the
+disabled arm against baseline and +0.32–3.05 ms for enabled against disabled.
+The separated runs include ordinary timing variation.
+
+Reproduce the import and material history gates with `scripts/hazel.py test
+--config Release --suite cpu --only SceneFoundationSmoke` and repeat for
+Debug. The native cases run in `scripts/macos/metal_m4.py` using the prepared
+shader resources and the frozen RenderingReference project.
+[Native numerical, timing and residency results](evidence/MaterialClearcoatFactors_v1/qualification.json)

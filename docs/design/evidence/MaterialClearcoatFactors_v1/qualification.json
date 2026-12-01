@@ -1,0 +1,343 @@
+{
+  "baseline": "f6e7007",
+  "platform": "Apple M4; Metal 4 and Apple OpenGL 4.1",
+  "frozenControls": {
+    "metal": {
+      "compared": 135,
+      "byteExact": 135,
+      "differences": {}
+    },
+    "opengl": {
+      "compared": 135,
+      "byteExact": 133,
+      "differences": {
+        "Direct-SurfaceConventions-linear-6": {
+          "pixels": 1922,
+          "maxColorError": 5.960464477539063e-08,
+          "idMismatches": 0,
+          "maxDepthError": 0
+        },
+        "Direct-SurfaceConventions": {
+          "pixels": 1,
+          "maxColorError": 6.103515625e-05,
+          "idMismatches": 0,
+          "maxDepthError": 0
+        }
+      }
+    }
+  },
+  "native": {
+    "Debug": {
+      "captures": 135,
+      "idMismatches": 0,
+      "maxDepthError": 1.7881393432617188e-07,
+      "oracle": {
+        "metal": {
+          "directMaxRGBError": 1.20597e-06,
+          "reciprocityMaxRGBError": 1.59536e-08,
+          "furnaceMaxCombinedRGBError": 2.36683e-05,
+          "globalAndLocalIBLMaxRGBError": 2.58047e-07
+        },
+        "opengl": {
+          "directMaxRGBError": 1.20214e-06,
+          "reciprocityMaxRGBError": 2.02519e-08,
+          "furnaceMaxCombinedRGBError": 2.36683e-05,
+          "globalAndLocalIBLMaxRGBError": 2.58047e-07
+        }
+      },
+      "retirement": {
+        "submitted": 509,
+        "completed": 509,
+        "presented": 0,
+        "completed_presented": 0,
+        "errors": 0,
+        "peak_frame_bytes": 217340708,
+        "peak_attachment_bytes": 123887872,
+        "peak_allocator_bytes": 8449576,
+        "live_attachment_generations": 0,
+        "pending_bytes": 0
+      }
+    },
+    "Release": {
+      "captures": 135,
+      "idMismatches": 0,
+      "maxDepthError": 1.7881393432617188e-07,
+      "oracle": {
+        "metal": {
+          "directMaxRGBError": 1.20597e-06,
+          "reciprocityMaxRGBError": 1.59536e-08,
+          "furnaceMaxCombinedRGBError": 2.36683e-05,
+          "globalAndLocalIBLMaxRGBError": 2.58047e-07
+        },
+        "opengl": {
+          "directMaxRGBError": 1.20214e-06,
+          "reciprocityMaxRGBError": 2.02519e-08,
+          "furnaceMaxCombinedRGBError": 2.36683e-05,
+          "globalAndLocalIBLMaxRGBError": 2.58047e-07
+        }
+      },
+      "retirement": {
+        "submitted": 509,
+        "completed": 509,
+        "presented": 0,
+        "completed_presented": 0,
+        "errors": 0,
+        "peak_frame_bytes": 217340708,
+        "peak_attachment_bytes": 123887872,
+        "peak_allocator_bytes": 8449576,
+        "live_attachment_generations": 0,
+        "pending_bytes": 0
+      }
+    }
+  },
+  "pavilion": {
+    "metal": {
+      "baseline": {
+        "shots": {
+          "Arrival": {
+            "wholeMedianMs": 34.62166650024301,
+            "wholeP95Ms": 35.12477320018661,
+            "draws": 319.0,
+            "forwardMedianMs": 10.5674
+          },
+          "Exhibit": {
+            "wholeMedianMs": 34.36835399998017,
+            "wholeP95Ms": 34.614351849586456,
+            "draws": 316.0,
+            "forwardMedianMs": 11.0775
+          },
+          "Helmet": {
+            "wholeMedianMs": 41.53547899977639,
+            "wholeP95Ms": 41.85888130014064,
+            "draws": 242.0,
+            "forwardMedianMs": 15.296
+          },
+          "Archive": {
+            "wholeMedianMs": 32.944187500106636,
+            "wholeP95Ms": 33.126156249954875,
+            "draws": 253.0,
+            "forwardMedianMs": 7.597145
+          },
+          "Exit": {
+            "wholeMedianMs": 28.334167000139132,
+            "wholeP95Ms": 29.73168130038175,
+            "draws": 306.0,
+            "forwardMedianMs": 6.907375
+          }
+        },
+        "retirement": {
+          "submitted": 120,
+          "completed": 120,
+          "presented": 0,
+          "completed_presented": 0,
+          "errors": 0,
+          "peak_frame_bytes": 823885140,
+          "peak_attachment_bytes": 431055360,
+          "peak_allocator_bytes": 13774376,
+          "live_attachment_generations": 0,
+          "pending_bytes": 0
+        }
+      },
+      "disabled": {
+        "shots": {
+          "Arrival": {
+            "wholeMedianMs": 34.70141700063323,
+            "wholeP95Ms": 34.923450000314915,
+            "draws": 319.0,
+            "forwardMedianMs": 10.7875
+          },
+          "Exhibit": {
+            "wholeMedianMs": 34.400437499698455,
+            "wholeP95Ms": 34.59283304950986,
+            "draws": 316.0,
+            "forwardMedianMs": 10.9922
+          },
+          "Helmet": {
+            "wholeMedianMs": 41.36037499984013,
+            "wholeP95Ms": 41.920724999590675,
+            "draws": 242.0,
+            "forwardMedianMs": 15.40395
+          },
+          "Archive": {
+            "wholeMedianMs": 33.09662499987098,
+            "wholeP95Ms": 33.359510700029205,
+            "draws": 253.0,
+            "forwardMedianMs": 7.761125
+          },
+          "Exit": {
+            "wholeMedianMs": 28.09747899937065,
+            "wholeP95Ms": 29.794525000443173,
+            "draws": 306.0,
+            "forwardMedianMs": 6.975315
+          }
+        },
+        "retirement": {
+          "submitted": 120,
+          "completed": 120,
+          "presented": 0,
+          "completed_presented": 0,
+          "errors": 0,
+          "peak_frame_bytes": 823885140,
+          "peak_attachment_bytes": 431055360,
+          "peak_allocator_bytes": 13774376,
+          "live_attachment_generations": 0,
+          "pending_bytes": 0
+        }
+      },
+      "enabled": {
+        "shots": {
+          "Arrival": {
+            "wholeMedianMs": 40.089333499963686,
+            "wholeP95Ms": 40.413924999893425,
+            "draws": 319.0,
+            "forwardMedianMs": 16.02185
+          },
+          "Exhibit": {
+            "wholeMedianMs": 39.91595849947771,
+            "wholeP95Ms": 40.22359375035194,
+            "draws": 316.0,
+            "forwardMedianMs": 16.5471
+          },
+          "Helmet": {
+            "wholeMedianMs": 49.442020500009676,
+            "wholeP95Ms": 53.65380004996041,
+            "draws": 242.0,
+            "forwardMedianMs": 23.8555
+          },
+          "Archive": {
+            "wholeMedianMs": 38.825583499601635,
+            "wholeP95Ms": 39.23179999992499,
+            "draws": 253.0,
+            "forwardMedianMs": 12.9408
+          },
+          "Exit": {
+            "wholeMedianMs": 31.77089600058025,
+            "wholeP95Ms": 34.112535649683196,
+            "draws": 306.0,
+            "forwardMedianMs": 10.335149999999999
+          }
+        },
+        "retirement": {
+          "submitted": 120,
+          "completed": 120,
+          "presented": 0,
+          "completed_presented": 0,
+          "errors": 0,
+          "peak_frame_bytes": 823885140,
+          "peak_attachment_bytes": 431055360,
+          "peak_allocator_bytes": 13774376,
+          "live_attachment_generations": 0,
+          "pending_bytes": 0
+        }
+      }
+    },
+    "opengl": {
+      "baseline": {
+        "shots": {
+          "Arrival": {
+            "wholeMedianMs": 40.71175,
+            "wholeP95Ms": 41.267245,
+            "draws": 263.0
+          },
+          "Exhibit": {
+            "wholeMedianMs": 42.285849999999996,
+            "wholeP95Ms": 42.614394999999995,
+            "draws": 270.0
+          },
+          "Helmet": {
+            "wholeMedianMs": 38.187799999999996,
+            "wholeP95Ms": 38.943265000000004,
+            "draws": 208.0
+          },
+          "Archive": {
+            "wholeMedianMs": 38.8177,
+            "wholeP95Ms": 39.305389999999996,
+            "draws": 241.0
+          },
+          "Exit": {
+            "wholeMedianMs": 40.67245,
+            "wholeP95Ms": 42.014430000000004,
+            "draws": 269.0
+          }
+        }
+      },
+      "disabled": {
+        "shots": {
+          "Arrival": {
+            "wholeMedianMs": 41.01745,
+            "wholeP95Ms": 41.844699999999996,
+            "draws": 263.0
+          },
+          "Exhibit": {
+            "wholeMedianMs": 43.027699999999996,
+            "wholeP95Ms": 43.70805,
+            "draws": 270.0
+          },
+          "Helmet": {
+            "wholeMedianMs": 39.178399999999996,
+            "wholeP95Ms": 39.766435,
+            "draws": 208.0
+          },
+          "Archive": {
+            "wholeMedianMs": 39.62865,
+            "wholeP95Ms": 40.655789999999996,
+            "draws": 241.0
+          },
+          "Exit": {
+            "wholeMedianMs": 43.0988,
+            "wholeP95Ms": 44.05062,
+            "draws": 269.0
+          }
+        }
+      },
+      "enabled": {
+        "shots": {
+          "Arrival": {
+            "wholeMedianMs": 43.9275,
+            "wholeP95Ms": 44.548289999999994,
+            "draws": 263.0
+          },
+          "Exhibit": {
+            "wholeMedianMs": 46.07365,
+            "wholeP95Ms": 46.815195,
+            "draws": 270.0
+          },
+          "Helmet": {
+            "wholeMedianMs": 41.91375,
+            "wholeP95Ms": 42.896485000000006,
+            "draws": 208.0
+          },
+          "Archive": {
+            "wholeMedianMs": 41.3386,
+            "wholeP95Ms": 41.971605,
+            "draws": 241.0
+          },
+          "Exit": {
+            "wholeMedianMs": 43.42315,
+            "wholeP95Ms": 45.099630000000005,
+            "draws": 269.0
+          }
+        }
+      }
+    }
+  },
+  "assets": {
+    "ClearCoatCarPaint": "4d4b32f2ef6d341191f6b6d6834f2b192762c878cd25d44e6b4b14514cd4be93",
+    "ClearCoatTest": "c3a1cbe318cd043b937130af4eb83ec2ea0b03613387b1b7d769dfab4ac15948"
+  },
+  "forwardMetalArtifactSHA256": "f1ffed367042d16591f01b4e4b1c328419046312dcb355b5218796454b3b6950",
+  "archive": {
+    "desktopMinimumFramesPerBackend": 60,
+    "checkoutAndSourceSDKDenied": true,
+    "producerGLBAndHDRExcluded": true,
+    "signedRelocated": true
+  },
+  "gallery": {
+    "resolution": [
+      1280,
+      720
+    ],
+    "differingPixels": 2,
+    "maxDisplayCodeDifference": 1
+  }
+}

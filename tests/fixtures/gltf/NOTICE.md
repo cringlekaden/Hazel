@@ -25,4 +25,14 @@ Qualification imports this GLB unchanged and tests a required-extension
 derivative that gives a shared weight and color image independent UV sets.
 The factor-only derivative removes the three texture rows and requires the
 extension.
+
+`ClearCoatCarPaint.glb` is the unmodified Khronos model at the same revision.
+Model and textures by Eric Chadwick, published under
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+[Khronos source and credits](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/4995a638c96dbc94376d3d6164e70fee3ac7f7a2/Models/ClearCoatCarPaint)
+
+`ClearCoatTest.glb` is the unmodified Khronos test at the same revision.
+Copyright 2020 Analytical Graphics, Inc. Model and textures by Ed Mackey.
+Licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+[Khronos source and credits](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/4995a638c96dbc94376d3d6164e70fee3ac7f7a2/Models/ClearCoatTest)
 [Khronos source and credits](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/4995a638c96dbc94376d3d6164e70fee3ac7f7a2/Models/SpecularTest)

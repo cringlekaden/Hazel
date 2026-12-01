@@ -215,6 +215,28 @@ def reference_imports(configuration, working, env):
     if expected:
         raise RuntimeError('Missing cooked Khronos specular factor materials')
     print('PASS: all 20 Khronos SpecularTest factor cases, authored white, yellow and HDR',flush=True)
+    coat_samples = hz.ROOT/'tests/fixtures/gltf'
+    car_paint = coat_samples/'ClearCoatCarPaint.glb'
+    coat_test = coat_samples/'ClearCoatTest.glb'
+    for path,digest in (
+        (car_paint,'4d4b32f2ef6d341191f6b6d6834f2b192762c878cd25d44e6b4b14514cd4be93'),
+        (coat_test,'c3a1cbe318cd043b937130af4eb83ec2ea0b03613387b1b7d769dfab4ac15948'),
+    ):
+        if hashlib.sha256(path.read_bytes()).hexdigest()!=digest:
+            raise RuntimeError('Khronos clearcoat source hash changed: '+path.name)
+    destination = Path('Imported/ClearCoatCarPaint')
+    result = run(['import-glb',descriptor,car_paint,destination])
+    if result.returncode:
+        raise RuntimeError('Khronos ClearCoatCarPaint GLB failed: '+result.stdout+result.stderr)
+    materials = [safe_load(path.read_text(encoding='utf-8'))['Material']
+                 for path in (project/'Assets'/destination/'materials').glob('*.hmat')]
+    if len(materials)!=1 or materials[0]['Version']!=6 or materials[0]['ClearcoatFactor']!=1 or +            materials[0].get('ClearcoatRoughness',0)!=0 or not materials[0]['Textures']['Normal']['Image']:
+        raise RuntimeError('Required clearcoat factors or the transformed base normal changed')
+    destination = Path('Imported/ClearCoatTest')
+    result = run(['import-glb',descriptor,coat_test,destination])
+    if result.returncode==0 or 'clearcoat textures are unsupported' not in result.stderr or +            (project/'Assets'/destination).exists():
+        raise RuntimeError('A clearcoat map escaped the current semantic gate: '+result.stderr)
+    print('PASS: original Khronos ClearCoatCarPaint factors and explicit rejection of ClearCoatTest maps',flush=True)
     assets=project/'Assets'
     inventory=working/'native-import-inventory.txt'
     files=sorted(p.relative_to(assets).as_posix() for p in assets.rglob('*') if p.is_file() and 'Intermediates' not in p.relative_to(assets).parts)

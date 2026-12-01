@@ -51,7 +51,7 @@ engine feature with no current glTF translation.
 | `KHR_materials_specular` | Absent | Scalar weight, linear RGB multiplier, linear alpha weight map and sRGB RGB color map, with independent sampler/UV state | Weighted dielectric Fresnel in direct light, global/local IBL and SSR weighting | Original Khronos SpecularTest imports with all three textured rows | Maintained |
 | `KHR_materials_transmission` | Lens in original | Rejects | No BTDF or refractive PBR pass | Intentional opaque substitute. Largest visible source loss | P2 |
 | `KHR_materials_volume` | Absent | Rejects | No thickness/absorption path | No Beer–Lambert attenuated transmission | P2, after thin transmission |
-| `KHR_materials_clearcoat` | Absent | Rejects | No independently rough upper lobe or coat normal | Layering unavailable | P2 |
+| `KHR_materials_clearcoat` | Absent | Admits coat weight and roughness, including required declarations. Rejects all three coat map bindings | Independent clearcoat GGX lobe over the base in direct and image-based lighting | Original Khronos ClearCoatCarPaint runs with its transformed base normal. Coat maps remain pending | P2 |
 | `KHR_materials_anisotropy` | Absent | Rejects | Isotropic GGX | No directional coat or brushed lobe | P3 |
 | `KHR_materials_sheen` | Absent | Rejects | No Charlie fabric lobe | Fabric receives core roughness only | P3 |
 | `KHR_materials_iridescence` | Absent | Rejects | No thin-film Fresnel | No angle-dependent interference color | P3 |

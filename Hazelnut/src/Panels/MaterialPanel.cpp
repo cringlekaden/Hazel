@@ -140,6 +140,8 @@ void MaterialPanel::Properties()
         PropertyUI::SliderFloat("specular-factor", "Specular weight", value.SpecularFactor, 0, 1);
         PropertyUI::Vector("specular-color-factor", "Specular color multiplier (linear)",
                            glm::value_ptr(value.SpecularColorFactor), 3, .01f);
+        PropertyUI::SliderFloat("clearcoat-factor", "Clearcoat weight", value.ClearcoatFactor, 0, 1);
+        PropertyUI::SliderFloat("clearcoat-roughness", "Clearcoat roughness", value.ClearcoatRoughness, 0, 1);
         auto emissive = glm::vec4(value.Emissive, 1);
         if (PropertyUI::Color("emissive", "Emissive", glm::value_ptr(emissive), {}, false))
             value.Emissive = glm::vec3(emissive);

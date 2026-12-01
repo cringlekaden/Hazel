@@ -337,6 +337,55 @@ inline void MaterialCoordinateParity(const std::filesystem::path& output,
     }
     std::cout << "PASS: native specular alpha and sRGB textures with independent UVs, max RGB error="
               << maxSpecularTextureError << '\n';
+
+    weight.Image.clear();
+    tint.Image.clear();
+    material->SpecularFactor = 1;
+    material->SpecularColorFactor = glm::vec3(1);
+    material->Metallic = .4f;
+    const glm::dvec3 N(0,0,1);
+    double coatError = 0, reciprocalError = 0;
+    for (double coatRoughness : {.18,.45,.85})
+    {
+        material->ClearcoatRoughness = float(coatRoughness);
+        for (double coatWeight : {.4,1.})
+        {
+            material->ClearcoatFactor = float(coatWeight);
+            const auto mean = MultiscatteringAverage(coatRoughness);
+            for (double cosine : {.19,.73,1.})
+            {
+                const glm::dvec3 directions[] = {
+                    {std::sqrt(1-cosine*cosine),0,cosine}, glm::normalize(glm::dvec3(-.2,.35,1))};
+                glm::dvec3 measured[2];
+                for (unsigned swapped=0; swapped<2; ++swapped)
+                {
+                    const auto V = directions[swapped], L = directions[1-swapped];
+                    frame.Camera.ToCamera = glm::vec3(V);
+                    frame.Light = SubmittedDirectional{glm::vec3(L), glm::vec3(1)};
+                    const auto image = render(false,false);
+                    const auto base = OracleMultiscatteringBRDF(glm::dvec3(material->BaseColor),
+                        material->Metallic,material->Roughness,N,V,L);
+                    const auto coat = OracleMultiscatteringBRDF(glm::dvec3(.04),1,coatRoughness,N,V,L);
+                    const auto pass = [&](double cosineToCoat) {
+                        const auto ab = MultiscatteringAlbedo(cosineToCoat,coatRoughness);
+                        return 1-coatWeight*ReferenceMultiscatteringEnergy(glm::dvec3(.04),ab,mean).Reflected.x;
+                    };
+                    const auto expected = base*(pass(V.z)*pass(L.z))+coat*coatWeight;
+                    measured[swapped] = glm::dvec3(image->Color[center])/L.z;
+                    const double error = glm::length(glm::dvec3(image->Color[center])-expected);
+                    if (!std::isfinite(error) || error > .00025)
+                        throw std::runtime_error("Layered direct clearcoat differs from the FP64 oracle");
+                    coatError = std::max(coatError,error);
+                }
+                const double reciprocal = glm::length(measured[0]-measured[1]);
+                if (reciprocal > .00025)
+                    throw std::runtime_error("Layered clearcoat direct reciprocity failed");
+                reciprocalError = std::max(reciprocalError,reciprocal);
+            }
+        }
+    }
+    std::cout << "PASS: clearcoat direct FP64 oracle, max RGB error=" << coatError
+              << ", reciprocity error=" << reciprocalError << '\n';
 }
 
 // Both native backends render the same saved production scenes, accepted asset
@@ -748,6 +797,70 @@ inline void Renderer3DParity(const std::filesystem::path& output,
             }
         }
         std::cout << "PASS: weighted dielectric white furnace, max RGB error=" << maxSpecularFurnace << '\n';
+        // A unit Lambertian substrate has a closed-form environment integral
+        // after reciprocal coat attenuation. Its reflectance is independent
+        // of the base roughness and DFG fit.
+        ResetSpecular(*material);
+        material->SpecularFactor = 0;
+        material->ClearcoatFactor = .8f;
+        double coatFurnaceError = 0, coatRadianceError = 0;
+        for (float coatRoughness : {.19f,.46f,.69f})
+        {
+            material->ClearcoatRoughness = coatRoughness;
+            const double weight = material->ClearcoatFactor;
+            const auto avg = MultiscatteringAverage(coatRoughness);
+            const double avgReflectance = ReferenceMultiscatteringEnergy(glm::dvec3(.04),avg,avg).Reflected.x;
+            for (double mu : {.2,.6,1.})
+            {
+                frame.Camera.ToCamera = {float(std::sqrt(1-mu*mu)),0,float(mu)};
+                const auto ab = MultiscatteringAlbedo(mu,coatRoughness);
+                const double reflectance = ReferenceMultiscatteringEnergy(glm::dvec3(.04),ab,avg).Reflected.x;
+                frame.Debug = SurfaceView::SpecularIBL;
+                const auto coat = render();
+                frame.Debug = SurfaceView::DiffuseIBL;
+                const auto substrate = render();
+                for (unsigned c=0; c<3; ++c)
+                {
+                    const double total = coat->Color[pixel][c]+substrate->Color[pixel][c];
+                    const double error = std::abs(coat->Color[pixel][c]-weight*reflectance)+
+                        std::abs(substrate->Color[pixel][c]-(1-weight*reflectance)*(1-weight*avgReflectance));
+                    if (!std::isfinite(error) || error>.00025 || total>1.00001)
+                        throw std::runtime_error("Clearcoat furnace energy or substrate attenuation differs");
+                    coatFurnaceError = std::max(coatFurnaceError,error);
+                }
+            }
+            frame.Camera.ToCamera = {0,0,1};
+            frame.Debug = SurfaceView::SpecularIBL;
+            for (bool local : {false,true})
+            {
+                frame.Environment = environment;
+                frame.Presentation.Environment.Lighting = !local;
+                if (local)
+                    frame.ReflectionProbes = {{401,glm::vec3(0),glm::vec3(2),glm::vec3(0),glm::vec3(2),1,environment}};
+                const auto image = render();
+                const auto ab = MultiscatteringAlbedo(1,coatRoughness);
+                const double multiple = (1-ab.x-ab.y) *
+                    ReferenceMultiscatteringEnergy(glm::dvec3(.04),ab,avg).C.x;
+                for (unsigned c=0; c<3; ++c)
+                {
+                    const double lod = 3*coatRoughness, level = std::floor(lod);
+                    const double lower = .25*(1+level)+.03125*4+.00390625*c;
+                    const double upper = level+1 == 3 ? .25 : lower+.25;
+                    const double radiance = glm::mix(lower,upper,lod-level);
+                    const double expected = weight*(radiance*(.04*ab.x+ab.y)+(local ? 0 : .25*multiple));
+                    const double error = std::abs(image->Color[pixel][c]-expected);
+                    if (!std::isfinite(error) || error > .00025)
+                        throw std::runtime_error("Clearcoat lost its independent roughness or probe contribution");
+                    coatRadianceError = std::max(coatRadianceError,error);
+                }
+                frame.ReflectionProbes.clear();
+            }
+            frame.Environment = furnace;
+            frame.Presentation.Environment.Lighting = true;
+        }
+        material->ClearcoatFactor = material->ClearcoatRoughness = 0;
+        std::cout << "PASS: clearcoat white furnace and colored global/local IBL, errors="
+                  << coatFurnaceError << ',' << coatRadianceError << '\n';
         frame.Environment = environment;
         material->BaseColor = priorBase;
         ResetSpecular(*material);

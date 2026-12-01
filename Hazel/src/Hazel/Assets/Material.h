@@ -68,6 +68,7 @@ struct MaterialDefinition
     float IndexOfRefraction = DefaultIOR; // Zero is glTF's constant-Fresnel compatibility mode.
     float SpecularFactor = 1;
     glm::vec3 SpecularColorFactor{1}; // Linear multiplier before the dielectric F0 clamp.
+    float ClearcoatFactor = 0, ClearcoatRoughness = 0;
     float Metallic = 0, Roughness = .5f, NormalScale = 1, OcclusionStrength = 1, AlphaCutoff = .5f;
     MaterialAlpha Alpha = MaterialAlpha::Opaque;
     bool DoubleSided = false;

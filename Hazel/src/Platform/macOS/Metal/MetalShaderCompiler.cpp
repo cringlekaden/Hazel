@@ -39,7 +39,10 @@ Layout CPUContract(const std::string& name)
             offsetof(MaterialData, Surface), offsetof(MaterialData, Options),
             offsetof(MaterialData, Dielectric), offsetof(MaterialData, Coordinates)}};
         if (name == "ForwardMaterial")
+        {
             layout.Offsets.push_back(offsetof(MaterialData, Specular));
+            layout.Offsets.push_back(offsetof(MaterialData, Clearcoat));
+        }
         return layout;
     }
     if (name == "Environment") return {sizeof(EnvironmentData), {offsetof(EnvironmentData, InverseVP), offsetof(EnvironmentData, RotationGain), offsetof(EnvironmentData, Options), offsetof(EnvironmentData, Probes)}};

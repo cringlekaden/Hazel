@@ -19,6 +19,10 @@ void main(){vec4 world=u_Model*vec4(a_Position,1);v_Position=world.xyz;v_Normal=
 #version 450 core
 #ifdef HZ_METAL
 #extension GL_EXT_samplerless_texture_functions : require
+layout(constant_id=1) const bool hzClearcoat = true;
+#endif
+#ifndef HZ_METAL
+const bool hzClearcoat = true;
 #endif
 layout(location=0) in vec3 v_Position;
 layout(location=1) in vec3 v_Normal;
@@ -32,7 +36,7 @@ layout(location=3) out vec4 o_ReflectionWeight;
 layout(location=4) out vec4 o_ReflectionFallback;
 layout(std140,binding=2) uniform View {mat4 u_VP;vec4 u_Eye;vec4 u_ToCamera;vec4 u_Light;vec4 u_Incident;};
 layout(std140,binding=3) uniform Object {mat4 u_Model;mat4 u_NormalMatrix;ivec4 u_Identity;};
-layout(std140,binding=4) uniform ForwardMaterial {vec4 u_BaseFactor;vec4 u_EmissionCutoff;vec4 u_Surface;vec4 u_Options;vec4 u_Dielectric;vec4 u_TextureCoordinates[14];vec4 u_SpecularFactors;};
+layout(std140,binding=4) uniform ForwardMaterial {vec4 u_BaseFactor;vec4 u_EmissionCutoff;vec4 u_Surface;vec4 u_Options;vec4 u_Dielectric;vec4 u_TextureCoordinates[14];vec4 u_SpecularFactors;vec4 u_Clearcoat;};
 layout(std140,binding=7) uniform LocalLights {vec4 u_LocalMeta;vec4 u_LocalLights[960];};
 layout(std140,binding=5) uniform DirectionalShadows {
     mat4 u_ShadowVP[4];vec4 u_ShadowSplits;vec4 u_ShadowEye;vec4 u_ShadowForward;
@@ -230,15 +234,20 @@ SurfaceEnergy surfaceEnergy(vec3 f0,float f90,bool customSpecular,vec4 table){
     energy.diffuseAverage=table.z+k*energy.missingAverage;
     return energy;
 }
-vec3 direct(vec3 base,float metal,float rough,vec3 f0,float f90,vec3 N,vec3 V,vec3 L,SurfaceEnergy energy){
-    float nl=clamp(dot(N,L),0,1),nv=clamp(dot(N,V),0,1);if(nl<=0||nv<=0)return vec3(0);
-    vec3 sum=V+L;if(dot(sum,sum)<1e-12)return vec3(0);vec3 H=normalize(sum);
-    float nh=clamp(dot(N,H),0,1),vh=clamp(dot(V,H),0,1),a=pow(max(rough,.045),2),a2=a*a;
-    // Equivalent unit-vector GGX denominator; retain small tangent energy
-    // instead of cancelling nearly equal FP32 values at polished highlights.
+vec3 ggxSingle(vec3 f0,float f90,float a2,vec3 N,vec3 V,vec3 H,float nv,float nl)
+{
+    float nh=clamp(dot(N,H),0,1),vh=clamp(dot(V,H),0,1);
+    // Retain small tangent energy at very narrow polished highlights.
     vec3 tangentH=cross(N,H);float f=dot(tangentH,tangentH)+a2*nh*nh;float D=a2/(PI*f*f);
     float visibility=.5/(nl*sqrt(nv*nv*(1-a2)+a2)+nv*sqrt(nl*nl*(1-a2)+a2));
     vec3 F=f0+(f90-f0)*pow(1-vh,5);
+    return D*visibility*F;
+}
+vec3 direct(vec3 base,float metal,float rough,vec3 f0,float f90,vec3 N,vec3 V,vec3 L,SurfaceEnergy energy){
+    float nl=clamp(dot(N,L),0,1),nv=clamp(dot(N,V),0,1);if(nl<=0||nv<=0)return vec3(0);
+    vec3 sum=V+L;if(dot(sum,sum)<1e-12)return vec3(0);vec3 H=normalize(sum);
+    float a=pow(max(rough,.045),2);
+    vec3 single=ggxSingle(f0,f90,a*a,N,V,H,nv,nl);
     vec2 lightAB=sampleBRDF(nl,rough).rg;
     float missingLight=max(1-lightAB.x-lightAB.y,0);
     float diffuseLight=dot(energy.diffuseAB,lightAB)+energy.diffuseK*missingLight;
@@ -248,7 +257,86 @@ vec3 direct(vec3 base,float metal,float rough,vec3 f0,float f90,vec3 N,vec3 V,ve
         energy.multipleFresnel*(energy.missingView*missingLight/(PI*energy.missingAverage)):vec3(0);
     float diffuse=energy.diffuseAverage>0?
         energy.diffuseScale*energy.diffuseShape*diffuseLight/(PI*energy.diffuseAverage):0;
-    return ((1-metal)*base*diffuse+D*visibility*F+multiple)*nl;
+    return ((1-metal)*base*diffuse+single+multiple)*nl;
+}
+struct ClearcoatLighting {
+    vec3 normal;
+    float weight;
+    float roughness;
+    float noView;
+    vec4 table;
+    float averageMissing;
+    float multipleFresnel;
+    float viewTransmission;
+};
+float coatReflectance(vec2 table,float multipleFresnel)
+{
+    return .04*table.x+table.y+multipleFresnel*max(1-table.x-table.y,0);
+}
+ClearcoatLighting prepareClearcoat(vec3 normal,vec3 view)
+{
+    ClearcoatLighting coat;
+    coat.normal=normal;
+    coat.weight=u_Clearcoat.x;
+    coat.roughness=max(u_Clearcoat.y,.045);
+    coat.noView=clamp(dot(normal,view),0,1);
+    coat.table=sampleBRDF(coat.noView,coat.roughness);
+    coat.averageMissing=max(1-coat.table.z-coat.table.w,0);
+    float average=1-coat.averageMissing;
+    const float meanFresnel=.04+.96/21;
+    coat.multipleFresnel=meanFresnel*meanFresnel*average/(1-meanFresnel+meanFresnel*average);
+    coat.viewTransmission=1-coat.weight*coatReflectance(coat.table.xy,coat.multipleFresnel);
+    return coat;
+}
+vec3 integrateCoatDirect(vec3 base,vec3 lightRadiance,ClearcoatLighting coat,vec3 V,vec3 L)
+{
+    float nl=clamp(dot(coat.normal,L),0,1);
+    vec2 lightTable=sampleBRDF(nl,coat.roughness).rg;
+    float lightTransmission=1-coat.weight*coatReflectance(lightTable,coat.multipleFresnel);
+    vec3 reflected=vec3(0);
+    vec3 halfway=V+L;
+    if(nl>0 && coat.noView>0 && dot(halfway,halfway)>1e-12)
+    {
+        float alpha=coat.roughness*coat.roughness;
+        reflected=ggxSingle(vec3(.04),1,alpha*alpha,coat.normal,V,normalize(halfway),coat.noView,nl);
+        if(coat.averageMissing>0)
+        {
+            float viewMissing=max(1-coat.table.x-coat.table.y,0);
+            float lightMissing=max(1-lightTable.x-lightTable.y,0);
+            reflected+=coat.multipleFresnel*(viewMissing*lightMissing/(PI*coat.averageMissing));
+        }
+    }
+    return base*(coat.viewTransmission*lightTransmission)+lightRadiance*(reflected*(coat.weight*nl));
+}
+vec3 globalSpecularRadiance(vec3 worldReflection,float roughness)
+{
+    // Apple's GL 4.1 sampler quantizes fractional mip LOD.
+    float lod=roughness*u_EnvRotationGain.w,level=floor(lod);
+    vec3 reflection=environmentDirection(worldReflection);
+    return mix(specularLevel(reflection,level),
+        specularLevel(reflection,min(level+1,u_EnvRotationGain.w)),fract(lod));
+}
+vec3 coatIndirect(ClearcoatLighting coat,vec3 V,float globalGain,float ao)
+{
+    if (coat.noView<=0)
+        return vec3(0);
+    vec3 direction=reflect(-V,coat.normal);
+    vec4 local=vec4(0);
+    if(u_EnvOptions.w>0)
+        local=sampleProbe(0,u_ProbeSpecular0,direction,coat.roughness);
+    if(u_EnvOptions.w>1)
+        local+=sampleProbe(4,u_ProbeSpecular1,direction,coat.roughness);
+    vec3 radiance=local.rgb/max(1,local.w);
+    if(globalGain>0 && local.w<1)
+        radiance+=globalSpecularRadiance(direction,coat.roughness)*globalGain*(1-local.w);
+    vec3 multiple=vec3(0);
+    if(globalGain>0)
+    {
+        float missing=max(1-coat.table.x-coat.table.y,0);
+        multiple=texture(u_Irradiance,environmentDirection(coat.normal)).rgb/PI *
+            (coat.multipleFresnel*missing*globalGain);
+    }
+    return (radiance*(.04*coat.table.x+coat.table.y)+multiple)*(coat.weight*ao);
 }
 float cascadeVisibility(int cascade,vec3 position,vec3 Ng,vec3 L){
     float texel=u_ShadowTexelDepth[cascade].x, inverseDepth=u_ShadowTexelDepth[cascade].y;
@@ -486,9 +574,24 @@ void main(){
         }
         vec3 f0=mix(dielectricF0,base.rgb,metal);
         SurfaceEnergy directEnergy=surfaceEnergy(f0,f90,customSpecular,sampleBRDF(clamp(dot(directNormal,V),0,1),r));
+        bool hasCoat=hzClearcoat && u_Clearcoat.x>0;
+        ClearcoatLighting directCoat, indirectCoat;
+        float emissionTransmission=1;
+        if (hasCoat)
+        {
+            directCoat=prepareClearcoat(surfaceNormal,V);
+            vec3 coatNormal=resolveShadingNormal(surfaceNormal,geometricNormal,V);
+            indirectCoat=all(equal(coatNormal,surfaceNormal))?directCoat:prepareClearcoat(coatNormal,V);
+            emissionTransmission=indirectCoat.viewTransmission;
+        }
         vec3 L=normalize(u_Light.xyz);
         if(dot(surfaceNormal,V)>0&&dot(surfaceNormal,L)>0)
-            directTerm=direct(base.rgb,metal,rough,f0,f90,directNormal,V,L,directEnergy)*(u_Incident.rgb*directionalVisibility(v_Position,geometricNormal,L))*((maps&4)!=0?surfaceVisibility(surfaceNormal,directNormal,L):1);
+        {
+            vec3 lightRadiance=u_Incident.rgb*directionalVisibility(v_Position,geometricNormal,L);
+            directTerm=direct(base.rgb,metal,rough,f0,f90,directNormal,V,L,directEnergy)*lightRadiance*((maps&4)!=0?surfaceVisibility(surfaceNormal,directNormal,L):1);
+            if(hasCoat)
+                directTerm=integrateCoatDirect(directTerm,lightRadiance,directCoat,V,L);
+        }
         vec3 directionalTerm=directTerm;
         int localCount=int(u_LocalMeta.x),listCount=localCount;
 #ifdef HZ_METAL
@@ -532,7 +635,10 @@ void main(){
             }
             if (index + 1 == int(u_PointShadowParameters.x))
                 attenuation *= pointVisibility(-delta, geometricNormal, localL, distanceSquared, positionRange.w);
-            directTerm+=direct(base.rgb,metal,rough,f0,f90,directNormal,V,localL,directEnergy)*incidentInner.rgb*attenuation*((maps&4)!=0?surfaceVisibility(surfaceNormal,directNormal,localL):1);
+            vec3 contribution=direct(base.rgb,metal,rough,f0,f90,directNormal,V,localL,directEnergy)*incidentInner.rgb*attenuation*((maps&4)!=0?surfaceVisibility(surfaceNormal,directNormal,localL):1);
+            if(hasCoat)
+                contribution=integrateCoatDirect(contribution,incidentInner.rgb*attenuation,directCoat,V,localL);
+            directTerm+=contribution;
         }
         localProbe=directTerm-directionalTerm;
 #ifdef HZ_METAL
@@ -560,13 +666,7 @@ void main(){
                 vec3 singleReflectance=f0*ab.x+f90*ab.y;
                 vec3 prefiltered=vec3(0);
                 if (globalEnabled && localSpecular.w < 1)
-                {
-                    // Apple's GL 4.1 sampler quantizes fractional mip LOD.
-                    float lod=r*u_EnvRotationGain.w,level=floor(lod);
-                    vec3 reflection=environmentDirection(worldReflection);
-                    prefiltered=mix(specularLevel(reflection,level),
-                        specularLevel(reflection,min(level+1,u_EnvRotationGain.w)),fract(lod));
-                }
+                    prefiltered=globalSpecularRadiance(worldReflection,r);
                 if (globalEnabled || localSpecular.w > 0)
                 {
                     prefilteredProbe=prefiltered;brdfProbe=vec3(ab,nv);surfaceProbe=vec3(dot(N,V),rough,metal);
@@ -574,6 +674,19 @@ void main(){
                 // Retain the BRDF domain check after resolving the shading normal
                 // against visible geometry; it is not a raster visibility cutoff.
                 vec3 multiple=irradiance*energy.multipleFresnel*energy.missingView;
+                if(hasCoat)
+                {
+                    float averageCoat=coatReflectance(indirectCoat.table.zw,indirectCoat.multipleFresnel);
+                    float meanTransmission=1-indirectCoat.weight*averageCoat;
+                    float baseTransmission=indirectCoat.viewTransmission*meanTransmission;
+                    diffuseTerm*=baseTransmission;
+                    multiple*=baseTransmission;
+                    float fromMirror=clamp(dot(indirectCoat.normal,worldReflection),0,1);
+                    float incomingCoat=coatReflectance(sampleBRDF(fromMirror,indirectCoat.roughness).rg,
+                                                       indirectCoat.multipleFresnel);
+                    singleReflectance*=indirectCoat.viewTransmission *
+                        (1-indirectCoat.weight*mix(incomingCoat,averageCoat,r*r));
+                }
                 specularTerm=dot(N,V)>0?(prefiltered*singleReflectance+multiple)*ao*globalGain:vec3(0);
                 if (localSpecular.w > 0)
                 {
@@ -584,6 +697,8 @@ void main(){
                                        localSpecular.rgb / max(1, localSpecular.w);
                     specularTerm = (prefilteredProbe * singleReflectance + multiple * globalGain) * ao;
                 }
+                if(hasCoat)
+                    specularTerm+=coatIndirect(indirectCoat,V,globalGain,ao);
                 if (reflectionSurface && dot(N,V)>0 && r<.55)
                 {
                     reflectionWeight = singleReflectance*ao;
@@ -597,7 +712,10 @@ void main(){
                 diffuseTerm*=diffuseAO*globalGain;
             }
         }
-        result=directTerm+diffuseTerm+specularTerm+u_EmissionCutoff.rgb*materialSample(u_Emissive,4,uvDx,uvDy).rgb;
+        vec3 emission=u_EmissionCutoff.rgb*materialSample(u_Emissive,4,uvDx,uvDy).rgb;
+        if(hasCoat)
+            emission*=emissionTransmission;
+        result=directTerm+diffuseTerm+specularTerm+emission;
     }
     int inspect=diagnostic&15;bool linearInspection=(diagnostic&16)!=0;
     if(inspect==1)result=base.rgb;

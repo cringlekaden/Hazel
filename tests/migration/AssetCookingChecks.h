@@ -86,6 +86,13 @@ inline void AssetCookingChecks()
               MaterialTextureEncoding(MaterialTexture::SpecularColor) == TextureEncoding::SRGB &&
               MaterialTextureEncoding(MaterialTexture::SpecularWeight) == TextureEncoding::Linear,
           "Specular alpha/color texture roles or serialization changed");
+    auto clearcoat = texturedSpecular;
+    clearcoat.ClearcoatFactor = .6f;
+    clearcoat.ClearcoatRoughness = .25f;
+    const auto coatText = WriteMaterialText(clearcoat);
+    Check(coatText.find("Version: 6") != std::string::npos &&
+              ReadMaterialText(coatText) == clearcoat,
+          "Clearcoat factors did not coexist with specular bindings in the native material");
     auto colorSpec = MaterialTextureSpecification(MaterialTexture::BaseColor, material.Textures[0]);
     auto dataSpec = MaterialTextureSpecification(MaterialTexture::Normal, material.Textures[2]);
     Check(colorSpec.Format == ImageFormat::RGBA8 && dataSpec.Format == ImageFormat::RGBA8 &&
@@ -93,7 +100,7 @@ inline void AssetCookingChecks()
               dataSpec.Encoding == TextureEncoding::Linear,
           "Material file interpretation does not specify canonical color/data realizations");
     auto future = YAML::Load(WriteMaterialText(material));
-    future["Material"]["Version"] = 6;
+    future["Material"]["Version"] = 7;
     YAML::Emitter out;
     out << future;
     rejects([&] { ReadMaterialText(out.c_str()); });

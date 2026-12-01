@@ -8,6 +8,7 @@
 #include "Hazel/Renderer/Drawing/Renderer3DUniforms.h"
 #include <spirv_cross/spirv_cross.hpp>
 #include <dispatch/dispatch.h>
+#include <algorithm>
 #include <map>
 #include <sstream>
 
@@ -119,7 +120,7 @@ std::string ValidateReflection(MTL::RenderPipelineState* pipeline, const MetalSh
     return output.str();
 }
 }
-MetalShader::MetalShader(std::shared_ptr<MetalDevice> deviceOwner, const std::string& shaderName, uint32_t slots, bool drawableOutput, const RasterState* raster, bool reflectionSurface)
+MetalShader::MetalShader(std::shared_ptr<MetalDevice> deviceOwner, const std::string& shaderName, uint32_t slots, bool drawableOutput, const RasterState* raster, bool reflectionSurface, bool clearcoat)
     : m_Device(std::move(deviceOwner))
 {
     auto pool = NS::TransferPtr(NS::AutoreleasePool::alloc()->init());
@@ -171,7 +172,27 @@ MetalShader::MetalShader(std::shared_ptr<MetalDevice> deviceOwner, const std::st
         fs->setLibrary(m_Libraries[1].get()); fs->setName(Label("main0"));
         auto descriptor = NS::TransferPtr(MTL4::RenderPipelineDescriptor::alloc()->init());
         descriptor->setLabel(Label("Hazel Metal 4 " + name));
-        descriptor->setVertexFunctionDescriptor(vs.get()); descriptor->setFragmentFunctionDescriptor(fs.get());
+        descriptor->setVertexFunctionDescriptor(vs.get());
+        descriptor->setFragmentFunctionDescriptor(fs.get());
+        if (shaderName == "ForwardPBR")
+        {
+            spirv_cross::Compiler reflection(m_Artifact.Stages[1].Spirv);
+            const auto reflected = reflection.get_specialization_constants();
+            constexpr NS::UInteger clearcoatIndex = 1;
+            const bool canSelectClearcoat = std::any_of(reflected.begin(), reflected.end(), [](const auto& constant) {
+                return constant.constant_id == clearcoatIndex;
+            });
+            Check(!clearcoat || canSelectClearcoat, "Clearcoat shader constant is unavailable");
+            if (canSelectClearcoat)
+            {
+                auto constants = NS::TransferPtr(MTL::FunctionConstantValues::alloc()->init());
+                constants->setConstantValue(&clearcoat, MTL::DataTypeBool, clearcoatIndex);
+                auto specialized = NS::TransferPtr(MTL4::SpecializedFunctionDescriptor::alloc()->init());
+                specialized->setFunctionDescriptor(fs.get());
+                specialized->setConstantValues(constants.get());
+                descriptor->setFragmentFunctionDescriptor(specialized.get());
+            }
+        }
         descriptor->setRasterSampleCount(1);
         auto pipelineOptions = NS::TransferPtr(MTL4::PipelineOptions::alloc()->init());
         pipelineOptions->setShaderReflection(MTL4::ShaderReflectionBindingInfo | MTL4::ShaderReflectionBufferTypeInfo);

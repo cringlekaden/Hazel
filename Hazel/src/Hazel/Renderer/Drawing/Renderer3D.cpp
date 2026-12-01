@@ -296,6 +296,8 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
                     values.Dielectric.w = 1;
                     values.Specular = {material.SpecularColorFactor, material.SpecularFactor};
                 }
+                if (fullMaterial)
+                    values.Clearcoat = {material.ClearcoatFactor, material.ClearcoatRoughness, 0, 0};
                 int maps = 0;
                 for (unsigned role = 0; role < roles; ++role)
                 {
