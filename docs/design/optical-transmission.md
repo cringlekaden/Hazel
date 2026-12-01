@@ -66,6 +66,13 @@ separate native run.
 | Presented playback and Inspector | PASS for the native smoke and isolated Inspector checks after the desktop was unlocked. The relocated Metal Nutella Ultra run completed 65 frames, of which 62 had positive presentation timestamps. The fixed Helmet camera completed 66 frames, of which 62 were presented. Scene-linear render validation reported zero errors. Owner playback review remains open. |
 | Windows, Linux and other GPUs | NOT RUN. |
 
+The [matched camera move](../../examples/RenderingShowcase/evidence/material-annex/11-pavilion-visor-motion.mp4)
+shows 40 frames at 30 fps from the authored Helmet segment, starting at 25.5 s.
+Both 1280×720 captures use the Metal renderer, the same scene and tour, the
+authored presentation effects and 16 warmup frames. The left pane uses the
+bronze preview and the right pane uses the restored asset. The clip was rendered
+offscreen as a visual comparison. Presented timing uses the separate desktop runs.
+
 Three 1920×1080 Pavilion camera windows ran six warmups and 18 samples each.
 OpenGL median GPU frame times for bronze versus the source helmet were
 48.93/50.73 ms, 46.18/49.15 ms, and 50.50/52.49 ms. Metal's opaque forward

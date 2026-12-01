@@ -123,6 +123,10 @@ The Pavilion Ultra and High scenes use the Flight Helmet with its source
 visor and full-resolution maps. The older bronze lens remains available in
 the diagnostic and stress projects for comparisons.
 [Matched Pavilion comparison](evidence/material-annex/05-pavilion-visor-comparison.jpg)
+· [Matched camera move](evidence/material-annex/11-pavilion-visor-motion.mp4)
+
+The clip shows the bronze preview on the left and the restored asset on the
+right during the same excerpt of the Pavilion Ultra tour.
 
 Open `RenderingShowcase-VolumeDiagnostic.hproj` to compare the Khronos
 Attenuation Test rows. The author-supplied swatches, thickness factor,
