@@ -598,16 +598,13 @@ void MetalDevice::PrepareRenderer2DFrame(const std::shared_ptr<MetalRenderer2DFr
             }
             if(draw.LocalLights && draw.Textures[0]) {
                 auto shadow=quad->ShadowSource?quad->ShadowSource->Attachments->Targets[2]:draw.Textures[0]->Texture;
-                fragment->setTexture(shadow->gpuResourceID(),10);
-                fragment->setSamplerState(draw.Textures[0]->Sampler->gpuResourceID(),10);
+                fragment->setTexture(shadow->gpuResourceID(), DirectionalShadow);
                 if(quad->ShadowSource)quad->Residency->addAllocation(shadow.get());
                 auto spots = quad->SpotShadowSource ? quad->SpotShadowSource->Attachments->Targets[2] : draw.Textures[0]->Texture;
-                fragment->setTexture(spots->gpuResourceID(), 11);
-                fragment->setSamplerState(draw.Textures[0]->Sampler->gpuResourceID(), 11);
+                fragment->setTexture(spots->gpuResourceID(), SpotShadow);
                 if (quad->SpotShadowSource) quad->Residency->addAllocation(spots.get());
                 auto points = quad->PointShadowSource ? quad->PointShadowSource->Attachments->Targets[2] : draw.Textures[0]->Texture;
-                fragment->setTexture(points->gpuResourceID(), 12);
-                fragment->setSamplerState(draw.Textures[0]->Sampler->gpuResourceID(), 12);
+                fragment->setTexture(points->gpuResourceID(), PointShadow);
                 if (quad->PointShadowSource) quad->Residency->addAllocation(points.get());
             }
             if(draw.MeshVertices && draw.Textures[0]) {

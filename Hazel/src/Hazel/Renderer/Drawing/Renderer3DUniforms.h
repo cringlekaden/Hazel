@@ -17,7 +17,10 @@ namespace ForwardMetalBindings
     inline constexpr unsigned SpecularColor = 9;
     inline constexpr unsigned ScreenAO = 17;
     inline constexpr unsigned LightTiles = 18;
-    inline constexpr unsigned TextureCount = LightTiles + 1;
+    inline constexpr unsigned DirectionalShadow = 19;
+    inline constexpr unsigned SpotShadow = 20;
+    inline constexpr unsigned PointShadow = 21;
+    inline constexpr unsigned TextureCount = PointShadow + 1;
     inline constexpr unsigned DynamicSamplerCount = 15;
     inline constexpr unsigned DrawTextures = 17;
 
@@ -28,7 +31,10 @@ namespace ForwardMetalBindings
     constexpr bool IsTexelLoad(std::string_view name, unsigned binding)
     {
         return (name == "u_ScreenAO" && binding == ScreenAO) ||
-               (name == "u_LightTiles" && binding == LightTiles);
+               (name == "u_LightTiles" && binding == LightTiles) ||
+               (name == "u_ShadowAtlas" && binding == DirectionalShadow) ||
+               (name == "u_SpotShadowAtlas" && binding == SpotShadow) ||
+               (name == "u_PointShadowAtlas" && binding == PointShadow);
     }
 }
 

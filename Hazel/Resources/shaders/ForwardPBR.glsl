@@ -42,15 +42,27 @@ layout(std140,binding=5) uniform DirectionalShadows {
     mat4 u_ShadowVP[4];vec4 u_ShadowSplits;vec4 u_ShadowEye;vec4 u_ShadowForward;
     vec4 u_ShadowParameters;vec4 u_ShadowRange;vec4 u_ShadowTexelDepth[4];
 };
+#ifdef HZ_METAL
+layout(binding=19) uniform texture2D u_ShadowAtlas;
+#else
 layout(binding=10) uniform sampler2D u_ShadowAtlas;
+#endif
 layout(std140,binding=1) uniform SpotShadows {
     mat4 u_SpotVP[4];
     vec4 u_SpotTiles[4];
     ivec4 u_SpotLightIndices;
 };
+#ifdef HZ_METAL
+layout(binding=20) uniform texture2D u_SpotShadowAtlas;
+#else
 layout(binding=11) uniform sampler2D u_SpotShadowAtlas;
+#endif
 layout(std140,binding=0) uniform PointShadows {vec4 u_PointShadowParameters;};
+#ifdef HZ_METAL
+layout(binding=21) uniform texture2D u_PointShadowAtlas;
+#else
 layout(binding=12) uniform sampler2D u_PointShadowAtlas;
+#endif
 #ifdef HZ_METAL
 layout(binding=18) uniform utexture2D u_LightTiles;
 #endif

@@ -471,10 +471,9 @@ same cases. The 256-to-512 integration delta stayed below 8.0e-9. These
 are model checks preceding native implementation.
 
 The full mapped implementation needs an explicit binding budget.
-Metal can move manually fetched shadow atlases to samplerless reads and
-reserve dynamic material slots for the three coat maps. Evaluate shared
-OpenGL specular cube and shadow array storage against the current native
-resolutions and memory budgets. Preserve separate authored texture
+Checkpoint 2.6 makes three dynamic samplers available on Metal. Evaluate
+shared OpenGL specular cube and shadow atlas storage against the current
+native resolutions and memory budgets. Preserve separate authored texture
 filters, extents and transforms, including simultaneous coat and base
 maps. Qualify proposed packing and bindings before admitting the maps.
 An Apple OpenGL 4.1 prototype renders three depth regions directly into
@@ -539,3 +538,39 @@ Reproduce the import and material history gates with `scripts/hazel.py test
 Debug. The native cases run in `scripts/macos/metal_m4.py` using the prepared
 shader resources and the frozen RenderingReference project.
 [Native numerical, timing and residency results](evidence/MaterialClearcoatFactors_v1/qualification.json)
+
+## Checkpoint 2.6 — Metal shadow texture bindings
+
+Forward PBR fetches directional, spot and point shadow depths as integer
+texel coordinates. Metal now declares those textures without samplers at
+texture indices 19–21. The frame argument table owns the texture bindings
+for the accepted shadow attachments or their existing fallbacks. Indices
+10–12 are available for material samplers and textures. OpenGL still binds
+its three depth atlases individually.
+
+The offline SPIR-V and Metal reflection checks validate the three textures
+and their samplerless bindings. Debug and Release combined-shadow runs
+retain all 13 Metal and nine OpenGL captures byte for byte against the
+previous checkpoint on the respective backend. The moving camera,
+light and caster cases pass, including the Metal 3200×1800 case with
+Ultra shadows, XeGTAO and TAA. All 135 Release rendering controls per
+backend are byte-identical. Metal completes all 509 Release submissions
+and all 16 submissions in each combined run with no errors or pending
+bytes.
+
+In eight combined-shadow timing groups at 1280 and 1920 pixels wide,
+five warmups precede 15 samples at each of four directional resolutions.
+The largest candidate median forward increase was 0.018 ms. The timing
+comparison uses the saved Debug baseline binary and the Release candidate
+with separately captured GPU timestamps, so the evidence does not
+establish a speedup. Peak frame and attachment residency match in the
+combined capture workload.
+
+The signed relocated archive passes offscreen on Metal and OpenGL with
+the checkout and SDK denied. The Metal probe also omits GLSL and MSL.
+Its 1280×720 gallery capture differs from OpenGL in two pixels by one
+display code. The native desktop rerun was blocked by the locked console.
+The desktop pass for the clearcoat factors remains recorded at checkpoint
+2.5. The historical CSM stress-parity and `IBLQuality_v2` records retain
+their original results.
+[Exact capture counts, timing groups and residency results](evidence/MetalShadowInputs_v1/qualification.json)

@@ -262,9 +262,12 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
             shader->SetInt("u_Irradiance", 5);
             shader->SetInt("u_Specular", 6);
             shader->SetInt("u_BRDF", 7);
-            shader->SetInt("u_ShadowAtlas", 10);
-            shader->SetInt("u_SpotShadowAtlas", 11);
-            shader->SetInt("u_PointShadowAtlas", 12);
+            if (!metal)
+            {
+                shader->SetInt("u_ShadowAtlas", 10);
+                shader->SetInt("u_SpotShadowAtlas", 11);
+                shader->SetInt("u_PointShadowAtlas", 12);
+            }
             Retain(white);
             for (unsigned i = CoreMaterialTextureCount; i < MaterialTextureCount; ++i)
                 white->Bind(units[i]);

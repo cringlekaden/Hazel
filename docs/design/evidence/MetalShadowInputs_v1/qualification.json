@@ -1,0 +1,639 @@
+{
+  "baseline": "545ab99",
+  "forwardMetalArtifactSHA256": "5c3ccf710c070161175d3b918e485ed3fc67b2c375ca95ec1cb9becccb38eea8",
+  "releaseNative": {
+    "capturesPerBackend": 135,
+    "byteExact": {
+      "metal": 135,
+      "opengl": 135
+    },
+    "retirement": {
+      "submitted": 509,
+      "completed": 509,
+      "presented": 0,
+      "completed_presented": 0,
+      "errors": 0,
+      "peak_frame_bytes": 217340708,
+      "peak_attachment_bytes": 123887872,
+      "peak_allocator_bytes": 8449576,
+      "live_attachment_generations": 0,
+      "pending_bytes": 0
+    }
+  },
+  "combined": {
+    "candidate-metal": {
+      "byteExact": 13,
+      "retirement": {
+        "submitted": 16,
+        "completed": 16,
+        "presented": 0,
+        "completed_presented": 0,
+        "errors": 0,
+        "peak_frame_bytes": 1061614312,
+        "peak_attachment_bytes": 789340416,
+        "peak_allocator_bytes": 11136552,
+        "live_attachment_generations": 0,
+        "pending_bytes": 0
+      }
+    },
+    "debug-metal": {
+      "byteExact": 13,
+      "retirement": {
+        "submitted": 16,
+        "completed": 16,
+        "presented": 0,
+        "completed_presented": 0,
+        "errors": 0,
+        "peak_frame_bytes": 1061614312,
+        "peak_attachment_bytes": 789340416,
+        "peak_allocator_bytes": 11136552,
+        "live_attachment_generations": 0,
+        "pending_bytes": 0
+      }
+    },
+    "candidate-opengl": {
+      "byteExact": 9
+    },
+    "debug-opengl": {
+      "byteExact": 9
+    }
+  },
+  "combinedTiming": {
+    "baseline": {
+      "1280/256": {
+        "atlasBytes": 3145728,
+        "atlasTotal": {
+          "median": 0.0408333,
+          "p95": 0.23612539999999999
+        },
+        "csm_ms": {
+          "median": 0.0284583,
+          "p95": 0.0316667
+        },
+        "spot_ms": {
+          "median": 0.00741667,
+          "p95": 0.161708
+        },
+        "point_ms": {
+          "median": 0.00479167,
+          "p95": 0.192542
+        },
+        "cull_ms": {
+          "median": 0.0165417,
+          "p95": 0.0183333
+        },
+        "forward_ms": {
+          "median": 6.58012,
+          "p95": 7.23642
+        },
+        "controlForward": {
+          "median": 4.41662,
+          "p95": 7.22992
+        },
+        "pairedForwardDelta": {
+          "median": 2.0800799999999997,
+          "p95": 2.3181199999999995
+        }
+      },
+      "1280/512": {
+        "atlasBytes": 12582912,
+        "atlasTotal": {
+          "median": 0.037375,
+          "p95": 0.4325833
+        },
+        "csm_ms": {
+          "median": 0.0225833,
+          "p95": 0.299
+        },
+        "spot_ms": {
+          "median": 0.007625,
+          "p95": 0.09775
+        },
+        "point_ms": {
+          "median": 0.00516667,
+          "p95": 0.16925
+        },
+        "cull_ms": {
+          "median": 0.0168333,
+          "p95": 0.0324583
+        },
+        "forward_ms": {
+          "median": 6.43417,
+          "p95": 6.61475
+        },
+        "controlForward": {
+          "median": 4.41367,
+          "p95": 19.8039
+        },
+        "pairedForwardDelta": {
+          "median": 1.8457499999999998,
+          "p95": 2.09588
+        }
+      },
+      "1280/1024": {
+        "atlasBytes": 31457280,
+        "atlasTotal": {
+          "median": 0.021791659999999997,
+          "p95": 0.236458
+        },
+        "csm_ms": {
+          "median": 0.00970833,
+          "p95": 0.029375
+        },
+        "spot_ms": {
+          "median": 0.007125,
+          "p95": 0.195958
+        },
+        "point_ms": {
+          "median": 0.00495833,
+          "p95": 0.148125
+        },
+        "cull_ms": {
+          "median": 0.016875,
+          "p95": 0.0175417
+        },
+        "forward_ms": {
+          "median": 6.30175,
+          "p95": 7.02967
+        },
+        "controlForward": {
+          "median": 4.40463,
+          "p95": 5.01408
+        },
+        "pairedForwardDelta": {
+          "median": 1.8819600000000003,
+          "p95": 2.2405
+        }
+      },
+      "1280/2048": {
+        "atlasBytes": 81788928,
+        "atlasTotal": {
+          "median": 0.2276666,
+          "p95": 0.918708
+        },
+        "csm_ms": {
+          "median": 0.15425,
+          "p95": 0.17025
+        },
+        "spot_ms": {
+          "median": 0.043,
+          "p95": 0.757208
+        },
+        "point_ms": {
+          "median": 0.0302083,
+          "p95": 0.031125
+        },
+        "cull_ms": {
+          "median": 0.016875,
+          "p95": 0.0174167
+        },
+        "forward_ms": {
+          "median": 6.48846,
+          "p95": 7.06321
+        },
+        "controlForward": {
+          "median": 4.4045,
+          "p95": 5.02933
+        },
+        "pairedForwardDelta": {
+          "median": 1.9599600000000006,
+          "p95": 2.4590499999999995
+        }
+      },
+      "1920/256": {
+        "atlasBytes": 3145728,
+        "atlasTotal": {
+          "median": 0.04004166,
+          "p95": 0.197083
+        },
+        "csm_ms": {
+          "median": 0.0278333,
+          "p95": 0.032
+        },
+        "spot_ms": {
+          "median": 0.007375,
+          "p95": 0.011125
+        },
+        "point_ms": {
+          "median": 0.004875,
+          "p95": 0.153958
+        },
+        "cull_ms": {
+          "median": 0.0267083,
+          "p95": 0.0491667
+        },
+        "forward_ms": {
+          "median": 14.677,
+          "p95": 17.3966
+        },
+        "controlForward": {
+          "median": 10.0727,
+          "p95": 10.266
+        },
+        "pairedForwardDelta": {
+          "median": 4.5771,
+          "p95": 7.484219999999999
+        }
+      },
+      "1920/512": {
+        "atlasBytes": 12582912,
+        "atlasTotal": {
+          "median": 0.09937497,
+          "p95": 0.6708333000000001
+        },
+        "csm_ms": {
+          "median": 0.0222083,
+          "p95": 0.63975
+        },
+        "spot_ms": {
+          "median": 0.011,
+          "p95": 0.183333
+        },
+        "point_ms": {
+          "median": 0.00516667,
+          "p95": 0.165625
+        },
+        "cull_ms": {
+          "median": 0.027,
+          "p95": 0.049125
+        },
+        "forward_ms": {
+          "median": 15.1878,
+          "p95": 18.4164
+        },
+        "controlForward": {
+          "median": 10.1843,
+          "p95": 12.9766
+        },
+        "pairedForwardDelta": {
+          "median": 4.6152999999999995,
+          "p95": 8.86732
+        }
+      },
+      "1920/1024": {
+        "atlasBytes": 31457280,
+        "atlasTotal": {
+          "median": 0.09941667000000001,
+          "p95": 0.27483333
+        },
+        "csm_ms": {
+          "median": 0.0411667,
+          "p95": 0.074875
+        },
+        "spot_ms": {
+          "median": 0.00808333,
+          "p95": 0.205625
+        },
+        "point_ms": {
+          "median": 0.00829167,
+          "p95": 0.114875
+        },
+        "cull_ms": {
+          "median": 0.04925,
+          "p95": 0.0569583
+        },
+        "forward_ms": {
+          "median": 15.8692,
+          "p95": 17.5651
+        },
+        "controlForward": {
+          "median": 10.5107,
+          "p95": 13.5563
+        },
+        "pairedForwardDelta": {
+          "median": 4.641399999999999,
+          "p95": 7.145529999999999
+        }
+      },
+      "1920/2048": {
+        "atlasBytes": 81788928,
+        "atlasTotal": {
+          "median": 0.405042,
+          "p95": 0.6124586000000001
+        },
+        "csm_ms": {
+          "median": 0.200417,
+          "p95": 0.455917
+        },
+        "spot_ms": {
+          "median": 0.0444583,
+          "p95": 0.0918333
+        },
+        "point_ms": {
+          "median": 0.04025,
+          "p95": 0.296625
+        },
+        "cull_ms": {
+          "median": 0.0275,
+          "p95": 0.0590417
+        },
+        "forward_ms": {
+          "median": 14.6719,
+          "p95": 19.3234
+        },
+        "controlForward": {
+          "median": 10.195,
+          "p95": 15.4133
+        },
+        "pairedForwardDelta": {
+          "median": 4.216419999999999,
+          "p95": 8.437370000000001
+        }
+      }
+    },
+    "candidate": {
+      "1280/256": {
+        "atlasBytes": 3145728,
+        "atlasTotal": {
+          "median": 0.041083299999999996,
+          "p95": 0.28220803
+        },
+        "csm_ms": {
+          "median": 0.0281667,
+          "p95": 0.215458
+        },
+        "spot_ms": {
+          "median": 0.00779167,
+          "p95": 0.179833
+        },
+        "point_ms": {
+          "median": 0.00495833,
+          "p95": 0.0205417
+        },
+        "cull_ms": {
+          "median": 0.0165,
+          "p95": 0.0172083
+        },
+        "forward_ms": {
+          "median": 6.59788,
+          "p95": 6.98858
+        },
+        "controlForward": {
+          "median": 4.3885,
+          "p95": 4.96471
+        },
+        "pairedForwardDelta": {
+          "median": 2.1799600000000003,
+          "p95": 2.56696
+        }
+      },
+      "1280/512": {
+        "atlasBytes": 12582912,
+        "atlasTotal": {
+          "median": 0.036875,
+          "p95": 0.2021246
+        },
+        "csm_ms": {
+          "median": 0.0227083,
+          "p95": 0.0258333
+        },
+        "spot_ms": {
+          "median": 0.00766667,
+          "p95": 0.0119167
+        },
+        "point_ms": {
+          "median": 0.00516667,
+          "p95": 0.167042
+        },
+        "cull_ms": {
+          "median": 0.0166667,
+          "p95": 0.0182917
+        },
+        "forward_ms": {
+          "median": 6.25392,
+          "p95": 6.56158
+        },
+        "controlForward": {
+          "median": 4.40267,
+          "p95": 4.97942
+        },
+        "pairedForwardDelta": {
+          "median": 1.8174599999999996,
+          "p95": 2.1185400000000003
+        }
+      },
+      "1280/1024": {
+        "atlasBytes": 31457280,
+        "atlasTotal": {
+          "median": 0.022083329999999998,
+          "p95": 0.224167
+        },
+        "csm_ms": {
+          "median": 0.009875,
+          "p95": 0.021
+        },
+        "spot_ms": {
+          "median": 0.00704167,
+          "p95": 0.0377917
+        },
+        "point_ms": {
+          "median": 0.00483333,
+          "p95": 0.167667
+        },
+        "cull_ms": {
+          "median": 0.0167917,
+          "p95": 0.0173333
+        },
+        "forward_ms": {
+          "median": 6.31775,
+          "p95": 7.19121
+        },
+        "controlForward": {
+          "median": 4.4155,
+          "p95": 5.05908
+        },
+        "pairedForwardDelta": {
+          "median": 1.92842,
+          "p95": 2.75288
+        }
+      },
+      "1280/2048": {
+        "atlasBytes": 81788928,
+        "atlasTotal": {
+          "median": 0.2298753,
+          "p95": 0.4303333
+        },
+        "csm_ms": {
+          "median": 0.155833,
+          "p95": 0.20475
+        },
+        "spot_ms": {
+          "median": 0.043125,
+          "p95": 0.197625
+        },
+        "point_ms": {
+          "median": 0.030375,
+          "p95": 0.0315417
+        },
+        "cull_ms": {
+          "median": 0.0166667,
+          "p95": 0.0180417
+        },
+        "forward_ms": {
+          "median": 6.42629,
+          "p95": 7.06383
+        },
+        "controlForward": {
+          "median": 4.39754,
+          "p95": 4.94463
+        },
+        "pairedForwardDelta": {
+          "median": 1.9835500000000001,
+          "p95": 2.6932
+        }
+      },
+      "1920/256": {
+        "atlasBytes": 3145728,
+        "atlasTotal": {
+          "median": 0.042124999999999996,
+          "p95": 0.2315836
+        },
+        "csm_ms": {
+          "median": 0.0292083,
+          "p95": 0.0347917
+        },
+        "spot_ms": {
+          "median": 0.00783333,
+          "p95": 0.0439583
+        },
+        "point_ms": {
+          "median": 0.00491667,
+          "p95": 0.155875
+        },
+        "cull_ms": {
+          "median": 0.02625,
+          "p95": 0.0267917
+        },
+        "forward_ms": {
+          "median": 14.1409,
+          "p95": 14.9304
+        },
+        "controlForward": {
+          "median": 9.54804,
+          "p95": 10.3903
+        },
+        "pairedForwardDelta": {
+          "median": 4.5061800000000005,
+          "p95": 5.13527
+        }
+      },
+      "1920/512": {
+        "atlasBytes": 12582912,
+        "atlasTotal": {
+          "median": 0.034749999999999996,
+          "p95": 0.2025833
+        },
+        "csm_ms": {
+          "median": 0.0220833,
+          "p95": 0.0250833
+        },
+        "spot_ms": {
+          "median": 0.00770833,
+          "p95": 0.011375
+        },
+        "point_ms": {
+          "median": 0.004875,
+          "p95": 0.166125
+        },
+        "cull_ms": {
+          "median": 0.026125,
+          "p95": 0.027875
+        },
+        "forward_ms": {
+          "median": 14.2002,
+          "p95": 14.8371
+        },
+        "controlForward": {
+          "median": 9.55425,
+          "p95": 10.3013
+        },
+        "pairedForwardDelta": {
+          "median": 4.436450000000001,
+          "p95": 5.302059999999999
+        }
+      },
+      "1920/1024": {
+        "atlasBytes": 31457280,
+        "atlasTotal": {
+          "median": 0.02145833,
+          "p95": 0.2287916
+        },
+        "csm_ms": {
+          "median": 0.00979167,
+          "p95": 0.0219167
+        },
+        "spot_ms": {
+          "median": 0.00720833,
+          "p95": 0.0401667
+        },
+        "point_ms": {
+          "median": 0.00508333,
+          "p95": 0.170625
+        },
+        "cull_ms": {
+          "median": 0.0263333,
+          "p95": 0.0272917
+        },
+        "forward_ms": {
+          "median": 14.1886,
+          "p95": 14.9284
+        },
+        "controlForward": {
+          "median": 9.54021,
+          "p95": 10.0198
+        },
+        "pairedForwardDelta": {
+          "median": 4.615639999999999,
+          "p95": 5.40423
+        }
+      },
+      "1920/2048": {
+        "atlasBytes": 81788928,
+        "atlasTotal": {
+          "median": 0.22954159999999998,
+          "p95": 0.271125
+        },
+        "csm_ms": {
+          "median": 0.156458,
+          "p95": 0.197125
+        },
+        "spot_ms": {
+          "median": 0.0428333,
+          "p95": 0.0456667
+        },
+        "point_ms": {
+          "median": 0.0301667,
+          "p95": 0.04925
+        },
+        "cull_ms": {
+          "median": 0.0262917,
+          "p95": 0.02725
+        },
+        "forward_ms": {
+          "median": 14.0827,
+          "p95": 14.6965
+        },
+        "controlForward": {
+          "median": 9.54367,
+          "p95": 10.1537
+        },
+        "pairedForwardDelta": {
+          "median": 4.52271,
+          "p95": 5.162330000000001
+        }
+      }
+    }
+  },
+  "archive": {
+    "signed": true,
+    "sourceIsolation": true,
+    "metalGLSLAndMSLOmitted": true,
+    "captureResolution": [
+      1280,
+      720
+    ],
+    "nativeDifferingPixels": 2,
+    "maxDisplayCodeDifference": 1,
+    "desktop": "BLOCKED: native GUI console locked during rerun"
+  }
+}
