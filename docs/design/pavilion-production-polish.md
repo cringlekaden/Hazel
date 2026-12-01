@@ -176,7 +176,7 @@ reuse the same sizes throughout the final dust strength adjustment.
 | High and Diagnostic presets | PASS the High camera comparisons and nine Diagnostic views rendered on both APIs. |
 | Packed runtime assets | PASS validated export, bundle signature and manifest, and source/SDK-isolated camera rendering from a relocated package on Metal and OpenGL. The Metal probe ran with shader sources removed and desktop confirmation is a separate gate. |
 | Live polished tour | PASS. Both measured Metal policies covered the full 80-second tour with positive presentations and retired every submitted frame. |
-| Editor resize | PASS on Metal 4 and Apple OpenGL 4.1. The native EditorLayer opened the polished scene, resized from 1280×720 to 1120×760 and shut down normally. Interactive Inspector edits were outside this run. |
+| Editor Inspector and resize | PASS on Metal 4 and Apple OpenGL 4.1. The native EditorLayer selected the polished arrival camera, exercised the separate optical controls, resized from 1280×720 to 1120×760 and shut down normally. |
 | Packaged player startup | PASS. The relocated signed Nutella product played and shut down normally on Metal 4 and Apple OpenGL 4.1 with access to the checkout and native SDK denied. |
 | Owner visual acceptance | The owner accepted the polished presentation for the current milestone, with residual edge, reflection and direct-specular shimmer deferred. |
 | Windows, Linux and Intel GPU | NOT RUN. |
@@ -244,6 +244,11 @@ verified after normal shutdown on both paths. The `MigrationEditorSmoke
 Metal completed 40 submissions, with 33 positive presentations and zero live
 attachment generations or ImGui bytes after shutdown. OpenGL reported no error
 after resizing. The editor opened the project in its script-free editing path.
+The expanded Inspector check selected `01 Arrival` in the live Properties
+panel and verified the focus half-life, shutter angle and lens effect widgets.
+The follow-up Metal run completed 40 submissions, with 31 positive
+presentations, zero submission errors and no retained attachments or ImGui
+bytes at shutdown. Apple OpenGL completed the same Inspector and resize check.
 
 Native comparisons used the existing research worktree with ordinary runtime
 settings. The commits contain the optics and Pavilion changes. Stage 1's

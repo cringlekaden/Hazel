@@ -101,6 +101,38 @@ class EditorWorkflowSmoke : public Layer {
 public:
     EditorWorkflowSmoke(EditorLayer& editor, std::filesystem::path directory, bool& done)
         : m_Editor(editor), m_Directory(std::move(directory)), m_Done(done) {}
+#ifdef HZ_PLATFORM_MACOS
+    static void SelectPavilionArrivalCamera(EditorLayer& editor) {
+        auto scene = editor.m_EditorScene;
+        Check(bool(scene), "Pavilion EditorLayer has no authored scene");
+        for (auto handle : scene->GetAllEntitiesWith<CameraComponent>()) {
+            Entity entity{handle, scene.get()};
+            const auto& camera = entity.GetComponent<CameraComponent>();
+            if (!camera.Primary) continue;
+            Check(entity.GetName() == "01 Arrival" && camera.DepthOfField.Enabled && camera.MotionBlur.Enabled,
+                  "Pavilion arrival camera lost its authored optical controls");
+            editor.m_SceneHierarchyPanel.PropertiesVisible = true;
+            Check(editor.m_SceneHierarchyPanel.SetSelectedEntity(entity), "Could not select the arrival camera");
+            return;
+        }
+        throw std::runtime_error("Pavilion has no primary camera");
+    }
+    static std::string RecordPavilionCameraWidgets(EditorLayer& editor) {
+        auto& panel = editor.m_SceneHierarchyPanel;
+        auto entity = panel.GetSelectedEntity();
+        Check(entity && entity.GetName() == "01 Arrival", "Pavilion Inspector lost its selected camera");
+        ImGui::SetNextWindowPos({-1000, -1000});
+        ImGui::SetNextWindowSize({400, 700});
+        ImGui::Begin("##Pavilion optical controls", nullptr,
+                     ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoInputs);
+        ImGui::LogToBuffer(12);
+        panel.DrawAssetProperties(entity);
+        std::string widgets = ImGui::GetCurrentContext()->LogBuffer.c_str();
+        ImGui::LogFinish();
+        ImGui::End();
+        return widgets;
+    }
+#endif
     void SaveNativeCapture() {
 #ifdef HZ_PLATFORM_MACOS
         if(const char* path=std::getenv("HAZEL_EDITOR_CAPTURE"); path && MetalEditorTest()) {

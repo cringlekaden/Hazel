@@ -3,6 +3,29 @@
 // Included by the native EditorSmoke host after its platform headers.
 namespace Hazel
 {
+class PavilionInspectorObservation : public Layer
+{
+public:
+    explicit PavilionInspectorObservation(EditorLayer& editor) : m_Editor(editor) {}
+    void OnImGuiRender() override
+    {
+        if (!Selected || Checked) return;
+        const auto* window = ImGui::FindWindowByName("Properties");
+        Check(window && window->Active, "Pavilion Properties panel is not active");
+        const auto widgets = EditorWorkflowSmoke::RecordPavilionCameraWidgets(m_Editor);
+        Check(widgets.find("Focus half-life (s)") != std::string::npos &&
+              widgets.find("Shutter angle (degrees)") != std::string::npos &&
+              widgets.find("Lens effects") != std::string::npos,
+              "Pavilion Inspector did not submit separate optical controls");
+        Checked = true;
+    }
+
+    bool Selected = false, Checked = false;
+
+private:
+    EditorLayer& m_Editor;
+};
+
 static int PavilionEditorResize(const std::filesystem::path& project,
     const std::filesystem::path& resources, bool metal, const std::filesystem::path& output)
 {
@@ -26,7 +49,12 @@ static int PavilionEditorResize(const std::filesystem::path& project,
             backend->EnableEditorReadbackForTesting();
             observer = backend->Observe();
         }
-        app.PushLayer(CreateScope<EditorLayer>(console.Model));
+        auto layer = CreateScope<EditorLayer>(console.Model);
+        auto* editor = layer.get();
+        app.PushLayer(std::move(layer));
+        auto observation = CreateScope<PavilionInspectorObservation>(*editor);
+        auto* inspector = observation.get();
+        app.PushLayer(std::move(observation));
         auto& host = app.GetWindow();
         auto* window = static_cast<GLFWwindow*>(host.GetNativeWindow());
         unsigned phase = 0, rendered = 0;
@@ -39,6 +67,10 @@ static int PavilionEditorResize(const std::filesystem::path& project,
             const auto active = Project::GetActive();
             if (!active || active->GetConfig().StartScene.filename() != "Pavilion.hazel")
                 return;
+            if (!inspector->Selected) {
+                EditorWorkflowSmoke::SelectPavilionArrivalCamera(*editor);
+                inspector->Selected = true;
+            }
             const auto draws = RenderCommand::GetDrawSubmissionCount();
             if (draws != previousDraws) ++rendered;
             previousDraws = draws;
@@ -65,6 +97,7 @@ static int PavilionEditorResize(const std::filesystem::path& project,
             }
         });
         app.Run();
+        Check(inspector->Checked, "Pavilion camera Inspector controls did not render");
         Check(phase == 1 && rendered >= 12, "Pavilion editor closed before resize finished");
         if (capture) {
             const auto image = std::find_if(capture->Images.begin(), capture->Images.end(),
