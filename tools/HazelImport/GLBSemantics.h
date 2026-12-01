@@ -5,6 +5,7 @@
 #include "Hazel/Utils/UTF8.h"
 #include <set>
 #include <cmath>
+#include <utility>
 #include <vector>
 namespace Hazel::Import::GLBPrivate
 {
@@ -146,6 +147,7 @@ template <class F> void Each(const JSON &root, const char *name, size_t max, F v
 inline constexpr char TextureTransformExtension[] = "KHR_texture_transform";
 inline constexpr char SpecularExtension[] = "KHR_materials_specular";
 inline constexpr char ClearcoatExtension[] = "KHR_materials_clearcoat";
+inline constexpr char MeshQuantizationExtension[] = "KHR_mesh_quantization";
 struct TextureSemantics
 {
     int Index = -1;
@@ -201,7 +203,12 @@ struct MaterialSemantics
     float ClearcoatFactor = 0, ClearcoatRoughness = 0, ClearcoatNormalScale = 1;
     std::array<TextureSemantics, MaterialTextureCount> Textures;
 };
-inline std::vector<MaterialSemantics> Preflight(const JSON &root)
+struct DocumentSemantics
+{
+    std::vector<MaterialSemantics> Materials;
+    bool MeshQuantization = false;
+};
+inline DocumentSemantics Preflight(const JSON &root)
 {
     size_t remaining = 1000000;
     Walk(root, 0, remaining);
@@ -221,7 +228,7 @@ inline std::vector<MaterialSemantics> Preflight(const JSON &root)
         auto name = Text(e);
         Require(name == "KHR_materials_unlit" || name == "KHR_materials_emissive_strength" ||
                     name == "KHR_materials_ior" || name == TextureTransformExtension ||
-                    name == SpecularExtension || name == ClearcoatExtension,
+                    name == SpecularExtension || name == ClearcoatExtension || name == MeshQuantizationExtension,
                 "unsupported optional/required extension '" + name +
                     "'; material meaning cannot be approximated");
         return name;
@@ -234,6 +241,9 @@ inline std::vector<MaterialSemantics> Preflight(const JSON &root)
         Require(used.count(name) && required.insert(name).second,
                 "extensionsRequired must be a unique subset of extensionsUsed");
     });
+    const bool meshQuantization = used.count(MeshQuantizationExtension) != 0;
+    Require(!meshQuantization || required.count(MeshQuantizationExtension),
+            "KHR_mesh_quantization must be declared in extensionsRequired");
     IntField(root, "scene", 9999);
     Each(root, "buffers", 1, [](auto &n) {
         Object(n, {"name", "byteLength"});
@@ -435,7 +445,8 @@ inline std::vector<MaterialSemantics> Preflight(const JSON &root)
             auto &p = primitives.u.array.items[i];
             Object(p, {"attributes", "indices", "material", "mode"});
             if (auto mode = Get(p, "mode"))
-                Require(Integer(*mode) == 4, "only TRIANGLES primitives are supported");
+                Require(Integer(*mode, 6) >= 4,
+                        "only triangle lists, strips and fans are supported");
             IntField(p, "indices", 65535);
             IntField(p, "material", 4095);
             auto &a = Need(p, "attributes");
@@ -469,6 +480,6 @@ inline std::vector<MaterialSemantics> Preflight(const JSON &root)
         for (size_t i = 0; i < nodes.u.array.count; ++i)
             Integer(nodes.u.array.items[i], 9999);
     });
-    return materialSemantics;
+    return {std::move(materialSemantics), meshQuantization};
 }
 } // namespace Hazel::Import::GLBPrivate

@@ -9,6 +9,7 @@
 #include <cstring>
 #include <algorithm>
 #include <map>
+#include <optional>
 namespace Hazel::Import
 {
 namespace
@@ -134,37 +135,43 @@ struct Accessor
         }
         if (Component == 5120)
         {
-            auto v = int8_t(value);
+            const int v = int(value) - (value >= 128 ? 256 : 0);
             return Normalized ? std::max(-1., double(v) / 127) : v;
         }
         if (Component == 5122)
         {
-            auto v = int16_t(value);
+            const int v = int(value) - (value >= 32768 ? 65536 : 0);
             return Normalized ? std::max(-1., double(v) / 32767) : v;
         }
         return Normalized ? double(value) / (Component == 5121 ? 255. : 65535.) : value;
     }
 };
-Accessor ReadAccessor(const tg3_model &m, int index, int components, bool floating,
-                      bool indices = false)
+enum class AccessorUse { Position, Direction, TexCoord, Color, Index };
+Accessor ReadAccessor(const tg3_model &m, int index, int components, AccessorUse use,
+                      bool quantization = false)
 {
     auto &a = At(m.accessors, m.accessors_count, index, "accessor");
     auto &v = At(m.buffer_views, m.buffer_views_count, a.buffer_view, "accessor bufferView");
     Require(!a.sparse.is_sparse, "sparse accessors are unsupported");
     auto type = components == 1 ? TG3_TYPE_SCALAR : components;
     Require(a.type == type, "accessor has the wrong vector shape");
-    if (floating)
-        Require(a.component_type == 5126 && !a.normalized,
-                "positions/normals/tangents require non-normalized FLOAT accessors");
-    else if (indices)
+    const bool indices = use == AccessorUse::Index;
+    const bool floating = a.component_type == 5126 && !a.normalized;
+    const bool signedInteger = a.component_type == 5120 || a.component_type == 5122;
+    const bool unsignedInteger = a.component_type == 5121 || a.component_type == 5123;
+    const bool coreAttribute = floating || ((use == AccessorUse::TexCoord || use == AccessorUse::Color) &&
+                                             unsignedInteger && a.normalized);
+    const bool extendedAttribute = quantization &&
+        (((use == AccessorUse::Position || use == AccessorUse::TexCoord) && (signedInteger || unsignedInteger)) ||
+         (use == AccessorUse::Direction && signedInteger && a.normalized));
+    if (indices)
         Require(
-            (a.component_type == 5121 || a.component_type == 5123 || a.component_type == 5125) &&
+            (unsignedInteger || a.component_type == 5125) &&
                 !a.normalized && !v.byte_stride,
             "indices require tightly packed unsigned BYTE/SHORT/INT");
     else
-        Require((a.component_type == 5126 && !a.normalized) ||
-                    ((a.component_type == 5121 || a.component_type == 5123) && a.normalized),
-                "UV/color require FLOAT or normalized unsigned BYTE/SHORT");
+        Require(coreAttribute || extendedAttribute,
+                "accessor component type/normalization is unsupported for this vertex attribute");
     uint64_t size = a.component_type == 5126 || a.component_type == 5125   ? 4
                     : a.component_type == 5122 || a.component_type == 5123 ? 2
                                                                            : 1;
@@ -175,6 +182,9 @@ Accessor ReadAccessor(const tg3_model &m, int index, int components, bool floati
                 stride <= 252 && stride % size == 0 && a.byte_offset % size == 0 &&
                 v.byte_offset % size == 0 && a.byte_offset <= span.Size,
             "invalid accessor count/stride/alignment/offset");
+    if (!coreAttribute && extendedAttribute)
+        Require(stride % 4 == 0 && a.byte_offset % 4 == 0,
+                "quantized vertex elements must be aligned to four bytes within the bufferView");
     Require(element <= span.Size - a.byte_offset &&
                 (a.count - 1) <= (span.Size - a.byte_offset - element) / stride,
             "accessor range escapes its bufferView");
@@ -307,7 +317,7 @@ ImportedSceneData ReadGLB(std::string_view bytes, int scene, const Cancel &cance
     OperationProgress::Report("Validating GLB framing and semantics");
     auto frame = Frame(bytes);
     hz_import_memory_begin(128 * 1024 * 1024);
-    std::vector<MaterialSemantics> materialSemantics;
+    DocumentSemantics semantics;
     {
         struct JSONOwner
         {
@@ -327,7 +337,7 @@ ImportedSceneData ReadGLB(std::string_view bytes, int scene, const Cancel &cance
                                      &error) &&
                     !hz_import_memory_failed(),
                 "malformed JSON or 64 MiB JSON allocation limit exceeded");
-        materialSemantics = Preflight(root.Value);
+        semantics = Preflight(root.Value);
     }
     Require(!hz_import_memory_live(), "JSON preflight did not release memory");
     CheckCancelled(cancel);
@@ -371,6 +381,7 @@ ImportedSceneData ReadGLB(std::string_view bytes, int scene, const Cancel &cance
                 m.images_count <= 1024 && m.nodes_count <= 10000 && m.scenes_count &&
                 m.scenes_count <= 10000,
             "unsupported model counts/no scene geometry");
+    const auto &materialSemantics = semantics.Materials;
     Require(materialSemantics.size() == m.materials_count,
             "material order/count did not survive parser conversion");
     if (scene < 0)
@@ -475,7 +486,8 @@ ImportedSceneData ReadGLB(std::string_view bytes, int scene, const Cancel &cance
             ImportedPrimitiveData p;
             p.SourceKey = out.SourceKey + "/primitive:" + std::to_string(j);
             p.Material = primitive.material;
-            auto position = ReadAccessor(m, Attribute(primitive, "POSITION"), 3, true);
+            auto position = ReadAccessor(m, Attribute(primitive, "POSITION"), 3, AccessorUse::Position,
+                                         semantics.MeshQuantization);
             vertexCount += position.Count;
             Require(vertexCount <= 1000000, "source exceeds 1 million vertices");
             checkGeometryBudget();
@@ -483,6 +495,7 @@ ImportedSceneData ReadGLB(std::string_view bytes, int scene, const Cancel &cance
             for (size_t k = 0; k < p.Vertices.size(); ++k)
                 for (int c = 0; c < 3; ++c)
                     p.Vertices[k].Position[c] = float(position.Read(k, c));
+            bool quantizedFrame = false;
             for (auto key : {"NORMAL", "TANGENT", "TEXCOORD_0", "TEXCOORD_1", "COLOR_0"})
             {
                 int index = Attribute(primitive, key);
@@ -499,7 +512,10 @@ ImportedSceneData ReadGLB(std::string_view bytes, int scene, const Cancel &cance
                                     TG3_TYPE_VEC3
                                 ? 3
                                 : 4;
-                auto values = ReadAccessor(m, index, shape, normal || tangent);
+                const auto use = normal || tangent ? AccessorUse::Direction :
+                    uv0 || uv1 ? AccessorUse::TexCoord : AccessorUse::Color;
+                auto values = ReadAccessor(m, index, shape, use, semantics.MeshQuantization);
+                quantizedFrame |= (normal || tangent) && values.Component != 5126;
                 Require(values.Count == position.Count, "attribute counts disagree");
                 p.Normals |= normal;
                 p.Tangents |= tangent;
@@ -523,29 +539,54 @@ ImportedSceneData ReadGLB(std::string_view bytes, int scene, const Cancel &cance
                             v.Color[c] = value;
                     }
             }
-            if (primitive.indices >= 0)
-            {
-                auto indices = ReadAccessor(m, primitive.indices, 1, false, true);
-                indexCount += indices.Count;
-                Require(indexCount <= 3000000, "source exceeds 3 million indices");
-                checkGeometryBudget();
-                p.Indices.resize(size_t(indices.Count));
-                for (size_t k = 0; k < p.Indices.size(); ++k)
+            if (quantizedFrame && p.Normals && p.Tangents)
+                for (auto &vertex : p.Vertices)
                 {
-                    auto value = indices.Read(k, 0);
-                    Require(value < p.Vertices.size(),
-                            "triangle index escapes its position accessor");
-                    p.Indices[k] = uint32_t(value);
+                    const auto normal = glm::dvec3(vertex.Normal);
+                    const auto tangent = glm::dvec3(vertex.Tangent);
+                    const auto normalLength = glm::dot(normal, normal);
+                    Require(normalLength > 1e-12, "zero-length quantized normal");
+                    const auto projected = tangent - normal * (glm::dot(normal, tangent) / normalLength);
+                    Require(glm::dot(projected, projected) > 1e-12, "degenerate quantized tangent frame");
+                    vertex.Tangent = {glm::vec3(glm::normalize(projected)), vertex.Tangent.w};
                 }
-            }
-            else
-            {
-                indexCount += position.Count;
-                Require(indexCount <= 3000000, "source exceeds 3 million indices");
-                checkGeometryBudget();
-                p.Indices.resize(size_t(position.Count));
-                for (uint32_t k = 0; k < p.Indices.size(); ++k)
-                    p.Indices[k] = k;
+            std::optional<Accessor> indices;
+            if (primitive.indices >= 0)
+                indices = ReadAccessor(m, primitive.indices, 1, AccessorUse::Index);
+            const auto count = indices ? indices->Count : position.Count;
+            const auto readIndex = [&](uint64_t index) {
+                const auto value = indices ? indices->Read(index, 0) : double(index);
+                Require(value < p.Vertices.size(), "triangle index escapes its position accessor");
+                return uint32_t(value);
+            };
+            Require(count >= 3, "triangle primitive requires at least three indices or vertices");
+            const bool list = primitive.mode == TG3_MODE_TRIANGLES;
+            Require(!list || count % 3 == 0, "triangle list index count is not divisible by three");
+            const auto expanded = list ? count : 3 * (count - 2);
+            indexCount += expanded;
+            Require(indexCount <= 3000000, "source exceeds 3 million cooked triangle indices");
+            checkGeometryBudget();
+            p.Indices.reserve(size_t(expanded));
+            if (list) {
+                for (uint64_t k = 0; k < count; ++k)
+                    p.Indices.push_back(readIndex(k));
+            } else {
+                const bool strip = primitive.mode == TG3_MODE_TRIANGLE_STRIP;
+                uint32_t first = readIndex(0), previous = readIndex(1);
+                for (uint64_t k = 2; k < count; ++k)
+                {
+                    const auto next = readIndex(k);
+                    if (first != previous && first != next && previous != next)
+                    {
+                        if (strip && k % 2)
+                            p.Indices.insert(p.Indices.end(), {previous, first, next});
+                        else
+                            p.Indices.insert(p.Indices.end(), {first, previous, next});
+                    }
+                    if (strip) first = previous;
+                    previous = next;
+                }
+                Require(!p.Indices.empty(), "triangle strip/fan has no nondegenerate index triples");
             }
             out.Primitives.push_back(std::move(p));
         }

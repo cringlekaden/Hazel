@@ -15,11 +15,11 @@ before it publishes a generation.
 | --- | --- | --- | --- |
 | GLB 2.0 container | Supported for one embedded buffer | Not applicable | Framing, ranges, counts, MIME and memory budgets are checked. |
 | External and data-URI buffers/images, standalone .gltf | Unsupported | Not applicable | Export a self-contained GLB. |
-| Static triangle lists | Supported | Supported | Indexed and unindexed, with stable native mesh and material slots. |
-| Triangle strips, fans, points and lines | Unsupported | Partial | The importer accepts triangle lists. The editor has separate line APIs. |
+| Static triangle lists, strips and fans | Supported | Supported as triangle lists | Indexed and unindexed. The producer expands strips and fans before mesh cooking and preserves winding and material slots. |
+| Points and lines | Unsupported | Partial | The editor has separate line APIs. |
 | Node hierarchy, TRS and matrices | Partial | Supported for signed TRS | Shared meshes and ordinary hierarchies. Shear and singular elements receive producer diagnostics. |
 | Multiple scenes | Partial | One cooked scene per import | Uses the declared default or an explicit scene index. |
-| Dense, interleaved and normalized accessors | Partial | Cooked float vertices and indexed draws | FLOAT position/normal/tangent, unsigned normalized UV/color and unsigned indices. |
+| Dense, interleaved and normalized accessors | Supported for static triangles | Cooked float vertices and indexed draws | Core float attributes, normalized unsigned UV/color, unsigned indices, and typed quantized attributes with the required extension. |
 | Sparse and matrix accessors | Unsupported | Not applicable | Producer-side input gap. |
 | Core metallic/roughness PBR | Supported for the static subset | Supported | Base and emission RGB decode as sRGB. Data maps and texture alpha stay linear. Metallic is B, roughness G and AO R. |
 | PNG/JPEG and samplers | Partial | RGBA8 cooking and native mips | Full decoded 8-bit dimensions and channel values survive cooking. Samplers keep independent filters and wrap. Authored compressed mip chains are unsupported. |
@@ -44,7 +44,8 @@ before it publishes a generation.
 | KHR_materials_retroreflection, KHR_materials_scatter, archived KHR_materials_pbrSpecularGlossiness | Unsupported | No native material adapters. |
 | KHR_materials_variants | Unsupported | The engine supports native per-slot material overrides. |
 | KHR_lights_punctual | Unsupported | Native directional, point and spot lights have separate photometric conventions. |
-| KHR_mesh_quantization, KHR_draco_mesh_compression, KHR_meshopt_compression, EXT_meshopt_compression | Unsupported | Producer-side decoding gaps at the mapped-clearcoat checkpoint. |
+| KHR_mesh_quantization | Supported for static triangles | Bounded interleaved input, signed and unsigned position/UV conversions, normalized signed normals and tangents, and preserved node and texture transforms. Uses the existing cooked vertex format. |
+| KHR_draco_mesh_compression, KHR_meshopt_compression, EXT_meshopt_compression | Unsupported | Producer-side decoding gaps. |
 | KHR_texture_basisu, EXT_texture_webp, MSFT_texture_dds | Unsupported | Producer decoding and source mip import are unavailable for these encodings. |
 | EXT_mesh_gpu_instancing | Unsupported | Ordinary nodes can reference shared cooked geometry. |
 | KHR_animation_pointer, KHR_node_visibility and other extensions outside the allowlist | Unsupported | See the official registry and the producer for the admission boundary. |
@@ -60,3 +61,44 @@ maps engine features to demonstrations.
 
 [Khronos glTF 2.0 specification](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html) ·
 [Khronos extension registry](https://github.com/KhronosGroup/glTF/blob/main/extensions/README.md)
+
+## Static geometry interoperability qualification
+
+The bounded GLB producer decodes each legal static quantized attribute into
+the existing float vertex representation. It distinguishes normalized code
+values from unnormalized coordinates and retains source node transforms and
+per-slot texture transforms for dequantization. It projects quantized tangents
+back onto the decoded normal plane and preserves the authored handedness sign.
+Alignment checks apply to the extended formats. Quantization must be
+declared required. Geometry v1/v2, runtime vertex layout, material and shader
+interfaces stay compatible with earlier cooked assets.
+
+The importer expands indexed and implicit triangle strips and fans into the
+existing triangle-list representation. Strip parity controls winding, including
+after repeated-index bridge triangles. The expanded position/index payload is
+checked before allocation. Points and lines still have an explicit diagnostic.
+
+- Debug and Release SceneFoundationSmoke pass. The interleaved validation
+  fixture exercises unsigned-short positions, signed normalized byte UVs,
+  normals and tangents, both indexed topologies, an implicit strip, required
+  extension admission, buffer bounds and portable geometry round-trip.
+- Khronos glTF Validator 2.0.0-dev.3.10 reports zero errors and zero warnings
+  for the synthetic static fixture. Six informational items identify unused
+  tangent and UV attributes.
+- At 1280×720, Metal 4 and Apple OpenGL 4.1 Release each produced a
+  byte-identical displayed image to a separate FLOAT/TRIANGLES export with
+  mathematically equivalent geometry, frames and transforms. Both arms
+  use the same cooked draw layout, shader path, vertex and index counts.
+- No runtime time or memory increase is expected from the source encoding
+  itself. The tested path expands strip/fan indices during cooking, and trading
+  original strip index count for ordinary native triangle draws can increase
+  the cooked index footprint relative to the source. No new draw or pass was
+  introduced. Windows, Linux and alternate GPUs were not exercised.
+
+```sh
+python3 scripts/hazel.py build --config Release --tests --target HazelProject \
+  --target SpriteAssetAudit --target MigrationSceneFoundationSmoke
+python3 scripts/hazel.py test --config Release --suite cpu --only SceneFoundationSmoke
+```
+
+[Khronos mesh quantization specification](https://github.com/KhronosGroup/glTF/blob/main/extensions/2.0/Khronos/KHR_mesh_quantization/README.md)

@@ -126,6 +126,63 @@ inline void ImportCookingChecks()
                                "\"specularColorFactor\":[1,2,-1]", "\"specularColorFactor\":[1,1]",
                                "\"specularTexture\":{\"index\":4096}", "\"specularColorTexture\":{\"index\":-1}"})
         rejects([&] { specular(fields); });
+    // Four interleaved quantized vertices, followed by distinct strip and fan
+    // index streams. The signed minimum must decode to exactly -1.
+    const std::string quantizedJSON = R"({
+        "asset":{"version":"2.0"},
+        "extensionsUsed":["KHR_mesh_quantization"],
+        "extensionsRequired":["KHR_mesh_quantization"],
+        "buffers":[{"byteLength":88}],
+        "bufferViews":[{"buffer":0,"byteLength":80,"byteStride":20,"target":34962},
+            {"buffer":0,"byteOffset":80,"byteLength":8,"target":34963}],
+        "accessors":[
+            {"bufferView":0,"componentType":5123,"count":4,"type":"VEC3","min":[0,0,0],"max":[100,100,0]},
+            {"bufferView":0,"byteOffset":8,"componentType":5120,"normalized":true,"count":4,"type":"VEC3"},
+            {"bufferView":0,"byteOffset":12,"componentType":5120,"normalized":true,"count":4,"type":"VEC4"},
+            {"bufferView":0,"byteOffset":16,"componentType":5120,"normalized":true,"count":4,"type":"VEC2"},
+            {"bufferView":1,"componentType":5121,"count":4,"type":"SCALAR"},
+            {"bufferView":1,"byteOffset":4,"componentType":5121,"count":4,"type":"SCALAR"}],
+        "meshes":[{"primitives":[
+            {"attributes":{"POSITION":0,"NORMAL":1,"TANGENT":2,"TEXCOORD_0":3},"indices":4,"mode":5},
+            {"attributes":{"POSITION":0,"NORMAL":1,"TANGENT":2,"TEXCOORD_0":3},"indices":5,"mode":6},
+            {"attributes":{"POSITION":0,"NORMAL":1,"TANGENT":2,"TEXCOORD_0":3},"mode":5}]}],
+        "nodes":[{"mesh":0,"scale":[0.01,0.01,0.01]}],"scenes":[{"nodes":[0]}],"scene":0
+    })";
+    std::string quantizedBIN;
+    for (unsigned index = 0; index < 4; ++index)
+    {
+        ImportU32(quantizedBIN, (index & 1 ? 100u : 0u) | (index & 2 ? 100u << 16 : 0u));
+        ImportU32(quantizedBIN, 0);
+        ImportU32(quantizedBIN, 0x007f0001);
+        ImportU32(quantizedBIN, 0x80010080);
+        ImportU32(quantizedBIN, (index & 1 ? 127u : 128u) | (index & 2 ? 127u << 8 : 0u));
+    }
+    ImportU32(quantizedBIN, 0x03020100);
+    ImportU32(quantizedBIN, 0x02030100);
+    const auto quantized = ReadGLB(ImportGLB(quantizedJSON, quantizedBIN), -1);
+    const auto &mesh = quantized.Meshes.front();
+    Check(mesh.Primitives[0].Indices == std::vector<uint32_t>{0,1,2,2,1,3} &&
+              mesh.Primitives[1].Indices == std::vector<uint32_t>{0,1,3,0,3,2} &&
+              mesh.Primitives[2].Indices == mesh.Primitives[0].Indices,
+          "Triangle strip/fan conversion changed winding or implicit indices");
+    const auto &q = mesh.Primitives.front().Vertices;
+    Check(q[0].UV.x == -1 && q[3].UV == glm::vec2(1) && q[3].Position == glm::vec3(100,100,0) &&
+              std::abs(q[0].Normal.x - 1.f/127) < 1e-8f && q[0].Tangent.w == -1 &&
+              std::abs(glm::dot(glm::vec3(q[0].Tangent), q[0].Normal)) < 1e-7f &&
+              quantized.Nodes.front().Scale == glm::vec3(.01f),
+          "Quantized attributes, tangent handedness or node dequantization semantics changed");
+    const auto cookedQuantized = CookMesh(mesh, quantized.Materials, 101, {102, 103, 104});
+    Check(cookedQuantized.Primitives.size() == 3 && cookedQuantized.Indices.size() == 18 &&
+              DecodeGeometry(EncodeGeometry(cookedQuantized)).Bounds.Max == glm::vec3(100,100,0),
+          "Quantized topology did not produce ordinary portable triangle geometry");
+    auto optionalQuantization = quantizedJSON;
+    const std::string requiredQuantization = "\"extensionsRequired\":[\"KHR_mesh_quantization\"],";
+    optionalQuantization.erase(optionalQuantization.find(requiredQuantization), requiredQuantization.size());
+    rejects([&] { ReadGLB(ImportGLB(optionalQuantization, quantizedBIN), -1); });
+    auto badStrip = quantizedBIN;
+    badStrip[82] = char(4);
+    rejects([&] { ReadGLB(ImportGLB(quantizedJSON, badStrip), -1); });
+    std::cout << "PASS: interleaved quantized static attributes and bounded triangle strip/fan conversion\n";
     for (const auto &change : std::vector<std::pair<std::string, std::string>>{
              {"\"translation\":[2,0,0]", "\"translation\":[2,0]"},
              {"\"metallicFactor\":0", "\"metallicFactor\":0,\"metallicFactor\":1"},
