@@ -322,6 +322,16 @@ inline void ImportCookingChecks()
     for (const auto& vertex : fallback.Vertices)
         Check(std::abs(glm::dot(vertex.Normal,glm::vec3(vertex.Tangent)))<=.0001f,
               "Unmapped degenerate UVs did not receive a valid tangent frame");
+    auto mapped = data.Materials;
+    mapped.at(size_t(collapsed.Material)).Images[unsigned(MaterialTexture::Normal)] = 0;
+    rejects([&] { CookMesh({"collapsed", "Collapsed normal chart", {collapsed}}, mapped, 73, {74}); });
+    collapsed.Tangents = true;
+    for (auto& vertex : collapsed.Vertices)
+        vertex.Tangent = {0, 1, 0, -1};
+    const auto authored = CookMesh({"collapsed", "Authored normal chart", {collapsed}}, mapped, 73, {74});
+    for (const auto& vertex : authored.Vertices)
+        Check(vertex.Tangent == glm::vec4(0, 1, 0, -1),
+              "Cooking changed the authored frame at a collapsed UV chart");
     ImportedImageData image{
         "exact", "Diagnostic", {2, 1, ImageFormat::RGBA8, {255, 0, 0, 63, 0, 255, 0, 192}}};
     auto tga = CookImage(image);

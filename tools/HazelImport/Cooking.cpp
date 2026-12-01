@@ -242,7 +242,9 @@ GeometryData CookMesh(const ImportedMeshData &mesh,
             Require(glm::dot(cross, cross) > 1e-20f,
                     "Degenerate triangle rejected; remove zero-area geometry in the source");
             auto flat = glm::normalize(cross);
-            if (normalMap)
+            // Collapsed UVs cannot generate a tangent, but a valid authored
+            // frame still defines the normal map orientation at the sampled UV.
+            if (normalMap && (!p.Normals || !p.Tangents))
             {
                 const auto origin = Coordinates(corners[i], tangentUV);
                 const auto a = Coordinates(corners[i + 1], tangentUV) - origin;
