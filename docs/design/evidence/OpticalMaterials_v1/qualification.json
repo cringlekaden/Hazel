@@ -1,0 +1,141 @@
+{
+  "startingCheckpoint": "94172bd",
+  "device": "Apple M4",
+  "nativeAPIs": [
+    "Metal 4",
+    "OpenGL 4.1"
+  ],
+  "sourceAndArtifacts": "Native product builds used the existing worktree. The 135-case Release runs also exercised the scoped ForwardPBR artifacts.",
+  "scopedPrecedingCheckpoints": {
+    "thinTransmission": "5e17385",
+    "volume": "086df7c",
+    "alphaCoverage": "1d50167"
+  },
+  "nativeCPUSceneFoundation": {
+    "Debug": "PASS",
+    "Release": "PASS"
+  },
+  "nativeOpticalFixture": {
+    "Debug": "PASS",
+    "Release": "PASS",
+    "maxLinearRGBVectorError": 2.8079e-08
+  },
+  "releaseOpaqueCases": 135,
+  "originalHelmet": {
+    "embeddedOriginalPNGCount": 15,
+    "allCookedPixelsMatchOriginalRGBA": true,
+    "activeTransmissionFactor": 1
+  },
+  "diagnosticNativeChannelDifferencesAt1280x720": {
+    "thinTransmission": {
+      "differentChannels": 22,
+      "maxDelta": 1
+    },
+    "attenuation": {
+      "differentChannels": 0,
+      "maxDelta": 0
+    },
+    "iorRoughness": {
+      "differentChannels": 2,
+      "maxDelta": 1
+    },
+    "alphaCoverage": {
+      "differentChannels": 312,
+      "maxDelta": 29
+    },
+    "dispersion": {
+      "differentChannels": 15,
+      "maxDelta": 1
+    }
+  },
+  "shortMetalDesktopRuns": {
+    "PavilionUltraArchive": {
+      "completed": 65,
+      "positivelyPresented": 62,
+      "validationErrors": 0
+    },
+    "PavilionFixedHelmetCamera": {
+      "completed": 66,
+      "positivelyPresented": 62,
+      "validationErrors": 0
+    },
+    "VolumeArchive": {
+      "completed": 64,
+      "positivelyPresented": 60,
+      "validationErrors": 0
+    },
+    "AlphaCoverageArchive": {
+      "completed": 65,
+      "positivelyPresented": 60,
+      "validationErrors": 0
+    },
+    "DispersionDiagnostic": {
+      "completed": 66,
+      "positivelyPresented": 61,
+      "validationErrors": 0
+    }
+  },
+  "authoredUltraFixedHelmetBenchmark": {
+    "1280x720": {
+      "positiveFrames": 93,
+      "gpuWholeFrameMs": {
+        "samples": 93,
+        "median": 24.805041997751687,
+        "p95": 25.222083000699058
+      },
+      "sceneCPUms": {
+        "samples": 93,
+        "median": 7.652584,
+        "p95": 8.062792
+      },
+      "layerCPUms": {
+        "samples": 93,
+        "median": 8.0185,
+        "p95": 8.468917
+      },
+      "presentedIntervalMs": {
+        "samples": 92,
+        "median": 24.70312500008731,
+        "p95": 30.24287500011269
+      }
+    },
+    "1920x1080": {
+      "positiveFrames": 90,
+      "gpuWholeFrameMs": {
+        "samples": 90,
+        "median": 49.1913959995145,
+        "p95": 50.09125000287895
+      },
+      "sceneCPUms": {
+        "samples": 90,
+        "median": 5.655458,
+        "p95": 11.585625
+      },
+      "layerCPUms": {
+        "samples": 90,
+        "median": 6.0523955,
+        "p95": 12.169083
+      },
+      "presentedIntervalMs": {
+        "samples": 89,
+        "median": 50.136249999923166,
+        "p95": 55.70695799906389
+      }
+    }
+  },
+  "liveInspector": {
+    "API": "Metal 4",
+    "transmissionUndoRedoSave": "PASS",
+    "thicknessSave": "PASS",
+    "restoredSourceHash": "17754c8856dc0a268d106d2c5372b0014691d9ed1040bfd8717272c44e19bc50"
+  },
+  "archiveRelocation": "PASS for signed Nutella optical/volume/alpha/dispersion diagnostics on both native APIs. Authoring GLBs and HDRIs absent, checkout and SDK denied, shader sources absent for Metal. Hazelnut signature and inventory verified.",
+  "notRun": [
+    "owner playback acceptance",
+    "full tour pacing",
+    "Windows",
+    "Linux",
+    "other GPU families"
+  ],
+  "localLogRoot": "build/transmission-work"
+}

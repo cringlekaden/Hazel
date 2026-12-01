@@ -63,3 +63,6 @@ mask are original Hazel assets under Apache-2.0.
   including its original blended coating swatch. It carries the same
   CC BY 4.0 credits as the Clearcoat Diagnostic.
   [ClearCoatTest source and credits](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/4995a638c96dbc94376d3d6164e70fee3ac7f7a2/Models/ClearCoatTest)
+- The Dispersion Diagnostic uses the unchanged Dispersion Test GLB, © 2023
+  AGI, by Ed Mackey under CC BY 4.0.
+  [Dispersion Test source and credits](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/4995a638c96dbc94376d3d6164e70fee3ac7f7a2/Models/DispersionTest)

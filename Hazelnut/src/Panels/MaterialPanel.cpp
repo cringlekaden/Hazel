@@ -145,10 +145,13 @@ void MaterialPanel::Properties()
         PropertyUI::SliderFloat("clearcoat-factor", "Clearcoat weight", value.ClearcoatFactor, 0, 1);
         PropertyUI::SliderFloat("clearcoat-roughness", "Clearcoat roughness", value.ClearcoatRoughness, 0, 1);
         PropertyUI::SliderFloat("transmission-factor", "Optical transmission", value.TransmissionFactor, 0, 1);
-        if (value.TransmissionFactor > 0 || value.HasVolumeProperties())
+        if (value.TransmissionFactor > 0 || value.HasVolumeProperties() || value.Dispersion != 0)
         {
             PropertyUI::DragFloat("volume-thickness", "Thickness (mesh units)", value.ThicknessFactor, .005f,
                                   0, std::numeric_limits<float>::max());
+            if (value.ThicknessFactor > 0 || value.Dispersion != 0)
+                PropertyUI::DragFloat("volume-dispersion", "Dispersion (20 / Abbe)", value.Dispersion, .01f,
+                                      0, std::numeric_limits<float>::max());
             bool absorbs = std::isfinite(value.AttenuationDistance);
             if (PropertyUI::Checkbox("volume-absorption", "Volume absorption", absorbs))
                 value.AttenuationDistance = absorbs ? 1.f : std::numeric_limits<float>::infinity();

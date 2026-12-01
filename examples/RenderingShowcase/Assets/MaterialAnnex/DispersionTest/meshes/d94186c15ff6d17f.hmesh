@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: d94186c15ff6d17f
+  Name: Prism
+  Import: MaterialAnnex/DispersionTest/Import.himport
+  Slots:
+    - ID: 0c8f90b2c68fd169
+      Name: Surface 1
+      Material: MaterialAnnex/DispersionTest/materials/6e80297a5de94559.hmat

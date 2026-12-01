@@ -141,6 +141,12 @@ retains the mask derivative as a comparison. Edit the Alpha mode and
 base-color alpha from the Material panel.
 [Native alpha coverage capture](evidence/material-annex/09-alpha-coverage.jpg)
 
+Open `RenderingShowcase-DispersionDiagnostic.hproj` to compare the original
+Khronos prisms from dispersion 0 through 5. The matched-IOR row is a control.
+The larger settings separate red and blue along the checkerboard edges.
+The Material panel exposes dispersion in `20 / Abbe` units.
+[Native dispersion capture](evidence/material-annex/10-dispersion.jpg)
+
 ### Feature-to-scene mapping
 
 | Feature | Where to inspect it |
@@ -150,6 +156,7 @@ base-color alpha from the Material panel.
 | Thin optical transmission | Pavilion Flight Helmet and the Transmission Diagnostic grid. The nearest optical surface transmits the opaque scene behind it. |
 | IOR and volume | Volume IOR and Volume Diagnostic compare roughness, optical thickness and Beer–Lambert attenuation. |
 | Source-over alpha coverage | Alpha Coverage Diagnostic, with the original blended coating swatch. |
+| RGB dispersion | Dispersion Diagnostic, with the original Khronos IOR and dispersion grid. |
 | Directional, spot and point shadows | Pavilion courtyard, exhibit key lights and passage practicals. The RenderingReference combined-shadow project isolates enablement and motion. |
 | Local reflection probes, SSR and fallback | Pavilion reflection sweep and threshold. The Diagnostic descriptor starts at the reflection camera. |
 | XeGTAO and TAA | Metal 4 Ultra or High. See the thin rails, orbital sculpture and floor seams in motion. |

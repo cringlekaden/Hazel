@@ -554,6 +554,13 @@ inline void OpticalTransmissionParity(const std::filesystem::path& output,
         glm::rotate(glm::mat4(1),float(tilt),glm::vec3(0,1,0))*glm::scale(glm::mat4(1),glm::vec3(1,1,.1f)));
     const double tiltedDepth=(3-.2-.05/std::cos(tilt)-.1)/9.9;
     check("Snell slab shifts the center ray onto the stripe",transmitted,-123456789,tiltedDepth);
+    // With 20/V=40 and central IOR 1.5, the red ray reaches 1.0.
+    // The green and blue rays still hit the stripe. The control above
+    // and the matched-IOR case below lock both unsplit endpoints.
+    glass->Dispersion=40;
+    check("Abbe spread separates the red ray from green and blue",
+          {0,transmitted.g,transmitted.b},-123456789,tiltedDepth);
+    glass->Dispersion=0;
     glass->IndexOfRefraction=1;
     check("matched IOR leaves the center ray on the clear color",glm::dvec3(0),-123456789,tiltedDepth);
     glass->ThicknessFactor=200;
@@ -581,7 +588,7 @@ inline void OpticalTransmissionParity(const std::filesystem::path& output,
     frame.Meshes={draw(green,400,.35f,1),draw(glass,-123456789,.2f,1),draw(field,100,-.5f,1.8f)};
     check("coverage composited over optical transmission",
           glm::mix(transmitted,glm::dvec3(green->BaseColor),.5),400,glassDepth);
-    std::cout<<"PASS FP64 optical transmission, volume and sorted alpha source-over controls; max RGB error="
+    std::cout<<"PASS FP64 transmission, volume, dispersion and sorted alpha controls; max RGB error="
              <<maximumError<<'\n';
 }
 

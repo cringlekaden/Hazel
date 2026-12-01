@@ -126,6 +126,10 @@ inline void AssetCookingChecks()
     Check(volumeText.find("Version: 9")!=std::string::npos && ReadMaterialText(volumeText)==volume &&
           MaterialTextureEncoding(MaterialTexture::Thickness)==TextureEncoding::Linear,
           "Volume parameters or thickness texture changed during material round trip");
+    volume.Dispersion=.7f;
+    const auto spectralText=WriteMaterialText(volume);
+    Check(spectralText.find("Version: 11")!=std::string::npos && ReadMaterialText(spectralText)==volume,
+          "Dispersion did not round-trip");
     volume.AttenuationDistance=0;
     rejects([&] { WriteMaterialText(volume); });
     auto colorSpec = MaterialTextureSpecification(MaterialTexture::BaseColor, material.Textures[0]);
@@ -135,7 +139,7 @@ inline void AssetCookingChecks()
               dataSpec.Encoding == TextureEncoding::Linear,
           "Material file interpretation does not specify canonical color/data realizations");
     auto future = YAML::Load(WriteMaterialText(material));
-    future["Material"]["Version"] = 11;
+    future["Material"]["Version"] = 12;
     YAML::Emitter out;
     out << future;
     rejects([&] { ReadMaterialText(out.c_str()); });

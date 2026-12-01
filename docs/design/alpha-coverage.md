@@ -34,6 +34,7 @@ APIs. [Alpha coverage capture](../../examples/RenderingShowcase/evidence/materia
 
 Signed Nutella archives rendered the grid offscreen on both backends with
 source assets, checkout and SDK reads absent. The Metal archive probe also
-omitted shader sources. The later live application smoke completed one GPU
-frame and timed out without a positive presentation timestamp. Presented
-alpha coverage remains open.
+omitted shader sources. The first live application smoke timed out while
+the console was locked. After it was unlocked, the relocated Metal Nutella
+smoke completed all 65 submissions, including 60 positively presented
+frames, with zero validation errors.

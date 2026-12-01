@@ -386,6 +386,7 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
                     optical.Base = material.BaseColor;
                     optical.Attenuation = {material.AttenuationColor,
                         std::isfinite(material.AttenuationDistance) ? material.AttenuationDistance : 0.f};
+                    optical.Dispersion = {material.Dispersion, MaterialDefinition::MaxIOR, 0, 0};
                     bindMap(MaterialTexture::Transmission, 0, optical.CoordinatesX, optical.CoordinatesY);
                     bindMap(MaterialTexture::BaseColor, 8, optical.BaseCoordinatesX, optical.BaseCoordinatesY);
                     bindMap(MaterialTexture::Thickness, 10, optical.ThicknessCoordinatesX, optical.ThicknessCoordinatesY);

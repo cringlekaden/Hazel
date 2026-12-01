@@ -1,0 +1,48 @@
+Material:
+  Version: 11
+  Name: Mat_IOR_1.33_D4
+  Model: MetallicRoughness
+  BaseColor: [0.846872568, 0.846872747, 0.846873462, 1]
+  Emissive: [0, 0, 0]
+  IndexOfRefraction: 1.33000004
+  TransmissionFactor: 1
+  ThicknessFactor: 0.0184780005
+  Dispersion: 2
+  Metallic: 0
+  Roughness: 0
+  NormalScale: 1
+  OcclusionStrength: 1
+  Alpha: Opaque
+  AlphaCutoff: 0.5
+  DoubleSided: false
+  Textures:
+    BaseColor:
+      Image: ""
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    MetallicRoughness:
+      Image: ""
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    Normal:
+      Image: ""
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    Occlusion:
+      Image: ""
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    Emissive:
+      Image: ""
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat

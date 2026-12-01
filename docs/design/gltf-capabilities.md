@@ -43,7 +43,8 @@ before it publishes a generation.
 | KHR_materials_anisotropy, KHR_materials_sheen, KHR_materials_iridescence | Unsupported | The base distribution uses isotropic GGX. |
 | KHR_materials_transmission | Supported for opaque and masked materials | Factor and linear red map. Nearest thin optical interface over opaque HDR, including source-authored Pavilion Flight Helmet lenses. Editable in the Material panel. [Architecture and qualification](optical-transmission.md) |
 | KHR_materials_volume | Supported with transmission, opaque or mask coverage | Mesh-space thickness, linear green map, world-space attenuation distance and linear RGB attenuation. Front-face projected slab model with one screen-space exit and environment fallback. Native Material panel. [Architecture and qualification](optical-transmission.md#volume-extension-design) |
-| KHR_materials_dispersion, KHR_materials_diffuse_transmission | Unsupported | No wavelength-dependent transport or diffuse BTDF. |
+| KHR_materials_dispersion | Supported with volume | `20 / Abbe` scalar, editable in the Material panel. Three screen-space slab rays for RGB with per-path absorption. [Dispersion model](optical-transmission.md#rgb-dispersion) |
+| KHR_materials_diffuse_transmission | Unsupported | Diffuse BTDF is outside the current native material model. |
 | KHR_materials_retroreflection, KHR_materials_scatter, archived KHR_materials_pbrSpecularGlossiness | Unsupported | No native material adapters. |
 | KHR_materials_variants | Unsupported | The engine supports native per-slot material overrides. |
 | KHR_lights_punctual | Unsupported | Native directional, point and spot lights have separate photometric conventions. |

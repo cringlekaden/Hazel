@@ -150,6 +150,7 @@ inline constexpr char SpecularExtension[] = "KHR_materials_specular";
 inline constexpr char ClearcoatExtension[] = "KHR_materials_clearcoat";
 inline constexpr char TransmissionExtension[] = "KHR_materials_transmission";
 inline constexpr char VolumeExtension[] = "KHR_materials_volume";
+inline constexpr char DispersionExtension[] = "KHR_materials_dispersion";
 inline constexpr char MeshQuantizationExtension[] = "KHR_mesh_quantization";
 struct TextureSemantics
 {
@@ -207,6 +208,7 @@ struct MaterialSemantics
     float TransmissionFactor = 0;
     float ThicknessFactor = 0, AttenuationDistance = std::numeric_limits<float>::infinity();
     glm::vec3 AttenuationColor{1};
+    float Dispersion = 0;
     std::array<TextureSemantics, MaterialTextureCount> Textures;
 };
 struct DocumentSemantics
@@ -235,7 +237,7 @@ inline DocumentSemantics Preflight(const JSON &root)
         Require(name == "KHR_materials_unlit" || name == "KHR_materials_emissive_strength" ||
                     name == "KHR_materials_ior" || name == TextureTransformExtension ||
                     name == SpecularExtension || name == ClearcoatExtension || name == TransmissionExtension ||
-                    name == VolumeExtension || name == MeshQuantizationExtension,
+                    name == VolumeExtension || name == DispersionExtension || name == MeshQuantizationExtension,
                 "unsupported optional/required extension '" + name +
                     "'; material meaning cannot be approximated");
         return name;
@@ -375,7 +377,7 @@ inline DocumentSemantics Preflight(const JSON &root)
         {
             Object(*ex, {"KHR_materials_unlit", "KHR_materials_emissive_strength",
                          "KHR_materials_ior", SpecularExtension, ClearcoatExtension, TransmissionExtension,
-                         VolumeExtension});
+                         VolumeExtension, DispersionExtension});
             auto unlit = Get(*ex, "KHR_materials_unlit");
             if (unlit)
             {
@@ -502,6 +504,19 @@ inline DocumentSemantics Preflight(const JSON &root)
                         Require(value >= 0 && value <= 1, "attenuationColor components require [0, 1]");
                         material.AttenuationColor[channel] = float(value);
                     }
+                }
+            }
+            if (const auto dispersion = Get(*ex, DispersionExtension))
+            {
+                Require(used.count(DispersionExtension), "undeclared KHR_materials_dispersion");
+                Require(Get(*ex, VolumeExtension) && !unlit,
+                        "KHR_materials_dispersion requires KHR_materials_volume on the same material");
+                Object(*dispersion, {"dispersion"});
+                if (const auto field = Get(*dispersion, "dispersion"))
+                {
+                    const auto value = Number(*field);
+                    Require(value >= 0 && value <= std::numeric_limits<float>::max(), "Invalid dispersion");
+                    material.Dispersion = float(value);
                 }
             }
         }

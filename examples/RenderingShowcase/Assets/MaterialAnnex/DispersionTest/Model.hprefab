@@ -1,0 +1,423 @@
+PrefabVersion: 3
+PrefabRoot: 2367682385081757827
+SceneVersion: 3
+Scene: Imported model
+Presentation:
+  Mode: DisplayReferred
+  Background: [0.0100228256, 0.0100228256, 0.0100228256, 1]
+Entities:
+  - Entity: 2367682385081757827
+    Relationship:
+      Parent: 0
+      Order: 0
+    TagComponent:
+      Tag: Imported model
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+  - Entity: 6186107121021825907
+    Relationship:
+      Parent: 2367682385081757827
+      Order: 0
+    TagComponent:
+      Tag: Prism_IOR1.0_D1
+    TransformComponent:
+      Translation: [-0.0500000007, -0.0299999993, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/DispersionTest/meshes/54c9ea7c7a48271b.hmesh
+      Materials:
+        []
+  - Entity: 12047714691667506821
+    Relationship:
+      Parent: 2367682385081757827
+      Order: 1
+    TagComponent:
+      Tag: Cloth Backdrop
+    TransformComponent:
+      Translation: [0, -0.0373243839, 0]
+      Rotation: [0, -0, 0]
+      Scale: [0.100000009, 0.100000024, 0.100000024]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/DispersionTest/meshes/1af937167fa0adea.hmesh
+      Materials:
+        []
+  - Entity: 7577012499789524756
+    Relationship:
+      Parent: 2367682385081757827
+      Order: 2
+    TagComponent:
+      Tag: IOR Labels
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [0.100000024, 0.100000024, 0.100000024]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/DispersionTest/meshes/83f148e011e9e9e3.hmesh
+      Materials:
+        []
+  - Entity: 1848990285418692435
+    Relationship:
+      Parent: 2367682385081757827
+      Order: 3
+    TagComponent:
+      Tag: Prism_IOR1.0_D2
+    TransformComponent:
+      Translation: [-0.0250000004, -0.0299999993, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/DispersionTest/meshes/a35e1e9db23ae906.hmesh
+      Materials:
+        []
+  - Entity: 12639684591130177289
+    Relationship:
+      Parent: 2367682385081757827
+      Order: 4
+    TagComponent:
+      Tag: Prism_IOR1.0_D3
+    TransformComponent:
+      Translation: [0, -0.0299999993, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/DispersionTest/meshes/b6324a9bee0bfed2.hmesh
+      Materials:
+        []
+  - Entity: 5603047850873425721
+    Relationship:
+      Parent: 2367682385081757827
+      Order: 5
+    TagComponent:
+      Tag: Prism_IOR1.0_D4
+    TransformComponent:
+      Translation: [0.0250000004, -0.0299999993, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/DispersionTest/meshes/e4e4c2e4343b02d7.hmesh
+      Materials:
+        []
+  - Entity: 7159684100318742038
+    Relationship:
+      Parent: 2367682385081757827
+      Order: 6
+    TagComponent:
+      Tag: Prism_IOR1.0_D5
+    TransformComponent:
+      Translation: [0.0500000007, -0.0299999993, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/DispersionTest/meshes/2238b6434b7b3c1f.hmesh
+      Materials:
+        []
+  - Entity: 10368314824694622175
+    Relationship:
+      Parent: 2367682385081757827
+      Order: 7
+    TagComponent:
+      Tag: Prism_IOR1.33_D1
+    TransformComponent:
+      Translation: [-0.0500000007, -0.0149999997, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/DispersionTest/meshes/c5898e9c9ed87660.hmesh
+      Materials:
+        []
+  - Entity: 16351416657642654090
+    Relationship:
+      Parent: 2367682385081757827
+      Order: 8
+    TagComponent:
+      Tag: Prism_IOR1.33_D2
+    TransformComponent:
+      Translation: [-0.0250000004, -0.0149999997, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/DispersionTest/meshes/1de6961e4c292025.hmesh
+      Materials:
+        []
+  - Entity: 15725077695385604240
+    Relationship:
+      Parent: 2367682385081757827
+      Order: 9
+    TagComponent:
+      Tag: Prism_IOR1.33_D3
+    TransformComponent:
+      Translation: [0, -0.0149999997, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/DispersionTest/meshes/aeb5d63fee9df384.hmesh
+      Materials:
+        []
+  - Entity: 5936769541664248489
+    Relationship:
+      Parent: 2367682385081757827
+      Order: 10
+    TagComponent:
+      Tag: Prism_IOR1.33_D4
+    TransformComponent:
+      Translation: [0.0250000004, -0.0149999997, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/DispersionTest/meshes/5e2e964e117aff7f.hmesh
+      Materials:
+        []
+  - Entity: 16397167429540529006
+    Relationship:
+      Parent: 2367682385081757827
+      Order: 11
+    TagComponent:
+      Tag: Prism_IOR1.33_D5
+    TransformComponent:
+      Translation: [0.0500000007, -0.0149999997, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/DispersionTest/meshes/5c188bd4605732c6.hmesh
+      Materials:
+        []
+  - Entity: 15331842881345081270
+    Relationship:
+      Parent: 2367682385081757827
+      Order: 12
+    TagComponent:
+      Tag: Prism_IOR1.50_D1
+    TransformComponent:
+      Translation: [-0.0500000007, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/DispersionTest/meshes/fe5286c0b96315d8.hmesh
+      Materials:
+        []
+  - Entity: 13091597009866076472
+    Relationship:
+      Parent: 2367682385081757827
+      Order: 13
+    TagComponent:
+      Tag: Prism_IOR1.50_D2
+    TransformComponent:
+      Translation: [-0.0250000004, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/DispersionTest/meshes/f18e82a9ae9d2059.hmesh
+      Materials:
+        []
+  - Entity: 17793228805988489550
+    Relationship:
+      Parent: 2367682385081757827
+      Order: 14
+    TagComponent:
+      Tag: Prism_IOR1.50_D3
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/DispersionTest/meshes/18cfce39d95ca893.hmesh
+      Materials:
+        []
+  - Entity: 3590168557025260698
+    Relationship:
+      Parent: 2367682385081757827
+      Order: 15
+    TagComponent:
+      Tag: Prism_IOR1.50_D4
+    TransformComponent:
+      Translation: [0.0250000004, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/DispersionTest/meshes/b9e600c9171976e6.hmesh
+      Materials:
+        []
+  - Entity: 1757072292535290927
+    Relationship:
+      Parent: 2367682385081757827
+      Order: 16
+    TagComponent:
+      Tag: Prism_IOR1.50_D5
+    TransformComponent:
+      Translation: [0.0500000007, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/DispersionTest/meshes/d1b409bf40fddf22.hmesh
+      Materials:
+        []
+  - Entity: 17259643527180063212
+    Relationship:
+      Parent: 2367682385081757827
+      Order: 17
+    TagComponent:
+      Tag: Prism_IOR1.76_D1
+    TransformComponent:
+      Translation: [-0.0500000007, 0.0149999997, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/DispersionTest/meshes/dfe22d7671f8d043.hmesh
+      Materials:
+        []
+  - Entity: 5632970068070965281
+    Relationship:
+      Parent: 2367682385081757827
+      Order: 18
+    TagComponent:
+      Tag: Prism_IOR1.76_D2
+    TransformComponent:
+      Translation: [-0.0250000004, 0.0149999997, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/DispersionTest/meshes/1879ccf67b66c9bf.hmesh
+      Materials:
+        []
+  - Entity: 16828283870492715344
+    Relationship:
+      Parent: 2367682385081757827
+      Order: 19
+    TagComponent:
+      Tag: Prism_IOR1.76_D3
+    TransformComponent:
+      Translation: [0, 0.0149999997, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/DispersionTest/meshes/8468bfeee5571ada.hmesh
+      Materials:
+        []
+  - Entity: 8753158992517852185
+    Relationship:
+      Parent: 2367682385081757827
+      Order: 20
+    TagComponent:
+      Tag: Prism_IOR1.76_D4
+    TransformComponent:
+      Translation: [0.0250000004, 0.0149999997, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/DispersionTest/meshes/686fca441ecf7ee5.hmesh
+      Materials:
+        []
+  - Entity: 15348725089259912872
+    Relationship:
+      Parent: 2367682385081757827
+      Order: 21
+    TagComponent:
+      Tag: Prism_IOR1.76_D5
+    TransformComponent:
+      Translation: [0.0500000007, 0.0149999997, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/DispersionTest/meshes/db0ced5b146c78a5.hmesh
+      Materials:
+        []
+  - Entity: 9893846943688895754
+    Relationship:
+      Parent: 2367682385081757827
+      Order: 22
+    TagComponent:
+      Tag: Prism_IOR2.42_D1
+    TransformComponent:
+      Translation: [-0.0500000007, 0.0299999993, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/DispersionTest/meshes/d94186c15ff6d17f.hmesh
+      Materials:
+        []
+  - Entity: 8713877389474850246
+    Relationship:
+      Parent: 2367682385081757827
+      Order: 23
+    TagComponent:
+      Tag: Prism_IOR2.42_D2
+    TransformComponent:
+      Translation: [-0.0250000004, 0.0299999993, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/DispersionTest/meshes/48828e596d4d7101.hmesh
+      Materials:
+        []
+  - Entity: 13024739458643141702
+    Relationship:
+      Parent: 2367682385081757827
+      Order: 24
+    TagComponent:
+      Tag: Prism_IOR2.42_D3
+    TransformComponent:
+      Translation: [0, 0.0299999993, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/DispersionTest/meshes/acdd765eacc73e3c.hmesh
+      Materials:
+        []
+  - Entity: 17915273807599516893
+    Relationship:
+      Parent: 2367682385081757827
+      Order: 25
+    TagComponent:
+      Tag: Prism_IOR2.42_D4
+    TransformComponent:
+      Translation: [0.0250000004, 0.0299999993, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/DispersionTest/meshes/9889ef6c14130258.hmesh
+      Materials:
+        []
+  - Entity: 5735593605547475995
+    Relationship:
+      Parent: 2367682385081757827
+      Order: 26
+    TagComponent:
+      Tag: Prism_IOR2.42_D5
+    TransformComponent:
+      Translation: [0.0500000007, 0.0299999993, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/DispersionTest/meshes/a64644378b83d521.hmesh
+      Materials:
+        []

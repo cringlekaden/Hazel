@@ -81,8 +81,9 @@ struct alignas(16) OpticalMaterialData
     glm::vec4 Transmission, CoordinatesX, CoordinatesY;
     glm::vec4 Base, BaseCoordinatesX, BaseCoordinatesY;
     glm::vec4 Attenuation, ThicknessCoordinatesX, ThicknessCoordinatesY;
+    glm::vec4 Dispersion;
 };
-static_assert(sizeof(OpticalMaterialData) == 144, "Transmission std140 ABI");
+static_assert(sizeof(OpticalMaterialData) == 160, "Transmission std140 ABI");
 struct alignas(16) VolumeViewData
 {
     glm::vec4 Background, RotationGain;

@@ -509,6 +509,7 @@ ImportedSceneData ReadGLB(std::string_view bytes, int scene, const Cancel &cance
         v.ThicknessFactor = materialSemantics[i].ThicknessFactor;
         v.AttenuationDistance = materialSemantics[i].AttenuationDistance;
         v.AttenuationColor = materialSemantics[i].AttenuationColor;
+        v.Dispersion = materialSemantics[i].Dispersion;
         auto &p = in.pbr_metallic_roughness;
         for (int j = 0; j < 4; ++j)
             v.BaseColor[j] = float(p.base_color_factor[j]);

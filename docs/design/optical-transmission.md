@@ -134,3 +134,45 @@ The volume scene rendered from the signed, relocated Nutella archive on
 Metal 4 and OpenGL 4.1 with authoring GLBs and HDRIs absent. The Metal run
 also omitted shader sources. Hazelnut's signed archive passed relocation
 inventory and signature checks.
+
+## RGB dispersion
+
+The volume resolve uses the glTF RGB approximation for `20 / Abbe`. It
+keeps the authored IOR for green and offsets the red and blue IORs by half
+the wavelength spread. Each channel samples its own projected exit and uses
+Beer–Lambert attenuation for its own path. The central IOR continues to
+control surface reflection and its specular/clearcoat energy allocation.
+Dispersion zero and IOR one use a single ray. Zero sampled thickness keeps
+the thin-wall path. This model shares the volume visibility and uses three
+RGB samples through an approximate slab.
+[Khronos dispersion](https://github.com/KhronosGroup/glTF/blob/main/extensions/2.0/Khronos/KHR_materials_dispersion/README.md)
+
+Material v11 serializes the factor and continues reading earlier documents.
+The native Debug and Release slab oracle separates a red ray at IOR 1.0
+from green and blue rays that hit an opaque stripe. The same fixture verifies
+zero dispersion, matched IOR, volume absorption and compositing with Blend.
+Across the complete fixture the maximum scene-linear RGB error is 2.81e-8.
+The original Khronos Dispersion Test imports all 25 prisms unchanged. The
+1280×720 diagnostic images differ by one display code in 15 channels.
+[Native dispersion capture](../../examples/RenderingShowcase/evidence/material-annex/10-dispersion.jpg)
+
+At 1920×1080 with six warmups and 18 measured frames in each of three paired
+windows, the zero/enabled whole-frame medians were 6.50/6.29 ms on Metal
+and 13.13/12.58 ms on Apple OpenGL. This single sequential comparison
+includes render, composite and readback command work. The measured deltas
+do not resolve the cost of the RGB rays in isolation.
+
+Nutella's desktop dispersion smoke completed 66 Metal frames, including
+61 positively presented frames, with zero validation errors.
+The signed Nutella archive also reproduced the diagnostic on Metal and
+OpenGL with the checkout and SDK denied and the authoring GLB and HDRI
+absent. The Metal archive probe omitted shader sources.
+
+The fixed Helmet camera was also benchmarked with the authored Ultra
+effects and a VSync-off request. On the Apple M4, 90 matched positive
+presentations remained at 1920×1080 after warmup. The median interval was
+50.14 ms and the 95th percentile was 55.71 ms. The 1280×720 median was
+24.70 ms. All 246 submissions completed with zero errors or live attachment
+generations after shutdown. This check covers the Helmet camera, with the
+complete tour and owner playback review still open.
+[Qualification record](evidence/OpticalMaterials_v1/qualification.json)

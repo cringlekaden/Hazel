@@ -82,6 +82,7 @@ struct MaterialDefinition
     float ThicknessFactor = 0; // Mesh-space thickness beneath the boundary.
     float AttenuationDistance = std::numeric_limits<float>::infinity(); // World units.
     glm::vec3 AttenuationColor{1};
+    float Dispersion = 0; // 20 divided by the Abbe number.
     float Metallic = 0, Roughness = .5f, NormalScale = 1, OcclusionStrength = 1, AlphaCutoff = .5f;
     MaterialAlpha Alpha = MaterialAlpha::Opaque;
     bool DoubleSided = false;

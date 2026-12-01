@@ -40,6 +40,7 @@ layout(std140,binding=4) uniform OpticalMaterial {
     vec4 u_BaseCoordinatesX, u_BaseCoordinatesY;
     vec4 u_Attenuation; // Linear RGB at distance, world distance (zero disables absorption).
     vec4 u_ThicknessCoordinatesX, u_ThicknessCoordinatesY;
+    vec4 u_Dispersion; // 20 / Abbe number and native IOR ceiling.
 };
 layout(std140,binding=6) uniform VolumeView {
     vec4 u_VolumeBackground; // Linear clear color and environment availability.
@@ -142,6 +143,22 @@ vec3 volumeRadiance(vec3 shadingNormal,float thickness,float roughness,float ior
     }
     return radiance*transmission;
 }
+vec3 volumeSpectrum(vec4 surface,float thickness,float ior)
+{
+    vec3 normal=normalize(surface.xyz);
+    vec3 radiance=volumeRadiance(normal,thickness,surface.a,ior);
+    if (u_Dispersion.x>0 && ior>1)
+    {
+        float spread=min(((ior-1)*.025)*u_Dispersion.x,u_Dispersion.y);
+        float red=max(1,ior-spread);
+        float blue=min(u_Dispersion.y,ior+spread);
+        if (red<ior)
+            radiance.r=volumeRadiance(normal,thickness,surface.a,red).r;
+        if (blue>ior)
+            radiance.b=volumeRadiance(normal,thickness,surface.a,blue).b;
+    }
+    return radiance;
+}
 vec2 opticalUV(vec4 rowX,vec4 rowY)
 {
     vec2 chart=rowX.w>.5?v_UV.zw:v_UV.xy;
@@ -171,7 +188,7 @@ void main()
         float thickness=u_Transmission.w>0?
             u_Transmission.w*texture(u_ThicknessMap,opticalUV(u_ThicknessCoordinatesX,u_ThicknessCoordinatesY)).g:0;
         vec3 behind=thickness>0 ?
-            volumeRadiance(normalize(surface.xyz),thickness,surface.a,u_Transmission.y) :
+            volumeSpectrum(surface,thickness,u_Transmission.y) :
             thinRadiance(pixel,interfaceDepth,surface.a,u_Transmission.y);
         transmitted=behind*base.rgb*diffuse.a;
     }

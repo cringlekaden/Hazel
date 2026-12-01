@@ -71,6 +71,7 @@ void MaterialDefinition::Validate() const
     range(ClearcoatRoughness, 0, 1);
     range(TransmissionFactor, 0, 1);
     range(ThicknessFactor, 0, std::numeric_limits<float>::max());
+    range(Dispersion, 0, std::numeric_limits<float>::max());
     if (!(AttenuationDistance > 0))
         throw std::runtime_error("Volume attenuation distance must be positive");
     for (unsigned i=0; i<3; ++i)
@@ -107,7 +108,7 @@ void MaterialDefinition::Validate() const
         if (litTextures || Emissive != glm::vec3(0) || EmissiveStrength != 1 ||
             IndexOfRefraction != DefaultIOR || HasSpecularFactors() ||
             ClearcoatFactor != 0 || ClearcoatRoughness != 0 || ClearcoatNormalScale != 1 ||
-            TransmissionFactor != 0 || HasVolumeProperties())
+            TransmissionFactor != 0 || HasVolumeProperties() || Dispersion != 0)
             throw std::runtime_error("Unlit materials support base color and alpha only");
     }
 }
@@ -146,6 +147,7 @@ bool MaterialDefinition::operator==(const MaterialDefinition &b) const
            same(ClearcoatNormalScale, b.ClearcoatNormalScale) &&
            same(TransmissionFactor, b.TransmissionFactor) &&
            same(ThicknessFactor, b.ThicknessFactor) && same(AttenuationDistance, b.AttenuationDistance) &&
+           same(Dispersion, b.Dispersion) &&
            Name == b.Name && Model == b.Model &&
            same(Metallic, b.Metallic) &&
            same(Roughness, b.Roughness) && same(NormalScale, b.NormalScale) &&
@@ -183,10 +185,10 @@ MaterialDefinition ReadMaterialText(const std::string &bytes)
                           "DoubleSided", "Textures", "IndexOfRefraction", "SpecularFactor",
                           "SpecularColorFactor", "ClearcoatFactor", "ClearcoatRoughness",
                           "ClearcoatNormalScale", "TransmissionFactor", "ThicknessFactor",
-                          "AttenuationDistance", "AttenuationColor"},
+                          "AttenuationDistance", "AttenuationColor", "Dispersion"},
                          "Material");
     const auto version = n["Version"].as<unsigned>();
-    if (version < 1 || version > 10)
+    if (version < 1 || version > 11)
         throw std::runtime_error("Unsupported Material.Version");
     if (version == 1 && n["IndexOfRefraction"])
         throw std::runtime_error("IndexOfRefraction requires Material.Version 2");
@@ -202,6 +204,8 @@ MaterialDefinition ReadMaterialText(const std::string &bytes)
         throw std::runtime_error("Transmission requires Material.Version 8");
     if (version < 9 && (n["ThicknessFactor"] || n["AttenuationColor"] || n["AttenuationDistance"]))
         throw std::runtime_error("Volume properties require Material.Version 9");
+    if (version < 11 && n["Dispersion"])
+        throw std::runtime_error("Dispersion requires Material.Version 11");
     MaterialDefinition d;
     d.Name = n["Name"].as<std::string>();
     auto model = n["Model"].as<std::string>();
@@ -235,6 +239,8 @@ MaterialDefinition ReadMaterialText(const std::string &bytes)
         d.AttenuationDistance = n["AttenuationDistance"].as<float>();
     if (n["AttenuationColor"])
         ReadVector(n["AttenuationColor"],d.AttenuationColor);
+    if (n["Dispersion"])
+        d.Dispersion=n["Dispersion"].as<float>();
     d.Metallic = n["Metallic"].as<float>();
     d.Roughness = n["Roughness"].as<float>();
     d.NormalScale = n["NormalScale"].as<float>();
@@ -326,6 +332,8 @@ std::string WriteMaterialText(const MaterialDefinition &d)
         version = 9;
     if (d.Alpha == MaterialAlpha::Blend)
         version = 10;
+    if (d.Dispersion != 0)
+        version = 11;
     o << YAML::BeginMap << YAML::Key << "Material" << YAML::Value << YAML::BeginMap << YAML::Key
       << "Version" << YAML::Value << version
       << YAML::Key << "Name" << YAML::Value << d.Name << YAML::Key
@@ -355,6 +363,8 @@ std::string WriteMaterialText(const MaterialDefinition &d)
         o << YAML::Key << "TransmissionFactor" << YAML::Value << d.TransmissionFactor;
     if (d.ThicknessFactor != 0)
         o << YAML::Key << "ThicknessFactor" << YAML::Value << d.ThicknessFactor;
+    if (d.Dispersion != 0)
+        o << YAML::Key << "Dispersion" << YAML::Value << d.Dispersion;
     if (std::isfinite(d.AttenuationDistance))
         o << YAML::Key << "AttenuationDistance" << YAML::Value << d.AttenuationDistance;
     if (d.AttenuationColor != glm::vec3(1))
