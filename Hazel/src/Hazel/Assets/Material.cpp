@@ -49,8 +49,10 @@ TextureSpecification MaterialTextureSpecification(MaterialTexture slot, const Ma
 void MaterialDefinition::Validate() const
 {
     AssetName(Name);
-    if (unsigned(Model) > 1 || unsigned(Alpha) > 1)
+    if (unsigned(Model) > 1 || unsigned(Alpha) > unsigned(MaterialAlpha::Blend))
         throw std::runtime_error("Unsupported material model/alpha mode");
+    if (Alpha == MaterialAlpha::Blend && TransmissionFactor > 0)
+        throw std::runtime_error("Active optical transmission requires Opaque or Mask coverage");
     auto range = [](float v, float lo, float hi) {
         if (!std::isfinite(v) || v < lo || v > hi)
             throw std::runtime_error("Material value is nonfinite/out of range");
@@ -184,7 +186,7 @@ MaterialDefinition ReadMaterialText(const std::string &bytes)
                           "AttenuationDistance", "AttenuationColor"},
                          "Material");
     const auto version = n["Version"].as<unsigned>();
-    if (version < 1 || version > 9)
+    if (version < 1 || version > 10)
         throw std::runtime_error("Unsupported Material.Version");
     if (version == 1 && n["IndexOfRefraction"])
         throw std::runtime_error("IndexOfRefraction requires Material.Version 2");
@@ -244,8 +246,10 @@ MaterialDefinition ReadMaterialText(const std::string &bytes)
         d.Alpha = MaterialAlpha::Opaque;
     else if (alpha == "Mask")
         d.Alpha = MaterialAlpha::Mask;
+    else if (alpha == "Blend" && version >= 10)
+        d.Alpha = MaterialAlpha::Blend;
     else
-        throw std::runtime_error("Alpha Blend is unsupported; choose Opaque or Mask");
+        throw std::runtime_error("Invalid alpha mode or material version");
     auto textures = n["Textures"];
     DocumentSchema::Keys(textures,
                          {"BaseColor", "MetallicRoughness", "Normal", "Occlusion", "Emissive",
@@ -320,6 +324,8 @@ std::string WriteMaterialText(const MaterialDefinition &d)
         version = 8;
     if (d.HasVolumeProperties())
         version = 9;
+    if (d.Alpha == MaterialAlpha::Blend)
+        version = 10;
     o << YAML::BeginMap << YAML::Key << "Material" << YAML::Value << YAML::BeginMap << YAML::Key
       << "Version" << YAML::Value << version
       << YAML::Key << "Name" << YAML::Value << d.Name << YAML::Key
@@ -359,7 +365,8 @@ std::string WriteMaterialText(const MaterialDefinition &d)
     o << YAML::Key << "Metallic" << YAML::Value << d.Metallic << YAML::Key << "Roughness"
       << YAML::Value << d.Roughness << YAML::Key << "NormalScale" << YAML::Value << d.NormalScale
       << YAML::Key << "OcclusionStrength" << YAML::Value << d.OcclusionStrength << YAML::Key
-      << "Alpha" << YAML::Value << (d.Alpha == MaterialAlpha::Opaque ? "Opaque" : "Mask")
+      << "Alpha" << YAML::Value << (d.Alpha == MaterialAlpha::Opaque ? "Opaque" :
+                                      d.Alpha == MaterialAlpha::Mask ? "Mask" : "Blend")
       << YAML::Key << "AlphaCutoff" << YAML::Value << d.AlphaCutoff << YAML::Key << "DoubleSided"
       << YAML::Value << d.DoubleSided << YAML::Key << "Textures" << YAML::Value << YAML::BeginMap;
     for (unsigned i = 0; i < d.Textures.size(); ++i)

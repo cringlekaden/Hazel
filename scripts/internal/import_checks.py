@@ -34,9 +34,8 @@ def reference_imports(configuration, working, env):
         if hashlib.sha256(file.read_bytes()).hexdigest()!=case['sha256']:raise RuntimeError('Frozen import source changed: '+name)
         destination=Path('Imported')/file.stem
         result=run(['import-glb',descriptor,file,destination])
-        # Preserve the Import_v1 input and ledger. The former extra-UV rejection
-        # fixture is admitted once the second native channel is available.
-        accepted = case['accepted'] or name == 'ExtraUV.glb'
+        # Preserve Import_v1. Native UV1 and blend now admit two historic rejections.
+        accepted = case['accepted'] or name in ('ExtraUV.glb', 'AlphaBlend.glb')
         if (result.returncode==0)!=accepted:raise RuntimeError(name+': '+result.stdout+result.stderr)
         if not accepted:
             if case['diagnostic'].lower() not in (result.stdout+result.stderr).lower():raise RuntimeError('Missing actionable diagnostic for '+name+': '+result.stderr)
@@ -233,10 +232,14 @@ def reference_imports(configuration, working, env):
     if (len(materials) != 1 or materials[0]['Version'] != 6 or materials[0]['ClearcoatFactor'] != 1 or
             materials[0].get('ClearcoatRoughness', 0) != 0 or not materials[0]['Textures']['Normal']['Image']):
         raise RuntimeError('Required clearcoat factors or the transformed base normal changed')
-    destination = Path('Imported/ClearCoatTest')
-    result = run(['import-glb', descriptor, coat_test, destination])
-    if result.returncode == 0 or 'alpha BLEND' not in result.stderr or (project/'Assets'/destination).exists():
-        raise RuntimeError('Original ClearCoatTest must report the unsupported blend control: '+result.stderr)
+    blend_destination = Path('Imported/ClearCoatTestOriginal')
+    result = run(['import-glb', descriptor, coat_test, blend_destination])
+    if result.returncode:
+        raise RuntimeError('Original ClearCoatTest GLB failed: '+result.stdout+result.stderr)
+    original_blends = [m for m in (safe_load(path.read_text(encoding='utf-8'))['Material']
+        for path in (project/'Assets'/blend_destination/'materials').glob('*.hmat')) if m['Alpha']=='Blend']
+    if len(original_blends)!=1 or original_blends[0]['Name']!='Partial_Coating' or original_blends[0]['Version']!=10:
+        raise RuntimeError('Original ClearCoatTest lost its blended control')
     original = coat_test.read_bytes()
     json_size = struct.unpack_from('<I', original, 12)[0]
     document = json.loads(original[20:20+json_size])
@@ -249,6 +252,7 @@ def reference_imports(configuration, working, env):
     document['extensionsRequired'] = [extension]
     derivative = working/'ClearCoatTestMaskControl.glb'
     pack_fixture(derivative, document, binary)
+    destination = Path('Imported/ClearCoatTest')
     result = run(['import-glb', descriptor, derivative, destination])
     if result.returncode:
         raise RuntimeError('Khronos mapped clearcoat fixture failed: '+result.stdout+result.stderr)
@@ -275,7 +279,7 @@ def reference_imports(configuration, working, env):
             checked.append(slot)
     if sorted(checked) != ['ClearcoatNormal', 'ClearcoatNormal', 'ClearcoatRoughness', 'ClearcoatWeight']:
         raise RuntimeError('ClearCoatTest map inventory changed')
-    print('PASS: Khronos ClearCoatCarPaint, all four ClearCoatTest map bindings and explicit blend diagnostic',
+    print('PASS: Khronos ClearCoatCarPaint, all four ClearCoatTest map bindings and original BLEND coverage',
           flush=True)
     sparse = hz.ROOT/'tests/fixtures/gltf/SimpleSparseAccessor.glb'
     if hashlib.sha256(sparse.read_bytes()).hexdigest() != 'd91f1caafb51679007cf16f1302b7b7297da65c4c94c6ade74a3bfb653f2b563':

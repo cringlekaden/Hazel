@@ -14,7 +14,8 @@ enum class MaterialModel : uint8_t
 enum class MaterialAlpha : uint8_t
 {
     Opaque,
-    Mask
+    Mask,
+    Blend
 };
 enum class MaterialTexture : uint8_t
 {

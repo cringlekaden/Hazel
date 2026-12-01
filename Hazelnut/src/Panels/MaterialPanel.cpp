@@ -172,7 +172,7 @@ void MaterialPanel::Properties()
         PropertyUI::SliderFloat("occlusion", "Occlusion strength", value.OcclusionStrength, 0, 1);
     }
     int alpha = int(value.Alpha);
-    if (PropertyUI::Combo("alpha", "Alpha", alpha, "Opaque\0Mask\0"))
+    if (PropertyUI::Combo("alpha", "Alpha", alpha, "Opaque\0Mask\0Blend\0"))
         value.Alpha = MaterialAlpha(alpha);
     if (value.Alpha == MaterialAlpha::Mask)
         PropertyUI::SliderFloat("cutoff", "Alpha cutoff", value.AlphaCutoff, 0, 1);

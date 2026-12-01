@@ -1,7 +1,9 @@
 #include "hzpch.h"
 #include "Renderer3D.h"
 #include "Renderer3DUniforms.h"
+#include <algorithm>
 #include <chrono>
+#include <vector>
 #include "Hazel/Assets/ProjectAssets.h"
 #include "Hazel/Core/Resources.h"
 #include "Hazel/Renderer/Drawing/MeshGeometry.h"
@@ -126,6 +128,7 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
     auto raster = RenderCommand::GetRasterState();
     const bool resolvingTransmission = materialPass == MaterialPass::TransmissionResolve;
     const bool opticalLighting = materialPass == MaterialPass::Transmission;
+    const bool alphaBlend = materialPass == MaterialPass::AlphaBlend;
     const bool fullMaterial = !depthOnly && !motionOnly && !resolvingTransmission;
     if (resolvingTransmission && !transmissionShader) {
         transmissionShader=Shader::Create((Resources::Get().Root / "shaders/TransmissionResolve.glsl").generic_u8string());
@@ -150,7 +153,7 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
             {std::cos(instance.Yaw), std::sin(instance.Yaw), frame.Environment ? instance.Gain : 0,
              frame.Environment ? float(frame.Environment->Specular.Mips.size() - 1) : 0},
             {frame.Environment && instance.Lighting ? 1.f : 0.f,
-             !opticalLighting && RendererAPI::GetAPI()==RendererAPI::API::Metal && frame.Presentation.AmbientOcclusion.Enabled ? frame.Presentation.AmbientOcclusion.Strength : 0.f,
+             !opticalLighting && !alphaBlend && RendererAPI::GetAPI()==RendererAPI::API::Metal && frame.Presentation.AmbientOcclusion.Enabled ? frame.Presentation.AmbientOcclusion.Strength : 0.f,
              !depthOnly && frame.Presentation.AmbientOcclusion.Enabled ? float(frame.AmbientOcclusionView) : 0.f, 0}};
         if (!frame.Meshes.empty())
         {
@@ -257,9 +260,9 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
             localLightBuffer->Bind();localLightBuffer->SetData(&locals,sizeof(locals));
 #ifdef HZ_PLATFORM_MACOS
             if(RendererAPI::GetAPI()==RendererAPI::API::Metal)
-                static_cast<MetalRendererAPI&>(RenderCommand::Backend()).CaptureLocalLights(opticalLighting ? nullptr : frame.LocalMetrics);
+                static_cast<MetalRendererAPI&>(RenderCommand::Backend()).CaptureLocalLights(opticalLighting || alphaBlend ? nullptr : frame.LocalMetrics);
 #endif
-            if(frame.LocalMetrics && !opticalLighting) {
+            if(frame.LocalMetrics && !opticalLighting && !alphaBlend) {
                 frame.LocalMetrics->CollectionMilliseconds=frame.LightCollectionMilliseconds;
                 frame.LocalMetrics->UploadMilliseconds=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-uploadStart).count();
                 frame.LocalMetrics->Count=unsigned(frame.LocalLights.size());frame.LocalMetrics->LightBytes=sizeof(locals);
@@ -329,14 +332,17 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
             for (unsigned i = CoreMaterialTextureCount; i < ForwardMaterialTextureCount; ++i)
                 white->Bind(units[i]);
         }
+        const auto matches = [materialPass,alphaBlend](const MaterialDefinition& material) {
+            if (alphaBlend || material.Alpha == MaterialAlpha::Blend)
+                return alphaBlend && material.Alpha == MaterialAlpha::Blend;
+            return materialPass == MaterialPass::All ||
+                (material.TransmissionFactor > 0) == (materialPass != MaterialPass::Opaque);
+        };
         int opticalPrimitive=0;
-        for (auto &draw : frame.Meshes)
-        {
-            if (materialPass != MaterialPass::All && std::none_of(draw.Materials.begin(), draw.Materials.end(),
-                [materialPass](const auto& material) {
-                    return (material->TransmissionFactor > 0) == (materialPass != MaterialPass::Opaque);
-                }))
-                continue;
+        auto renderMesh = [&](const SubmittedMesh& draw, size_t first, size_t end) {
+            if (!alphaBlend && materialPass != MaterialPass::All &&
+                std::none_of(draw.Materials.begin(),draw.Materials.end(),[&](const auto& m) { return matches(*m); }))
+                return;
             auto geometry = frame.Assets->RealizeMesh(draw.Geometry);
             Retain(geometry);
             if(motionOnly) {
@@ -345,11 +351,10 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
             }
             ObjectData object{draw.World, draw.Normal, {draw.Picking, draw.Handedness, 0, 0}};
             objectBuffer->SetData(&object, sizeof(object));
-            for (size_t i = 0; i < draw.Geometry->Geometry.Primitives.size(); ++i)
+            for (size_t i = first; i < end; ++i)
             {
                 auto &material = *draw.Materials[i];
-                if (materialPass != MaterialPass::All &&
-                    (material.TransmissionFactor > 0) != (materialPass != MaterialPass::Opaque))
+                if (!matches(material))
                     continue;
                 if (opticalLighting || resolvingTransmission) {
                     object.Identity.z=++opticalPrimitive;
@@ -357,9 +362,10 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
                 }
                 const auto &range = draw.Geometry->Geometry.Primitives[i];
                 auto state = RenderCommand::GetRasterState();
-                state.DepthTest = state.DepthWrite = true;
+                state.DepthTest = true;
+                state.DepthWrite = !alphaBlend;
                 state.Compare = DepthCompare::Less;
-                state.Blend = false;
+                state.Blend = alphaBlend;
                 state.Clockwise = draw.Handedness < 0;
                 state.Cull = material.DoubleSided && material.ThicknessFactor == 0 ? CullFace::None : CullFace::Back;
                 if (resolvingTransmission) {
@@ -393,7 +399,7 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
                                     {material.Metallic, material.Roughness, material.NormalScale,
                                      material.OcclusionStrength},
                                     {float(material.Model == MaterialModel::Unlit),
-                                     float(material.Alpha == MaterialAlpha::Mask), 0,
+                                     alphaBlend ? -1.f : float(material.Alpha == MaterialAlpha::Mask), 0,
                                      float(material.DoubleSided)},
                                     {material.DielectricReflectance(), 0, 0, 0}};
                 if (fullMaterial && material.HasSpecularFactors())
@@ -456,6 +462,27 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
                 RenderCommand::DrawIndexed(geometry->Vertices(), range.IndexCount,
                                            range.FirstIndex);
             }
+        };
+        if (alphaBlend) {
+            struct TransparentPrimitive {
+                const SubmittedMesh* Draw;
+                size_t Index;
+                float Depth;
+            };
+            std::vector<TransparentPrimitive> order;
+            for (const auto& draw : frame.Meshes)
+                for (size_t i=0; i<draw.Materials.size(); ++i) {
+                    if (!matches(*draw.Materials[i])) continue;
+                    const auto& bounds=draw.Geometry->Geometry.Primitives[i].Bounds;
+                    const auto center=glm::vec3(draw.World*glm::vec4(bounds.Min*.5f+bounds.Max*.5f,1));
+                    order.push_back({&draw,i,glm::dot(center-frame.Camera.Position,-frame.Camera.ToCamera)});
+                }
+            std::stable_sort(order.begin(),order.end(),[](const auto& a,const auto& b) { return a.Depth>b.Depth; });
+            for (const auto& item : order)
+                renderMesh(*item.Draw,item.Index,item.Index+1);
+        } else {
+            for (const auto& draw : frame.Meshes)
+                renderMesh(draw,0,draw.Geometry->Geometry.Primitives.size());
         }
     }
 }

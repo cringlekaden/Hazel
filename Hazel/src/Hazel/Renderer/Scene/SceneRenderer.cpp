@@ -678,6 +678,12 @@ void SceneRenderer::Render(const SceneSubmission &input, SceneRenderView &view,
                 [](const auto& material) { return material->TransmissionFactor>0; });
         });
     const auto opaquePass = optical ? Renderer3D::MaterialPass::Opaque : Renderer3D::MaterialPass::All;
+    const bool alphaBlend = display && frame.AmbientOcclusionView==0 &&
+        frame.ShadowView==0 && frame.LocalLightingView==0 &&
+        std::any_of(frame.Meshes.begin(),frame.Meshes.end(),[](const auto& mesh) {
+            return std::any_of(mesh.Materials.begin(),mesh.Materials.end(),
+                [](const auto& material) { return material->Alpha==MaterialAlpha::Blend; });
+        });
     if (!optical) {
         view.TransmissionSnapshot.reset();
         view.TransmissionLighting.reset();
@@ -698,7 +704,7 @@ void SceneRenderer::Render(const SceneSubmission &input, SceneRenderView &view,
 #ifdef HZ_PLATFORM_MACOS
             if (RendererAPI::GetAPI()==RendererAPI::API::Metal) {
                 surface->Clear(glm::vec4(0));
-                std::static_pointer_cast<MetalFramebuffer>(surface)->ShareTransmissionShadows(target);
+                std::static_pointer_cast<MetalFramebuffer>(surface)->BorrowWorldShadows(target);
             } else
 #endif
             {
@@ -721,6 +727,17 @@ void SceneRenderer::Render(const SceneSubmission &input, SceneRenderView &view,
         surface->Unbind();
         target->BeginTransmission(view.TransmissionSnapshot,surface);
         Renderer3D::Render(submission,false,false,false,nullptr,false,Renderer3D::MaterialPass::TransmissionResolve);
+    };
+    auto drawAlpha = [&](const Ref<Framebuffer>& target) {
+        if (!alphaBlend) return;
+        RenderCommand::StateScope state;
+#ifdef HZ_PLATFORM_MACOS
+        if (RendererAPI::GetAPI()==RendererAPI::API::Metal)
+            std::static_pointer_cast<MetalFramebuffer>(target)->BorrowWorldShadows();
+        else
+#endif
+            prepareShadowDepth(target);
+        Renderer3D::Render(frame,false,false,false,&view.ReflectionProbes,false,Renderer3D::MaterialPass::AlphaBlend);
     };
     auto reflectionParameters = [&](const SceneCameraView& camera) {
         const auto& settings=frame.Presentation.ScreenReflections;
@@ -832,6 +849,7 @@ void SceneRenderer::Render(const SceneSubmission &input, SceneRenderView &view,
                 } else {
                     drawOpaque(view.Radiance,frame);
                 }
+                drawAlpha(view.Radiance);
                 auto worldState = raster;
                 RenderCommand::SetRasterState(worldState);
                 world2D();
@@ -852,6 +870,7 @@ void SceneRenderer::Render(const SceneSubmission &input, SceneRenderView &view,
                 prepareLighting(display);
                 Renderer3D::Render(frame,frame.CaptureRadiance,false,false,&view.ReflectionProbes,false,opaquePass);
                 if (display) drawTransmission(display,frame);
+                drawAlpha(display);
                 RenderCommand::SetRasterState(raster);
                 world2D();
             }
@@ -956,6 +975,7 @@ void SceneRenderer::Render(const SceneSubmission &input, SceneRenderView &view,
         view.ReflectionSurface->ResolveReflectionsTo(view.Radiance,reflectionParameters(frame.Camera));
     }
     if (display) drawTransmission(hdr ? worldBinding.Pending : display,frame);
+    drawAlpha(hdr ? worldBinding.Pending : display);
     raster = RenderCommand::GetRasterState();
     raster.Cull = CullFace::None;
     raster.Clockwise = false;

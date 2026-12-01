@@ -135,6 +135,12 @@ across a roughness ramp. Select a tile's material to edit IOR, thickness and
 absorption against the patterned background.
 [Native IOR capture](evidence/material-annex/08-volume-ior.jpg)
 
+Open `RenderingShowcase-AlphaCoverageDiagnostic.hproj` to view the original
+Khronos clearcoat grid with its blended swatch. The Clearcoat Diagnostic
+retains the mask derivative as a comparison. Edit the Alpha mode and
+base-color alpha from the Material panel.
+[Native alpha coverage capture](evidence/material-annex/09-alpha-coverage.jpg)
+
 ### Feature-to-scene mapping
 
 | Feature | Where to inspect it |
@@ -143,6 +149,7 @@ absorption against the patterned background.
 | Clearcoat factors, maps, and material editing | Annex airfoils and wicker close-up. The Clearcoat Diagnostic shows the weight, roughness and normal maps in independent comparisons. |
 | Thin optical transmission | Pavilion Flight Helmet and the Transmission Diagnostic grid. The nearest optical surface transmits the opaque scene behind it. |
 | IOR and volume | Volume IOR and Volume Diagnostic compare roughness, optical thickness and Beer–Lambert attenuation. |
+| Source-over alpha coverage | Alpha Coverage Diagnostic, with the original blended coating swatch. |
 | Directional, spot and point shadows | Pavilion courtyard, exhibit key lights and passage practicals. The RenderingReference combined-shadow project isolates enablement and motion. |
 | Local reflection probes, SSR and fallback | Pavilion reflection sweep and threshold. The Diagnostic descriptor starts at the reflection camera. |
 | XeGTAO and TAA | Metal 4 Ultra or High. See the thin rails, orbital sculpture and floor seams in motion. |

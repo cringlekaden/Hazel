@@ -26,7 +26,7 @@ before it publishes a generation.
 | PNG/JPEG and samplers | Partial | RGBA8 cooking and native mips | Full decoded 8-bit dimensions and channel values survive cooking. Samplers keep independent filters and wrap. Authored compressed mip chains are unsupported. |
 | UV0, UV1 and tangent frames | Supported | Supported | Per-slot chart and transform. Authored tangent signs survive cooking. MikkTSpace generates missing tangents where applicable. Higher UV sets receive a diagnostic. |
 | Opaque, mask and double-sided coverage | Supported | Supported | Base factor, vertex alpha and texture alpha control masks across forward, depth, picking and motion. |
-| Core alpha blend | Unsupported | Unsupported for 3D materials | ClearCoatTest contains a separate blended comparison control. |
+| Core alpha blend | Supported | Back-to-front source-over in linear HDR | Uses per-primitive bounds sorting, read-only opaque/optical depth, and nonzero-alpha picking. Editable in the Material panel. [Coverage model](alpha-coverage.md) |
 | Cameras and animation | Unsupported | Partial | Native perspective and orthographic cameras, physical optics and rigid transform motion have separate authoring paths. |
 | Skinning and morph targets | Unsupported | Unsupported | No cooked skin, pose or morph representation for imported 3D meshes. |
 

@@ -560,7 +560,28 @@ inline void OpticalTransmissionParity(const std::filesystem::path& output,
     frame.Presentation.Background={.1f,.2f,.3f,1};
     check("off-screen volume falls back to scene background",
           glm::dvec3(frame.Presentation.Background)*glm::dvec3(glass->BaseColor),-123456789,tiltedDepth);
-    std::cout<<"PASS FP64 optical transmission and volume controls, including map channels, depth, occlusion, Snell projection and absorption; max RGB error="
+    auto red=CreateRef<MaterialDefinition>(*field);
+    red->BaseColor={.9f,.1f,.2f,.25f};
+    red->Alpha=MaterialAlpha::Blend;
+    auto green=CreateRef<MaterialDefinition>(*field);
+    green->BaseColor={.2f,.7f,.4f,.5f};
+    green->Alpha=MaterialAlpha::Blend;
+    frame.Meshes={draw(green,400,.2f,1),draw(red,300,-.15f,1),draw(field,100,-.5f,1.8f)};
+    const auto redOver=glm::mix(lit,glm::dvec3(red->BaseColor),.25);
+    const auto both=glm::mix(redOver,glm::dvec3(green->BaseColor),.5);
+    check("sorted source-over coverage in linear HDR",both,400,fieldDepth);
+    std::reverse(frame.Meshes.begin(),frame.Meshes.end());
+    check("blend order independent of submission order",both,400,fieldDepth);
+    green->BaseColor.a=0;
+    check("zero coverage leaves previous color and selection",redOver,300,fieldDepth);
+    frame.Meshes.push_back(draw(field,200,.5f,.4f));
+    check("opaque foreground occludes coverage blend",lit,200,(3-.55-.1)/9.9);
+    green->BaseColor.a=.5f;
+    glass->ThicknessFactor=0;
+    frame.Meshes={draw(green,400,.35f,1),draw(glass,-123456789,.2f,1),draw(field,100,-.5f,1.8f)};
+    check("coverage composited over optical transmission",
+          glm::mix(transmitted,glm::dvec3(green->BaseColor),.5),400,glassDepth);
+    std::cout<<"PASS FP64 optical transmission, volume and sorted alpha source-over controls; max RGB error="
              <<maximumError<<'\n';
 }
 

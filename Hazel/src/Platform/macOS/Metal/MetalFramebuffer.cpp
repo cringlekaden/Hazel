@@ -194,13 +194,21 @@ void MetalFramebuffer::PrepareShadowDepth(const Ref<Framebuffer>& depth, ShadowM
     producer->Readback = false;
     source->m_SubmittedGeneration = true;
 }
-void MetalFramebuffer::ShareTransmissionShadows(const Ref<Framebuffer>& opaque)
+void MetalFramebuffer::BorrowWorldShadows(const Ref<Framebuffer>& unboundWorld)
 {
-    const auto source=std::dynamic_pointer_cast<MetalFramebuffer>(opaque);
-    Check(source && source.get()!=this && source->m_Device==m_Device && source->m_Frame &&
-        m_Frame && Backend().IsFramebufferBound(m_Frame) && !Backend().IsFramebufferBound(source->m_Frame),
-        "Optical lighting requires a completed opaque draw packet");
-    const auto& shadows=source->m_Frame->Reflections ? source->m_Frame->World : source->m_Frame;
+    Check(m_Frame && Backend().IsFramebufferBound(m_Frame), "Borrowed shadows require a bound view");
+    auto shadows=m_Frame;
+    if (unboundWorld) {
+        const auto source=std::dynamic_pointer_cast<MetalFramebuffer>(unboundWorld);
+        Check(source && source.get()!=this && source->m_Device==m_Device && source->m_Frame &&
+            !Backend().IsFramebufferBound(source->m_Frame), "Borrowed shadows require an unbound same-device world packet");
+        shadows=source->m_Frame;
+    }
+    while (shadows->TemporalSource || shadows->OpaqueBeforeTransmission || shadows->Reflections) {
+        if (shadows->TemporalSource) shadows=shadows->TemporalSource;
+        else if (shadows->OpaqueBeforeTransmission) shadows=shadows->OpaqueBeforeTransmission;
+        else shadows=shadows->World;
+    }
     const std::shared_ptr<MetalRenderer2DFrame> sources[]{
         shadows->ShadowSource, shadows->SpotShadowSource, shadows->PointShadowSource};
     for (size_t i=0; i<std::size(sources); ++i)

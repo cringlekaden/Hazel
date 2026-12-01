@@ -1,0 +1,52 @@
+Material:
+  Version: 7
+  Name: Partial_Coated
+  Model: MetallicRoughness
+  BaseColor: [0.0129830204, 0.0221738834, 0.109461747, 1]
+  Emissive: [0, 0, 0]
+  ClearcoatFactor: 1
+  ClearcoatRoughness: 0.0299999993
+  Metallic: 0
+  Roughness: 0.439999998
+  NormalScale: 1
+  OcclusionStrength: 1
+  Alpha: Opaque
+  AlphaCutoff: 0.5
+  DoubleSided: false
+  Textures:
+    BaseColor:
+      Image: ""
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    MetallicRoughness:
+      Image: ""
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    Normal:
+      Image: ""
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    Occlusion:
+      Image: ""
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    Emissive:
+      Image: ""
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    ClearcoatWeight:
+      Image: MaterialAnnex/ClearCoatBlendOriginal/images/0.tga
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat

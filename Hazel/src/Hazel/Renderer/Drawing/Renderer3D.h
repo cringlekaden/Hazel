@@ -7,7 +7,7 @@ namespace Hazel
 class Renderer3D
 {
   public:
-    enum class MaterialPass { All, Opaque, Transmission, TransmissionResolve };
+    enum class MaterialPass { All, Opaque, Transmission, TransmissionResolve, AlphaBlend };
     static void Render(const SceneSubmission &frame, bool drawBackground, bool depthOnly = false, bool motionOnly = false,
                        const ViewReflectionProbes *probes = nullptr, bool reflectionSurface = false,
                        MaterialPass materialPass = MaterialPass::All);

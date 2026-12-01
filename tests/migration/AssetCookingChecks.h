@@ -135,7 +135,7 @@ inline void AssetCookingChecks()
               dataSpec.Encoding == TextureEncoding::Linear,
           "Material file interpretation does not specify canonical color/data realizations");
     auto future = YAML::Load(WriteMaterialText(material));
-    future["Material"]["Version"] = 10;
+    future["Material"]["Version"] = 11;
     YAML::Emitter out;
     out << future;
     rejects([&] { ReadMaterialText(out.c_str()); });
@@ -143,6 +143,13 @@ inline void AssetCookingChecks()
     YAML::Emitter missingIOR;
     missingIOR << future;
     rejects([&] { ReadMaterialText(missingIOR.c_str()); });
+    auto blend=material;
+    blend.Alpha=MaterialAlpha::Blend;
+    const auto blendText=WriteMaterialText(blend);
+    Check(blendText.find("Version: 10")!=std::string::npos && ReadMaterialText(blendText)==blend,
+          "Native alpha blending did not round-trip");
+    blend.TransmissionFactor=.5f;
+    rejects([&] { WriteMaterialText(blend); });
     MeshDefinition mesh{
         17, "Triangle", "Triangle/Import.himport", {{42, "Surface", "Triangle/Surface.hmat"}}};
     Check(WriteMeshText(ReadMeshText(WriteMeshText(mesh))) == WriteMeshText(mesh),

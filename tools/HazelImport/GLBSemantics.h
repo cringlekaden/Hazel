@@ -369,8 +369,7 @@ inline DocumentSemantics Preflight(const JSON &root)
         if (auto v = Get(n, "alphaMode"))
         {
             auto mode = Text(*v);
-            Require(mode == "OPAQUE" || mode == "MASK",
-                    "alpha BLEND is not implemented; export OPAQUE or MASK");
+            Require(mode == "OPAQUE" || mode == "MASK" || mode == "BLEND", "invalid alphaMode");
         }
         if (auto ex = Get(n, "extensions"))
         {
@@ -506,6 +505,9 @@ inline DocumentSemantics Preflight(const JSON &root)
                 }
             }
         }
+        if (const auto alpha = Get(n, "alphaMode"))
+            Require(Text(*alpha) != "BLEND" || material.TransmissionFactor == 0,
+                    "alpha BLEND with active optical transmission is unsupported");
         materialSemantics.push_back(material);
     });
     Each(root, "meshes", 1024, [](auto &n) {

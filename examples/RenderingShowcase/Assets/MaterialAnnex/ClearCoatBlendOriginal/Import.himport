@@ -1,0 +1,508 @@
+Import:
+  Version: 1
+  Recipe: StaticMesh_v1
+  Producer: GLB2/TinyGLTF-0d9ce1a9561688c6c6e7471430d15a50a0b15f1a/Mikk-3e895b49d05ea07e4c2133156cfa94369e19e409
+  SourceNotice: Copyright 2020 Analytical Graphics, Inc, CC-BY 4.0 https://creativecommons.org/licenses/by/4.0/ - Model and textures by Ed Mackey.
+  ID: 357c74e0b223c193
+  Generation: 9f1fd8f261631e9e
+  PrefabRoot: f536b355645ef4f3
+  Source: MaterialAnnex/ClearCoatBlendOriginal/Source.glb
+  SourceHash: c3a1cbe318cd043b937130af4eb83ec2ea0b03613387b1b7d769dfab4ac15948
+  Scene: -1
+  Prefab: MaterialAnnex/ClearCoatBlendOriginal/Model.hprefab
+  PrefabSource: 1ef6e857aa50fc395e12f5852f411c35346fd8bbd21dec566492e0a02d524722
+  PrefabAcceptedHash: 4522ebea7a9e4e641198129ba0179684155edc71fcb561a7ce3881ae27f41e47
+  Materials:
+    - ID: 51966d4e3a37eb0c
+      Source: 0663671ab0400abe4ced877fbf7c219521f6c8d757ac327e18168b05d1c62611
+      Output: MaterialAnnex/ClearCoatBlendOriginal/materials/51966d4e3a37eb0c.hmat
+      AcceptedHash: 6613b7a8e0922f7b969801da70948ac7ca5a09e315e30b34a6291a99b9ad7643
+      SourceKey: material:0
+    - ID: 3fd7b56f0b913650
+      Source: c2c16ed5b0e766f27e66cce3c5a2e61d8568a11a73973481510f40ca425e0984
+      Output: MaterialAnnex/ClearCoatBlendOriginal/materials/3fd7b56f0b913650.hmat
+      AcceptedHash: f71ee8fc400a52d94ebc24640f97a1211155bc948dbcf279b63299b43f7c8f16
+      SourceKey: material:1
+    - ID: a11a8e1d5baadf84
+      Source: 157bd1690f6398056e579fa218d5a5fc6d1f231eef2cc4c72467f27acf8307e8
+      Output: MaterialAnnex/ClearCoatBlendOriginal/materials/a11a8e1d5baadf84.hmat
+      AcceptedHash: 724bb29eb50571e844b5ec775f784f13ff202e05602e2a36ac4a6bdfab6a7b37
+      SourceKey: material:2
+    - ID: b52ad307de59aba8
+      Source: cb03cb80e6142b7d0f96b15e2f84f8b57c287da1e9a5af661ceee4eeabb87c5e
+      Output: MaterialAnnex/ClearCoatBlendOriginal/materials/b52ad307de59aba8.hmat
+      AcceptedHash: 316a3c9f2f9cdd0123f0b30b88fff792d03249c2d4b2853ade4e6ad2f16acede
+      SourceKey: material:3
+    - ID: 41c16580e2c7c664
+      Source: 07e63878ef8f4c333d683d8bad7e6af7b04e91217bc6a2c17528015bb8085a85
+      Output: MaterialAnnex/ClearCoatBlendOriginal/materials/41c16580e2c7c664.hmat
+      AcceptedHash: f18bf53fed4028689c27c0b15244102732643b4ecfae77defb84fd8d5b98f25b
+      SourceKey: material:4
+    - ID: 7454c2774a7c3c90
+      Source: 951de3661e48076e667ae83c76f58d3406f58655260c118ff5feae841fa3240b
+      Output: MaterialAnnex/ClearCoatBlendOriginal/materials/7454c2774a7c3c90.hmat
+      AcceptedHash: 75068eaa40ed92040ddb8058673ed798660c57480b8d64173639d65e7036f000
+      SourceKey: material:5
+    - ID: 2149484b09c5ffbe
+      Source: 38a55cef253e19772669c7a2689f93e1abc8fe843ad9bfd5fc9931112c2b7e76
+      Output: MaterialAnnex/ClearCoatBlendOriginal/materials/2149484b09c5ffbe.hmat
+      AcceptedHash: 986c2301a936f64233e625131e97d0354f44b85eaa7604b0c6e8eb55c2ae35c9
+      SourceKey: material:6
+    - ID: 904625675eef7a43
+      Source: 7979e55f86240b8afe866ec557a74d7433ea2965df25590ece744f0d91fd1576
+      Output: MaterialAnnex/ClearCoatBlendOriginal/materials/904625675eef7a43.hmat
+      AcceptedHash: e07852c8905fab6879c38bfffa719f82af95e57eada1791b28c0b3927dc23a87
+      SourceKey: material:7
+    - ID: 8a3ef57a8ebf062c
+      Source: 998cbffef3c14d80dd62992916483ce9520afc729633640950bff369e2c6be5c
+      Output: MaterialAnnex/ClearCoatBlendOriginal/materials/8a3ef57a8ebf062c.hmat
+      AcceptedHash: b2e2b9d9847055de580c0d630724121c89caf563873af45ab98f30633ee93129
+      SourceKey: material:8
+    - ID: eab8c12b9b27b8a7
+      Source: 2a2f740ad07d93fb2feca365391043ec1b3f2668b1af4701ce812fea821f0121
+      Output: MaterialAnnex/ClearCoatBlendOriginal/materials/eab8c12b9b27b8a7.hmat
+      AcceptedHash: 4e31d92d39aa60667d6fce9d0b97553ff53e9454e6581dcce095288f387e68ec
+      SourceKey: material:9
+    - ID: cb6d4e34210a5ac4
+      Source: d01538eea626b10ccd54fb77d2135bacf70ea742c11e77027b6b9cb8bae40881
+      Output: MaterialAnnex/ClearCoatBlendOriginal/materials/cb6d4e34210a5ac4.hmat
+      AcceptedHash: dbe35754e178eee9cfeb7a37c5e4f37feaabb41a550df82c4fbfce0f80b3c623
+      SourceKey: material:10
+    - ID: 99f69b86c81ff146
+      Source: 157bd1690f6398056e579fa218d5a5fc6d1f231eef2cc4c72467f27acf8307e8
+      Output: MaterialAnnex/ClearCoatBlendOriginal/materials/99f69b86c81ff146.hmat
+      AcceptedHash: e1f5e0adb0d7dc48eb14fe303821225449e7cfbe63a6690c02bd9432c08289bc
+      SourceKey: material:11
+    - ID: 420d6e7c7c25699b
+      Source: cb03cb80e6142b7d0f96b15e2f84f8b57c287da1e9a5af661ceee4eeabb87c5e
+      Output: MaterialAnnex/ClearCoatBlendOriginal/materials/420d6e7c7c25699b.hmat
+      AcceptedHash: eee0e320d843be8a38ce8dd686fe6820f95f2f3df6ceb280caf07df8e951d69f
+      SourceKey: material:12
+    - ID: cf71b80cd56e7029
+      Source: 3c3d960dab393881f9eede21d2877bd0f76278071387617be4b9775174c679d1
+      Output: MaterialAnnex/ClearCoatBlendOriginal/materials/cf71b80cd56e7029.hmat
+      AcceptedHash: acf018914af4a4feb617931403c51e0b6d32401931babc93ed88dae6a18baf1f
+      SourceKey: material:13
+    - ID: 7c3c004cfedb0a2e
+      Source: c6d38b6343eee52c19f558ad58735e6d193000774e4530beb29405eeb14b5267
+      Output: MaterialAnnex/ClearCoatBlendOriginal/materials/7c3c004cfedb0a2e.hmat
+      AcceptedHash: f9a91cb8db7284ae2a177501b7ce48aabedf613c48b7042ce03f962b2bee18a4
+      SourceKey: material:14
+    - ID: 57225e88399f8f0e
+      Source: 2a2f740ad07d93fb2feca365391043ec1b3f2668b1af4701ce812fea821f0121
+      Output: MaterialAnnex/ClearCoatBlendOriginal/materials/57225e88399f8f0e.hmat
+      AcceptedHash: b2bfcb686cb179b8550e6f7a0fa7906271ca68d1e7198fc73f75e590b2146ad2
+      SourceKey: material:15
+    - ID: a1fc9b6d7991b6b6
+      Source: 075de434c0f746827d98e5489340c1b16a8536d0c4077a47521535b55353b4d2
+      Output: MaterialAnnex/ClearCoatBlendOriginal/materials/a1fc9b6d7991b6b6.hmat
+      AcceptedHash: 61b2bc7a60a6dd032d36fe15d0bee3720bdf667c063cb86a994ec6a651f24bf3
+      SourceKey: material:16
+    - ID: 3201a315b4b8a652
+      Source: 5cc88fb0e22e257173977eedfa1545818f682a81b4c878fa45b432f54f212e8d
+      Output: MaterialAnnex/ClearCoatBlendOriginal/materials/3201a315b4b8a652.hmat
+      AcceptedHash: 6543d1bc24aea99635ed5faa1719b90cdb239a4fd8993cbaec991dfa2d58eaad
+      SourceKey: material:17
+    - ID: 259893dd1a237371
+      Source: 3eeed47a2ca9b6a432bacb6968154c1ebd9efb3277cc31f5d1d89989881177c9
+      Output: MaterialAnnex/ClearCoatBlendOriginal/materials/259893dd1a237371.hmat
+      AcceptedHash: 67748bb1311d3d78627204274e8def2e1b8fcb921ad2ef866512072518a3f9c2
+      SourceKey: material:18
+  Meshes:
+    - ID: 9b379e4dce12661a
+      Source: cc6a7d04987b194065e7552906551d19b4d14de74935216df0217e673e8cb503
+      Output: MaterialAnnex/ClearCoatBlendOriginal/meshes/9b379e4dce12661a.hmesh
+      Geometry: MaterialAnnex/ClearCoatBlendOriginal/generations/9f1fd8f261631e9e/9b379e4dce12661a.hgeom
+      GeometryHash: 30a6aabfee70230e16c9da238cab92a2b4819e23488afd095088282da2aed9d1
+      SourceKey: mesh:0
+      Slots:
+        - ID: 95e6c404cb1157b5
+          Source: be5c61b57150e319085f4da51dc3e7dcb8b11a7d1e5fe1cbf54f1bcda8bd8fd8
+          SourceKey: mesh:0/primitive:0
+          Material: MaterialAnnex/ClearCoatBlendOriginal/materials/51966d4e3a37eb0c.hmat
+    - ID: 5263c3b28256a998
+      Source: c48f2f6457bbeffcb950d3155ccbc229d33b1b4d33cc5ebf687daf2cedcd4597
+      Output: MaterialAnnex/ClearCoatBlendOriginal/meshes/5263c3b28256a998.hmesh
+      Geometry: MaterialAnnex/ClearCoatBlendOriginal/generations/9f1fd8f261631e9e/5263c3b28256a998.hgeom
+      GeometryHash: 5e4cd705bbcc7fc751ba64b2db6c20b72ac538608d55e7589d5164796c9c7fd1
+      SourceKey: mesh:1
+      Slots:
+        - ID: 3eb32c953240278d
+          Source: 133af923fad45c3b7eec1bfc9588094399d6e552569621b76a4c43209315e64e
+          SourceKey: mesh:1/primitive:0
+          Material: MaterialAnnex/ClearCoatBlendOriginal/materials/3fd7b56f0b913650.hmat
+    - ID: a981f66c9fad452f
+      Source: 047f3329470d5a02d6cf706a4e495341d864c19f3dd2ba5df13a0ac4a94e640c
+      Output: MaterialAnnex/ClearCoatBlendOriginal/meshes/a981f66c9fad452f.hmesh
+      Geometry: MaterialAnnex/ClearCoatBlendOriginal/generations/9f1fd8f261631e9e/a981f66c9fad452f.hgeom
+      GeometryHash: fd36878b24e835acab92848798ba338cc966911d08adac8fec5a75bf292053bc
+      SourceKey: mesh:2
+      Slots:
+        - ID: 6139ec462c0bf936
+          Source: 9b0ec6ef375ff1c12873b09ee6c247b047175c461558f5b67155b589adcdbddf
+          SourceKey: mesh:2/primitive:0
+          Material: MaterialAnnex/ClearCoatBlendOriginal/materials/a11a8e1d5baadf84.hmat
+    - ID: 3c77eb47ce8cc61c
+      Source: b9c96ff10647ade4709bce69f44f5a1b47160820eaebe25d51a21de93581852b
+      Output: MaterialAnnex/ClearCoatBlendOriginal/meshes/3c77eb47ce8cc61c.hmesh
+      Geometry: MaterialAnnex/ClearCoatBlendOriginal/generations/9f1fd8f261631e9e/3c77eb47ce8cc61c.hgeom
+      GeometryHash: 8cf7bca3a6e5777da3e62c8d44112d5492bf42fd93127e97c79576f3ad43c144
+      SourceKey: mesh:3
+      Slots:
+        - ID: 0e06343319bb6512
+          Source: c5297510ce3d2175ff08c5fd0c7a2cc4b8289e0a2f2593f07500dc135fce08dc
+          SourceKey: mesh:3/primitive:0
+          Material: MaterialAnnex/ClearCoatBlendOriginal/materials/b52ad307de59aba8.hmat
+    - ID: 5c0ba0963ffa3e10
+      Source: c3b3ec186743145b6145fa91fa7b8c1e44363c6672369580b1cd01ab591684e1
+      Output: MaterialAnnex/ClearCoatBlendOriginal/meshes/5c0ba0963ffa3e10.hmesh
+      Geometry: MaterialAnnex/ClearCoatBlendOriginal/generations/9f1fd8f261631e9e/5c0ba0963ffa3e10.hgeom
+      GeometryHash: 5a2331bea5042d6545a5356ce6c4b997f290ebcb07d59f98f28e03bc02c3dfb4
+      SourceKey: mesh:4
+      Slots:
+        - ID: 066b00d087407b59
+          Source: 01e0cc4b7132b41d261d0e033876f4e44e36d3025f48004aa2ef60d81a6e6865
+          SourceKey: mesh:4/primitive:0
+          Material: MaterialAnnex/ClearCoatBlendOriginal/materials/41c16580e2c7c664.hmat
+    - ID: 27f7f4d59330d20b
+      Source: 569858dee6280eea224aba9ea88e76ac50923e80bc5f88c827e7eaf919f4be5b
+      Output: MaterialAnnex/ClearCoatBlendOriginal/meshes/27f7f4d59330d20b.hmesh
+      Geometry: MaterialAnnex/ClearCoatBlendOriginal/generations/9f1fd8f261631e9e/27f7f4d59330d20b.hgeom
+      GeometryHash: 2940f0a4ab13515e2f837d13cc6e89d858274ff6eacefafd704df40752d710da
+      SourceKey: mesh:5
+      Slots:
+        - ID: af0db3ff501b1a6f
+          Source: eba74369e3060324d756d8887f4dfc4908b97030b4c7f35273c02605d4f61b26
+          SourceKey: mesh:5/primitive:0
+          Material: MaterialAnnex/ClearCoatBlendOriginal/materials/7454c2774a7c3c90.hmat
+    - ID: 28fe8ad76dd3e029
+      Source: e023b6b72aa77766c7c57d97606d2e116920d016af312ee0a81096d200cda6f0
+      Output: MaterialAnnex/ClearCoatBlendOriginal/meshes/28fe8ad76dd3e029.hmesh
+      Geometry: MaterialAnnex/ClearCoatBlendOriginal/generations/9f1fd8f261631e9e/28fe8ad76dd3e029.hgeom
+      GeometryHash: d27d7d944dbe8644e8ce52902555c9259a26c701e2320ba8d1ae19c6d71a4f9c
+      SourceKey: mesh:6
+      Slots:
+        - ID: 474613a6850ebd4b
+          Source: e8b884510df549c3a08cb340770773a9fa89d684beb50f7da9e59095799ec613
+          SourceKey: mesh:6/primitive:0
+          Material: MaterialAnnex/ClearCoatBlendOriginal/materials/2149484b09c5ffbe.hmat
+    - ID: e7704c70697c38ce
+      Source: 7b5e72e363cecf55b485de40ff1675763696ae322710713060c826e88640654d
+      Output: MaterialAnnex/ClearCoatBlendOriginal/meshes/e7704c70697c38ce.hmesh
+      Geometry: MaterialAnnex/ClearCoatBlendOriginal/generations/9f1fd8f261631e9e/e7704c70697c38ce.hgeom
+      GeometryHash: 73fbc39423e41ce717c46ec10d2f6e04d391fcadcd838c0679da0e379f5fb718
+      SourceKey: mesh:7
+      Slots:
+        - ID: f1814dfd6b0fe3d2
+          Source: 50d85b7385b7c51c7f83a4081ce743127354087bcf2f7494a59f936638532b3a
+          SourceKey: mesh:7/primitive:0
+          Material: MaterialAnnex/ClearCoatBlendOriginal/materials/904625675eef7a43.hmat
+    - ID: 0c1c72ef3b1f5283
+      Source: 2ab3ca12503ff0b1d6d727f9cf6d5763cc7fce0f89615164f1b8103bb3faa8da
+      Output: MaterialAnnex/ClearCoatBlendOriginal/meshes/0c1c72ef3b1f5283.hmesh
+      Geometry: MaterialAnnex/ClearCoatBlendOriginal/generations/9f1fd8f261631e9e/0c1c72ef3b1f5283.hgeom
+      GeometryHash: 9270cd92306f1757eced26457203463c532f583ddb0981d8f46d38f50f04aef9
+      SourceKey: mesh:8
+      Slots:
+        - ID: 43aa5d69f12b5a32
+          Source: fa945ab69b77413bd844e9c8350922fdde4c835c730d240f14f7a8eb8d196029
+          SourceKey: mesh:8/primitive:0
+          Material: MaterialAnnex/ClearCoatBlendOriginal/materials/8a3ef57a8ebf062c.hmat
+    - ID: f577cc742e5ef4d8
+      Source: 132e5ed271d485f0b9ae52b51ef750411c712a40ace1368caf56456dc9d63faa
+      Output: MaterialAnnex/ClearCoatBlendOriginal/meshes/f577cc742e5ef4d8.hmesh
+      Geometry: MaterialAnnex/ClearCoatBlendOriginal/generations/9f1fd8f261631e9e/f577cc742e5ef4d8.hgeom
+      GeometryHash: a7ae6f847de2d06698003987ea8931e3a3f5f16cc3ba43f1abc7c8f04739bfcf
+      SourceKey: mesh:9
+      Slots:
+        - ID: 7a16fc71520f994f
+          Source: f19f8d97968cac1a6a7b0b0825ebb31d2fe27bd37d3f4f1e040bbcd35e7a6c7b
+          SourceKey: mesh:9/primitive:0
+          Material: MaterialAnnex/ClearCoatBlendOriginal/materials/eab8c12b9b27b8a7.hmat
+    - ID: 687b3276cb4aed39
+      Source: b4761afefa6019532fd702774a68f9c717c48b84ebe376695f2ea550ce5bacbe
+      Output: MaterialAnnex/ClearCoatBlendOriginal/meshes/687b3276cb4aed39.hmesh
+      Geometry: MaterialAnnex/ClearCoatBlendOriginal/generations/9f1fd8f261631e9e/687b3276cb4aed39.hgeom
+      GeometryHash: c8b71254860f5f67cfa43423db752ae1535b4f24c410815377b1c0de1ec2ae1c
+      SourceKey: mesh:10
+      Slots:
+        - ID: 1fcc41fdacb6f80b
+          Source: 57f51010a2ee003711077af5881d1daa9b9c81817ebcac51a355433d44e56a21
+          SourceKey: mesh:10/primitive:0
+          Material: MaterialAnnex/ClearCoatBlendOriginal/materials/cb6d4e34210a5ac4.hmat
+    - ID: 11d535788d657ed7
+      Source: 047f3329470d5a02d6cf706a4e495341d864c19f3dd2ba5df13a0ac4a94e640c
+      Output: MaterialAnnex/ClearCoatBlendOriginal/meshes/11d535788d657ed7.hmesh
+      Geometry: MaterialAnnex/ClearCoatBlendOriginal/generations/9f1fd8f261631e9e/11d535788d657ed7.hgeom
+      GeometryHash: 7b4b230647157a52a6310f91d4ea2b54ab3102c63ae8832bec6cec9dba2d53fd
+      SourceKey: mesh:11
+      Slots:
+        - ID: ad59fd94de494a4b
+          Source: 9b0ec6ef375ff1c12873b09ee6c247b047175c461558f5b67155b589adcdbddf
+          SourceKey: mesh:11/primitive:0
+          Material: MaterialAnnex/ClearCoatBlendOriginal/materials/99f69b86c81ff146.hmat
+    - ID: ce29ddfefcff8c31
+      Source: b9c96ff10647ade4709bce69f44f5a1b47160820eaebe25d51a21de93581852b
+      Output: MaterialAnnex/ClearCoatBlendOriginal/meshes/ce29ddfefcff8c31.hmesh
+      Geometry: MaterialAnnex/ClearCoatBlendOriginal/generations/9f1fd8f261631e9e/ce29ddfefcff8c31.hgeom
+      GeometryHash: 17e931ca673f5f9bb4c17b5a3f20dbc42726cc53e8cfefe0cf21dfd85d501488
+      SourceKey: mesh:12
+      Slots:
+        - ID: 1c6964c721e21454
+          Source: c5297510ce3d2175ff08c5fd0c7a2cc4b8289e0a2f2593f07500dc135fce08dc
+          SourceKey: mesh:12/primitive:0
+          Material: MaterialAnnex/ClearCoatBlendOriginal/materials/420d6e7c7c25699b.hmat
+    - ID: 091f0254ee7d0d8c
+      Source: 25194b3b6383a175e407e99fc7f865221ee8bc02279085b5d73395f3e8959dc3
+      Output: MaterialAnnex/ClearCoatBlendOriginal/meshes/091f0254ee7d0d8c.hmesh
+      Geometry: MaterialAnnex/ClearCoatBlendOriginal/generations/9f1fd8f261631e9e/091f0254ee7d0d8c.hgeom
+      GeometryHash: be74234bbadff50ced296366a70422588a2723227eebcac9e7f0d07f7f7c350c
+      SourceKey: mesh:13
+      Slots:
+        - ID: 02e3ad157447ab48
+          Source: c42dcdc778de9ed58e490d5eb4d97d60790f8f31991256be93d7ee456eb5bf22
+          SourceKey: mesh:13/primitive:0
+          Material: MaterialAnnex/ClearCoatBlendOriginal/materials/cf71b80cd56e7029.hmat
+    - ID: 38395712d995e907
+      Source: 4cc396322a4b9abf8cd8f0f017bf797a36b7da6980292672143188382202d0f5
+      Output: MaterialAnnex/ClearCoatBlendOriginal/meshes/38395712d995e907.hmesh
+      Geometry: MaterialAnnex/ClearCoatBlendOriginal/generations/9f1fd8f261631e9e/38395712d995e907.hgeom
+      GeometryHash: 692d587d481009c625653953c1820431362450fd9f721fede027ebaf80d8b4f6
+      SourceKey: mesh:14
+      Slots:
+        - ID: 3e6bc8e20f1f62b5
+          Source: 2554f08bf7aef0cd7676bc4a410fa4b2dd63dc4d0d6bb0674281cae5e37e9bae
+          SourceKey: mesh:14/primitive:0
+          Material: MaterialAnnex/ClearCoatBlendOriginal/materials/7c3c004cfedb0a2e.hmat
+    - ID: 8290d17766ea470b
+      Source: 132e5ed271d485f0b9ae52b51ef750411c712a40ace1368caf56456dc9d63faa
+      Output: MaterialAnnex/ClearCoatBlendOriginal/meshes/8290d17766ea470b.hmesh
+      Geometry: MaterialAnnex/ClearCoatBlendOriginal/generations/9f1fd8f261631e9e/8290d17766ea470b.hgeom
+      GeometryHash: f6ee886b0b1085418a12bb09c544806ecdd62e944c4aa20beb5f57c21652d2fd
+      SourceKey: mesh:15
+      Slots:
+        - ID: b38a340ee81fb8e5
+          Source: f19f8d97968cac1a6a7b0b0825ebb31d2fe27bd37d3f4f1e040bbcd35e7a6c7b
+          SourceKey: mesh:15/primitive:0
+          Material: MaterialAnnex/ClearCoatBlendOriginal/materials/57225e88399f8f0e.hmat
+    - ID: b79658b8d9e718bd
+      Source: d01f5107e0317d5a5bf12ff00d451a4e85d316ccef4c46348c0749280b472ade
+      Output: MaterialAnnex/ClearCoatBlendOriginal/meshes/b79658b8d9e718bd.hmesh
+      Geometry: MaterialAnnex/ClearCoatBlendOriginal/generations/9f1fd8f261631e9e/b79658b8d9e718bd.hgeom
+      GeometryHash: a49eb9818a45f59d0764d082d986a9ba6307de1bce151a8a8c878d3f24f1ce86
+      SourceKey: mesh:16
+      Slots:
+        - ID: 7a2b10512fcd1e44
+          Source: 4131108ceb63205ef39b14c1609ced21fab9f5c1022593f8883c094b6aa7c845
+          SourceKey: mesh:16/primitive:0
+          Material: MaterialAnnex/ClearCoatBlendOriginal/materials/a1fc9b6d7991b6b6.hmat
+    - ID: 62f06e4f20dbb3df
+      Source: ce85d508bd069e13a63a3737f443fb3b8791f53e1d694ecd88acc7a7563601e8
+      Output: MaterialAnnex/ClearCoatBlendOriginal/meshes/62f06e4f20dbb3df.hmesh
+      Geometry: MaterialAnnex/ClearCoatBlendOriginal/generations/9f1fd8f261631e9e/62f06e4f20dbb3df.hgeom
+      GeometryHash: 86068dc2e613e8c70484214b1fe20b193be8a977a5978dc32a2c93b1e69b1021
+      SourceKey: mesh:17
+      Slots:
+        - ID: 83e00dd5768a8481
+          Source: 9def9a41ffe16b2f4b19be73c963da28b28d177face047b475cba9332494aa45
+          SourceKey: mesh:17/primitive:0
+          Material: MaterialAnnex/ClearCoatBlendOriginal/materials/3201a315b4b8a652.hmat
+    - ID: b34fc3f3c84e307d
+      Source: 3381b3f8b91b92167c4e9385f01a16f37a8d6db80feb91df9152d4e971f005e1
+      Output: MaterialAnnex/ClearCoatBlendOriginal/meshes/b34fc3f3c84e307d.hmesh
+      Geometry: MaterialAnnex/ClearCoatBlendOriginal/generations/9f1fd8f261631e9e/b34fc3f3c84e307d.hgeom
+      GeometryHash: 2654a84ce09220f08abad8e70884d10760c0e736eea2fd40e71919ebadcb6a30
+      SourceKey: mesh:18
+      Slots:
+        - ID: e5739aa7bf25c435
+          Source: 3b90c45bb9dcc0351c47092632829e3bd3f3320f0e3302954f2ddb5b597d6426
+          SourceKey: mesh:18/primitive:0
+          Material: MaterialAnnex/ClearCoatBlendOriginal/materials/259893dd1a237371.hmat
+    - ID: c8c219260a41a32d
+      Source: fe52e9cbb2c0a5393bdaf29273ec64f04ff3f2a98b62d641942c02b75680dedc
+      Output: MaterialAnnex/ClearCoatBlendOriginal/meshes/c8c219260a41a32d.hmesh
+      Geometry: MaterialAnnex/ClearCoatBlendOriginal/generations/9f1fd8f261631e9e/c8c219260a41a32d.hgeom
+      GeometryHash: 508bb7a827e993b0d03082caaf9c2d53032fd9f1d62fa7a82464246336cf1e24
+      SourceKey: mesh:19
+      Slots:
+        - ID: 62879d014518ebe3
+          Source: b82348e73236dbe280fa4508eb76b0d208faf6f96cfa6a64415ff26eba45fab4
+          SourceKey: mesh:19/primitive:0
+          Material: MaterialAnnex/ClearCoatBlendOriginal/materials/259893dd1a237371.hmat
+    - ID: 8b9c74d9cfde3da8
+      Source: 3fc130f2525e8e6efe179f5bb5c1a9e0a0b639d5e0497617b0b65929f86369f8
+      Output: MaterialAnnex/ClearCoatBlendOriginal/meshes/8b9c74d9cfde3da8.hmesh
+      Geometry: MaterialAnnex/ClearCoatBlendOriginal/generations/9f1fd8f261631e9e/8b9c74d9cfde3da8.hgeom
+      GeometryHash: 1197aa0ba0c35da02362ad3155b1ee439736fe430bcc76861f40d8162c003136
+      SourceKey: mesh:20
+      Slots:
+        - ID: 001a92fbd72b7182
+          Source: d94e449001633b07a27d257189f2d9184762ea91e7320e5c8cfbbbd7bbe38c53
+          SourceKey: mesh:20/primitive:0
+          Material: MaterialAnnex/ClearCoatBlendOriginal/materials/259893dd1a237371.hmat
+    - ID: bc283b3b7308da57
+      Source: 68c08555fb229f0ade5986c1dc14b97276b114f42569f5e63ad838900c83d50b
+      Output: MaterialAnnex/ClearCoatBlendOriginal/meshes/bc283b3b7308da57.hmesh
+      Geometry: MaterialAnnex/ClearCoatBlendOriginal/generations/9f1fd8f261631e9e/bc283b3b7308da57.hgeom
+      GeometryHash: 0a9a964751c8f94c48ec4c65e4e83559ae1d9be4b6f38f417f7b66d1e75aa9d4
+      SourceKey: mesh:21
+      Slots:
+        - ID: e96a31e0eaedf385
+          Source: 29d8b873391ff1f89bf22e7684ece47185d10ed8c390d8060039ec74cd379abe
+          SourceKey: mesh:21/primitive:0
+          Material: MaterialAnnex/ClearCoatBlendOriginal/materials/259893dd1a237371.hmat
+    - ID: ebba0e39c6eaf1da
+      Source: 1dd4e8bbde852b9e6c0ffdeddcdef473b37446d960027c8b72d2663eb65da8e4
+      Output: MaterialAnnex/ClearCoatBlendOriginal/meshes/ebba0e39c6eaf1da.hmesh
+      Geometry: MaterialAnnex/ClearCoatBlendOriginal/generations/9f1fd8f261631e9e/ebba0e39c6eaf1da.hgeom
+      GeometryHash: 10059b57c9c760d71f25461319e9d8b5b06937d19276fcd268ad24b78268156b
+      SourceKey: mesh:22
+      Slots:
+        - ID: b0b72044f8ba6db1
+          Source: 7a3989e772ab54a783930d343dfaac2d62d46c519de16ff08d463e845910246b
+          SourceKey: mesh:22/primitive:0
+          Material: MaterialAnnex/ClearCoatBlendOriginal/materials/259893dd1a237371.hmat
+    - ID: 4022f972640e1090
+      Source: 0c233082138d5b4f1b34a9eda5d736aa4cef13d9bd2590ee174f15ec8da1f510
+      Output: MaterialAnnex/ClearCoatBlendOriginal/meshes/4022f972640e1090.hmesh
+      Geometry: MaterialAnnex/ClearCoatBlendOriginal/generations/9f1fd8f261631e9e/4022f972640e1090.hgeom
+      GeometryHash: b8fc4ba6c345152ffb509eed774a588854dac7294bf7e7b8cd6b4fccba5e244e
+      SourceKey: mesh:23
+      Slots:
+        - ID: 22bd8b32839ed2e4
+          Source: 4c6d7bf1dbfc9e70c6ea1c72ce53c7887d92f5d7c67002ee897135d42451638d
+          SourceKey: mesh:23/primitive:0
+          Material: MaterialAnnex/ClearCoatBlendOriginal/materials/259893dd1a237371.hmat
+    - ID: 049cc1ca56a6d6cf
+      Source: 090daf79961a0c5392278877497946ec1a0adc7b191b8bd6370dfcddfa94dc4c
+      Output: MaterialAnnex/ClearCoatBlendOriginal/meshes/049cc1ca56a6d6cf.hmesh
+      Geometry: MaterialAnnex/ClearCoatBlendOriginal/generations/9f1fd8f261631e9e/049cc1ca56a6d6cf.hgeom
+      GeometryHash: 60f5da33d95ad08e44e9d1117b9c2da7a3cac6ed70b2e37f21ee09d5028e04e0
+      SourceKey: mesh:24
+      Slots:
+        - ID: dd9245f763f90e6e
+          Source: 831ab978965e2732bf69581596ec90072df30da0ffbf6bba280cd2245dd15f4f
+          SourceKey: mesh:24/primitive:0
+          Material: MaterialAnnex/ClearCoatBlendOriginal/materials/259893dd1a237371.hmat
+    - ID: 4e88adbf60148284
+      Source: a643abee2fb84cb29f4baaa8b9548b29fca4acf8474acd3874d29b0d1bb67bf4
+      Output: MaterialAnnex/ClearCoatBlendOriginal/meshes/4e88adbf60148284.hmesh
+      Geometry: MaterialAnnex/ClearCoatBlendOriginal/generations/9f1fd8f261631e9e/4e88adbf60148284.hgeom
+      GeometryHash: a0c38275be3d251b8e0ac37fdbcb0005ab4889cf311b10d7b6ff1f9c861c6e9e
+      SourceKey: mesh:25
+      Slots:
+        - ID: 495775a35f3d209c
+          Source: 047e0314cdb032762dd86735f2d8be9ceff030f09c93eb0febf3be9ffa9d492a
+          SourceKey: mesh:25/primitive:0
+          Material: MaterialAnnex/ClearCoatBlendOriginal/materials/259893dd1a237371.hmat
+    - ID: 1d235bd23cf67160
+      Source: 2d41c7168e43461f2424ba0b75ed6b07640af006b4b4fd9a621ab58c833af49b
+      Output: MaterialAnnex/ClearCoatBlendOriginal/meshes/1d235bd23cf67160.hmesh
+      Geometry: MaterialAnnex/ClearCoatBlendOriginal/generations/9f1fd8f261631e9e/1d235bd23cf67160.hgeom
+      GeometryHash: db3400c99eea3dc74f07d96b0f6eb3c7a7bcd3e8dfc46fe7718d420ce5b84fe6
+      SourceKey: mesh:26
+      Slots:
+        - ID: f8f03534b0be491c
+          Source: f6521b865778174304b4560da343efb4f4348f36e289dc38d86c505f0aed2ec6
+          SourceKey: mesh:26/primitive:0
+          Material: MaterialAnnex/ClearCoatBlendOriginal/materials/259893dd1a237371.hmat
+  Nodes:
+    - ID: f66f3a970db9d159
+      Source: 1537049ae2c8e7a1b9d9f40b046264851309e106bda854969b1c0325db5f6cb3
+      SourceKey: node:3
+    - ID: 2ee1889911170745
+      Source: 9b1f5d98eeb021b65a05d6e8fa7ec7163eca786c1554f41b72fa6a951a088cf7
+      SourceKey: node:0
+    - ID: b494da346270111b
+      Source: 457bfa98209f9bce07bf88d73a7c2870bfafa3d6b913097fe431435745b9ea39
+      SourceKey: node:1
+    - ID: 2bc1af75a9edee36
+      Source: 03a7385c53b4bf792ede0929c5f259b8da8524c1312e4324183efb94f885d076
+      SourceKey: node:2
+    - ID: 3b677a355166cbbf
+      Source: 89b6c6603ec29e0ec4d5e39d7c27c66042e60d1e1cadcd1d18ff5bfa13a38494
+      SourceKey: node:7
+    - ID: e268d22f4f928e4e
+      Source: 2d10c6f17b07add0e7cc29fbffe0c90ea2fb966589caf48a2381f385052cbe8d
+      SourceKey: node:4
+    - ID: 2e7cf52760d27ef6
+      Source: 97629105e2e44cb1ad8e130a61b58646d07406c9ae1ebf8230ec49516077fb55
+      SourceKey: node:5
+    - ID: d4f60df85195c5c3
+      Source: 24f8267b2506d4b49fc400b76921489ab57aac84108bdd7504ea4a255341af90
+      SourceKey: node:6
+    - ID: e0189f59dca13e39
+      Source: c5a66ccf7ec07145da110a9ccb12fd1c7d99ab6661572964eb24c3c22bcea6a9
+      SourceKey: node:11
+    - ID: 37424fe98c232840
+      Source: 59db4a8840ebf3679bfb9bba796d17ad47c833eb9d50c147221285989785d2a8
+      SourceKey: node:8
+    - ID: 23600d93c99751d1
+      Source: e89fa2f67add79321aa1accf7b7be042e68f3b7927c1cd4c83310924b90da4d3
+      SourceKey: node:9
+    - ID: 6bc4137372654842
+      Source: 864e64cb7e754c89edc41f6f763f0772fc2398118fbb71c4d7531d16d719a349
+      SourceKey: node:10
+    - ID: b3e80d653c1efdfa
+      Source: be89163b897af7780ea8c6b1015eebd1b2c9861b3e77168ed88c8c844d1e6c62
+      SourceKey: node:15
+    - ID: 1ddcfd8cae6f22ce
+      Source: 13cd5988ed03ec38b1f100906e8d1c3cb4213a1a3050afc3d98504d8f17ebb7e
+      SourceKey: node:12
+    - ID: d2d1670e258e59f7
+      Source: 78d07e2a958b310f81002ebe5eacb43e1d75d3e682bc0ea460477101d4fde272
+      SourceKey: node:13
+    - ID: df49892cea252703
+      Source: 13356cc0fdbafc88dbd4e53187669e97df937cbf4b5d15ef574fc43ae3aa736e
+      SourceKey: node:14
+    - ID: 93f5b52dc7925ea8
+      Source: fa099f8fe074865e46c6bdff1fea16080800f6e2a67243f54466396f33e2ec01
+      SourceKey: node:19
+    - ID: 4068f008dce0a936
+      Source: 020e04b0de485afed29cd1bb3c5641a32b53f1e659b7f84be985a3fb47c45df3
+      SourceKey: node:16
+    - ID: 7aa90caa219a01cd
+      Source: 54dc5781fd412684425c5feb5961e4908bd603c388dfbfeb8fa8660cadad0786
+      SourceKey: node:17
+    - ID: 1b8491450e767ab8
+      Source: c71dcce6aef1e9a86e5926e910ff84cc861eab6b6e8d6d29292284d1afdc1078
+      SourceKey: node:18
+    - ID: 6fc82b6b878e6d49
+      Source: a5f341398b09b87e7b3a05618fee80b65f6638be029ebac0eb82628ae60acb9e
+      SourceKey: node:23
+    - ID: 034fa6cec67a0c58
+      Source: 0fe25f8ad94feb53f38cc50ba158c708177cd34a47e1d7e630fce37cdda9181c
+      SourceKey: node:20
+    - ID: 35620ef636af60ed
+      Source: 6869eb3b456fe2fd1e39c6036342ab3dd36057e59ed0173ec12ed892fc64b45d
+      SourceKey: node:21
+    - ID: f7508c574810fa6c
+      Source: fd4cb5e38a1baf0c606f1a7eefab7421a89c0cb69627b0a1eefcbb99e9218c05
+      SourceKey: node:22
+    - ID: ee6269c0bb44dd5f
+      Source: d4e6d8007804b5d9b1d675350648c48bf28ca2c5a9df5075ae29c9351e1030cc
+      SourceKey: node:24
+    - ID: 52475092e5857b40
+      Source: 1ca716e23dfbec9975667e14c8486a8aa079cd7205e32bab8def55eece27ba66
+      SourceKey: node:25
+    - ID: caf9128219759e0f
+      Source: 4ce1321b2136314b0279c1a53312866b566c4334544ef6e97cc7ebe22bfb8b02
+      SourceKey: node:26
+    - ID: a050a2a0b2ccfa3d
+      Source: 359ebc357ec95196183e091b198c7d34511be41b827b079c69f6330d0f3134d8
+      SourceKey: node:27
+    - ID: 0275f3af926171fe
+      Source: a0514868d691ec69823def3c8f244eb33fa749c2d2e20615d461d4535c811d81
+      SourceKey: node:28
+    - ID: 2e94659bfbd25489
+      Source: aaba94d80ae7b9fc99fa5a8832b7c7e219ca78210f4733894a88e9df281ffebd
+      SourceKey: node:29
+    - ID: 3af74e4ac4c894ab
+      Source: 664e018c47f2eb010c2a120adead295b481720db89477090344cfad97c943122
+      SourceKey: node:30
+    - ID: 79bf9c6951fe6ae0
+      Source: 79321251e86d814ddf88e3c7d06542a30c841c7c9566d19e8e1f59f022a20691
+      SourceKey: node:31
+    - ID: a61782f35ab38c3d
+      Source: 205c99dcd490cb686eec42562b019bf16a5daaa76cfa8d4f6aeeefa92dec82d2
+      SourceKey: node:32

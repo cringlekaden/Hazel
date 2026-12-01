@@ -521,8 +521,9 @@ ImportedSceneData ReadGLB(std::string_view bytes, int scene, const Cancel &cance
         v.AlphaCutoff = float(in.alpha_cutoff);
         v.DoubleSided = in.double_sided != 0;
         auto alpha = String(in.alpha_mode);
-        Require(alpha == "OPAQUE" || alpha == "MASK", "unsupported material alpha mode");
-        v.Alpha = alpha == "MASK" ? MaterialAlpha::Mask : MaterialAlpha::Opaque;
+        Require(alpha == "OPAQUE" || alpha == "MASK" || alpha == "BLEND", "unsupported material alpha mode");
+        v.Alpha = alpha == "BLEND" ? MaterialAlpha::Blend :
+            alpha == "MASK" ? MaterialAlpha::Mask : MaterialAlpha::Opaque;
         for (unsigned slot = 0; slot < v.Textures.size(); ++slot)
         {
             const auto &texture = materialSemantics[i].Textures[slot];

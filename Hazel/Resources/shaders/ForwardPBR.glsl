@@ -599,6 +599,8 @@ void main(){
     if(u_Dielectric.z>.5){vec2 normalUV=materialUV(2);normalDx=dFdx(normalUV);normalDy=dFdy(normalUV);}
     vec4 base=u_BaseFactor*v_Color*texture(u_Base,materialUV(0));
     if(u_Options.y>.5&&base.a<u_EmissionCutoff.a)discard;
+    bool blendCoverage=u_Options.y<-.5;
+    if(blendCoverage&&base.a<=0)discard;
     vec3 result=base.rgb,directTerm=vec3(0),diffuseTerm=vec3(0),specularTerm=vec3(0);vec3 N=normalize(v_Normal);
     vec3 baseNormal=N;
     vec3 prefilteredProbe=vec3(0),brdfProbe=vec3(0),surfaceProbe=vec3(0),localProbe=vec3(0);
@@ -853,7 +855,7 @@ void main(){
 #endif
     if(u_LocalMeta.y>0)result=localProbe;
     if(u_ShadowRange.w>0)result=shadowInspection(v_Position,geometricNormal,normalize(u_Light.xyz));
-    o_Color=vec4(result,1);o_Entity=u_Identity.x;
+    o_Color=vec4(result,blendCoverage?base.a:1);o_Entity=u_Identity.x;
     if(optical)
     {
         vec3 replaceable=opticalDiffuse+diffuseTerm;

@@ -43,7 +43,7 @@ public:
     void Bind() override;
     void Unbind() override;
     void PrepareShadowDepth(const Ref<Framebuffer>& depth, ShadowMapKind kind) override;
-    void ShareTransmissionShadows(const Ref<Framebuffer>& opaque);
+    void BorrowWorldShadows(const Ref<Framebuffer>& unboundWorld = {});
     void BeginTransmission(const Ref<Framebuffer>& snapshot, const Ref<Framebuffer>& lighting) override;
     // Resume an unsubmitted CPU packet after a narrow producer pass.
     void Resume();

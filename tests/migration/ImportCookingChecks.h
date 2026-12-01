@@ -257,10 +257,14 @@ inline void ImportCookingChecks()
     shortOverrides.replace(shortOverrides.find("\"byteLength\":16"), 15, "\"byteLength\":15");
     rejects([&] { ReadGLB(ImportGLB(shortOverrides, sparseBIN), -1); });
     std::cout << "PASS: sparse zero and dense bases, checked override order, bounds and storage\n";
+    auto blend=json;
+    blend.insert(blend.find("\"name\":\"Unlit\""),"\"alphaMode\":\"BLEND\",");
+    const auto blended=ReadGLB(ImportGLB(blend,bin),-1);
+    Check(blended.Materials[1].Values.Alpha==MaterialAlpha::Blend,"Unlit glTF BLEND lost coverage");
     for (const auto &change : std::vector<std::pair<std::string, std::string>>{
              {"\"translation\":[2,0,0]", "\"translation\":[2,0]"},
              {"\"metallicFactor\":0", "\"metallicFactor\":0,\"metallicFactor\":1"},
-             {"\"name\":\"Unlit\"", "\"name\":\"Unlit\",\"alphaMode\":\"BLEND\""},
+             {"\"name\":\"Unlit\"", "\"name\":\"Unlit\",\"alphaMode\":\"UNSUPPORTED\""},
              {"\"POSITION\":0", "\"POSITION\":0,\"TEXCOORD_2\":1"},
              {"KHR_materials_unlit", "KHR_materials_transmission"}})
     {
