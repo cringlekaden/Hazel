@@ -1,0 +1,57 @@
+Material:
+  Version: 15
+  Name: IridescenceLampTransmissionIridescence
+  Model: MetallicRoughness
+  BaseColor: [1, 1, 1, 1]
+  Emissive: [0, 0, 0]
+  IndexOfRefraction: 1.60000002
+  IridescenceFactor: 1
+  IridescenceIOR: 2
+  IridescenceThicknessMinimum: 385
+  IridescenceThicknessMaximum: 405
+  TransmissionFactor: 1
+  ThicknessFactor: 0.00499999989
+  Metallic: 1
+  Roughness: 1
+  NormalScale: 1
+  OcclusionStrength: 1
+  Alpha: Opaque
+  AlphaCutoff: 0.5
+  DoubleSided: false
+  Textures:
+    BaseColor:
+      Image: Exhibitions/IridescenceLamp/images/0.tga
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    MetallicRoughness:
+      Image: Exhibitions/IridescenceLamp/images/1.tga
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    Normal:
+      Image: ""
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    Occlusion:
+      Image: Exhibitions/IridescenceLamp/images/1.tga
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    Emissive:
+      Image: ""
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    IridescenceThickness:
+      Image: Exhibitions/IridescenceLamp/images/2.tga
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat

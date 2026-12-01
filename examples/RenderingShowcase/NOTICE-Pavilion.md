@@ -98,3 +98,16 @@ mask are original Hazel assets under Apache-2.0.
 The [asset audit](../../docs/design/evidence/Exhibitions_v1/assets.json)
 records source and imported hashes, triangle counts, extension declarations,
 texture dimensions, and independent source-to-cooked decode checks.
+
+## Velvet and thin-film exhibits
+
+**Sheen Chair**, Eric Chadwick for Wayfair, LLC (2020). Creative Commons Zero
+1.0 Universal for the model assets. Original metadata and license documentation
+are CC BY 4.0. The Pavilion distributes the default Mango/Brown assignment with
+the trademark label and alternate variants removed.
+[Source and license](Assets/Exhibitions/SheenChair/LICENSE.md)
+
+**Iridescence Lamp**, Eric Chadwick for Wayfair, LLC (2022). Creative Commons
+Attribution 4.0 International. The Pavilion imports the original geometry,
+materials and images. Exhibit placement and lighting are Hazel-authored.
+[Source and license](Assets/Exhibitions/IridescenceLamp/LICENSE.md)

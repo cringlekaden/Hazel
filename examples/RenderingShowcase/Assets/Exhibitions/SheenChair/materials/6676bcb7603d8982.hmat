@@ -1,0 +1,49 @@
+Material:
+  Version: 3
+  Name: metal
+  Model: MetallicRoughness
+  BaseColor: [0.280000001, 0.25999999, 0.230000004, 1]
+  Emissive: [0, 0, 0]
+  Metallic: 1
+  Roughness: 0.300000012
+  NormalScale: 1
+  OcclusionStrength: 1
+  Alpha: Opaque
+  AlphaCutoff: 0.5
+  DoubleSided: false
+  Textures:
+    BaseColor:
+      Image: ""
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    MetallicRoughness:
+      Image: ""
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    Normal:
+      Image: ""
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    Occlusion:
+      Image: Exhibitions/SheenChair/images/1.tga
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+      Coordinates:
+        Set: 1
+        Offset: [0, 0]
+        Scale: [1, 1]
+        Rotation: 0
+    Emissive:
+      Image: ""
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat

@@ -1,0 +1,63 @@
+PrefabVersion: 3
+PrefabRoot: 7857689067962953347
+SceneVersion: 3
+Scene: Imported model
+Presentation:
+  Mode: DisplayReferred
+  Background: [0.0100228256, 0.0100228256, 0.0100228256, 1]
+Entities:
+  - Entity: 7857689067962953347
+    Relationship:
+      Parent: 0
+      Order: 0
+    TagComponent:
+      Tag: Imported model
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+  - Entity: 7463667394052974862
+    Relationship:
+      Parent: 7857689067962953347
+      Order: 0
+    TagComponent:
+      Tag: SheenChair_fabric
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/SheenChair/meshes/6a31aa3436611252.hmesh
+      Materials:
+        []
+  - Entity: 6153157648701859178
+    Relationship:
+      Parent: 7857689067962953347
+      Order: 1
+    TagComponent:
+      Tag: SheenChair_wood
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/SheenChair/meshes/e1e704103162a779.hmesh
+      Materials:
+        []
+  - Entity: 5341321004695249326
+    Relationship:
+      Parent: 7857689067962953347
+      Order: 2
+    TagComponent:
+      Tag: SheenChair_metal
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/SheenChair/meshes/4956006a7b6dcfce.hmesh
+      Materials:
+        []

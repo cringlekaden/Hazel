@@ -2201,6 +2201,263 @@ Entities:
     Parent: 0
     Order: 26
   TagComponent:
+    Tag: 09 Velvet under raking light
+  TransformComponent:
+    Translation: [3.9, 1.46, 3.2]
+    Rotation: [-0.3085325, -0.997718, 0]
+    Scale: [1, 1, 1]
+  CameraComponent:
+    Primary: false
+    FixedAspectRatio: false
+    Camera:
+      ProjectionType: 0
+      PerspectiveFOV: 0.75
+      PerspectiveNear: 0.045
+      PerspectiveFar: 120
+      OrthographicSize: 10
+      OrthographicNear: -1
+      OrthographicFar: 1
+      PhysicalLens:
+        Version: 1
+        Projection: true
+        FocalLengthMM: 42
+        SensorWidthMM: 36
+        SensorHeightMM: 24
+        Aperture: 5.6
+        ShutterSeconds: 0.016666666666666666
+        ISO: 100
+        FocusDistance: 2.5357247484693604
+- Entity: 145
+  Relationship:
+    Parent: 0
+    Order: 27
+  TagComponent:
+    Tag: Mystere Mango velvet | Sheen Chair
+  TransformComponent:
+    Translation: [5.93, 0, 1.89]
+    Rotation: [0, -0.91, 0]
+    Scale: [1.52, 1.52, 1.52]
+- Entity: 146
+  Relationship:
+    Parent: 145
+    Order: 0
+  TagComponent:
+    Tag: Imported model
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+- Entity: 147
+  Relationship:
+    Parent: 146
+    Order: 0
+  TagComponent:
+    Tag: SheenChair_fabric
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/SheenChair/meshes/6a31aa3436611252.hmesh
+    Materials: []
+- Entity: 148
+  Relationship:
+    Parent: 146
+    Order: 1
+  TagComponent:
+    Tag: SheenChair_wood
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/SheenChair/meshes/e1e704103162a779.hmesh
+    Materials: []
+- Entity: 149
+  Relationship:
+    Parent: 146
+    Order: 2
+  TagComponent:
+    Tag: SheenChair_metal
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/SheenChair/meshes/4956006a7b6dcfce.hmesh
+    Materials: []
+- Entity: 150
+  Relationship:
+    Parent: 0
+    Order: 28
+  TagComponent:
+    Tag: Velvet exhibit caption
+  TransformComponent:
+    Translation: [6.95, 1.75, 1.22]
+    Rotation: [0, -1.5707963, 0]
+    Scale: [0.135, 0.135, 0.135]
+  TextComponent:
+    TextString: MYSTERE VELVET
+    FontFamily: ''
+    FontStyle: 0
+    Color: [0.92, 0.89, 0.8, 1]
+    Kerning: 0.009
+    LineSpacing: 0
+- Entity: 151
+  Relationship:
+    Parent: 0
+    Order: 29
+  TagComponent:
+    Tag: Velvet cross-light
+  TransformComponent:
+    Translation: [6.7, 2.38, 0.72]
+    Rotation: [-0.8787231, 2.5634323, 0]
+    Scale: [1, 1, 1]
+  SpotLightComponent:
+    Enabled: true
+    Color: [1, 0.8, 0.64]
+    Intensity: 18
+    Range: 3.7
+    InnerCone: 0.3965
+    OuterCone: 0.61
+    CastShadows: false
+    ShadowResolution: 512
+- Entity: 152
+  Relationship:
+    Parent: 0
+    Order: 30
+  TagComponent:
+    Tag: 10 Thin-film glass and metal
+  TransformComponent:
+    Translation: [4.18, 1.73, -2.44]
+    Rotation: [-0.1341099, -1.1222338, 0]
+    Scale: [1, 1, 1]
+  CameraComponent:
+    Primary: false
+    FixedAspectRatio: false
+    Camera:
+      ProjectionType: 0
+      PerspectiveFOV: 0.75
+      PerspectiveNear: 0.045
+      PerspectiveFar: 120
+      OrthographicSize: 10
+      OrthographicNear: -1
+      OrthographicFar: 1
+      PhysicalLens:
+        Version: 1
+        Projection: true
+        FocalLengthMM: 44
+        SensorWidthMM: 36
+        SensorHeightMM: 24
+        Aperture: 5.6
+        ShutterSeconds: 0.016666666666666666
+        ISO: 100
+        FocusDistance: 2.0941107898103195
+- Entity: 153
+  Relationship:
+    Parent: 0
+    Order: 31
+  TagComponent:
+    Tag: Thin-film lamp pedestal
+  TransformComponent:
+    Translation: [6.05, 0.53, -3.34]
+    Rotation: [0, 0, 0]
+    Scale: [0.62, 1.06, 0.6]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Native/Direct_v1/UnitCube.hmesh
+    Materials:
+    - Slot: '0000000000000007'
+      Material: Exhibitions/Surfaces/Dark plinth stone.hmat
+- Entity: 154
+  Relationship:
+    Parent: 0
+    Order: 32
+  TagComponent:
+    Tag: Iridescence Lamp | interference glass and metal
+  TransformComponent:
+    Translation: [6.05, 1.061, -3.34]
+    Rotation: [0, 0.23, 0]
+    Scale: [1.68, 1.68, 1.68]
+- Entity: 155
+  Relationship:
+    Parent: 154
+    Order: 0
+  TagComponent:
+    Tag: Imported model
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+- Entity: 156
+  Relationship:
+    Parent: 155
+    Order: 0
+  TagComponent:
+    Tag: lamp
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/IridescenceLamp/meshes/ffd88c96c8457814.hmesh
+    Materials: []
+- Entity: 157
+  Relationship:
+    Parent: 155
+    Order: 1
+  TagComponent:
+    Tag: lamp_transmission
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/IridescenceLamp/meshes/3cd2ff65df3a69e7.hmesh
+    Materials: []
+- Entity: 158
+  Relationship:
+    Parent: 155
+    Order: 2
+  TagComponent:
+    Tag: lamp_iridescence
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/IridescenceLamp/meshes/36fc1b18477c1105.hmesh
+    Materials: []
+- Entity: 159
+  Relationship:
+    Parent: 0
+    Order: 33
+  TagComponent:
+    Tag: Thin-film oblique key
+  TransformComponent:
+    Translation: [5.45, 2.82, -4.25]
+    Rotation: [-0.8692348, -2.5586791, 0]
+    Scale: [1, 1, 1]
+  SpotLightComponent:
+    Enabled: true
+    Color: [0.86, 0.93, 1]
+    Intensity: 16
+    Range: 3.2
+    InnerCone: 0.3185
+    OuterCone: 0.49
+    CastShadows: false
+    ShadowResolution: 512
+- Entity: 160
+  Relationship:
+    Parent: 0
+    Order: 34
+  TagComponent:
     Tag: Floors
   TransformComponent:
     Translation: [0, 0, 0]
@@ -2212,10 +2469,10 @@ Entities:
     Materials:
     - Slot: b13f62cec9469f3f
       Material: Exhibitions/Surfaces/Honed anorthosite.hmat
-- Entity: 145
+- Entity: 161
   Relationship:
     Parent: 0
-    Order: 27
+    Order: 35
   TagComponent:
     Tag: Walls
   TransformComponent:
@@ -2228,10 +2485,10 @@ Entities:
     Materials:
     - Slot: f6fa405be29499df
       Material: Exhibitions/Surfaces/Graphite wall panels.hmat
-- Entity: 146
+- Entity: 162
   Relationship:
     Parent: 0
-    Order: 28
+    Order: 36
   TagComponent:
     Tag: Lab passage header
   TransformComponent:
@@ -2244,10 +2501,10 @@ Entities:
     Materials:
     - Slot: 60e7b0f47979b6c0
       Material: Exhibitions/Surfaces/Graphite wall panels.hmat
-- Entity: 147
+- Entity: 163
   Relationship:
     Parent: 0
-    Order: 29
+    Order: 37
   TagComponent:
     Tag: Ceiling
   TransformComponent:
@@ -2260,10 +2517,10 @@ Entities:
     Materials:
     - Slot: c57e742f0fba1f01
       Material: Exhibitions/Surfaces/Graphite wall panels.hmat
-- Entity: 148
+- Entity: 164
   Relationship:
     Parent: 0
-    Order: 30
+    Order: 38
   TagComponent:
     Tag: Front entrance
   TransformComponent:
@@ -2276,10 +2533,10 @@ Entities:
     Materials:
     - Slot: 175d8c4cddf1d35a
       Material: Exhibitions/Surfaces/Graphite wall panels.hmat
-- Entity: 149
+- Entity: 165
   Relationship:
     Parent: 0
-    Order: 31
+    Order: 39
   TagComponent:
     Tag: Display platform
   TransformComponent:
@@ -2292,10 +2549,10 @@ Entities:
     Materials:
     - Slot: b088848728fe7e4b
       Material: Exhibitions/Surfaces/Dark plinth stone.hmat
-- Entity: 150
+- Entity: 166
   Relationship:
     Parent: 0
-    Order: 32
+    Order: 40
   TagComponent:
     Tag: Display edge
   TransformComponent:
@@ -2308,10 +2565,10 @@ Entities:
     Materials:
     - Slot: 69a4203dc33ac33f
       Material: Exhibitions/Surfaces/Dark champagne bronze.hmat
-- Entity: 151
+- Entity: 167
   Relationship:
     Parent: 0
-    Order: 33
+    Order: 41
   TagComponent:
     Tag: Structural bays
   TransformComponent:
@@ -2324,10 +2581,10 @@ Entities:
     Materials:
     - Slot: 9816d7f9202058e5
       Material: Exhibitions/Surfaces/Dark champagne bronze.hmat
-- Entity: 152
+- Entity: 168
   Relationship:
     Parent: 0
-    Order: 34
+    Order: 42
   TagComponent:
     Tag: Ceiling structure
   TransformComponent:
@@ -2340,10 +2597,10 @@ Entities:
     Materials:
     - Slot: c5925f3aaba35a01
       Material: Exhibitions/Surfaces/Dark plinth stone.hmat
-- Entity: 153
+- Entity: 169
   Relationship:
     Parent: 0
-    Order: 35
+    Order: 43
   TagComponent:
     Tag: Ceiling softboxes
   TransformComponent:
@@ -2356,10 +2613,10 @@ Entities:
     Materials:
     - Slot: 5341ecd0098046d1
       Material: Exhibitions/Surfaces/Ceiling diffusion panel.hmat
-- Entity: 154
+- Entity: 170
   Relationship:
     Parent: 0
-    Order: 36
+    Order: 44
   TagComponent:
     Tag: Recessed strip lighting
   TransformComponent:
@@ -2372,10 +2629,10 @@ Entities:
     Materials:
     - Slot: e5bb06fb5e6b6cb8
       Material: Exhibitions/Surfaces/Amber guide strip.hmat
-- Entity: 155
+- Entity: 171
   Relationship:
     Parent: 0
-    Order: 37
+    Order: 45
   TagComponent:
     Tag: Finned feature wall
   TransformComponent:
@@ -2388,10 +2645,10 @@ Entities:
     Materials:
     - Slot: 178bb42b98da463e
       Material: Exhibitions/Surfaces/Dark champagne bronze.hmat
-- Entity: 156
+- Entity: 172
   Relationship:
     Parent: 0
-    Order: 38
+    Order: 46
   TagComponent:
     Tag: Title backing
   TransformComponent:
@@ -2404,10 +2661,10 @@ Entities:
     Materials:
     - Slot: ab1560961bbd9f52
       Material: Exhibitions/Surfaces/Graphite wall panels.hmat
-- Entity: 157
+- Entity: 173
   Relationship:
     Parent: 0
-    Order: 39
+    Order: 47
   TagComponent:
     Tag: Collection plinths
   TransformComponent:
@@ -2420,10 +2677,10 @@ Entities:
     Materials:
     - Slot: eb806080f97d6111
       Material: Exhibitions/Surfaces/Dark plinth stone.hmat
-- Entity: 158
+- Entity: 174
   Relationship:
     Parent: 0
-    Order: 40
+    Order: 48
   TagComponent:
     Tag: Collection top
   TransformComponent:
@@ -2436,10 +2693,10 @@ Entities:
     Materials:
     - Slot: 9aa5f20f204b4485
       Material: Exhibitions/Surfaces/Honed anorthosite.hmat
-- Entity: 159
+- Entity: 175
   Relationship:
     Parent: 0
-    Order: 41
+    Order: 49
   TagComponent:
     Tag: Porcelain comparison plinth
   TransformComponent:
@@ -2452,10 +2709,10 @@ Entities:
     Materials:
     - Slot: 99ac7864c2dbfdb7
       Material: Exhibitions/Surfaces/Dark plinth stone.hmat
-- Entity: 160
+- Entity: 176
   Relationship:
     Parent: 0
-    Order: 42
+    Order: 50
   TagComponent:
     Tag: Porcelain comparison top
   TransformComponent:

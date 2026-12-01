@@ -198,3 +198,17 @@ vase and teacup. The retained source payloads are byte-identical to the
 upstream downloads. The exhibit project does not depend on them at runtime.
 [Evidence](../../docs/design/evidence/Exhibitions_v1/assets.json) ·
 [Attribution](NOTICE-Pavilion.md#automotive-gallery-and-east-wing)
+
+## Layered Materials Collection additions
+
+Both objects were created by Eric Chadwick for Wayfair, LLC. They come from
+glTF Sample Assets revision `e124e8d8d7330a5372bc2b4d00d39a4a9d7997ea`.
+
+| Exhibit | Source and redistribution | Pavilion import and evidence |
+| --- | --- | --- |
+| Mystere Mango Velvet | Sheen Chair model assets under CC0 1.0. Metadata and license documentation under CC BY 4.0. Marks excluded. [Pinned source and terms](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/e124e8d8d7330a5372bc2b4d00d39a4a9d7997ea/Models/SheenChair) | The default Mango fabric and Brown wood assignments, 39,808 of 39,936 source triangles, and all five referenced original textures. The unshipped label accounts for 128 triangles. The preparation tool also removes alternate variants and their unused image data. The pavilion authors the transform and illumination. UV0/UV1, signed transform data and sheen factors are native. |
+| Thin-film glass and metal | Iridescence Lamp under CC BY 4.0. [Pinned source and terms](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/e124e8d8d7330a5372bc2b4d00d39a4a9d7997ea/Models/IridescenceLamp) | Original GLB and all 18,866 triangles. Three original 2048 × 2048 images. Native IOR, transmission, volume and iridescence. The pavilion authors the pedestal, scale and oblique key light. |
+
+Every retained embedded PNG matched the corresponding cooked TGA in all RGBA8
+channels and dimensions. The cooked asset paths, source hashes and decoded image
+comparisons are recorded in the [provenance report](../../docs/design/evidence/LayeredExhibition_v1/assets.json).

@@ -1,0 +1,63 @@
+PrefabVersion: 3
+PrefabRoot: 7682297759501192778
+SceneVersion: 3
+Scene: Imported model
+Presentation:
+  Mode: DisplayReferred
+  Background: [0.0100228256, 0.0100228256, 0.0100228256, 1]
+Entities:
+  - Entity: 7682297759501192778
+    Relationship:
+      Parent: 0
+      Order: 0
+    TagComponent:
+      Tag: Imported model
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+  - Entity: 15948735259615200798
+    Relationship:
+      Parent: 7682297759501192778
+      Order: 0
+    TagComponent:
+      Tag: lamp
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/IridescenceLamp/meshes/ffd88c96c8457814.hmesh
+      Materials:
+        []
+  - Entity: 4157375131038979708
+    Relationship:
+      Parent: 7682297759501192778
+      Order: 1
+    TagComponent:
+      Tag: lamp_transmission
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/IridescenceLamp/meshes/3cd2ff65df3a69e7.hmesh
+      Materials:
+        []
+  - Entity: 16355775253317420591
+    Relationship:
+      Parent: 7682297759501192778
+      Order: 2
+    TagComponent:
+      Tag: lamp_iridescence
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/IridescenceLamp/meshes/36fc1b18477c1105.hmesh
+      Materials:
+        []

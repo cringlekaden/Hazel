@@ -31,7 +31,7 @@ python3 scripts/hazel.py run Nutella --config Release --metal \
 
 [Full Exhibition High](RenderingShowcase-FullExhibition-High.hproj) uses the
 same camera route with lower shadow and screen effect settings.
-[Exhibition Highlights](RenderingShowcase-Highlights.hproj) runs an 87.9-second
+[Exhibition Highlights](RenderingShowcase-Highlights.hproj) runs an 89.8-second
 loop through the courtyard, Flight Helmet and optics archive, then gives the
 car reveal, coachwork, Materials Collection and Cornell chamber their own views.
 [Automotive](RenderingShowcase-Automotive.hproj),
@@ -41,10 +41,19 @@ overview cameras. The original Pavilion stays available from
 [RenderingShowcase.hproj](RenderingShowcase.hproj).
 In Hazelnut, select one of the named cameras under **Automotive** or
 **Cornell Lab** and make it the primary camera to inspect a specific exhibit.
+The **Velvet under raking light** and **Thin-film glass and metal** bookmarks
+frame the original Mango Velvet Sheen Chair and Iridescence Lamp. Both appear
+along the Materials Collection aisle on the full and highlights routes.
+
+[Automotive reveal](evidence/layered-exhibition/automotive.jpg) ·
+[Cornell exhibition](evidence/layered-exhibition/cornell.jpg) ·
+[Mango Velvet](evidence/layered-exhibition/mango-velvet.jpg) ·
+[Iridescence Lamp](evidence/layered-exhibition/iridescence-lamp.jpg)
 
 | Where to look | What to observe |
 | --- | --- |
 | Aviation hall and optics archive | Directional, point and spot shadows, global and local reflection probes, roughness-dependent SSR, and the original Flight Helmet's transmissive visor. |
+| Materials Collection | Directional Barn Lamp brushing, grazing Charlie response on the Mango Velvet Chair, and angle-dependent interference in the Iridescence Lamp's glass and metal. |
 | Carmine Concept | Separately roughened clearcoat over the flake finish, anisotropic satin front rims, blue-grey transmissive glazing, detailed cabin, and emissive headlamps and rear lamps. |
 | Materials Collection | Barn Lamp's directional brushing, coated wicker, the volume glass vase, and matched porcelain cups with and without diffuse transmission. |
 | Cornell Exhibition | Coated versus uncoated ceramic, diffuse and anisotropic controls, thin blue glass, amber volume and dispersion, and a paired paper backlight test. |

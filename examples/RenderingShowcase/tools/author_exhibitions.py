@@ -203,6 +203,19 @@ def automotive(surfaces):
         ('Collection accent', (4.65, 3.5, -4.35), (5.88, 1.08, -3.85), (.58, .74, 1), 42, 7, .66),
     ):
         room.spot(name, eye, at, color, watts, radius, cone)
+    room.camera('09 Velvet under raking light', (3.9, 1.46, 3.20), (5.93, .69, 1.89), 42)
+    room.model('Mystere Mango velvet | Sheen Chair', ROOT / 'SheenChair/Model.hprefab',
+               (5.93, 0, 1.89), (0, -.91, 0), scale=1.52)
+    room.sign('Velvet exhibit caption', 'MYSTERE VELVET', (6.95, 1.75, 1.22), .135, -pi/2)
+    room.spot('Velvet cross-light', (6.70, 2.38, .72), (5.93, .68, 1.90),
+              (1, .80, .64), 18, 3.7, .61)
+    room.camera('10 Thin-film glass and metal', (4.18, 1.73, -2.44), (6.05, 1.45, -3.34), 44)
+    room.primitive('Thin-film lamp pedestal', CUBE, surfaces['Plinth'], (6.05, .53, -3.34),
+                   (.62, 1.06, .60))
+    room.model('Iridescence Lamp | interference glass and metal', ROOT / 'IridescenceLamp/Model.hprefab',
+               (6.05, 1.061, -3.34), (0, .23, 0), scale=1.68)
+    room.spot('Thin-film oblique key', (5.45, 2.82, -4.25), (6.05, 1.53, -3.34),
+              (.86, .93, 1), 16, 3.2, .49)
     return room, architecture
 
 
@@ -321,9 +334,11 @@ def full_exhibition(importer, baseline, descriptor, car, lab, finishes):
     key(5, (3.63, 1.36, -3.57), (0, .83, -1.25), 35, origin=CAR_ORIGIN)
     key(4, (3.87, 1.50, -4.35), (3.13, 1.37, -1.95), 34, origin=CAR_ORIGIN)
     key(4, (4.08, 1.55, -4.39), (5.72, 1.45, -2.90), 36, origin=CAR_ORIGIN)
-    key(5, (4.22, 1.62, -3.49), (6.08, 1.48, -4.26), 39, 5.6, origin=CAR_ORIGIN)
+    key(2.5, (4.22, 1.62, -3.49), (6.08, 1.48, -4.26), 39, 5.6, origin=CAR_ORIGIN)
+    key(2.5, (4.22, 1.62, -2.72), (6.05, 1.42, -3.34), 44, 5.6, origin=CAR_ORIGIN)
     key(4, (4.18, 1.58, -.88), (5.96, 1.42, -2.24), 48, 5.6, origin=CAR_ORIGIN)
-    key(4, (4.30, 1.64, .87), (5.92, 1.48, -.22), 42, origin=CAR_ORIGIN)
+    key(2, (4.30, 1.64, .87), (5.92, 1.48, -.22), 42, origin=CAR_ORIGIN)
+    key(2, (4.43, 1.60, 1.54), (5.93, .78, 1.89), 42, 5.6, origin=CAR_ORIGIN)
     key(4, (4.53, 1.61, 2.27), (5.86, 1.40, 3.74), 34, 6.3, origin=CAR_ORIGIN)
     key(4, (4.49, 1.55, 3.47), (5.86, 1.36, 4.04), 37, 7, origin=CAR_ORIGIN)
     key(4, (4.68, 1.65, 2.45), (6.67, 1.48, 2.43), 31, 7, origin=CAR_ORIGIN)

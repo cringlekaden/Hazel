@@ -1,0 +1,132 @@
+{
+  "SheenChair": {
+    "sourceSHA256": "f0af2a2b102d28d540236306ae19f8fb36842df76bd38cf76f063f9bd2853399",
+    "preparedSHA256": "427876970c66d5cf1ef842f53d60db7eff5a0f8d43145a3f303b3b3ff1638471",
+    "sourceTriangles": 39936,
+    "importedTriangles": 39808,
+    "importedExtensions": [
+      "KHR_texture_transform",
+      "KHR_materials_sheen"
+    ],
+    "images": [
+      {
+        "sourceImage": 0,
+        "size": [
+          1024,
+          1024
+        ],
+        "rgbaDecodeDelta": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "sourceImage": 1,
+        "size": [
+          512,
+          512
+        ],
+        "rgbaDecodeDelta": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "sourceImage": 2,
+        "size": [
+          512,
+          512
+        ],
+        "rgbaDecodeDelta": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "sourceImage": 3,
+        "size": [
+          512,
+          512
+        ],
+        "rgbaDecodeDelta": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "sourceImage": 4,
+        "size": [
+          512,
+          512
+        ],
+        "rgbaDecodeDelta": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    ]
+  },
+  "IridescenceLamp": {
+    "sourceSHA256": "17cfdc79ec9e38fadb28db159734c5f9592ca423977b546e5057e350ba29ff13",
+    "preparedSHA256": "17cfdc79ec9e38fadb28db159734c5f9592ca423977b546e5057e350ba29ff13",
+    "sourceTriangles": 18866,
+    "importedTriangles": 18866,
+    "importedExtensions": [
+      "KHR_materials_transmission",
+      "KHR_materials_volume",
+      "KHR_materials_iridescence",
+      "KHR_materials_ior"
+    ],
+    "images": [
+      {
+        "sourceImage": 0,
+        "size": [
+          2048,
+          2048
+        ],
+        "rgbaDecodeDelta": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "sourceImage": 1,
+        "size": [
+          2048,
+          2048
+        ],
+        "rgbaDecodeDelta": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "sourceImage": 2,
+        "size": [
+          2048,
+          2048
+        ],
+        "rgbaDecodeDelta": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    ]
+  }
+}

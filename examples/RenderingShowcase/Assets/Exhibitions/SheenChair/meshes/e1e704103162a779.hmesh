@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: e1e704103162a779
+  Name: SheenChair_wood
+  Import: Exhibitions/SheenChair/Import.himport
+  Slots:
+    - ID: 09506da9e65436dc
+      Name: Surface 1
+      Material: Exhibitions/SheenChair/materials/0fc087f2e0e0a4c8.hmat

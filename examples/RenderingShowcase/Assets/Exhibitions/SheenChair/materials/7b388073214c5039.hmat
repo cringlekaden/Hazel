@@ -1,0 +1,61 @@
+Material:
+  Version: 14
+  Name: fabric Mystere Mango Velvet
+  Model: MetallicRoughness
+  BaseColor: [0.883000016, 0.0350000001, 0, 1]
+  Emissive: [0, 0, 0]
+  SheenColor: [1, 0.328999996, 0.100000001]
+  SheenRoughness: 0.800000012
+  Metallic: 0
+  Roughness: 0.800000012
+  NormalScale: 0.600000024
+  OcclusionStrength: 1
+  Alpha: Opaque
+  AlphaCutoff: 0.5
+  DoubleSided: false
+  Textures:
+    BaseColor:
+      Image: Exhibitions/SheenChair/images/2.tga
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+      Coordinates:
+        Set: 0
+        Offset: [-3, 3]
+        Scale: [7, 7]
+        Rotation: 0
+    MetallicRoughness:
+      Image: ""
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    Normal:
+      Image: Exhibitions/SheenChair/images/0.tga
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+      Coordinates:
+        Set: 0
+        Offset: [-0.5, 0.5]
+        Scale: [2, 2]
+        Rotation: 0
+    Occlusion:
+      Image: Exhibitions/SheenChair/images/1.tga
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+      Coordinates:
+        Set: 1
+        Offset: [0, 0]
+        Scale: [1, 1]
+        Rotation: 0
+    Emissive:
+      Image: ""
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat

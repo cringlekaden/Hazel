@@ -1,0 +1,59 @@
+Material:
+  Version: 3
+  Name: wood Brown
+  Model: MetallicRoughness
+  BaseColor: [0.140000001, 0.0700000003, 0.00999999978, 1]
+  Emissive: [0, 0, 0]
+  Metallic: 1
+  Roughness: 1
+  NormalScale: 1
+  OcclusionStrength: 1
+  Alpha: Opaque
+  AlphaCutoff: 0.5
+  DoubleSided: false
+  Textures:
+    BaseColor:
+      Image: Exhibitions/SheenChair/images/3.tga
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+      Coordinates:
+        Set: 0
+        Offset: [-0.863558412, 1.12502563]
+        Scale: [3, 3]
+        Rotation: 0.0872664675
+    MetallicRoughness:
+      Image: Exhibitions/SheenChair/images/4.tga
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+      Coordinates:
+        Set: 0
+        Offset: [-0.863558412, 1.12502563]
+        Scale: [3, 3]
+        Rotation: 0.0872664675
+    Normal:
+      Image: ""
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    Occlusion:
+      Image: Exhibitions/SheenChair/images/1.tga
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+      Coordinates:
+        Set: 1
+        Offset: [0, 0]
+        Scale: [1, 1]
+        Rotation: 0
+    Emissive:
+      Image: ""
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat

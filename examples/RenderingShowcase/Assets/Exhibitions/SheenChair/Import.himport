@@ -1,0 +1,73 @@
+Import:
+  Version: 1
+  Recipe: StaticMesh_v1
+  Producer: GLB2/TinyGLTF-0d9ce1a9561688c6c6e7471430d15a50a0b15f1a/Mikk-3e895b49d05ea07e4c2133156cfa94369e19e409
+  ID: 40d5dd661ad9d8c4
+  Generation: e8aadbea12ef6030
+  PrefabRoot: 6d0c1e935366ee83
+  Source: Exhibitions/SheenChair/Source.glb
+  SourceHash: 427876970c66d5cf1ef842f53d60db7eff5a0f8d43145a3f303b3b3ff1638471
+  Scene: -1
+  Prefab: Exhibitions/SheenChair/Model.hprefab
+  PrefabSource: 44a3f7884ca6665f1a60b0c06116f18f101233c8dd450e66f6b85993fd44457d
+  PrefabAcceptedHash: afa9cc262e55796b858aedc95442d144edfa8fc2a5941fc2478ff4a824cd345a
+  Materials:
+    - ID: 7b388073214c5039
+      Source: a67608cbeccee15ef64177a9992650d8dc50d9e167fe53566b65e853e2e697b5
+      Output: Exhibitions/SheenChair/materials/7b388073214c5039.hmat
+      AcceptedHash: 1e4d25b4766a00f94cd1863c19170873173e4093d7f04e0d05e21746eb243ce0
+      SourceKey: material:0
+    - ID: 0fc087f2e0e0a4c8
+      Source: 923380311a025a20c6f36cb3a149e5b1393f9f3292aca62f34c6f6f0eaa35a2f
+      Output: Exhibitions/SheenChair/materials/0fc087f2e0e0a4c8.hmat
+      AcceptedHash: 176ed8638b4864866fadf2e25c32b0db1bfe2f95eab72f1522937a98c0f8666c
+      SourceKey: material:1
+    - ID: 6676bcb7603d8982
+      Source: 26f9df56fc22436b7aa3d1bf6579d4ea24a4186524656465153e5393068c0c98
+      Output: Exhibitions/SheenChair/materials/6676bcb7603d8982.hmat
+      AcceptedHash: 47250b27886da3bc12290917e4593ecce6160f873f59c4928c2ea14a060abd98
+      SourceKey: material:2
+  Meshes:
+    - ID: 6a31aa3436611252
+      Source: 2d533c6e548794d5bc1fa8fb49087d5962424d1e3a4b166a5cd3c1e252dac837
+      Output: Exhibitions/SheenChair/meshes/6a31aa3436611252.hmesh
+      Geometry: Exhibitions/SheenChair/generations/e8aadbea12ef6030/6a31aa3436611252.hgeom
+      GeometryHash: dee8ccfd2946f83f118f603735e9fefb6f2f2b060db661aff9477d10b60d8f46
+      SourceKey: mesh:0
+      Slots:
+        - ID: 23a8a6f8c2007b79
+          Source: 262393be7d23a4ea46190b3c4a2db7d956fdca59216ccd8be4139bc343f685fd
+          SourceKey: mesh:0/primitive:0
+          Material: Exhibitions/SheenChair/materials/7b388073214c5039.hmat
+    - ID: e1e704103162a779
+      Source: 8f26f8a440aecc3607cea55a0d5af497f66ef8e93bcce05f5090611a6e65fc36
+      Output: Exhibitions/SheenChair/meshes/e1e704103162a779.hmesh
+      Geometry: Exhibitions/SheenChair/generations/e8aadbea12ef6030/e1e704103162a779.hgeom
+      GeometryHash: e1f1b68dfd6c4f430d524213b694e826cf8e8a4e93501eac501903fd5bc55de5
+      SourceKey: mesh:1
+      Slots:
+        - ID: 09506da9e65436dc
+          Source: 8c97aea9e9c3598333fc90041650816f61fd856316a3db2cde4656997b7e80e8
+          SourceKey: mesh:1/primitive:0
+          Material: Exhibitions/SheenChair/materials/0fc087f2e0e0a4c8.hmat
+    - ID: 4956006a7b6dcfce
+      Source: 41e3e14742051125c739ffedec65216c83632c588474f3bd058f4c3c7f06ecfd
+      Output: Exhibitions/SheenChair/meshes/4956006a7b6dcfce.hmesh
+      Geometry: Exhibitions/SheenChair/generations/e8aadbea12ef6030/4956006a7b6dcfce.hgeom
+      GeometryHash: 560625650af5ef40a0212abbf97751fb6f2d11d0881365a05b569fd23979ed47
+      SourceKey: mesh:2
+      Slots:
+        - ID: ed14391261b859c9
+          Source: 8faf5184f7610a7935c4d01d35384a5a68cf2d98faf6465d101c51a0cc78bfc4
+          SourceKey: mesh:2/primitive:0
+          Material: Exhibitions/SheenChair/materials/6676bcb7603d8982.hmat
+  Nodes:
+    - ID: 679445f36031690e
+      Source: a7b556c685fc18ae8f15899d890a53879f10237d41a20c982c0517a0b1db7e2e
+      SourceKey: node:0
+    - ID: 55646847d9da256a
+      Source: 5418a7c73c71ba42fffbf1fbd3d530b28a3eb1fc613bc7025a59b85c930463d5
+      SourceKey: node:1
+    - ID: 4a202f277c3161ae
+      Source: bbedda02691f7d0cdd781d782aa628f9f331b4c4ca758d454ebb3ecfecd93e8b
+      SourceKey: node:2

@@ -1,0 +1,74 @@
+Import:
+  Version: 1
+  Recipe: StaticMesh_v1
+  Producer: GLB2/TinyGLTF-0d9ce1a9561688c6c6e7471430d15a50a0b15f1a/Mikk-3e895b49d05ea07e4c2133156cfa94369e19e409
+  SourceNotice: Copyright 2022 Wayfair LLC. CC BY 4.0 International https://creativecommons.org/licenses/by/4.0/
+  ID: e1e8187ed4ed95ff
+  Generation: fd7cd4f17486c569
+  PrefabRoot: 6a9d011c15d90e4a
+  Source: Exhibitions/IridescenceLamp/Source.glb
+  SourceHash: 17cfdc79ec9e38fadb28db159734c5f9592ca423977b546e5057e350ba29ff13
+  Scene: -1
+  Prefab: Exhibitions/IridescenceLamp/Model.hprefab
+  PrefabSource: e79a71836d1be94ec02ace8b8df7001de9490ae2bf3744f19e3a539e7f854a08
+  PrefabAcceptedHash: 180b168aec9cc4cc29ab6eafe0fe084698bc47b0acbc8ef26088cdc6d2bcda0d
+  Materials:
+    - ID: a9448e8af8779e85
+      Source: 88f1374d702b769f28be5f329b782656592e1adae8db4d7819d0095f371d6e46
+      Output: Exhibitions/IridescenceLamp/materials/a9448e8af8779e85.hmat
+      AcceptedHash: 5d4a52f0838870c600008ca12afc896143ce4d59940c315bac2359181ccb0eab
+      SourceKey: material:0
+    - ID: 100df3b74401733f
+      Source: b5352d1a6bca554aaa32ae23dbffbbc0bcc7655d9ad8e78a1c6b8d015dcecfba
+      Output: Exhibitions/IridescenceLamp/materials/100df3b74401733f.hmat
+      AcceptedHash: 2fea6e1a7e2b65c25f295696e50727240c03c9854e58d776b823a328d20d6558
+      SourceKey: material:1
+    - ID: 8781c26b9a7807b0
+      Source: ed2270683272d75751ffffd149e7ecb3d196d0eede078fb943a7db6598180233
+      Output: Exhibitions/IridescenceLamp/materials/8781c26b9a7807b0.hmat
+      AcceptedHash: 549591130a7f44afe91a816347faaf825e274df8990bd69460037992ab24519d
+      SourceKey: material:2
+  Meshes:
+    - ID: ffd88c96c8457814
+      Source: 46eb66ebf8d8420f4773fc2cb5c7a4ab29e3c088c5c7ab1146fa36c5171a0f2d
+      Output: Exhibitions/IridescenceLamp/meshes/ffd88c96c8457814.hmesh
+      Geometry: Exhibitions/IridescenceLamp/generations/fd7cd4f17486c569/ffd88c96c8457814.hgeom
+      GeometryHash: 28ad83fc7dfb3eab748003edcf2cca1da289354757df991b2f4496d3ffabec19
+      SourceKey: mesh:0
+      Slots:
+        - ID: 9246bfd0a61f8670
+          Source: dc35598950de20b4cf7c2961382932317eea5afd56de7206ff9efba60f0905c6
+          SourceKey: mesh:0/primitive:0
+          Material: Exhibitions/IridescenceLamp/materials/a9448e8af8779e85.hmat
+    - ID: 3cd2ff65df3a69e7
+      Source: f890d0ca884c57a064b7240e3883f06039643a2909f0becef3cd4322c27b4878
+      Output: Exhibitions/IridescenceLamp/meshes/3cd2ff65df3a69e7.hmesh
+      Geometry: Exhibitions/IridescenceLamp/generations/fd7cd4f17486c569/3cd2ff65df3a69e7.hgeom
+      GeometryHash: 4621067e7be4adfda21807b38cfe502670119aea83331b0f96388d7dd7df5130
+      SourceKey: mesh:1
+      Slots:
+        - ID: 714380e9d341d904
+          Source: 7193c58cc877ea1794f4f0c4280889f629f9b42ccea7aaa0d80478ae1b956258
+          SourceKey: mesh:1/primitive:0
+          Material: Exhibitions/IridescenceLamp/materials/100df3b74401733f.hmat
+    - ID: 36fc1b18477c1105
+      Source: 15cc7c583cc4c25e2fb91b7c5bce859bb7b9240660fad51efc7f7457d03e9d34
+      Output: Exhibitions/IridescenceLamp/meshes/36fc1b18477c1105.hmesh
+      Geometry: Exhibitions/IridescenceLamp/generations/fd7cd4f17486c569/36fc1b18477c1105.hgeom
+      GeometryHash: 962ff047a7b3555313f28149954064eaa21e16ac84ef5d29f148ba2804734105
+      SourceKey: mesh:2
+      Slots:
+        - ID: bfdd913c78c94b1d
+          Source: ac85896a63607eb93278f1b0af3712a361ebe1d04bac3056c25895b96db8fb46
+          SourceKey: mesh:2/primitive:0
+          Material: Exhibitions/IridescenceLamp/materials/8781c26b9a7807b0.hmat
+  Nodes:
+    - ID: dd554a37f61c861e
+      Source: bf66d6e7d58140a1540e8303683825238c4a5f8e260ae206757f5a227fb8b021
+      SourceKey: node:0
+    - ID: 39b1f6a7ab9f167c
+      Source: e6035e1b758edfaddd386cf8d3e47a3bc4a6185c81317cdf95d9f92b36168d7a
+      SourceKey: node:1
+    - ID: e2fb62efb01c062f
+      Source: b3c0d4c72cc05a2a301d7a52656a868cf759ec67b24d435f2bcadd6f4203e56c
+      SourceKey: node:2
