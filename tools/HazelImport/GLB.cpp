@@ -65,12 +65,13 @@ Framing Frame(std::string_view b)
             Require(type == 0x4e4f534a && length, "first chunk must be JSON");
             f.JSON = b.substr(at, length);
         }
-        else
+        else if (type == 0x004e4942)
         {
-            Require(chunks == 1 && type == 0x004e4942,
-                    "only one JSON followed by one BIN chunk is supported");
+            Require(chunks == 1 && length, "BIN must be the second chunk and cannot be repeated");
             f.Bin = b.substr(at, length);
         }
+        else
+            Require(type != 0x4e4f534a, "JSON chunk cannot be repeated");
         at += length;
         ++chunks;
     }
@@ -371,6 +372,45 @@ void Transform(const tg3_node &n, ImportedNodeData &out)
                             1e-4f * std::max(1.f, std::abs(original[c][r])),
                     "node matrix is not exactly representable by native signed TRS");
 }
+void ValidateHierarchy(const tg3_model &m)
+{
+    std::vector<int> parents(m.nodes_count, -1);
+    for (uint32_t i = 0; i < m.nodes_count; ++i)
+    {
+        const auto &node = m.nodes[i];
+        for (uint32_t j = 0; j < node.children_count; ++j)
+        {
+            const int child = node.children[j];
+            At(m.nodes, m.nodes_count, child, "child node");
+            Require(parents[child] < 0, "nodes[" + std::to_string(child) +
+                    "] has multiple parent references");
+            parents[child] = int(i);
+        }
+    }
+    std::vector<unsigned> visited(m.nodes_count);
+    const auto visit = [&](auto &&self, unsigned index, unsigned depth) -> void {
+        Require(depth <= 256, "node hierarchy exceeds 256 levels");
+        visited[index] = 1;
+        const auto &node = m.nodes[index];
+        for (uint32_t j = 0; j < node.children_count; ++j)
+            self(self, unsigned(node.children[j]), depth + 1);
+    };
+    for (uint32_t i = 0; i < m.nodes_count; ++i)
+        if (parents[i] < 0)
+            visit(visit, i, 0);
+    Require(std::all_of(visited.begin(), visited.end(), [](unsigned value) { return value != 0; }),
+            "node hierarchy contains a cycle");
+    std::fill(visited.begin(), visited.end(), 0);
+    for (uint32_t i = 0; i < m.scenes_count; ++i)
+        for (uint32_t j = 0; j < m.scenes[i].nodes_count; ++j)
+        {
+            const auto root = m.scenes[i].nodes[j];
+            At(m.nodes, m.nodes_count, root, "scene root");
+            Require(parents[root] < 0 && visited[root] != i + 1,
+                    "scenes[" + std::to_string(i) + "] repeats a root or names a child as a root");
+            visited[root] = i + 1;
+        }
+}
 } // namespace
 ImportedSceneData ReadGLB(std::string_view bytes, int scene, const Cancel &cancel)
 {
@@ -442,6 +482,7 @@ ImportedSceneData ReadGLB(std::string_view bytes, int scene, const Cancel &cance
                 m.images_count <= 1024 && m.nodes_count <= 10000 && m.scenes_count &&
                 m.scenes_count <= 10000,
             "unsupported model counts/no scene geometry");
+    ValidateHierarchy(m);
     const auto &materialSemantics = semantics.Materials;
     Require(materialSemantics.size() == m.materials_count,
             "material order/count did not survive parser conversion");
@@ -670,15 +711,10 @@ ImportedSceneData ReadGLB(std::string_view bytes, int scene, const Cancel &cance
         }
         d.Meshes.push_back(std::move(out));
     }
-    // Only the selected hierarchy is published. Detect cycles/multiple parents before
-    // allocating a native hierarchy; source array indices remain private provenance.
-    std::vector<int> remap(m.nodes_count, -1);
-    std::function<int(int, unsigned)> copy = [&](int index, unsigned depth) {
-        auto &node = At(m.nodes, m.nodes_count, index, "node");
-        Require(depth <= 256 && remap[index] < 0,
-                "node hierarchy cycle, repeated root or multiple parents");
+    // Only the selected hierarchy is published. Source array indices remain provenance.
+    const auto copy = [&](auto &&self, int index) -> int {
+        const auto &node = m.nodes[index];
         int target = int(d.Nodes.size());
-        remap[index] = target;
         ImportedNodeData out;
         out.Name = Name(node.name, "Node", size_t(index));
         out.SourceKey = "node:" + std::to_string(index);
@@ -687,13 +723,13 @@ ImportedSceneData ReadGLB(std::string_view bytes, int scene, const Cancel &cance
         d.Nodes.push_back(std::move(out));
         for (uint32_t j = 0; j < node.children_count; ++j)
         {
-            int child = copy(node.children[j], depth + 1);
+            int child = self(self, node.children[j]);
             d.Nodes[target].Children.push_back(child);
         }
         return target;
     };
     for (uint32_t i = 0; i < selected.nodes_count; ++i)
-        d.Roots.push_back(copy(selected.nodes[i], 0));
+        d.Roots.push_back(copy(copy, selected.nodes[i]));
     CheckCancelled(cancel);
     ValidateImported(d);
     return d;

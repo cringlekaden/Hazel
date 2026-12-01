@@ -234,9 +234,16 @@ inline DocumentSemantics Preflight(const JSON &root)
 {
     size_t remaining = 1000000;
     Walk(root, 0, remaining);
+    for (const auto field : {"animations", "skins"})
+        if (const auto list = Get(root, field))
+        {
+            Array(*list, 10000);
+            Require(!list->u.array.count, std::string(field) +
+                    ": unsupported capability; animation playback and skin deformation are deferred");
+        }
     Object(root, {"asset", "scene", "scenes", "nodes", "meshes", "materials", "textures", "images",
                   "samplers", "accessors", "bufferViews", "buffers", "extensionsUsed",
-                  "extensionsRequired"});
+                  "extensionsRequired", "animations", "skins"});
     auto &asset = Need(root, "asset");
     Object(asset, {"version", "generator", "copyright", "minVersion"});
     Require(Text(Need(asset, "version")) == "2.0", "only glTF 2.0 is supported");
@@ -246,25 +253,29 @@ inline DocumentSemantics Preflight(const JSON &root)
         if (auto v = Get(asset, key))
             Text(*v);
     std::set<std::string> used, required;
-    auto extensionName = [](const JSON &e) {
-        auto name = Text(e);
-        Require(name == "KHR_materials_unlit" || name == "KHR_materials_emissive_strength" ||
+    const auto supportsExtension = [](const std::string &name) {
+        return name == "KHR_materials_unlit" || name == "KHR_materials_emissive_strength" ||
                     name == "KHR_materials_ior" || name == TextureTransformExtension ||
                     name == SpecularExtension || name == ClearcoatExtension || name == TransmissionExtension ||
                     name == VolumeExtension || name == DispersionExtension || name == AnisotropyExtension ||
                     name == DiffuseTransmissionExtension || name == SheenExtension || name == IridescenceExtension ||
-                    name == MeshQuantizationExtension,
-                "unsupported optional/required extension '" + name +
-                    "'; material meaning cannot be approximated");
-        return name;
+                    name == MeshQuantizationExtension;
     };
-    Each(root, "extensionsUsed", 16, [&](const auto &e) {
-        Require(used.insert(extensionName(e)).second, "duplicate extensionsUsed entry");
+    Each(root, "extensionsUsed", 256, [&](const auto &e) {
+        const auto name = Text(e);
+        Require(!name.empty() && used.insert(name).second,
+                "empty or duplicate extensionsUsed entry '" + name + "'");
     });
-    Each(root, "extensionsRequired", 16, [&](const auto &e) {
-        auto name = extensionName(e);
+    Each(root, "extensionsRequired", 256, [&](const auto &e) {
+        const auto name = Text(e);
         Require(used.count(name) && required.insert(name).second,
-                "extensionsRequired must be a unique subset of extensionsUsed");
+                "extensionsRequired must be a unique subset of extensionsUsed: '" + name + "'");
+        Require(supportsExtension(name), "unsupported required extension '" + name + "'");
+    });
+    Each(root, "extensionsUsed", 256, [&](const auto &e) {
+        const auto name = Text(e);
+        Require(supportsExtension(name), "unsupported optional extension '" + name +
+                "'; this producer cannot certify a faithful core fallback");
     });
     const bool meshQuantization = used.count(MeshQuantizationExtension) != 0;
     Require(!meshQuantization || required.count(MeshQuantizationExtension),
@@ -643,10 +654,13 @@ inline DocumentSemantics Preflight(const JSON &root)
         for (size_t i = 0; i < primitives.u.array.count; ++i)
         {
             auto &p = primitives.u.array.items[i];
+            Require(!Get(p, "targets"), "primitives[" + std::to_string(i) +
+                    "].targets: unsupported capability; morph target deformation is deferred");
             Object(p, {"attributes", "indices", "material", "mode"});
             if (auto mode = Get(p, "mode"))
                 Require(Integer(*mode, 6) >= 4,
-                        "only triangle lists, strips and fans are supported");
+                        "primitives[" + std::to_string(i) +
+                            "].mode: unsupported topology; points and lines require a different draw path");
             IntField(p, "indices", 65535);
             IntField(p, "material", 4095);
             auto &a = Need(p, "attributes");
@@ -657,6 +671,7 @@ inline DocumentSemantics Preflight(const JSON &root)
         }
     });
     Each(root, "nodes", 10000, [](auto &n) {
+        Require(!Get(n, "skin"), "skin: unsupported capability; skin deformation is deferred");
         Object(n, {"name", "mesh", "children", "translation", "rotation", "scale", "matrix"});
         IntField(n, "mesh", 1023);
         if (auto children = Get(n, "children"))

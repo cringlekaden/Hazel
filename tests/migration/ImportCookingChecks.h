@@ -57,6 +57,60 @@ inline void ImportCookingChecks()
         }
         Check(rejected, "Unsupported/malformed GLB was accepted");
     };
+    const auto appendChunk = [](std::string container, uint32_t type) {
+        std::string size;
+        ImportU32(size, uint32_t(container.size() + 12));
+        container.replace(8, 4, size);
+        ImportU32(container, 4);
+        ImportU32(container, type);
+        container += "test";
+        return container;
+    };
+    Check(ReadGLB(appendChunk(bytes, 0x00545354), -1).Nodes.size() == 2,
+          "An unknown trailing GLB chunk changed the core scene");
+    for (auto type : {0x4e4f534au, 0x004e4942u})
+        rejects([&] { ReadGLB(appendChunk(bytes, type), -1); });
+    auto multipleScenes = json;
+    multipleScenes.replace(multipleScenes.find(R"("scenes":[{"nodes":[0,1]}])"),
+                           std::strlen(R"("scenes":[{"nodes":[0,1]}])"),
+                           R"("scenes":[{"nodes":[0,1]},{"nodes":[1]}])");
+    Check(ReadGLB(ImportGLB(multipleScenes, bin), -1).Nodes.size() == 2 &&
+              ReadGLB(ImportGLB(multipleScenes, bin), 1).Nodes.front().SourceKey == "node:1",
+          "Explicit scene selection changed shared root or source identity");
+    auto repeatedRoot = multipleScenes;
+    repeatedRoot.replace(repeatedRoot.find(R"({"nodes":[1]})"), std::strlen(R"({"nodes":[1]})"),
+                         R"({"nodes":[1,1]})");
+    rejects([&] { ReadGLB(ImportGLB(repeatedRoot, bin), -1); });
+    auto orphanCycle = json;
+    orphanCycle.insert(orphanCycle.find(R"(],"scenes")"), R"(,{"children":[3]},{"children":[2]})");
+    rejects([&] { ReadGLB(ImportGLB(orphanCycle, bin), -1); });
+    const auto diagnostic = [&](const std::string &document, const char *expected) {
+        try
+        {
+            ReadGLB(ImportGLB(document, bin), -1);
+        }
+        catch (const std::runtime_error &error)
+        {
+            Check(std::string_view(error.what()).find(expected) != std::string_view::npos,
+                  "glTF rejection omitted capability or resource context");
+            return;
+        }
+        Check(false, "Unsupported glTF capability was accepted");
+    };
+    diagnostic(R"({"animations":[{}],)" + json.substr(1), "animation playback");
+    diagnostic(R"({"skins":[{}],)" + json.substr(1), "skin deformation");
+    auto morph = json;
+    morph.insert(morph.find(R"("attributes")"), R"("targets":[{"POSITION":0}],)");
+    diagnostic(morph, "morph target deformation");
+    auto requiredExtension = json;
+    requiredExtension.insert(requiredExtension.find(R"("extensionsUsed")"),
+                             R"("extensionsRequired":["VENDOR_z"],)");
+    requiredExtension.insert(requiredExtension.rfind(']'), R"(,"VENDOR_z")");
+    diagnostic(requiredExtension, "unsupported required extension 'VENDOR_z'");
+    auto optionalExtension = json;
+    optionalExtension.insert(optionalExtension.rfind(']'), R"(,"VENDOR_z")");
+    diagnostic(optionalExtension, "unsupported optional extension 'VENDOR_z'");
+    std::cout << "PASS: GLB chunk handling, source scene selection, graph and capability admission\n";
     Check(data.Materials[0].Values.EmissiveStrength == 1,
           "Core emissive factor changed its default gain");
     auto emission = [&](const std::string &fields) {

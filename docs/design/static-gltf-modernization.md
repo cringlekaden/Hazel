@@ -103,3 +103,33 @@ measurements for cooked reload, GPU residency and actual presentation.
   native Metal/OpenGL, real editor workflows, relocated source-free rendering
   and frozen Exhibition views. Record costs and visual evidence separately
   from software checks. Animation and temporal shimmer remain deferred.
+
+Both baseline configurations built and passed the native CPU suite. Flight
+Helmet source SHA-256 was
+`a598e844355040c01c0d14426a09bd0a20b34143c18f99523f7dd88695f30ab8`.
+Three Release imports took 1.32, 1.09 and 1.09 seconds, with peak RSS
+115.13 MiB at the median. A representative accepted folder used about
+73 MiB on disk including the source, of which about 60 MiB was decoded TGA.
+The baseline combines newly measured import and existing native runtime data.
+Phase-by-phase GPU transfers and cold-cache timing were not measured.
+
+## A1 GLB framing and static graph checkpoint
+
+The producer ignores unknown GLB chunks after the known chunks and rejects
+duplicate JSON/BIN or misplaced BIN. It validates every scene root and the
+document's node forest before allocating native scene entities. A node may
+be a root in multiple scenes. Duplicate roots within a scene, child nodes
+used as roots, multiple parents and cycles in unused nodes are rejected.
+Selections continue to produce one native prefab with source node keys.
+
+Unsupported required and optional declarations now report their respective
+admission reason. Unsupported deformation reports the affected capability
+and resource where applicable. The producer currently rejects unsupported
+optional extensions until their fallback behavior has been verified.
+
+Debug and Release `SceneFoundationSmoke` passed. Its new fixtures cover
+unknown and duplicate chunks, default versus explicitly selected scenes,
+a repeated root in an unused scene, an orphan cycle, and deformation and
+extension diagnostics. Logs are in `build/static-gltf/a1-*-scene-foundation.log`.
+The checkpoint retains the existing native cooked representation. GPU
+and editor interaction were not exercised for this change.
