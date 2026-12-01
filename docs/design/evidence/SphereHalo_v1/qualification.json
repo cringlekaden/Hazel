@@ -1,0 +1,609 @@
+{
+  "sourceRevision": "67f9139",
+  "filamentVersion": "v1.81.0",
+  "filamentSDK_SHA256": "dd4dd2db2a27b188e22aac7feb39e1dd06091c5131a42cc581cf8e6d8755cc1c",
+  "sourceNotes": "Frozen Constant and Studio Small 09 RGBE. Photo uses an exact one-quarter longitude rotation for Filament cmgen coordinates.",
+  "darkGain": 0.03,
+  "correctedStudyGain": 0.1,
+  "commonOutputTransform": "Khronos PBR Neutral, then IEC sRGB",
+  "capture": [
+    768,
+    432
+  ],
+  "spherePixels": 93552,
+  "references": {
+    "Constant": {
+      "samples": 56,
+      "ndfOrder": [
+        512,
+        1024
+      ],
+      "maxConvergenceError": 9.262030000040111e-07,
+      "maxHorizonDifference": 0.0005404042499999873,
+      "grazingRgbRmse": 0.00010677619879571388,
+      "grazingGroups": {
+        "700": {
+          "samples": 8,
+          "referenceSingleSpecularLuma": 0.146840170765375,
+          "hazelSpecularLuma": 0.14684071484953165,
+          "hazelFullLuma": 0.14820194107182322,
+          "filamentFullLuma": 0.09627729034423829
+        },
+        "701": {
+          "samples": 8,
+          "referenceSingleSpecularLuma": 0.14397841829897334,
+          "hazelSpecularLuma": 0.14397641294337807,
+          "hazelFullLuma": 0.14397641294337807,
+          "filamentFullLuma": 0.09022130432128905
+        },
+        "702": {
+          "samples": 8,
+          "referenceSingleSpecularLuma": 0.0234455760780125,
+          "hazelSpecularLuma": 0.023634440498426557,
+          "hazelFullLuma": 0.026621424388047307,
+          "filamentFullLuma": 0.025934545898437498
+        },
+        "703": {
+          "samples": 8,
+          "referenceSingleSpecularLuma": 0.018107872468915688,
+          "hazelSpecularLuma": 0.01820078079481609,
+          "hazelFullLuma": 0.01820078079481609,
+          "filamentFullLuma": 0.01748548812866211
+        }
+      }
+    },
+    "Photo": {
+      "samples": 56,
+      "ndfOrder": [
+        512,
+        1024
+      ],
+      "maxConvergenceError": 4.4700295999899886e-05,
+      "maxHorizonDifference": 0.002100540046999999,
+      "grazingRgbRmse": 0.011689287742443375,
+      "grazingGroups": {
+        "700": {
+          "samples": 8,
+          "referenceSingleSpecularLuma": 0.5285635511848895,
+          "hazelSpecularLuma": 0.5304005940318108,
+          "hazelFullLuma": 0.5359690516583622,
+          "filamentFullLuma": 0.36129407348632814
+        },
+        "701": {
+          "samples": 8,
+          "referenceSingleSpecularLuma": 0.5181963855011849,
+          "hazelSpecularLuma": 0.5199944889515639,
+          "hazelFullLuma": 0.5199944889515639,
+          "filamentFullLuma": 0.3383203918457032
+        },
+        "702": {
+          "samples": 8,
+          "referenceSingleSpecularLuma": 0.08956826823259295,
+          "hazelSpecularLuma": 0.0955711500544101,
+          "hazelFullLuma": 0.10744886504523456,
+          "filamentFullLuma": 0.09652113189697266
+        },
+        "703": {
+          "samples": 8,
+          "referenceSingleSpecularLuma": 0.06923105911636637,
+          "hazelSpecularLuma": 0.07362585862856358,
+          "hazelFullLuma": 0.07362585862856358,
+          "filamentFullLuma": 0.06464412155151367
+        }
+      }
+    }
+  },
+  "native": {
+    "Debug": {
+      "cases": {
+        "photo-bright-specular": {
+          "idDifferences": 0,
+          "coveredRGBMax": 0.0003064274787902832,
+          "coveredRGBP99": 1.862645149230957e-09
+        },
+        "constant-bright-display": {
+          "idDifferences": 0,
+          "coveredRGBMax": 9.454786777496338e-06,
+          "coveredRGBP99": 9.313225746154785e-10
+        },
+        "constant-dark-specular": {
+          "idDifferences": 0,
+          "coveredRGBMax": 2.835877239704132e-07,
+          "coveredRGBP99": 1.4551915228366852e-11
+        },
+        "photo-dark-display": {
+          "idDifferences": 0,
+          "coveredRGBMax": 3.448687493801117e-06,
+          "coveredRGBP99": 1.7462298274040222e-10
+        },
+        "normal-horizon": {
+          "idDifferences": 0,
+          "coveredRGBMax": 4.544854164123535e-07,
+          "coveredRGBP99": 1.1920928955078125e-07
+        },
+        "photo-dark-specular": {
+          "idDifferences": 0,
+          "coveredRGBMax": 9.192153811454773e-06,
+          "coveredRGBP99": 5.820766091346741e-11
+        },
+        "no-environment-hdr": {
+          "idDifferences": 0,
+          "coveredRGBMax": 0.0,
+          "coveredRGBP99": 0.0
+        },
+        "constant-dark-sky-hdr": {
+          "idDifferences": 0,
+          "coveredRGBMax": 2.835877239704132e-07,
+          "coveredRGBP99": 2.9103830456733704e-11
+        },
+        "constant-dark-diffuse": {
+          "idDifferences": 0,
+          "coveredRGBMax": 5.47879608348012e-09,
+          "coveredRGBP99": 1.4551915228366852e-11
+        },
+        "constant-bright-specular": {
+          "idDifferences": 0,
+          "coveredRGBMax": 9.454786777496338e-06,
+          "coveredRGBP99": 9.313225746154785e-10
+        },
+        "photo-bright-hdr": {
+          "idDifferences": 0,
+          "coveredRGBMax": 0.0003064274787902832,
+          "coveredRGBP99": 5.587935447692871e-09
+        },
+        "photo-bright-display": {
+          "idDifferences": 0,
+          "coveredRGBMax": 0.0003064274787902832,
+          "coveredRGBP99": 5.587935447692871e-09
+        },
+        "constant-bright-prefiltered": {
+          "idDifferences": 0,
+          "coveredRGBMax": 0.0,
+          "coveredRGBP99": 0.0
+        },
+        "photo-bright-dfg": {
+          "idDifferences": 0,
+          "coveredRGBMax": 3.814697265625e-05,
+          "coveredRGBP99": 5.960464477539063e-08
+        },
+        "exposure-minus-two": {
+          "idDifferences": 0,
+          "coveredRGBMax": 9.927898645401e-07,
+          "coveredRGBP99": 2.3283064365386963e-10
+        },
+        "photo-dark-prefiltered": {
+          "idDifferences": 0,
+          "coveredRGBMax": 0.007633209228515625,
+          "coveredRGBP99": 0.0
+        },
+        "ssr-display": {
+          "idDifferences": 0,
+          "coveredRGBMax": 9.454786777496338e-06,
+          "coveredRGBP99": 1.862645149230957e-09
+        },
+        "materials": {
+          "idDifferences": 0,
+          "coveredRGBMax": 0.0,
+          "coveredRGBP99": 0.0
+        },
+        "material-occlusion-specular": {
+          "idDifferences": 0,
+          "coveredRGBMax": 4.7460198402404785e-06,
+          "coveredRGBP99": 4.656612873077393e-10
+        },
+        "constant-bright-dfg": {
+          "idDifferences": 0,
+          "coveredRGBMax": 3.814697265625e-05,
+          "coveredRGBP99": 5.960464477539063e-08
+        },
+        "photo-dark-diffuse": {
+          "idDifferences": 0,
+          "coveredRGBMax": 1.941225491464138e-08,
+          "coveredRGBP99": 5.820766091346741e-11
+        },
+        "direct": {
+          "idDifferences": 0,
+          "coveredRGBMax": 1.9073486328125e-06,
+          "coveredRGBP99": 5.587935447692871e-09
+        },
+        "constant-bright-sky-hdr": {
+          "idDifferences": 0,
+          "coveredRGBMax": 9.454786777496338e-06,
+          "coveredRGBP99": 1.862645149230957e-09
+        },
+        "constant-dark-prefiltered": {
+          "idDifferences": 0,
+          "coveredRGBMax": 0.0,
+          "coveredRGBP99": 0.0
+        },
+        "constant-bright-diffuse": {
+          "idDifferences": 0,
+          "coveredRGBMax": 1.825392246246338e-07,
+          "coveredRGBP99": 4.656612873077393e-10
+        },
+        "photo-bright-prefiltered": {
+          "idDifferences": 0,
+          "coveredRGBMax": 0.007633209228515625,
+          "coveredRGBP99": 0.0
+        },
+        "constant-bright-hdr": {
+          "idDifferences": 0,
+          "coveredRGBMax": 9.454786777496338e-06,
+          "coveredRGBP99": 1.862645149230957e-09
+        },
+        "photo-dark-sky-hdr": {
+          "idDifferences": 0,
+          "coveredRGBMax": 9.192153811454773e-06,
+          "coveredRGBP99": 2.3283064365386963e-10
+        },
+        "local-probe-specular": {
+          "idDifferences": 0,
+          "coveredRGBMax": 9.454786777496338e-06,
+          "coveredRGBP99": 0.0
+        },
+        "photo-dark-dfg": {
+          "idDifferences": 0,
+          "coveredRGBMax": 3.814697265625e-05,
+          "coveredRGBP99": 5.960464477539063e-08
+        },
+        "constant-dark-display": {
+          "idDifferences": 0,
+          "coveredRGBMax": 1.3969838619232178e-08,
+          "coveredRGBP99": 2.9103830456733704e-11
+        },
+        "geometric": {
+          "idDifferences": 0,
+          "coveredRGBMax": 1.1920928955078125e-07,
+          "coveredRGBP99": 1.1920928955078125e-07
+        },
+        "constant-dark-hdr": {
+          "idDifferences": 0,
+          "coveredRGBMax": 2.835877239704132e-07,
+          "coveredRGBP99": 2.9103830456733704e-11
+        },
+        "photo-dark-hdr": {
+          "idDifferences": 0,
+          "coveredRGBMax": 9.192153811454773e-06,
+          "coveredRGBP99": 2.3283064365386963e-10
+        },
+        "photo-bright-sky-hdr": {
+          "idDifferences": 0,
+          "coveredRGBMax": 0.0003064274787902832,
+          "coveredRGBP99": 5.587935447692871e-09
+        },
+        "constant-dark-dfg": {
+          "idDifferences": 0,
+          "coveredRGBMax": 3.814697265625e-05,
+          "coveredRGBP99": 5.960464477539063e-08
+        },
+        "matched-backdrop-display": {
+          "idDifferences": 0,
+          "coveredRGBMax": 1.5925616025924683e-07,
+          "coveredRGBP99": 1.1641532182693481e-10
+        },
+        "bloom": {
+          "idDifferences": 0,
+          "coveredRGBMax": 9.454786777496338e-06,
+          "coveredRGBP99": 9.313225746154785e-10
+        },
+        "photo-bright-diffuse": {
+          "idDifferences": 0,
+          "coveredRGBMax": 6.472691893577576e-07,
+          "coveredRGBP99": 1.862645149230957e-09
+        },
+        "normal": {
+          "idDifferences": 0,
+          "coveredRGBMax": 1.7881393432617188e-07,
+          "coveredRGBP99": 5.960464477539063e-08
+        }
+      },
+      "retirement": {
+        "submitted": 56,
+        "completed": 56,
+        "presented": 0,
+        "completed_presented": 0,
+        "errors": 0,
+        "peak_frame_bytes": 75854080,
+        "peak_attachment_bytes": 46948608,
+        "peak_allocator_bytes": 8580648,
+        "live_attachment_generations": 0,
+        "pending_bytes": 0
+      }
+    },
+    "Release": {
+      "cases": {
+        "photo-bright-specular": {
+          "idDifferences": 0,
+          "coveredRGBMax": 0.0003064274787902832,
+          "coveredRGBP99": 1.862645149230957e-09
+        },
+        "constant-bright-display": {
+          "idDifferences": 0,
+          "coveredRGBMax": 9.454786777496338e-06,
+          "coveredRGBP99": 9.313225746154785e-10
+        },
+        "constant-dark-specular": {
+          "idDifferences": 0,
+          "coveredRGBMax": 2.835877239704132e-07,
+          "coveredRGBP99": 1.4551915228366852e-11
+        },
+        "photo-dark-display": {
+          "idDifferences": 0,
+          "coveredRGBMax": 3.448687493801117e-06,
+          "coveredRGBP99": 1.7462298274040222e-10
+        },
+        "normal-horizon": {
+          "idDifferences": 0,
+          "coveredRGBMax": 4.544854164123535e-07,
+          "coveredRGBP99": 1.1920928955078125e-07
+        },
+        "photo-dark-specular": {
+          "idDifferences": 0,
+          "coveredRGBMax": 9.192153811454773e-06,
+          "coveredRGBP99": 5.820766091346741e-11
+        },
+        "no-environment-hdr": {
+          "idDifferences": 0,
+          "coveredRGBMax": 0.0,
+          "coveredRGBP99": 0.0
+        },
+        "constant-dark-sky-hdr": {
+          "idDifferences": 0,
+          "coveredRGBMax": 2.835877239704132e-07,
+          "coveredRGBP99": 2.9103830456733704e-11
+        },
+        "constant-dark-diffuse": {
+          "idDifferences": 0,
+          "coveredRGBMax": 5.47879608348012e-09,
+          "coveredRGBP99": 1.4551915228366852e-11
+        },
+        "constant-bright-specular": {
+          "idDifferences": 0,
+          "coveredRGBMax": 9.454786777496338e-06,
+          "coveredRGBP99": 9.313225746154785e-10
+        },
+        "photo-bright-hdr": {
+          "idDifferences": 0,
+          "coveredRGBMax": 0.0003064274787902832,
+          "coveredRGBP99": 5.587935447692871e-09
+        },
+        "photo-bright-display": {
+          "idDifferences": 0,
+          "coveredRGBMax": 0.0003064274787902832,
+          "coveredRGBP99": 5.587935447692871e-09
+        },
+        "constant-bright-prefiltered": {
+          "idDifferences": 0,
+          "coveredRGBMax": 0.0,
+          "coveredRGBP99": 0.0
+        },
+        "photo-bright-dfg": {
+          "idDifferences": 0,
+          "coveredRGBMax": 3.814697265625e-05,
+          "coveredRGBP99": 5.960464477539063e-08
+        },
+        "exposure-minus-two": {
+          "idDifferences": 0,
+          "coveredRGBMax": 9.927898645401e-07,
+          "coveredRGBP99": 2.3283064365386963e-10
+        },
+        "photo-dark-prefiltered": {
+          "idDifferences": 0,
+          "coveredRGBMax": 0.007633209228515625,
+          "coveredRGBP99": 0.0
+        },
+        "ssr-display": {
+          "idDifferences": 0,
+          "coveredRGBMax": 9.454786777496338e-06,
+          "coveredRGBP99": 1.862645149230957e-09
+        },
+        "materials": {
+          "idDifferences": 0,
+          "coveredRGBMax": 0.0,
+          "coveredRGBP99": 0.0
+        },
+        "material-occlusion-specular": {
+          "idDifferences": 0,
+          "coveredRGBMax": 4.7460198402404785e-06,
+          "coveredRGBP99": 4.656612873077393e-10
+        },
+        "constant-bright-dfg": {
+          "idDifferences": 0,
+          "coveredRGBMax": 3.814697265625e-05,
+          "coveredRGBP99": 5.960464477539063e-08
+        },
+        "photo-dark-diffuse": {
+          "idDifferences": 0,
+          "coveredRGBMax": 1.941225491464138e-08,
+          "coveredRGBP99": 5.820766091346741e-11
+        },
+        "direct": {
+          "idDifferences": 0,
+          "coveredRGBMax": 1.9073486328125e-06,
+          "coveredRGBP99": 5.587935447692871e-09
+        },
+        "constant-bright-sky-hdr": {
+          "idDifferences": 0,
+          "coveredRGBMax": 9.454786777496338e-06,
+          "coveredRGBP99": 1.862645149230957e-09
+        },
+        "constant-dark-prefiltered": {
+          "idDifferences": 0,
+          "coveredRGBMax": 0.0,
+          "coveredRGBP99": 0.0
+        },
+        "constant-bright-diffuse": {
+          "idDifferences": 0,
+          "coveredRGBMax": 1.825392246246338e-07,
+          "coveredRGBP99": 4.656612873077393e-10
+        },
+        "photo-bright-prefiltered": {
+          "idDifferences": 0,
+          "coveredRGBMax": 0.007633209228515625,
+          "coveredRGBP99": 0.0
+        },
+        "constant-bright-hdr": {
+          "idDifferences": 0,
+          "coveredRGBMax": 9.454786777496338e-06,
+          "coveredRGBP99": 1.862645149230957e-09
+        },
+        "photo-dark-sky-hdr": {
+          "idDifferences": 0,
+          "coveredRGBMax": 9.192153811454773e-06,
+          "coveredRGBP99": 2.3283064365386963e-10
+        },
+        "local-probe-specular": {
+          "idDifferences": 0,
+          "coveredRGBMax": 9.454786777496338e-06,
+          "coveredRGBP99": 0.0
+        },
+        "photo-dark-dfg": {
+          "idDifferences": 0,
+          "coveredRGBMax": 3.814697265625e-05,
+          "coveredRGBP99": 5.960464477539063e-08
+        },
+        "constant-dark-display": {
+          "idDifferences": 0,
+          "coveredRGBMax": 1.3969838619232178e-08,
+          "coveredRGBP99": 2.9103830456733704e-11
+        },
+        "geometric": {
+          "idDifferences": 0,
+          "coveredRGBMax": 1.1920928955078125e-07,
+          "coveredRGBP99": 1.1920928955078125e-07
+        },
+        "constant-dark-hdr": {
+          "idDifferences": 0,
+          "coveredRGBMax": 2.835877239704132e-07,
+          "coveredRGBP99": 2.9103830456733704e-11
+        },
+        "photo-dark-hdr": {
+          "idDifferences": 0,
+          "coveredRGBMax": 9.192153811454773e-06,
+          "coveredRGBP99": 2.3283064365386963e-10
+        },
+        "photo-bright-sky-hdr": {
+          "idDifferences": 0,
+          "coveredRGBMax": 0.0003064274787902832,
+          "coveredRGBP99": 5.587935447692871e-09
+        },
+        "constant-dark-dfg": {
+          "idDifferences": 0,
+          "coveredRGBMax": 3.814697265625e-05,
+          "coveredRGBP99": 5.960464477539063e-08
+        },
+        "matched-backdrop-display": {
+          "idDifferences": 0,
+          "coveredRGBMax": 1.5925616025924683e-07,
+          "coveredRGBP99": 1.1641532182693481e-10
+        },
+        "bloom": {
+          "idDifferences": 0,
+          "coveredRGBMax": 9.454786777496338e-06,
+          "coveredRGBP99": 9.313225746154785e-10
+        },
+        "photo-bright-diffuse": {
+          "idDifferences": 0,
+          "coveredRGBMax": 6.472691893577576e-07,
+          "coveredRGBP99": 1.862645149230957e-09
+        },
+        "normal": {
+          "idDifferences": 0,
+          "coveredRGBMax": 1.7881393432617188e-07,
+          "coveredRGBP99": 5.960464477539063e-08
+        }
+      },
+      "retirement": {
+        "submitted": 56,
+        "completed": 56,
+        "presented": 0,
+        "completed_presented": 0,
+        "errors": 0,
+        "peak_frame_bytes": 75854080,
+        "peak_attachment_bytes": 46948608,
+        "peak_allocator_bytes": 8580648,
+        "live_attachment_generations": 0,
+        "pending_bytes": 0
+      }
+    }
+  },
+  "workspace": {
+    "metal": {
+      "resolution": [
+        2022,
+        748
+      ],
+      "pickingDifferences": 0,
+      "maxDepthDifference": 0.0,
+      "edgeLuminance": {
+        "6": {
+          "edgePixels": 2256,
+          "edgeDisplayLumaP95Before": 0.13662924436219037,
+          "edgeDisplayLumaP95After": 0.04517221795772203
+        },
+        "8": {
+          "edgePixels": 2768,
+          "edgeDisplayLumaP95Before": 0.13974443315021692,
+          "edgeDisplayLumaP95After": 0.07805830863460898
+        }
+      }
+    },
+    "opengl": {
+      "resolution": [
+        2022,
+        748
+      ],
+      "pickingDifferences": 0,
+      "maxDepthDifference": 0.0,
+      "edgeLuminance": {
+        "6": {
+          "edgePixels": 2256,
+          "edgeDisplayLumaP95Before": 0.13662924436219037,
+          "edgeDisplayLumaP95After": 0.0451818127954728
+        },
+        "8": {
+          "edgePixels": 2768,
+          "edgeDisplayLumaP95Before": 0.13974444098688663,
+          "edgeDisplayLumaP95After": 0.07805948091942817
+        }
+      }
+    }
+  },
+  "releaseIsolations": {
+    "hiddenVsVisibleSkyForegroundRgbMax": {
+      "constant": 0.0,
+      "photo": 0.0
+    },
+    "noEnvironmentForegroundRgbMax": 0.0,
+    "lobeSumRgba32fRgbMax": 0.0,
+    "ambientOcclusionMultiplierRgbMaxError": 0.0,
+    "multipleScatterForegroundRgbMean": 0.00014433312759960565,
+    "multipleScatterForegroundRgbMax": 0.0004129232792183758,
+    "minRawShadingNoV": 0.019151203334331512,
+    "minGeometricNoV": 0.02897566929459572,
+    "minResolvedShadingNoV": 0.02306547574698925,
+    "largestHorizonNormalCorrectionNoV": 0.011577095836400986,
+    "ssr-displayChange": {
+      "coveredP99": 0.0015563860069960356,
+      "coveredMax": 0.004085415042936802
+    },
+    "screen-aoChange": {
+      "coveredP99": 0.00026520536630414426,
+      "coveredMax": 0.00145636685192585
+    },
+    "bloomChange": {
+      "coveredP99": 0.0,
+      "coveredMax": 0.0
+    },
+    "taa-stationaryChange": {
+      "coveredP99": 0.0054220035672187805,
+      "coveredMax": 0.14086271822452545
+    },
+    "exposure-minus-twoChange": {
+      "coveredP99": 0.0772341787815094,
+      "coveredMax": 0.1523384153842926
+    },
+    "constantGainLinearityMax": 4.656612873077393e-10,
+    "photoGainLinearityMax": 5.960464477539063e-08
+  }
+}

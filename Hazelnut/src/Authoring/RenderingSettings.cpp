@@ -151,14 +151,21 @@ namespace Hazel {
                 float degrees=glm::degrees(environment.Yaw);
                 if(PropertyUI::SliderFloat("environment-yaw","Yaw (degrees)",degrees,-360,360))environment.Yaw=glm::radians(degrees);
                 PropertyUI::DragFloat("environment-gain","Radiance gain",environment.Gain,.01f,0,1000);
-                PropertyUI::Checkbox("environment-lighting","Image-based lighting",environment.Lighting);
-                PropertyUI::Checkbox("environment-sky","Image background",environment.Background);
+                int contribution = (environment.Lighting ? 1 : 0) | (environment.Background ? 2 : 0);
+                if (PropertyUI::Combo("environment-contribution", "Environment contribution", contribution,
+                        "Disabled\0Lighting only (hidden sky)\0Background only\0Lighting and visible sky\0"))
+                {
+                    environment.Lighting = (contribution & 1) != 0;
+                    environment.Background = (contribution & 2) != 0;
+                }
+                if (contribution == 1)
+                    ImGui::TextWrapped("The hidden image still lights the scene and appears in reflections.");
                 auto status=Project::GetActive()->GetAssets()->Environment(environment.Asset);
                 PropertyUI::ReadOnly("environment-effective","Effective generation",status.Accepted?(AssetKey(status.Accepted->Generation)+" / "+status.Accepted->Identity).c_str():"None; prepare the environment asset");
                 PropertyUI::Validation(status.Error.c_str());
             }
             if(ImGui::Button("New environment..."))m_Environments.BeginCreate("Environments");
-            ImGui::TextWrapped("Background and lighting share orientation/gain. Hiding the image background keeps the authored solid background. Yaw/gain need no rebake; source/quality edits do.");
+            ImGui::TextWrapped("The image uses the same orientation and gain for lighting and the visible sky. Yaw and gain take effect without preparing the environment again.");
         }
         if(!mode&&!m_ScenePresentationDraft.Environment.Asset.empty()&&ImGui::Button("Clear scene environment"))m_ScenePresentationDraft.Environment={};
         ImGui::EndChild();

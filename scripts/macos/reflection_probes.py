@@ -52,7 +52,8 @@ def write_radiance(path, warm):
     path.write_bytes(data)
 
 
-def prepare(root, config, env, diagnostic=False, probe_side=256, panorama_width=512):
+def prepare(root, config, env, diagnostic=False, probe_side=256, panorama_width=512,
+            uniform_ibl_stress=False):
     root.mkdir(parents=True)
     assets = root / "Assets"
     for name in ("Reference/Direct_v1", "Native/Direct_v1"):
@@ -84,7 +85,7 @@ def prepare(root, config, env, diagnostic=False, probe_side=256, panorama_width=
   AssetDirectory: Assets
   ScriptModulePath: Scripts/Binaries/RenderingReference.dll
 """)
-        (scenes / "ReflectionStudy.hazel").write_text(study_scene())
+        (scenes / "ReflectionStudy.hazel").write_text(study_scene(uniform_ibl_stress))
     timings = {}
     tool = hz.binaries(config) / "HazelProject/HazelProject"
     for name in ("Warm", "Cool"):
@@ -115,8 +116,11 @@ def prepare(root, config, env, diagnostic=False, probe_side=256, panorama_width=
     return timings
 
 
-def study_scene():
-    header = """SceneVersion: 3
+def study_scene(uniform_ibl_stress=False):
+    # The constant source is 0.25 scene-linear. Match the dark backdrop with
+    # a 0.025 neutral fill and leave bright directional content to the room.
+    gain = 1 if uniform_ibl_stress else 0.1
+    header = f"""SceneVersion: 3
 Scene: Static Reflection Study
 Presentation:
   Mode: SceneReferred
@@ -125,7 +129,7 @@ Presentation:
   Environment:
     Asset: Reference/IBL_v1/Constant.henv
     Yaw: 0
-    Gain: 1
+    Gain: {gain}
     Lighting: true
     Background: false
 Entities:
@@ -327,6 +331,8 @@ def main():
     parser.add_argument("--panorama-width", type=int, choices=(512, 1024, 2048))
     parser.add_argument("--center-only", action="store_true", help="Capture only the Gallery center pose")
     parser.add_argument("--diagnostic", action="store_true", help="Generate and capture the visual reflection gallery")
+    parser.add_argument("--uniform-ibl-stress", action="store_true",
+                        help="Generate the original bright uniform-light Reflection Study control")
     parser.add_argument("--resources", type=Path, default=RESOURCES)
     parser.add_argument("--working-directory", type=Path, default=hz.ROOT)
     parser.add_argument("--benchmark", action="store_true")
@@ -340,6 +346,8 @@ def main():
         parser.error("Source options apply when generating a new Gallery project")
     if args.diagnostic and args.benchmark:
         parser.error("--diagnostic selects the visual study")
+    if args.uniform_ibl_stress and (args.project or args.diagnostic or args.archive):
+        parser.error("--uniform-ibl-stress applies when generating the Reflection Study")
     if args.offscreen_only and not args.archive:
         parser.error("--offscreen-only requires --archive")
     if args.archive and (args.config != "Release" or args.project or args.benchmark or args.prepare_only):
@@ -371,7 +379,8 @@ def main():
             project = args.project.resolve()
         else:
             report["bakeWallSeconds"] = prepare(out / "Study Project", args.config, env, args.diagnostic,
-                                                      args.probe_side or 256, args.panorama_width or 512)
+                                                args.probe_side or 256, args.panorama_width or 512,
+                                                args.uniform_ibl_stress)
             project = out / "Study Project" / (gallery.LOCAL_PROJECT if args.diagnostic else PROJECT_NAME)
         report["project"] = str(project)
         if args.prepare_only:

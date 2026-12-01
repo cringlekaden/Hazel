@@ -87,6 +87,18 @@ inline void RunWorkspace(const std::filesystem::path& output, const Ref<ProjectA
     const auto authored=SceneRenderer::Collect(*scene,camera,{spec.Width,spec.Height});
     if (authored.ReflectionProbes.empty())
         throw std::runtime_error("Workspace comparison requires an accepted baked probe");
+    if (const auto gain = FileSystem::GetEnvironmentPath("HAZEL_HALO_STUDY_GAIN"); !gain.empty())
+    {
+        auto control = authored;
+        control.Presentation.TemporalAA = false;
+        control.Presentation.AmbientOcclusion.Enabled = false;
+        SceneRenderView before, after;
+        Render(output, "original-environment", control, before, target, capture);
+        control.Presentation.Environment.Gain = std::stof(gain.string());
+        control.Presentation.Environment.Validate();
+        Render(output, "matched-environment", control, after, target, capture);
+        return;
+    }
     auto frame=authored;
     frame.Presentation.TemporalAA=false;
     frame.Presentation.AmbientOcclusion.Enabled=false;

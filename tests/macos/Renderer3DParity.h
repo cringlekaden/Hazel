@@ -8,6 +8,7 @@
 #include "Hazel/Project/Project.h"
 #include "Hazel/Scene/Entity.h"
 #include "../migration/MultiscatteringReference.h"
+#include "SphereHaloQualification.h"
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/constants.hpp>
 #include <algorithm>
@@ -288,6 +289,11 @@ inline void Renderer3DParity(const std::filesystem::path& output,
     using namespace Hazel;
     using namespace Renderer3DParityReference;
     std::filesystem::create_directories(output);
+    if (const auto project = FileSystem::GetEnvironmentPath("HAZEL_SPHERE_HALO_PROJECT"); !project.empty())
+    {
+        SphereHaloQualification::Run(output, Project::LoadCandidate(project)->GetAssetRoot(), capture);
+        return;
+    }
     if (const auto emissive = FileSystem::GetEnvironmentPath("HAZEL_IMPORT_EMISSIVE_PROJECT"); !emissive.empty())
     {
         ImportedEmissiveParity(emissive, capture);

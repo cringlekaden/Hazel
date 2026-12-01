@@ -6,6 +6,7 @@ camera, package and frozen lighting controls are recorded independently.
 [Pavilion desktop qualification](pavilion-production-polish.md)
 [Camera qualification](camera-system-qualification.md)
 [Flight Helmet source audit](../../examples/RenderingShowcase/GLTF-AUDIT.md)
+[Owner-reported sphere halo and lighting candidate](sphere-halo.md)
 
 ## Data flow and owners
 
@@ -357,3 +358,10 @@ the high reflectance of the largest HDR factor. The prepared lighting is
 Studio Small 09 by Sergej Majboroda, Poly Haven CC0.
 [Khronos factor rows rendered by Hazel](evidence/MaterialSpecular_v1/khronos-specular-factors.jpg)
 [Native numeric results and performance](evidence/MaterialSpecular_v1/qualification.json)
+
+An independent Apple OpenGL 4.1 prototype compared the proposed cosine cube
+array with standalone 16- and 4-texel cubemaps. Twenty face, seam and corner
+directions matched exactly. Integrating the array and qualifying the two
+specular textures are the next checkpoints. The integrated array candidate
+was saved under `build/qualification-checkpoints/probe-cosine-array` during
+the halo investigation.

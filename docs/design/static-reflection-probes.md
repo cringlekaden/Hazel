@@ -103,7 +103,7 @@ face/mip pattern.
 python3 scripts/hazel.py build --config Release --tests \
   --target HazelProject --target MetalRenderer2DQuadSmoke --target MigrationRenderer2DSmoke
 python3 scripts/macos/metal_shaders.py --config Release --build --output Hazel/Resources/shaders/metal
-python3 scripts/macos/reflection_probes.py --config Release --output build/reflections-study
+python3 scripts/macos/reflection_probes.py --config Release --uniform-ibl-stress --output build/reflections-study
 python3 scripts/macos/reflection_probes.py --config Release --backend metal --benchmark \
   --baseline 489a4bc732c7ea870ead0b2a09a3faea4af4629d \
   --project 'build/reflections-study/Study Project/Reflection Study.hproj' \
