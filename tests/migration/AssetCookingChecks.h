@@ -22,6 +22,14 @@ inline void AssetCookingChecks()
     auto decoded = DecodeGeometry(bytes);
     Check(EncodeGeometry(decoded) == bytes && decoded.Primitives[0].Slot == 42,
           "Portable geometry byte-stable decoding failed");
+    auto secondary = decoded;
+    secondary.Primitives[0].Attributes = MeshUV1 | MeshTangentUV1;
+    secondary.Vertices[2].UV1 = {.3f, .8f};
+    const auto expanded = EncodeGeometry(secondary);
+    Check(expanded[8] == 2 && expanded.size() == bytes.size() + 24 &&
+              DecodeGeometry(expanded).Vertices[2].UV1 == secondary.Vertices[2].UV1 &&
+              EncodeGeometry(DecodeGeometry(expanded)) == expanded,
+          "Secondary UV geometry artifact violates the versioned stream contract");
     auto rejects = [](auto f) {
         bool rejected = false;
         try
@@ -60,6 +68,14 @@ inline void AssetCookingChecks()
     Check(MaterialTextureEncoding(MaterialTexture::BaseColor) == TextureEncoding::SRGB &&
               MaterialTextureEncoding(MaterialTexture::Normal) == TextureEncoding::Linear,
           "Shared image interpretation was aliased");
+    auto remapped = material;
+    auto &uv = remapped.Textures[0].Coordinates;
+    uv = {1, {.5f, .75f}, {2, -3}, 1.57079632679f};
+    auto coordinate = uv.Offset + uv.LinearTransform() * glm::vec2(.2f, .3f);
+    Check(glm::length(coordinate - glm::vec2(-.4f, .35f)) < 1e-6f &&
+              ReadMaterialText(WriteMaterialText(remapped)) == remapped &&
+              WriteMaterialText(remapped).find("Version: 3") != std::string::npos,
+          "Texture coordinate affine transform or material schema differs");
     auto colorSpec = MaterialTextureSpecification(MaterialTexture::BaseColor, material.Textures[0]);
     auto dataSpec = MaterialTextureSpecification(MaterialTexture::Normal, material.Textures[2]);
     Check(colorSpec.Format == ImageFormat::RGBA8 && dataSpec.Format == ImageFormat::RGBA8 &&
@@ -67,7 +83,7 @@ inline void AssetCookingChecks()
               dataSpec.Encoding == TextureEncoding::Linear,
           "Material file interpretation does not specify canonical color/data realizations");
     auto future = YAML::Load(WriteMaterialText(material));
-    future["Material"]["Version"] = 3;
+    future["Material"]["Version"] = 4;
     YAML::Emitter out;
     out << future;
     rejects([&] { ReadMaterialText(out.c_str()); });

@@ -6,6 +6,7 @@
 #include "MetalBuffer.h"
 #include "MetalComputePipeline.h"
 #include "Hazel/Core/Resources.h"
+#include "Hazel/Renderer/Drawing/MeshGeometry.h"
 #include "Hazel/Renderer/Drawing/Renderer3DUniforms.h"
 #include <cstring>
 #include <stdexcept>
@@ -157,7 +158,8 @@ void MetalRendererAPI::DrawIndexed(const Ref<VertexArray>& array, uint32_t count
     if ((m_BoundShader == "ForwardPBR" || m_BoundShader == "DepthPBR" || m_BoundShader == "MotionPBR")) {
         if (array->GetVertexBuffers().size() != 1) throw std::invalid_argument("PBR requires one native vertex stream");
         auto vertices = std::dynamic_pointer_cast<MetalVertexBuffer>(array->GetVertexBuffers()[0]);
-        if (!vertices || vertices->GetLayout().GetStride() != 64) throw std::invalid_argument("Invalid PBR vertex layout");
+        if (!vertices || vertices->GetLayout().GetStride() != MeshGeometry::VertexStride)
+            throw std::invalid_argument("Invalid PBR vertex layout");
         draw.MeshVertices = vertices->Snapshot();
     }
     uint32_t state = draw.Raster.Blend ? 1 : 0;

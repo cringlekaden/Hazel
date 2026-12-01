@@ -34,15 +34,16 @@ engine feature with no current glTF translation.
 
 | Feature | Present in Pavilion source? | Hazel importer | Runtime | Fidelity/loss | Priority |
 | --- | --- | --- | --- | --- | --- |
-| Core metallic/roughness, base, ORM, normal, emissive | Helmet base/ORM/normal | Admitted static subset, UV0 | GGX, correlated visibility, multiscattering, diffuse/specular IBL | Main helmet finish retained with texture conversion loss | Maintain |
-| Color, alpha, UV0, mip/wrap | Helmet RGB maps and one RGBA lens map | Embedded PNG/JPEG. Opaque and mask, UV0, repeat/clamp/mirror | Slot-specific linear/sRGB sampling and mip generation | Opaque alpha ignored for coverage. Texture transforms and other UV sets require separate admission | Maintain |
+| Core metallic/roughness, base, ORM, normal, emissive | Helmet base/ORM/normal | Admitted static subset, UV0 and UV1 | GGX, correlated visibility, multiscattering, diffuse/specular IBL | Main helmet finish retained with texture conversion loss in the shipped source | Maintain |
+| Color, alpha, mip/wrap | Helmet RGB maps and one RGBA lens map | Embedded PNG/JPEG. Opaque and mask, repeat/clamp/mirror | Slot-specific linear/sRGB sampling and mip generation | Opaque ignores texture alpha for coverage. Mask uses base color factor, vertex color and sampled alpha | Maintain |
 | Tangents and geometry | Helmet supplied, architecture missing | Preserved or generated with Mikk. Float/static and supported normalized attributes | Signed transforms, mirrored winding, tangent frames | Native representation, no deformation | Maintain |
 | Node hierarchy and transforms | Independent source roots | Signed TRS and decomposable affine matrices | Native hierarchy | Detached root. Shear and singular inputs rejected | Maintain |
 | Double-sided and alpha mask | Hose double-sided. Grass native mask | Admitted for core materials | Raster, masked depth/shadows and picking | Retained | Maintain |
 | Alpha blend | Absent | Rejects | No transparent PBR submission/sorting | No depth/coverage transparency | P2 |
 | `KHR_materials_unlit` | Absent | Admitted | Unlit material | Core static support | Maintain |
 | `KHR_materials_emissive_strength` | Absent | Admits the native range [0, 1000], including required declarations | Scene-linear factor and emissive texture multiplication | Qualified with the official five-gain fixture on Metal 4 and OpenGL 4.1 | Maintained |
-| `KHR_texture_transform` and UV1+ | Absent | Rejects | Material paths sample UV0 | No per-slot transform or UV selection | P1 |
+| `KHR_texture_transform`, UV0 and UV1 | Absent | Admits per-slot UV choice and affine transforms | Forward, shadow/depth and motion use the transformed coordinates. Normal maps use the matching tangent frame. | Static GLB supports two UV sets | Maintained |
+| UV2 and higher | Absent | Rejects | Two native channels | Additional authored charts need a wider geometry and shader contract | P1 |
 | `KHR_materials_variants` | Absent | Rejects | Native slot replacements, no named glTF switch set | Variant identity and mappings unavailable | P1 |
 | `KHR_lights_punctual` | Absent | Rejects | Native directional, point and spot lights | Need glTF units/range/intensity mapping | P1 |
 | Embedded cameras | Absent | Rejects | Perspective/orthographic and physical camera | Projection and hierarchy need adapter | P1 |

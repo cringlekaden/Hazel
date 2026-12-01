@@ -4,6 +4,7 @@
 #include "Hazel/Core/DocumentSchema.h"
 #include "Hazel/Project/Project.h"
 #include <yaml-cpp/yaml.h>
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 namespace Hazel
@@ -21,6 +22,13 @@ TextureEncoding MaterialTextureEncoding(MaterialTexture s)
     return s == MaterialTexture::BaseColor || s == MaterialTexture::Emissive
                ? TextureEncoding::SRGB
                : TextureEncoding::Linear;
+}
+glm::mat2 MaterialCoordinates::LinearTransform() const
+{
+    const auto c = std::cos(Rotation), s = std::sin(Rotation);
+    // Positive texture rotation is counterclockwise in the top-left UV domain.
+    // The Khronos transform test assets reflect the convention in glTF issue #1563.
+    return {c * Scale.x, -s * Scale.x, s * Scale.y, c * Scale.y};
 }
 TextureSpecification MaterialTextureSpecification(MaterialTexture slot, const MaterialImage &image)
 {
@@ -59,6 +67,14 @@ void MaterialDefinition::Validate() const
     for (auto &t : Textures)
     {
         AssetPath(t.Image, nullptr, true);
+        if (t.Coordinates.Set > 1)
+            throw std::runtime_error("Material texture requires UV set 0 or 1");
+        for (int i = 0; i < 2; ++i)
+        {
+            range(t.Coordinates.Offset[i], -1e6f, 1e6f);
+            range(t.Coordinates.Scale[i], -1e6f, 1e6f);
+        }
+        range(t.Coordinates.Rotation, -1e6f, 1e6f);
         TextureSpecification s = TextureSpecification::FileDefaults();
         s.MinFilter = t.Min;
         s.MagFilter = t.Mag;
@@ -126,7 +142,7 @@ MaterialDefinition ReadMaterialText(const std::string &bytes)
                           "DoubleSided", "Textures", "IndexOfRefraction"},
                          "Material");
     const auto version = n["Version"].as<unsigned>();
-    if (version != 1 && version != 2)
+    if (version < 1 || version > 3)
         throw std::runtime_error("Unsupported Material.Version");
     if (version == 1 && n["IndexOfRefraction"])
         throw std::runtime_error("IndexOfRefraction requires Material.Version 2");
@@ -167,13 +183,23 @@ MaterialDefinition ReadMaterialText(const std::string &bytes)
     for (unsigned i = 0; i < 5; ++i)
     {
         auto t = textures[MaterialTextureName(MaterialTexture(i))];
-        DocumentSchema::Keys(t, {"Image", "Min", "Mag", "S", "T"}, "material texture");
+        DocumentSchema::Keys(t, {"Image", "Min", "Mag", "S", "T", "Coordinates"}, "material texture");
         auto &v = d.Textures[i];
         v.Image = std::filesystem::u8path(t["Image"].as<std::string>());
         v.Min = ParseTextureFilter(t["Min"].as<std::string>());
         v.Mag = ParseTextureFilter(t["Mag"].as<std::string>());
         v.S = ParseTextureWrap(t["S"].as<std::string>());
         v.T = ParseTextureWrap(t["T"].as<std::string>());
+        if (auto uv = t["Coordinates"])
+        {
+            if (version < 3)
+                throw std::runtime_error("Texture Coordinates require Material.Version 3");
+            DocumentSchema::Keys(uv, {"Set", "Offset", "Scale", "Rotation"}, "texture coordinates");
+            v.Coordinates.Set = uv["Set"].as<unsigned>();
+            ReadVector(uv["Offset"], v.Coordinates.Offset);
+            ReadVector(uv["Scale"], v.Coordinates.Scale);
+            v.Coordinates.Rotation = uv["Rotation"].as<float>();
+        }
     }
     d.Validate();
     return d;
@@ -187,8 +213,12 @@ std::string WriteMaterialText(const MaterialDefinition &d)
     d.Validate();
     YAML::Emitter o;
     o.SetFloatPrecision(9);
+    const bool customCoordinates = std::any_of(d.Textures.begin(), d.Textures.end(),
+        [](const MaterialImage &texture) { return !(texture.Coordinates == MaterialCoordinates{}); });
+    const int version = customCoordinates ? 3 :
+        (d.IndexOfRefraction == MaterialDefinition::DefaultIOR ? 1 : 2);
     o << YAML::BeginMap << YAML::Key << "Material" << YAML::Value << YAML::BeginMap << YAML::Key
-      << "Version" << YAML::Value << (d.IndexOfRefraction == MaterialDefinition::DefaultIOR ? 1 : 2)
+      << "Version" << YAML::Value << version
       << YAML::Key << "Name" << YAML::Value << d.Name << YAML::Key
       << "Model" << YAML::Value << (d.Model == MaterialModel::Unlit ? "Unlit" : "MetallicRoughness")
       << YAML::Key << "BaseColor" << YAML::Value;
@@ -212,7 +242,18 @@ std::string WriteMaterialText(const MaterialDefinition &d)
           << YAML::Key << "Image" << YAML::Value << t.Image.generic_u8string() << YAML::Key << "Min"
           << YAML::Value << TextureFilterName(t.Min) << YAML::Key << "Mag" << YAML::Value
           << TextureFilterName(t.Mag) << YAML::Key << "S" << YAML::Value << TextureWrapName(t.S)
-          << YAML::Key << "T" << YAML::Value << TextureWrapName(t.T) << YAML::EndMap;
+          << YAML::Key << "T" << YAML::Value << TextureWrapName(t.T);
+        if (!(t.Coordinates == MaterialCoordinates{}))
+        {
+            const auto &uv = t.Coordinates;
+            o << YAML::Key << "Coordinates" << YAML::Value << YAML::BeginMap << YAML::Key
+              << "Set" << YAML::Value << uv.Set << YAML::Key << "Offset" << YAML::Value;
+            WriteVector(o, uv.Offset);
+            o << YAML::Key << "Scale" << YAML::Value;
+            WriteVector(o, uv.Scale);
+            o << YAML::Key << "Rotation" << YAML::Value << uv.Rotation << YAML::EndMap;
+        }
+        o << YAML::EndMap;
     }
     o << YAML::EndMap << YAML::EndMap << YAML::EndMap;
     return o.c_str();

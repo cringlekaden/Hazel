@@ -80,10 +80,15 @@ class MaterialPanel
     }
     void Error(const std::exception &error);
     void Properties();
+    struct ImagePreview
+    {
+        std::filesystem::path Source;
+        Ref<Texture2D> Image;
+    };
     Ref<ProjectAssets> m_Assets;
     Scope<MaterialDocument> m_Document;
     std::array<AssetPickerState, 5> m_Pickers;
-    std::array<Ref<Texture2D>, 5> m_Previews;
+    std::array<ImagePreview, 5> m_Previews;
     MaterialDefinition m_CreateValues;
     std::string m_Destination, m_Error;
     uint64_t m_Identity = 0;

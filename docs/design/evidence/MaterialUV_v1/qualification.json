@@ -1,0 +1,230 @@
+{
+  "baseline": "4f744f5e9e8c4a0caf4e7c46744cda461fba02ad",
+  "viewport": [
+    1920,
+    1080
+  ],
+  "artifacts": {
+    "DepthPBR.hzmetal": "c4c43a360af59d56f608ac7cd3724ec34c75605bb1a80908fe539577b96e9627",
+    "ForwardPBR.hzmetal": "0579b1db7ea2a8b80c9d47525e0ba800d63900478cf8189f4bb3b92f9c116526",
+    "MotionPBR.hzmetal": "0d8e7556a2d0b5db3d5183da94d6fbd9580618b265506781c9779c471eeb6d3d"
+  },
+  "staticABI": {
+    "gpuVertexBytes": [
+      64,
+      72
+    ],
+    "materialBufferBytes": [
+      80,
+      240
+    ],
+    "depthMotionReflectedMaterialBytes": [
+      64,
+      112
+    ]
+  },
+  "native": {
+    "Debug": {
+      "captures": 135,
+      "maxDepthError": 1.7881393432617188e-07,
+      "idMismatches": 0,
+      "coordinateOracle": {
+        "metal": [
+          "PASS: UV1 affine texels, mirror sampling, linear mips, alpha coverage and tangent frames",
+          "METAL_FINAL submitted=337 completed=337 presented=0 completed_presented=0 errors=0 peak_frame_bytes=217325604 peak_attachment_bytes=123887872 peak_allocator_bytes=8449576 live_attachment_generations=0 pending_bytes=0"
+        ],
+        "opengl": [
+          "PASS: UV1 affine texels, mirror sampling, linear mips, alpha coverage and tangent frames"
+        ]
+      }
+    },
+    "Release": {
+      "captures": 135,
+      "maxDepthError": 1.7881393432617188e-07,
+      "idMismatches": 0,
+      "coordinateOracle": {
+        "metal": [
+          "PASS: UV1 affine texels, mirror sampling, linear mips, alpha coverage and tangent frames",
+          "METAL_FINAL submitted=337 completed=337 presented=0 completed_presented=0 errors=0 peak_frame_bytes=217325604 peak_attachment_bytes=123887872 peak_allocator_bytes=8449576 live_attachment_generations=0 pending_bytes=0"
+        ],
+        "opengl": [
+          "PASS: UV1 affine texels, mirror sampling, linear mips, alpha coverage and tangent frames"
+        ]
+      }
+    }
+  },
+  "defaultReleaseComparison": {
+    "metal": {
+      "compared": 135,
+      "byteExact": 135,
+      "maxDepthError": 0,
+      "idMismatches": 0,
+      "largestColorError": []
+    },
+    "opengl": {
+      "compared": 135,
+      "byteExact": 135,
+      "maxDepthError": 0,
+      "idMismatches": 0,
+      "largestColorError": []
+    }
+  },
+  "pavilion": {
+    "metal": {
+      "ior": {
+        "windows": {
+          "Arrival": {
+            "medianMs": 37.9737,
+            "p95Ms": 38.1559,
+            "medianDraws": 319.0
+          },
+          "Exhibit": {
+            "medianMs": 37.2456,
+            "p95Ms": 37.4064,
+            "medianDraws": 316.0
+          },
+          "Helmet": {
+            "medianMs": 43.6922,
+            "p95Ms": 44.366,
+            "medianDraws": 242.0
+          },
+          "Archive": {
+            "medianMs": 36.029,
+            "p95Ms": 36.2723,
+            "medianDraws": 253.0
+          },
+          "Exit": {
+            "medianMs": 30.8465,
+            "p95Ms": 32.9837,
+            "medianDraws": 306.0
+          }
+        },
+        "retirement": {
+          "submitted": 120,
+          "completed": 120,
+          "presented": 0,
+          "completed_presented": 0,
+          "errors": 0,
+          "peak_frame_bytes": 940807548,
+          "peak_attachment_bytes": 548823552,
+          "peak_allocator_bytes": 13921832,
+          "live_attachment_generations": 0,
+          "pending_bytes": 0
+        }
+      },
+      "uv": {
+        "windows": {
+          "Arrival": {
+            "medianMs": 39.3999,
+            "p95Ms": 40.4726,
+            "medianDraws": 319.0
+          },
+          "Exhibit": {
+            "medianMs": 38.4791,
+            "p95Ms": 38.691,
+            "medianDraws": 316.0
+          },
+          "Helmet": {
+            "medianMs": 45.2819,
+            "p95Ms": 46.5886,
+            "medianDraws": 242.0
+          },
+          "Archive": {
+            "medianMs": 37.2443,
+            "p95Ms": 37.8499,
+            "medianDraws": 253.0
+          },
+          "Exit": {
+            "medianMs": 31.7577,
+            "p95Ms": 33.2255,
+            "medianDraws": 306.0
+          }
+        },
+        "retirement": {
+          "submitted": 120,
+          "completed": 120,
+          "presented": 0,
+          "completed_presented": 0,
+          "errors": 0,
+          "peak_frame_bytes": 941418108,
+          "peak_attachment_bytes": 548823552,
+          "peak_allocator_bytes": 14020136,
+          "live_attachment_generations": 0,
+          "pending_bytes": 0
+        }
+      },
+      "maxDisplayCodeDifference": 0,
+      "differingPixels": 0
+    },
+    "opengl": {
+      "ior": {
+        "windows": {
+          "Arrival": {
+            "medianMs": 46.9105,
+            "p95Ms": 47.6603,
+            "medianDraws": 263.0
+          },
+          "Exhibit": {
+            "medianMs": 48.388,
+            "p95Ms": 49.5738,
+            "medianDraws": 270.0
+          },
+          "Helmet": {
+            "medianMs": 45.3745,
+            "p95Ms": 45.6573,
+            "medianDraws": 208.0
+          },
+          "Archive": {
+            "medianMs": 45.0533,
+            "p95Ms": 45.3942,
+            "medianDraws": 241.0
+          },
+          "Exit": {
+            "medianMs": 47.0914,
+            "p95Ms": 48.1249,
+            "medianDraws": 269.0
+          }
+        }
+      },
+      "uv": {
+        "windows": {
+          "Arrival": {
+            "medianMs": 47.6702,
+            "p95Ms": 48.2653,
+            "medianDraws": 263.0
+          },
+          "Exhibit": {
+            "medianMs": 48.1111,
+            "p95Ms": 49.1632,
+            "medianDraws": 270.0
+          },
+          "Helmet": {
+            "medianMs": 45.5991,
+            "p95Ms": 46.089,
+            "medianDraws": 208.0
+          },
+          "Archive": {
+            "medianMs": 45.6457,
+            "p95Ms": 46.3793,
+            "medianDraws": 241.0
+          },
+          "Exit": {
+            "medianMs": 47.873,
+            "p95Ms": 48.7864,
+            "medianDraws": 269.0
+          }
+        }
+      },
+      "maxDisplayCodeDifference": 0,
+      "differingPixels": 0
+    }
+  },
+  "relocatedArchive": {
+    "byteExactBackendImage": true,
+    "matchingPixels": 518400,
+    "ppmSHA256": "e359d168ed7d034fbbd9ab1c7f443d65f08e73224d49f88aaed0f5a877b1d34e",
+    "sourcesDenied": true,
+    "metalWithoutGLSL": true,
+    "nutellaDesktopFramesPerBackend": 60
+  }
+}

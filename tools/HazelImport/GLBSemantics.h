@@ -143,24 +143,53 @@ template <class F> void Each(const JSON &root, const char *name, size_t max, F v
             }
     }
 }
-inline void TextureInfo(const JSON &n, bool normal = false, bool occlusion = false)
+inline constexpr char TextureTransformExtension[] = "KHR_texture_transform";
+inline MaterialCoordinates TextureInfo(const JSON &n, const std::set<std::string> &used,
+                                       MaterialTexture role)
 {
-    Object(n, {"index", "texCoord", normal ? "scale" : "", occlusion ? "strength" : ""});
+    Object(n, {"index", "texCoord", "extensions", role == MaterialTexture::Normal ? "scale" : "",
+               role == MaterialTexture::Occlusion ? "strength" : ""});
     Integer(Need(n, "index"));
+    MaterialCoordinates uvCoordinates;
     if (auto uv = Get(n, "texCoord"))
-        Require(Integer(*uv) == 0, "only TEXCOORD_0 is supported");
-    if (normal)
+        uvCoordinates.Set = unsigned(Integer(*uv, 1));
+    if (role == MaterialTexture::Normal)
         NumField(n, "scale");
-    if (occlusion)
+    if (role == MaterialTexture::Occlusion)
         NumField(n, "strength");
+    if (auto extensions = Get(n, "extensions"))
+    {
+        Object(*extensions, {TextureTransformExtension});
+        if (auto transform = Get(*extensions, TextureTransformExtension))
+        {
+            Require(used.count(TextureTransformExtension), "undeclared KHR_texture_transform");
+            Object(*transform, {"offset", "rotation", "scale", "texCoord"});
+            const auto vector = [&](const char *key, glm::vec2 &value) {
+                if (auto input = Get(*transform, key))
+                {
+                    Vector(*input, 2);
+                    for (unsigned axis = 0; axis < 2; ++axis)
+                        value[axis] = float(Number(input->u.array.items[axis]));
+                }
+            };
+            vector("offset", uvCoordinates.Offset);
+            vector("scale", uvCoordinates.Scale);
+            if (auto rotation = Get(*transform, "rotation"))
+                uvCoordinates.Rotation = float(Number(*rotation));
+            if (auto set = Get(*transform, "texCoord"))
+                uvCoordinates.Set = unsigned(Integer(*set, 1));
+        }
+    }
+    return uvCoordinates;
 }
-struct MaterialExtensions
+struct MaterialSemantics
 {
     MaterialModel Model = MaterialModel::MetallicRoughness;
     float EmissiveStrength = 1;
     float IndexOfRefraction = MaterialDefinition::DefaultIOR;
+    std::array<MaterialCoordinates, unsigned(MaterialTexture::Count)> Coordinates;
 };
-inline std::vector<MaterialExtensions> Preflight(const JSON &root)
+inline std::vector<MaterialSemantics> Preflight(const JSON &root)
 {
     size_t remaining = 1000000;
     Walk(root, 0, remaining);
@@ -179,7 +208,7 @@ inline std::vector<MaterialExtensions> Preflight(const JSON &root)
     auto extensionName = [](const JSON &e) {
         auto name = Text(e);
         Require(name == "KHR_materials_unlit" || name == "KHR_materials_emissive_strength" ||
-                    name == "KHR_materials_ior",
+                    name == "KHR_materials_ior" || name == TextureTransformExtension,
                 "unsupported optional/required extension '" + name +
                     "'; material meaning cannot be approximated");
         return name;
@@ -260,9 +289,13 @@ inline std::vector<MaterialExtensions> Preflight(const JSON &root)
         Require(mime == "image/png" || mime == "image/jpeg",
                 "embedded image requires PNG/JPEG; URIs and compressed textures are unsupported");
     });
-    std::vector<MaterialExtensions> materialExtensions;
+    std::vector<MaterialSemantics> materialSemantics;
     Each(root, "materials", 4096, [&](auto &n) {
-        MaterialExtensions material;
+        MaterialSemantics material;
+        const auto textureInfo = [&](const JSON &parent, const char *key, MaterialTexture role) {
+            if (auto texture = Get(parent, key))
+                material.Coordinates[unsigned(role)] = TextureInfo(*texture, used, role);
+        };
         Object(n, {"name", "pbrMetallicRoughness", "normalTexture", "occlusionTexture",
                    "emissiveTexture", "emissiveFactor", "alphaMode", "alphaCutoff", "doubleSided",
                    "extensions"});
@@ -273,16 +306,12 @@ inline std::vector<MaterialExtensions> Preflight(const JSON &root)
             VecField(*p, "baseColorFactor", 4);
             NumField(*p, "metallicFactor");
             NumField(*p, "roughnessFactor");
-            for (auto key : {"baseColorTexture", "metallicRoughnessTexture"})
-                if (auto t = Get(*p, key))
-                    TextureInfo(*t);
+            textureInfo(*p, "baseColorTexture", MaterialTexture::BaseColor);
+            textureInfo(*p, "metallicRoughnessTexture", MaterialTexture::MetallicRoughness);
         }
-        if (auto t = Get(n, "normalTexture"))
-            TextureInfo(*t, true);
-        if (auto t = Get(n, "occlusionTexture"))
-            TextureInfo(*t, false, true);
-        if (auto t = Get(n, "emissiveTexture"))
-            TextureInfo(*t);
+        textureInfo(n, "normalTexture", MaterialTexture::Normal);
+        textureInfo(n, "occlusionTexture", MaterialTexture::Occlusion);
+        textureInfo(n, "emissiveTexture", MaterialTexture::Emissive);
         VecField(n, "emissiveFactor", 3);
         NumField(n, "alphaCutoff");
         if (auto v = Get(n, "doubleSided"))
@@ -332,7 +361,7 @@ inline std::vector<MaterialExtensions> Preflight(const JSON &root)
                 }
             }
         }
-        materialExtensions.push_back(material);
+        materialSemantics.push_back(material);
     });
     Each(root, "meshes", 1024, [](auto &n) {
         Object(n, {"name", "primitives"});
@@ -348,9 +377,9 @@ inline std::vector<MaterialExtensions> Preflight(const JSON &root)
             IntField(p, "indices", 65535);
             IntField(p, "material", 4095);
             auto &a = Need(p, "attributes");
-            Object(a, {"POSITION", "NORMAL", "TANGENT", "TEXCOORD_0", "COLOR_0"});
+            Object(a, {"POSITION", "NORMAL", "TANGENT", "TEXCOORD_0", "TEXCOORD_1", "COLOR_0"});
             Integer(Need(a, "POSITION"), 65535);
-            for (auto key : {"NORMAL", "TANGENT", "TEXCOORD_0", "COLOR_0"})
+            for (auto key : {"NORMAL", "TANGENT", "TEXCOORD_0", "TEXCOORD_1", "COLOR_0"})
                 IntField(a, key, 65535);
         }
     });
@@ -378,6 +407,6 @@ inline std::vector<MaterialExtensions> Preflight(const JSON &root)
         for (size_t i = 0; i < nodes.u.array.count; ++i)
             Integer(nodes.u.array.items[i], 9999);
     });
-    return materialExtensions;
+    return materialSemantics;
 }
 } // namespace Hazel::Import::GLBPrivate

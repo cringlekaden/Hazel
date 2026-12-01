@@ -26,14 +26,27 @@ enum class MaterialTexture : uint8_t
 };
 const char *MaterialTextureName(MaterialTexture slot);
 TextureEncoding MaterialTextureEncoding(MaterialTexture slot);
+struct MaterialCoordinates
+{
+    unsigned Set = 0;
+    glm::vec2 Offset{0}, Scale{1};
+    float Rotation = 0; // radians about the top-left origin
+    bool operator==(const MaterialCoordinates &b) const
+    {
+        return Set == b.Set && Offset == b.Offset && Scale == b.Scale && Rotation == b.Rotation;
+    }
+    glm::mat2 LinearTransform() const;
+};
 struct MaterialImage
 {
     std::filesystem::path Image;
     TextureFilter Min = TextureFilter::LinearMipmapLinear, Mag = TextureFilter::Linear;
     TextureWrap S = TextureWrap::Repeat, T = TextureWrap::Repeat;
+    MaterialCoordinates Coordinates;
     bool operator==(const MaterialImage &b) const
     {
-        return Image == b.Image && Min == b.Min && Mag == b.Mag && S == b.S && T == b.T;
+        return Image == b.Image && Min == b.Min && Mag == b.Mag && S == b.S && T == b.T &&
+               Coordinates == b.Coordinates;
     }
 };
 TextureSpecification MaterialTextureSpecification(MaterialTexture slot, const MaterialImage &image);

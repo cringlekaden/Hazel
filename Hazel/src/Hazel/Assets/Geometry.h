@@ -11,7 +11,13 @@ struct MeshVertex
     glm::vec4 Tangent{1, 0, 0, 1};
     glm::vec2 UV{};
     glm::vec4 Color{1}; // linear RGB, straight alpha
+    glm::vec2 UV1{0};
 };
+enum MeshAttribute : uint32_t
+{
+    MeshUV0 = 1, MeshColor0 = 2, MeshUV1 = 4, MeshTangentUV1 = 8
+};
+constexpr uint32_t MeshUVSet(unsigned set) { return set == 0 ? MeshUV0 : MeshUV1; }
 struct MeshBounds
 {
     glm::vec3 Min{}, Max{};
@@ -23,7 +29,7 @@ struct MeshBounds
 struct MeshPrimitive
 {
     uint64_t Slot = 0;
-    uint32_t FirstIndex = 0, IndexCount = 0, Attributes = 0; // bit 0 UV0, bit 1 COLOR0
+    uint32_t FirstIndex = 0, IndexCount = 0, Attributes = 0;
     MeshBounds Bounds;
 };
 struct GeometryData
@@ -36,8 +42,8 @@ struct GeometryData
     void UpdateBounds();
     void Validate() const;
 };
-constexpr size_t GeometryByteLimit = 80 * 1024 * 1024;
-// Version 1, checked little-endian scalar fields; never dumps C++/GLM structs.
+constexpr size_t GeometryByteLimit = 84 * 1024 * 1024;
+// Checked little-endian scalar fields. Version 2 appends secondary UVs to each vertex.
 std::string EncodeGeometry(const GeometryData &data);
 GeometryData DecodeGeometry(std::string_view bytes);
 GeometryData ReadGeometry(const std::filesystem::path &file);

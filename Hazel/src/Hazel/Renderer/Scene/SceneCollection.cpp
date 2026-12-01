@@ -191,6 +191,7 @@ SceneSubmission SceneRenderer::Collect(Scene &scene, const SceneCameraView &came
                 override == binding.Materials.end() ? slot->Material : override->second);
             if (!material.Accepted)
                 throw std::runtime_error(material.Error);
+            ValidateMaterialCoordinates(*material.Accepted, p);
             ValidateMaterial(*material.Accepted, frame.Presentation);
             draw.Materials.push_back(material.Accepted);
         }

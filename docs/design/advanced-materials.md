@@ -28,8 +28,9 @@ belongs to the backend and samples the role-appropriate pixel format. Retain
 this ownership as coordinates and material roles grow.
 
 Add UV sets to cooked geometry and choose UV set, scale, rotation and offset
-per texture binding. The effective coordinates are `offset + R * (scale * uv)`
-in Hazel's top-left image convention. `KHR_texture_transform` can override the
+per texture binding. The effective coordinates are `offset + R * (scale * uv)`.
+Positive rotation turns the coordinates counterclockwise in the top-left UV
+domain. `KHR_texture_transform` can override the
 core `texCoord`. Carry the base-color selection through depth, shadow and motion
 as well as forward shading. Keep Mikk tangents for the compatible existing
 UV0 path. For normal maps with a different chart, evaluate a frame from the
@@ -47,6 +48,7 @@ the canonical reimport material keys. Start with two UV sets and report higher
 indices explicitly. Compare the additional vertex and uniform traffic against
 matched legacy draws before changing vertex stream layout further.
 [Khronos texture transform](https://github.com/KhronosGroup/glTF/blob/main/extensions/2.0/Khronos/KHR_texture_transform/README.md)
+[Khronos rotation clarification](https://github.com/KhronosGroup/glTF/issues/1563)
 
 ## Shared opaque BSDF
 
@@ -87,15 +89,26 @@ split-sum fit can be accepted.
 
 Filament's lit model separates the base, sheen and coat and specializes material
 features. Retain the shared forward pipeline and compare a uniform branch per
-draw with a small feature family. Avoid compiling every combination. Existing
-OpenGL PBR uses 15 of the 16 texture units on the tested Apple driver. For the
-two specular textures, compare color-correct texture packing when sampling
-contracts match and a dedicated advanced variant that can rebind another input
-under a declared tier. Preserve independent UVs and samplers. Bindless GPU-only
-storage or a deferred G-buffer replacement would impose a new backend or
-coverage contract before the material bottleneck is measured. Measure uniform
-and texture bindings, direct evaluations, shader variants, pressure and IBL
-fetches separately for default and enabled materials.
+draw with a small feature family. Avoid compiling every combination. OpenGL PBR
+uses 15 of the 16 fragment texture units on the tested Apple driver. The
+specular factor and color can first qualify without new texture units. The
+textured form requires both inputs at once, with independent UVs, dimensions,
+addressing and mip behavior.
+
+For the textured step, evaluate storing the existing pair of local probe cosine
+cubes in one OpenGL cube-map array. Both prepared images have one mip and
+power-of-two edges. Place each cube at the integer mip matching its native
+resolution, preserving image texels and hardware cube filtering. Cache the
+pair by accepted generation, budget storage for both layers and any allocated
+intermediate mips, and sample each probe with its layer and authored base
+resolution. Keep the individual bindings if this path fails the two-probe,
+different-resolution, frozen-reference and memory checks. A variant which
+reuses a slot when a probe is absent cannot cover the full two-probe case.
+Packing specular strength into specular color alpha would only preserve fidelity
+when the two sampling contracts match. Bindless textures or a deferred G-buffer
+would introduce new platform dependencies before establishing their benefit.
+Measure default and enabled uniform and texture bindings, per-light work,
+shader variant pressure and IBL sampling costs.
 [Filament materials](https://google.github.io/filament/Materials.md.html)
 [Filament rendering model](https://google.github.io/filament/main/filament.html)
 [Khronos IOR](https://github.com/KhronosGroup/glTF/blob/main/extensions/2.0/Khronos/KHR_materials_ior/README.md)
@@ -179,6 +192,60 @@ to `Imported/EmissiveStrengthTest` in a scratch project and set
 through `MetalRenderer2DQuadSmoke` or `MigrationRenderer2DSmoke`, using the
 respective backend's ordinary resource environment. The unchanged frozen
 lighting runs are invoked without that variable.
+
+## Checkpoint 1.2 — Secondary UVs and texture transforms
+
+Each of the five core texture bindings preserves its effective coordinate set
+and its own signed scale, rotation and offset. The importer admits required
+and optional `KHR_texture_transform` and supports material bindings to UV0
+or UV1. It rejects a binding if the selected channel is absent on a referenced
+primitive. Coordinates, samplers and image identity remain independently
+editable and serialize through the existing material document history.
+
+Geometry v2 appends UV1 to the v1 vertex record and labels the chart used for
+tangents per primitive. Material v3 adds coordinates per binding. Existing
+geometry and materials with default coordinates still use the original
+versions. The GPU vertex stream grows from 64 to 72 bytes. The forward material
+constants grow from 80 to 240 bytes, with a 112-byte coverage shader prefix.
+Forward shading, shadow/depth and motion use one affine convention for alpha
+coverage and picking. The forward shader evaluates the transformed UV gradients
+before discard and uses them for mapped roles. The normal path uses the cooked
+Mikk chart when compatible and a derivative-based frame for rotated, reflected
+or alternate charts, with a fallback for degenerate gradients.
+
+The first native presentation of the original Khronos arrow fixture exposed
+an inverted rotation. Hazel now follows the convention used by the fixture
+and the Khronos clarification. A positive quarter-turn maps `(u, v)` to
+`(v, -u)` before the offset. Native regressions independently check sampled
+texels, normal direction, mirrored addressing and the alpha silhouette.
+[Khronos rotation clarification](https://github.com/KhronosGroup/glTF/issues/1563)
+[Offline fixture provenance and licenses](../../tests/fixtures/gltf/NOTICE.md)
+
+| Gate | Result |
+| --- | --- |
+| Import, archive closure and editor document | PASS in Apple Silicon Debug and Release. The Khronos transform fixture preserves its six authored transforms. The MultiUVTest mesh preserves its independent base and emission charts. The original MultiUVTest GLB stops at its embedded camera. The mesh-only qualification derivative removes the camera definitions and node bindings, leaving the mesh and texture bytes intact. Tests cover required UV overrides, signed scale, material Save/Undo/Redo, and existing native codecs. |
+| Native VAO/Metal ABI, sampler and coverage | PASS on both Apple APIs in Debug and Release. The analytic texel, mirrored-repeat, transformed minification and tangent-frame checks pass. Forward, depth, picking and motion agree on the fixture's alpha silhouette. The maintained Metal suite also retires three pending mesh/material versions. |
+| Frozen default-material regression | PASS. Both native backends pass 135 captures in Debug and Release with zero picking differences. All 135 Release captures on each backend match the previous Release binary byte for byte when both runs use the same committed snapshot. |
+| Source-free packaged runtime | PASS. Both backends render the relocated native fixture with identical 960×540 captures. The Metal archive probe has no shader sources. Both live Nutella backends pass 60 frames and guarded normal shutdown with checkout and SDK reads denied. |
+| Windows, Linux and Intel GPU | NOT RUN. |
+
+The 1080p five-window Pavilion portrait comparison is byte-identical per
+backend. Median frame times moved by +0.91 to +1.59 ms on Metal and by −0.28 to
++0.78 ms on Apple OpenGL across these runs. Metal peak tracked frame memory
+increased by 610,560 bytes, with identical 548,823,552-byte attachment peaks.
+All 120 Metal submissions completed with zero backend errors or pending bytes.
+Metal forward-pass medians increased by 0.67 to 1.24 ms. These figures compare
+separate runs on the same M4. OpenGL values are synchronized elapsed times.
+The visual review covers the Khronos fixture and the matched Pavilion portrait.
+Full-tour temporal research remains deferred.
+[Archived Khronos UV and transform capture](evidence/MaterialUV_v1/khronos-uv-samples.jpg)
+[Native parity, package and Pavilion measurements](evidence/MaterialUV_v1/qualification.json)
+
+Run `scripts/hazel.py test --config Release --suite cpu --only SceneFoundationSmoke`
+and its Debug equivalent. Run `scripts/macos/metal_m4.py` against the prepared
+ordinary resource directory and set `HAZEL_RENDERING_REFERENCE_PROJECT` to
+a committed snapshot of the rendering reference project. The native
+coordinate oracle runs before the 135 parity captures.
 
 ## Checkpoint 2.1 — Dielectric index of refraction
 

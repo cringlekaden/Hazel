@@ -27,7 +27,7 @@ struct ImportedPrimitiveData
     std::vector<MeshVertex> Vertices;
     std::vector<uint32_t> Indices;
     int Material = -1;
-    bool Normals = false, Tangents = false, UV0 = false, Color0 = false;
+    bool Normals = false, Tangents = false, UV0 = false, Color0 = false, UV1 = false;
 };
 struct ImportedMeshData
 {

@@ -116,6 +116,8 @@ void GeometryData::Validate() const
     Require(Mesh && !Vertices.empty() && Vertices.size() <= 1000000 && !Indices.empty() &&
                 Indices.size() <= 3000000 && !Primitives.empty() && Primitives.size() <= 4096,
             "Geometry exceeds supported mesh/count limits");
+    const bool hasUV1 = std::any_of(Primitives.begin(), Primitives.end(),
+        [](const MeshPrimitive &primitive) { return (primitive.Attributes & MeshUV1) != 0; });
     for (const auto &v : Vertices)
     {
         auto finite = [](auto vec) {
@@ -127,6 +129,8 @@ void GeometryData::Validate() const
         finite(v.Normal);
         finite(v.Tangent);
         finite(v.UV);
+        finite(v.UV1);
+        Require(hasUV1 || v.UV1 == glm::vec2(0), "Secondary UVs require a UV1 primitive");
         finite(v.Color);
         Require(Near(glm::dot(v.Normal, v.Normal), 1) &&
                     Near(glm::dot(glm::vec3(v.Tangent), glm::vec3(v.Tangent)), 1) &&
@@ -144,7 +148,9 @@ void GeometryData::Validate() const
     {
         const auto &p = Primitives[i];
         Require(p.Slot && slots.insert(p.Slot).second && p.FirstIndex == next && p.IndexCount &&
-                    p.IndexCount % 3 == 0 && !(p.Attributes & ~3u),
+                    p.IndexCount % 3 == 0 &&
+                    !(p.Attributes & ~(MeshUV0 | MeshColor0 | MeshUV1 | MeshTangentUV1)) &&
+                    (!(p.Attributes & MeshTangentUV1) || (p.Attributes & MeshUV1)),
                 "Invalid geometry primitive/slot contract");
         auto actual = ::Hazel::Bounds(*this, p);
         Require(actual == p.Bounds, "Geometry primitive bounds disagree with vertices");
@@ -169,8 +175,11 @@ void GeometryData::Validate() const
 std::string EncodeGeometry(const GeometryData &d)
 {
     d.Validate();
+    const bool hasUV1 = std::any_of(d.Primitives.begin(), d.Primitives.end(),
+        [](const MeshPrimitive &primitive) { return (primitive.Attributes & MeshUV1) != 0; });
+    const uint32_t stride = hasUV1 ? 72 : 64;
     std::string payload;
-    payload.reserve(d.Vertices.size() * 64 + d.Indices.size() * 4 + d.Primitives.size() * 48);
+    payload.reserve(d.Vertices.size() * stride + d.Indices.size() * 4 + d.Primitives.size() * 48);
     for (auto &v : d.Vertices)
     {
         Vec(payload, v.Position);
@@ -178,6 +187,7 @@ std::string EncodeGeometry(const GeometryData &d)
         Vec(payload, v.Tangent);
         Vec(payload, v.UV);
         Vec(payload, v.Color);
+        if (hasUV1) Vec(payload, v.UV1);
     }
     for (auto i : d.Indices)
         U32(payload, i);
@@ -191,9 +201,9 @@ std::string EncodeGeometry(const GeometryData &d)
         Vec(payload, p.Bounds.Max);
         U32(payload, 0);
     }
-    const uint64_t index = 128 + d.Vertices.size() * 64, primitive = index + d.Indices.size() * 4;
+    const uint64_t index = 128 + d.Vertices.size() * stride, primitive = index + d.Indices.size() * 4;
     std::string b = "HZGEOM01";
-    U32(b, 1);
+    U32(b, hasUV1 ? 2 : 1);
     U32(b, 128);
     U64(b, d.Mesh);
     U64(b, 128);
@@ -202,7 +212,7 @@ std::string EncodeGeometry(const GeometryData &d)
     U32(b, uint32_t(d.Vertices.size()));
     U32(b, uint32_t(d.Indices.size()));
     U32(b, uint32_t(d.Primitives.size()));
-    U32(b, 64);
+    U32(b, stride);
     U64(b, 128 + payload.size());
     auto digest = AssetSHA256(payload.data(), payload.size());
     b.append(reinterpret_cast<const char *>(digest.data()), digest.size());
@@ -219,14 +229,16 @@ GeometryData DecodeGeometry(std::string_view bytes)
                 bytes.substr(0, 8) == "HZGEOM01",
             "Invalid/oversized geometry artifact");
     Reader r{bytes, 8};
-    Require(r.U32() == 1 && r.U32() == 128, "Unsupported geometry version/header");
+    const auto version = r.U32();
+    Require((version == 1 || version == 2) && r.U32() == 128, "Unsupported geometry version/header");
+    const uint32_t stride = version == 2 ? 72 : 64;
     GeometryData d;
     d.Mesh = r.U64();
     auto vertices = r.U64(), indices = r.U64(), primitives = r.U64();
     auto vc = r.U32(), ic = r.U32(), pc = r.U32();
-    Require(r.U32() == 64 && r.U64() == bytes.size(), "Invalid geometry stride/length");
+    Require(r.U32() == stride && r.U64() == bytes.size(), "Invalid geometry stride/length");
     Require(vc && vc <= 1000000 && ic && ic <= 3000000 && pc && pc <= 4096 && vertices == 128 &&
-                indices == 128 + uint64_t(vc) * 64 && primitives == indices + uint64_t(ic) * 4 &&
+                indices == 128 + uint64_t(vc) * stride && primitives == indices + uint64_t(ic) * 4 &&
                 bytes.size() == primitives + uint64_t(pc) * 48,
             "Invalid geometry counts/offsets");
     auto digest = AssetSHA256(bytes.data() + 128, bytes.size() - 128);
@@ -243,6 +255,7 @@ GeometryData DecodeGeometry(std::string_view bytes)
         v.Tangent = r.Vec<4>();
         v.UV = r.Vec<2>();
         v.Color = r.Vec<4>();
+        if (version == 2) v.UV1 = r.Vec<2>();
     }
     d.Indices.resize(ic);
     for (auto &i : d.Indices)
@@ -254,6 +267,8 @@ GeometryData DecodeGeometry(std::string_view bytes)
         p.FirstIndex = r.U32();
         p.IndexCount = r.U32();
         p.Attributes = r.U32();
+        Require(version == 2 || !(p.Attributes & (MeshUV1 | MeshTangentUV1)),
+                "Secondary UVs require geometry version 2");
         p.Bounds.Min = r.Vec<3>();
         p.Bounds.Max = r.Vec<3>();
         Require(!r.U32(), "Unknown geometry primitive fields");

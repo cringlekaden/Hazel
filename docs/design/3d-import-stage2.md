@@ -15,15 +15,17 @@ codecs read `.hmesh`, `.hmat`, `.himport` and `.hgeom` without GLB/parser access
 [Dependency gate](import-dependencies.md) records exact source/notices and limits.
 
 Geometry is mesh-local, right handed, +Y up, in metres. Nodes retain local signed
-TRS; shears, singular transforms and nonfinite input reject. Images/UV0 use top-left
+TRS; shears, singular transforms and nonfinite input reject. Images and UV sets use top-left
 origin. Embedded 8-bit PNG/JPEG is decoded through the existing shared decoder;
 cooking preserves encoded channel and alpha bytes in top-left RGBA TGA. Base-color
 and emissive bindings interpret images as sRGB; metallic/roughness, normal and
 occlusion bindings interpret linear data. Factors and vertex colors are linear;
 alpha is unchanged. Sampler state belongs to each binding.
 
-`.hgeom` version 1 encodes little-endian IEEE754 scalar fields, checked contiguous
+`.hgeom` encodes little-endian IEEE754 scalar fields, checked contiguous
 offsets/counts/stride, mesh/slot IDs, local bounds and SHA256 payload integrity.
+Version 2 appends UV1 and records its per-primitive availability. Meshes that
+only have UV0 retain version 1 encoding.
 Original source copyright/attribution, when present, is bounded UTF-8
 `SourceNotice` in the accepted manifest and visible in native import metadata;
 it travels with cooked assets without the original source. Separate source
@@ -79,7 +81,10 @@ Lit materials also accept `KHR_materials_ior`, with a default of 1.5 and the
 glTF constant-Fresnel mode at zero. An explicit nondefault IOR is written as
 `IndexOfRefraction` in `.hmat` version 2. Hazelnut exposes it in the material
 editor alongside the metallic and roughness controls. Geometry and texture
-binding formats are compatible with the existing imported assets.
+binding formats are compatible with existing imports. Texture slots can select
+`TEXCOORD_0` or `TEXCOORD_1` and admit `KHR_texture_transform`, including a
+required extension with a coordinate-set override. Nondefault coordinates
+are stored in material version 3 and exposed in the texture's sampling panel.
 [Material fidelity qualification](advanced-materials.md)
 Missing normals become flat corner normals. Missing tangents use Mikk with
 per-corner splitting/reindexing; normal-mapped degenerate UVs and zero-area

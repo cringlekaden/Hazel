@@ -28,6 +28,13 @@ inline void ImportCookingChecks()
           "Common mesh cook lost stable slots/generated flat normals");
     Check(data.Meshes[0].Primitives[0].Vertices[1].UV.x == 1,
           "Normalized unsigned UV accessor was not decoded");
+    auto secondSet = json;
+    secondSet.insert(secondSet.find("\"TEXCOORD_0\":1"), "\"TEXCOORD_1\":1,");
+    const auto extended = ReadGLB(ImportGLB(secondSet, bin), -1);
+    const auto withUV = CookMesh(extended.Meshes[0], extended.Materials, 51, {61, 62});
+    Check(extended.Meshes[0].Primitives[0].Vertices[1].UV1.x == 1 &&
+              (withUV.Primitives[0].Attributes & MeshUV1) && !(withUV.Primitives[1].Attributes & MeshUV1),
+          "Secondary UV accessor or per-primitive capability was lost");
     auto numericJSON = json;
     auto numericAt = numericJSON.find("\"count\":3");
     numericJSON.replace(numericAt, std::strlen("\"count\":3"), "\"count\":3.0");
@@ -101,7 +108,7 @@ inline void ImportCookingChecks()
              {"\"translation\":[2,0,0]", "\"translation\":[2,0]"},
              {"\"metallicFactor\":0", "\"metallicFactor\":0,\"metallicFactor\":1"},
              {"\"name\":\"Unlit\"", "\"name\":\"Unlit\",\"alphaMode\":\"BLEND\""},
-             {"\"POSITION\":0", "\"POSITION\":0,\"TEXCOORD_1\":1"},
+             {"\"POSITION\":0", "\"POSITION\":0,\"TEXCOORD_2\":1"},
              {"KHR_materials_unlit", "KHR_materials_transmission"}})
     {
         auto changed = json;

@@ -406,11 +406,15 @@ void ValidateMeshAssignment(const std::filesystem::path &root, const MeshAsset &
         auto path = it == overrides.end() ? s->Material : it->second;
         auto material = ReadMaterial(Project::ResolveOwnedAsset(root, path));
         AuditMaterial(root, material);
-        if (!(p.Attributes & 1))
-            for (auto &t : material.Textures)
-                Check(t.Image.empty(),
-                      "Textured material requires mesh UV0; this primitive has none");
+        ValidateMaterialCoordinates(material, p);
     }
+}
+void ValidateMaterialCoordinates(const MaterialDefinition &material, const MeshPrimitive &primitive)
+{
+    for (const auto &texture : material.Textures)
+        Check(texture.Image.empty() || (primitive.Attributes & MeshUVSet(texture.Coordinates.Set)),
+              texture.Coordinates.Set == 0 ? "Textured material requires missing TEXCOORD_0" :
+                                             "Textured material requires missing TEXCOORD_1");
 }
 std::vector<std::filesystem::path> AuditImport(const std::filesystem::path &root,
                                                const std::filesystem::path &reference)

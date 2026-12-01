@@ -26,7 +26,12 @@ template <class V> void Finite(const V &v)
 struct CornerMesh
 {
     std::vector<MeshVertex> *Corners;
+    unsigned TexCoord;
 };
+glm::vec2 Coordinates(const MeshVertex &vertex, unsigned set)
+{
+    return set == 0 ? vertex.UV : vertex.UV1;
+}
 MeshVertex &Corner(const SMikkTSpaceContext *c, int face, int vertex)
 {
     return (*static_cast<CornerMesh *>(c->m_pUserData)->Corners)[size_t(face) * 3 + vertex];
@@ -53,7 +58,7 @@ void Normal(const SMikkTSpaceContext *c, float *v, int f, int i)
 }
 void UV(const SMikkTSpaceContext *c, float *v, int f, int i)
 {
-    auto p = Corner(c, f, i).UV;
+    auto p = Coordinates(Corner(c, f, i), static_cast<CornerMesh *>(c->m_pUserData)->TexCoord);
     v[0] = p.x;
     v[1] = p.y;
 }
@@ -67,11 +72,11 @@ glm::vec4 Fallback(glm::vec3 normal)
     return {glm::normalize(glm::cross(axis, normal)), 1};
 }
 // Defined field order, excluding any compiler padding, for deterministic reindexing.
-std::array<float, 16> Fields(const MeshVertex &v)
+std::array<float, 18> Fields(const MeshVertex &v)
 {
     return {{v.Position.x, v.Position.y, v.Position.z, v.Normal.x, v.Normal.y, v.Normal.z,
              v.Tangent.x, v.Tangent.y, v.Tangent.z, v.Tangent.w, v.UV.x, v.UV.y, v.Color.r,
-             v.Color.g, v.Color.b, v.Color.a}};
+             v.Color.g, v.Color.b, v.Color.a, v.UV1.x, v.UV1.y}};
 }
 } // namespace
 void CheckCancelled(const Cancel &cancel)
@@ -140,16 +145,23 @@ void ValidateImported(const ImportedSceneData &d)
                 Finite(v.Normal);
                 Finite(v.Tangent);
                 Finite(v.UV);
+                Finite(v.UV1);
                 Finite(v.Color);
                 for (int i = 0; i < 4; ++i)
                     Require(v.Color[i] >= 0 && v.Color[i] <= 1,
                             "Imported COLOR_0 requires linear 0..1");
             }
-            bool textured = false;
             if (p.Material >= 0)
-                for (auto image : d.Materials[p.Material].Images)
-                    textured |= image >= 0;
-            Require(!textured || p.UV0, "Textured primitive has no TEXCOORD_0; export UV0");
+            {
+                const auto &material = d.Materials[p.Material];
+                for (size_t slot = 0; slot < material.Images.size(); ++slot)
+                {
+                    const bool secondary = material.Values.Textures[slot].Coordinates.Set == 1;
+                    Require(material.Images[slot] < 0 || (secondary ? p.UV1 : p.UV0),
+                            secondary ? "Textured primitive has no TEXCOORD_1" :
+                                        "Textured primitive has no TEXCOORD_0");
+                }
+            }
         }
     }
     Require(owned <= MaxImportedPayloadBytes, "Import exceeds 320 MiB owned vertex/index/image budget");
@@ -208,7 +220,13 @@ GeometryData CookMesh(const ImportedMeshData &mesh,
             Require(i < p.Vertices.size(), "Invalid triangle index during cook");
             corners.push_back(p.Vertices[i]);
         }
-        const bool normalMap = p.Material >= 0 && materials.at(p.Material).Images[2] >= 0;
+        constexpr auto normalSlot = unsigned(MaterialTexture::Normal);
+        const bool normalMap = p.Material >= 0 && materials.at(p.Material).Images[normalSlot] >= 0;
+        const unsigned tangentUV = normalMap
+            ? materials.at(p.Material).Values.Textures[normalSlot].Coordinates.Set
+            : unsigned(!p.UV0 && p.UV1);
+        const bool hasTangentUV = tangentUV == 0 ? p.UV0 : p.UV1;
+        Require(!normalMap || hasTangentUV, "Normal mapping requires the selected UV set");
         for (size_t i = 0; i < corners.size(); i += 3)
         {
             auto cross = glm::cross(corners[i + 1].Position - corners[i].Position,
@@ -218,10 +236,11 @@ GeometryData CookMesh(const ImportedMeshData &mesh,
             auto flat = glm::normalize(cross);
             if (normalMap)
             {
-                Require(p.UV0, "Normal mapping requires UV0");
-                auto a = corners[i + 1].UV - corners[i].UV, b = corners[i + 2].UV - corners[i].UV;
+                const auto origin = Coordinates(corners[i], tangentUV);
+                const auto a = Coordinates(corners[i + 1], tangentUV) - origin;
+                const auto b = Coordinates(corners[i + 2], tangentUV) - origin;
                 Require(std::abs(a.x * b.y - a.y * b.x) > 1e-12f,
-                        "Normal-mapped triangle has degenerate UV0; repair source UVs");
+                        "Normal-mapped triangle has degenerate texture coordinates; repair source UVs");
             }
             for (size_t j = i; j < i + 3; ++j)
             {
@@ -247,11 +266,11 @@ GeometryData CookMesh(const ImportedMeshData &mesh,
                 }
             }
         }
-        if (p.UV0 && (!p.Tangents || !p.Normals))
+        if (hasTangentUV && (!p.Tangents || !p.Normals))
         {
             CheckCancelled(cancel);
             hz_import_memory_begin(64 * 1024 * 1024);
-            CornerMesh contextData{&corners};
+            CornerMesh contextData{&corners, tangentUV};
             SMikkTSpaceInterface api{};
             api.m_getNumFaces = Faces;
             api.m_getNumVerticesOfFace = Three;
@@ -270,7 +289,7 @@ GeometryData CookMesh(const ImportedMeshData &mesh,
         std::sort(order.begin(), order.end(),
                   [&](auto a, auto b) { return Fields(corners[a]) < Fields(corners[b]); });
         bool first = true;
-        std::array<float, 16> previous{};
+        std::array<float, 18> previous{};
         uint32_t index = 0;
         for (auto corner : order)
         {
@@ -289,7 +308,9 @@ GeometryData CookMesh(const ImportedMeshData &mesh,
         MeshPrimitive primitive{slots[pi],
                                 uint32_t(output.Indices.size()),
                                 uint32_t(corners.size()),
-                                uint32_t(p.UV0) | (uint32_t(p.Color0) << 1),
+                                (p.UV0 ? MeshUV0 : 0u) | (p.UV1 ? MeshUV1 : 0u) |
+                                    (p.Color0 ? MeshColor0 : 0u) |
+                                    (tangentUV == 1 ? MeshTangentUV1 : 0u),
                                 {}};
         Require(output.Indices.size() + remap.size() <= 3000000,
                 "Cooked index count exceeds 3 million");

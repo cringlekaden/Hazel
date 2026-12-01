@@ -7,6 +7,7 @@ namespace Hazel
 class MeshGeometry
 {
   public:
+    static constexpr size_t VertexStride = 18 * sizeof(float);
     explicit MeshGeometry(const GeometryData &data);
     const Ref<VertexArray> &Vertices() const
     {

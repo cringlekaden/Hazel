@@ -6,20 +6,21 @@ layout(location=1) in vec3 a_Normal;
 layout(location=2) in vec4 a_Tangent;
 layout(location=3) in vec2 a_UV;
 layout(location=4) in vec4 a_Color;
+layout(location=5) in vec2 a_UV1;
 layout(std140,binding=2) uniform View {mat4 u_VP;vec4 u_Eye;vec4 u_ToCamera;vec4 u_Light;vec4 u_Incident;};
 layout(std140,binding=3) uniform Object {mat4 u_Model;mat4 u_NormalMatrix;ivec4 u_Identity;};
 layout(location=0) out vec3 v_Position;
 layout(location=1) out vec3 v_Normal;
 layout(location=2) out vec4 v_Tangent;
-layout(location=3) out vec2 v_UV;
+layout(location=3) out vec4 v_UV;
 layout(location=4) out vec4 v_Color;
-void main(){vec4 world=u_Model*vec4(a_Position,1);v_Position=world.xyz;v_Normal=normalize(mat3(u_NormalMatrix)*a_Normal);vec3 t=mat3(u_Model)*a_Tangent.xyz;v_Tangent=vec4(normalize(t-v_Normal*dot(t,v_Normal)),a_Tangent.w*float(u_Identity.y));v_UV=a_UV;v_Color=a_Color;gl_Position=u_VP*world;}
+void main(){vec4 world=u_Model*vec4(a_Position,1);v_Position=world.xyz;v_Normal=normalize(mat3(u_NormalMatrix)*a_Normal);vec3 t=mat3(u_Model)*a_Tangent.xyz;v_Tangent=vec4(normalize(t-v_Normal*dot(t,v_Normal)),a_Tangent.w*float(u_Identity.y));v_UV=vec4(a_UV,a_UV1);v_Color=a_Color;gl_Position=u_VP*world;}
 #type fragment
 #version 450 core
 layout(location=0) in vec3 v_Position;
 layout(location=1) in vec3 v_Normal;
 layout(location=2) in vec4 v_Tangent;
-layout(location=3) in vec2 v_UV;
+layout(location=3) in vec4 v_UV;
 layout(location=4) in vec4 v_Color;
 layout(location=0) out vec4 o_Color;
 layout(location=1) out int o_Entity;
@@ -28,7 +29,7 @@ layout(location=3) out vec4 o_ReflectionWeight;
 layout(location=4) out vec4 o_ReflectionFallback;
 layout(std140,binding=2) uniform View {mat4 u_VP;vec4 u_Eye;vec4 u_ToCamera;vec4 u_Light;vec4 u_Incident;};
 layout(std140,binding=3) uniform Object {mat4 u_Model;mat4 u_NormalMatrix;ivec4 u_Identity;};
-layout(std140,binding=4) uniform ForwardMaterial {vec4 u_BaseFactor;vec4 u_EmissionCutoff;vec4 u_Surface;vec4 u_Options;vec4 u_Dielectric;};
+layout(std140,binding=4) uniform ForwardMaterial {vec4 u_BaseFactor;vec4 u_EmissionCutoff;vec4 u_Surface;vec4 u_Options;vec4 u_Dielectric;vec4 u_TextureCoordinates[10];};
 layout(std140,binding=7) uniform LocalLights {vec4 u_LocalMeta;vec4 u_LocalLights[960];};
 layout(std140,binding=5) uniform DirectionalShadows {
     mat4 u_ShadowVP[4];vec4 u_ShadowSplits;vec4 u_ShadowEye;vec4 u_ShadowForward;
@@ -68,6 +69,21 @@ layout(binding=9) uniform samplerCube u_ProbeCosine1;
 #endif
 layout(std140,binding=6) uniform Environment {mat4 u_InverseVP;vec4 u_EnvRotationGain;vec4 u_EnvOptions;vec4 u_ReflectionProbes[8];};
 vec3 environmentDirection(vec3 d){float c=u_EnvRotationGain.x,s=u_EnvRotationGain.y;return vec3(c*d.x-s*d.z,d.y,s*d.x+c*d.z);}
+vec2 materialUV(int slot){
+    if(u_Dielectric.y<.5) return v_UV.xy;
+    vec4 rowX=u_TextureCoordinates[2*slot],rowY=u_TextureCoordinates[2*slot+1];
+    if(rowY.w<.5) return v_UV.xy;
+    vec2 uv=rowX.w>.5?v_UV.zw:v_UV.xy;
+    return vec2(dot(rowX.xy,uv)+rowX.z,dot(rowY.xy,uv)+rowY.z);
+}
+vec4 materialSample(sampler2D image,int slot,vec4 uvDx,vec4 uvDy){
+    if(u_Dielectric.y<.5) return texture(image,v_UV.xy);
+    vec4 rowX=u_TextureCoordinates[2*slot],rowY=u_TextureCoordinates[2*slot+1];
+    if(rowY.w<.5) return texture(image,v_UV.xy);
+    vec2 dx=rowX.w>.5?uvDx.zw:uvDx.xy,dy=rowX.w>.5?uvDy.zw:uvDy.xy;
+    return textureGrad(image,materialUV(slot),vec2(dot(rowX.xy,dx),dot(rowY.xy,dx)),
+                       vec2(dot(rowX.xy,dy),dot(rowY.xy,dy)));
+}
 const float PI=3.141592653589793;
 vec3 specularLevel(vec3 direction,float level){
     // At r=1, normalized GGX with V=N is exactly the cosine kernel E/pi.
@@ -382,8 +398,14 @@ void main(){
     bool reflectionSurface=(diagnostic&32)!=0;
     vec3 reflectionWeight=vec3(0), reflectionFallback=vec3(0);
     // Evaluate geometric derivatives before a potentially nonuniform mask discard.
-    vec3 geometricNormal=normalize(cross(dFdx(v_Position),dFdy(v_Position)));
-    int maps=int(u_Options.z);vec4 base=u_BaseFactor*v_Color*texture(u_Base,v_UV);
+    vec3 positionDx=dFdx(v_Position),positionDy=dFdy(v_Position);
+    vec3 geometricNormal=normalize(cross(positionDx,positionDy));
+    // Capture gradients before alpha discard. Offset leaves the footprint intact.
+    vec4 uvDx=vec4(0),uvDy=vec4(0);
+    if(u_Dielectric.y>.5){uvDx=dFdx(v_UV);uvDy=dFdy(v_UV);}
+    vec2 normalDx=vec2(0),normalDy=vec2(0);
+    if(u_Dielectric.z>.5){vec2 normalUV=materialUV(2);normalDx=dFdx(normalUV);normalDy=dFdy(normalUV);}
+    int maps=int(u_Options.z);vec4 base=u_BaseFactor*v_Color*texture(u_Base,materialUV(0));
     if(u_Options.y>.5&&base.a<u_EmissionCutoff.a)discard;
     vec3 result=base.rgb,directTerm=vec3(0),diffuseTerm=vec3(0),specularTerm=vec3(0);vec3 N=normalize(v_Normal);
     vec3 baseNormal=N;
@@ -391,9 +413,20 @@ void main(){
     vec3 view=u_Eye.w>.5?u_ToCamera.xyz:u_Eye.xyz-v_Position;vec3 V=dot(view,view)>1e-12?normalize(view):N;
     vec3 horizonProbe=vec3(dot(N,V),dot(geometricNormal,V),dot(N,V));
     vec3 T=normalize(v_Tangent.xyz-N*dot(v_Tangent.xyz,N));vec3 B=cross(N,T)*v_Tangent.w;
-    float metal=clamp(u_Surface.x*texture(u_MetalRough,v_UV).b,0,1),rough=clamp(u_Surface.y*texture(u_MetalRough,v_UV).g,0,1);
+    if(u_Dielectric.z>.5){
+        float determinant=normalDx.x*normalDy.y-normalDx.y*normalDy.x;
+        vec3 axisU=(positionDx*normalDy.y-positionDy*normalDx.y)*sign(determinant);
+        vec3 axisV=(positionDy*normalDx.x-positionDx*normalDy.x)*sign(determinant);
+        axisU-=N*dot(axisU,N);
+        if(dot(axisU,axisU)>1e-24&&dot(axisV,axisV)>1e-24){
+            T=normalize(axisU);
+            vec3 bitangent=cross(N,T);
+            B=dot(bitangent,axisV)<0?-bitangent:bitangent;
+        }
+    }
+    float metal=clamp(u_Surface.x*materialSample(u_MetalRough,1,uvDx,uvDy).b,0,1),rough=clamp(u_Surface.y*materialSample(u_MetalRough,1,uvDx,uvDy).g,0,1);
     if(u_Options.x<.5){
-        if((maps&4)!=0){vec3 sampleN=texture(u_Normal,v_UV).xyz*2-1;sampleN.xy*=u_Surface.z;if(dot(sampleN,sampleN)>1e-12)N=normalize(mat3(T,B,N)*normalize(sampleN));}
+        if((maps&4)!=0){vec3 sampleN=materialSample(u_Normal,2,uvDx,uvDy).xyz*2-1;sampleN.xy*=u_Surface.z;if(dot(sampleN,sampleN)>1e-12)N=normalize(mat3(T,B,N)*normalize(sampleN));}
         if(u_Options.w>.5&&!gl_FrontFacing)N=-N;
         horizonProbe=vec3(dot(N,V),dot(geometricNormal,V),dot(N,V));
         // Direct lighting follows the authored smooth surface. Split normals
@@ -464,7 +497,7 @@ void main(){
             float nv=clamp(dot(N,V),0,1);
             SurfaceEnergy energy=surfaceEnergy(f0,sampleBRDF(nv,r));
             if(dot(geometricNormal,V)>0){
-                float ao=mix(1,texture(u_Occlusion,v_UV).r,u_Surface.w);
+                float ao=mix(1,materialSample(u_Occlusion,3,uvDx,uvDy).r,u_Surface.w);
                 bool globalEnabled=u_EnvOptions.x>.5;
                 float globalGain=globalEnabled?u_EnvRotationGain.z:0;
                 vec3 worldReflection=reflect(-V,N);
@@ -517,13 +550,13 @@ void main(){
                 diffuseTerm*=diffuseAO*globalGain;
             }
         }
-        result=directTerm+diffuseTerm+specularTerm+u_EmissionCutoff.rgb*texture(u_Emissive,v_UV).rgb;
+        result=directTerm+diffuseTerm+specularTerm+u_EmissionCutoff.rgb*materialSample(u_Emissive,4,uvDx,uvDy).rgb;
     }
     int inspect=diagnostic&15;bool linearInspection=(diagnostic&16)!=0;
     if(inspect==1)result=base.rgb;
     if(inspect==2)result=N*.5+.5;
     if(inspect==3)result=T*.5+.5;
-    if(inspect==4)result=vec3(metal,rough,mix(1,texture(u_Occlusion,v_UV).r,u_Surface.w));
+    if(inspect==4)result=vec3(metal,rough,mix(1,materialSample(u_Occlusion,3,uvDx,uvDy).r,u_Surface.w));
     if(inspect==5)result=clamp(result,0,1); // SDR inspection of pre-exposure radiance; numeric HDR remains FP32.
     if(inspect==6)result=linearInspection?directTerm:clamp(directTerm,0,1);
     if(inspect==7)result=linearInspection?diffuseTerm:clamp(diffuseTerm,0,1);

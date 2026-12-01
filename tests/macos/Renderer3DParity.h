@@ -95,6 +95,154 @@ inline void ImportedEmissiveParity(const std::filesystem::path& descriptor,
     std::cout << "PASS: five Khronos emissive cubes, native HDR max RGB error=" << maxError << '\n';
 }
 
+inline void MaterialCoordinateParity(const std::filesystem::path& output,
+    const std::function<Hazel::Ref<const Hazel::FramebufferReadback>(const Hazel::Ref<Hazel::Framebuffer>&)>& capture)
+{
+    using namespace Hazel;
+    const auto root = output / "coordinate-input";
+    std::filesystem::create_directories(root);
+    auto writeTexture = [&](const char* name, unsigned side, const auto& pixels) {
+        std::array<uint8_t, 18> header{};
+        header[2] = 2;
+        header[12] = header[14] = uint8_t(side);
+        header[16] = 32;
+        header[17] = 0x28;
+        std::ofstream file(root / name, std::ios::binary);
+        file.write(reinterpret_cast<const char*>(header.data()), header.size());
+        file.write(reinterpret_cast<const char*>(pixels.data()), pixels.size());
+        if (!file) throw std::runtime_error("Could not write the native coordinate test texture");
+    };
+    writeTexture("coverage.tga", 2, std::array<uint8_t, 16>{
+        0,0,255,255, 0,255,0,255, 255,0,0,64, 0,255,255,64});
+    writeTexture("normal.tga", 1, std::array<uint8_t, 4>{255,128,255,255});
+
+    auto mesh = CreateRef<MeshAsset>();
+    mesh->Definition.ID = mesh->Geometry.Mesh = 631;
+    mesh->Generation = 632;
+    for (glm::vec2 position : {glm::vec2(-1,-1), glm::vec2(1,-1), glm::vec2(1,1), glm::vec2(-1,1)}) {
+        MeshVertex vertex;
+        vertex.Position = {position, 0};
+        vertex.UV = (position + 1.f) * .5f;
+        vertex.UV1 = {1 - vertex.UV.x, vertex.UV.y};
+        mesh->Geometry.Vertices.push_back(vertex);
+    }
+    mesh->Geometry.Indices = {0,1,2,0,2,3};
+    mesh->Geometry.Primitives = {{633, 0, 6, MeshUV0 | MeshUV1, {}}};
+    mesh->Geometry.UpdateBounds();
+    auto material = CreateRef<MaterialDefinition>();
+    material->Model = MaterialModel::Unlit;
+    material->Alpha = MaterialAlpha::Mask;
+    auto& base = material->Textures[unsigned(MaterialTexture::BaseColor)];
+    base.Image = "coverage.tga";
+    base.Min = base.Mag = TextureFilter::Nearest;
+    base.S = base.T = TextureWrap::ClampToEdge;
+    base.Coordinates.Set = 1;
+    base.Coordinates.Offset = {0, 1};
+    base.Coordinates.Rotation = glm::half_pi<float>();
+
+    SceneSubmission frame;
+    frame.Assets = CreateRef<ProjectAssets>(root);
+    frame.Camera.Position = {0,0,3};
+    frame.Camera.Orthographic = true;
+    frame.Camera.Projection = glm::ortho(-1.f,1.f,-1.f,1.f,.1f,10.f);
+    frame.Camera.View = glm::lookAt(glm::vec3(0,0,3),glm::vec3(0),glm::vec3(0,1,0));
+    frame.Camera.ViewProjection = frame.Camera.Projection * frame.Camera.View;
+    frame.PreviousViewProjection = frame.Camera.ViewProjection;
+    SubmittedMesh draw;
+    draw.Geometry = mesh;
+    draw.Materials = {material};
+    draw.Picking = 634;
+    draw.PreviousValid = true;
+    frame.Meshes = {draw};
+
+    const bool metal = RendererAPI::GetAPI() == RendererAPI::API::Metal;
+    FramebufferSpecification spec;
+    spec.Width = spec.Height = 64;
+    spec.Attachments = {FramebufferTextureFormat::RGBA32F, FramebufferTextureFormat::RED_INTEGER,
+        metal ? FramebufferTextureFormat::DEPTH32F : FramebufferTextureFormat::Depth};
+    auto target = Framebuffer::Create(spec);
+    const auto render = [&](bool depth, bool motion) {
+        target->Bind();
+        if (metal) target->Clear({0,0,0,1});
+        else { RenderCommand::SetClearColor({0,0,0,1}); RenderCommand::Clear(); }
+        target->ClearAttachment(1, -1);
+        Renderer3D::Render(frame, false, depth, motion);
+        auto result = capture(target);
+        if (!result || !result->Completed || !result->Error.empty())
+            throw std::runtime_error("Texture coordinate capture failed");
+        return result;
+    };
+    const auto color = render(false, false), motion = render(false, true);
+    // OpenGL can directly read depth. Metal's preparation target has no color
+    // attachment and is consumed by the real AO pass instead of being submitted alone.
+    Ref<const FramebufferReadback> depth;
+    if (metal) {
+        frame.Presentation.AmbientOcclusion.Enabled = true;
+        SceneRenderView view;
+        target->Bind();
+        target->Clear({0,0,0,1});
+        SceneRenderer::Render(frame, view, target, [] {}, [] {});
+        depth = capture(target);
+        frame.Presentation.AmbientOcclusion.Enabled = false;
+        if (!view.AmbientDepth || !depth || !depth->Completed || !depth->Error.empty())
+            throw std::runtime_error("Metal's transformed-mask depth producer failed");
+    } else {
+        depth = render(true, false);
+    }
+    for (unsigned y : {16u, 48u}) for (unsigned x : {16u, 48u}) {
+        const auto pixel = size_t(y) * spec.Width + x;
+        const bool visible = x < 32;
+        if ((color->Entity[pixel] == draw.Picking) != visible ||
+            (motion->Entity[pixel] == draw.Picking) != visible ||
+            (depth->Depth[pixel] < 1) != visible)
+            throw std::runtime_error("Forward, depth and motion disagree on transformed alpha coverage");
+        if (visible) {
+            const glm::vec3 expected = y > 32 ? glm::vec3(0,1,0) : glm::vec3(1,0,0);
+            if (glm::length(glm::vec3(color->Color[pixel]) - expected) > 1e-6f)
+                throw std::runtime_error("UV1 selection plus rotation/offset moved the wrong source texel");
+        }
+    }
+    base.S = TextureWrap::MirroredRepeat;
+    base.Coordinates.Offset.x += 1;
+    const auto mirrored = render(false, false);
+    for (unsigned y : {16u, 48u}) {
+        const auto pixel = size_t(y) * spec.Width + 16;
+        const glm::vec3 expected = y > 32 ? glm::vec3(1,0,0) : glm::vec3(0,1,0);
+        if (mirrored->Entity[pixel] != draw.Picking ||
+            glm::length(glm::vec3(mirrored->Color[pixel]) - expected) > 1e-6f)
+            throw std::runtime_error("Mirrored-repeat sampler did not wrap transformed UV1");
+    }
+    material->Alpha = MaterialAlpha::Opaque;
+    base.Coordinates = {};
+    base.Coordinates.Scale = {128, 128};
+    base.S = base.T = TextureWrap::Repeat;
+    base.Min = TextureFilter::LinearMipmapLinear;
+    base.Mag = TextureFilter::Linear;
+    const auto minified = render(false, false);
+    const auto center = size_t(32) * spec.Width + 32;
+    if (glm::length(glm::vec3(minified->Color[center]) - glm::vec3(.5f,.5f,.25f)) > .008f)
+        throw std::runtime_error("Transformed minification did not sample the linear-light color mip");
+    material->Model = MaterialModel::MetallicRoughness;
+    base.Image.clear();
+    auto& normal = material->Textures[unsigned(MaterialTexture::Normal)];
+    normal.Image = "normal.tga";
+    normal.Coordinates.Rotation = glm::half_pi<float>();
+    frame.Debug = SurfaceView::Normal;
+    frame.Light = SubmittedDirectional{{0,0,1}, glm::vec3(1)};
+    const auto normals = render(false, false);
+    const auto pixel = size_t(32) * spec.Width + 32;
+    const auto expected = glm::normalize(glm::vec3(-1.f/255, 1, 1)) * .5f + .5f;
+    if (glm::length(glm::vec3(normals->Color[pixel]) - expected) > .0001f)
+        throw std::runtime_error("Rotated normal texture did not follow its effective tangent frame");
+    normal.Coordinates.Rotation = 0;
+    normal.Coordinates.Scale.x = -1;
+    const auto reflected = render(false, false);
+    const auto expectedReflection = glm::normalize(glm::vec3(-1, 1.f/255, 1)) * .5f + .5f;
+    if (glm::length(glm::vec3(reflected->Color[pixel]) - expectedReflection) > .0001f)
+        throw std::runtime_error("Mirrored normal texture lost its tangent handedness");
+    std::cout << "PASS: UV1 affine texels, mirror sampling, linear mips, alpha coverage and tangent frames\n";
+}
+
 // Both native backends render the same saved production scenes, accepted asset
 // generations and authored camera. The caller owns only completion/readback.
 inline void Renderer3DParity(const std::filesystem::path& output,
@@ -107,6 +255,7 @@ inline void Renderer3DParity(const std::filesystem::path& output,
         ImportedEmissiveParity(emissive, capture);
         return;
     }
+    MaterialCoordinateParity(output, capture);
     const auto selected=FileSystem::GetEnvironmentPath("HAZEL_RENDERING_REFERENCE_PROJECT");
     const auto projectRoot=selected.empty()?std::filesystem::absolute("examples/RenderingReference"):selected.parent_path();
     const auto runtimeBRDF=ReadRuntimeBRDF();

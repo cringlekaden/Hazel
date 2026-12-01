@@ -28,8 +28,10 @@ static_assert(sizeof(MotionData)==80,"Motion std140 ABI");
 struct alignas(16) MaterialData
 {
     glm::vec4 Base, Emissive, Surface, Options, Dielectric;
+    // Two rows per binding. The coverage passes consume only the base-color rows.
+    std::array<glm::vec4, 10> Coordinates{};
 };
-static_assert(sizeof(ViewData) == 128 && sizeof(ObjectData) == 144 && sizeof(MaterialData) == 80,
+static_assert(sizeof(ViewData) == 128 && sizeof(ObjectData) == 144 && sizeof(MaterialData) == 240,
               "std140 direct forward layout");
 struct alignas(16) EnvironmentData
 {

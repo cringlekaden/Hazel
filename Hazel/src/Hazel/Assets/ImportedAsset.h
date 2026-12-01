@@ -103,4 +103,5 @@ std::vector<std::filesystem::path> AuditMesh(const std::filesystem::path &root,
                                              const std::filesystem::path &reference);
 void ValidateMeshAssignment(const std::filesystem::path &root, const MeshAsset &mesh,
                             const std::map<uint64_t, std::filesystem::path> &overrides);
+void ValidateMaterialCoordinates(const MaterialDefinition &material, const MeshPrimitive &primitive);
 } // namespace Hazel

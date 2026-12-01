@@ -228,9 +228,8 @@ TextureWrap Wrap(int value)
         throw std::runtime_error("GLB: unknown sampler wrap");
     }
 }
-void Texture(const tg3_model &m, int texture, int uv, ImportedMaterialData &material, unsigned slot)
+void Texture(const tg3_model &m, int texture, ImportedMaterialData &material, unsigned slot)
 {
-    Require(uv == 0, "only texture UV0 is supported");
     if (texture < 0)
         return;
     auto &t = At(m.textures, m.textures_count, texture, "texture");
@@ -308,7 +307,7 @@ ImportedSceneData ReadGLB(std::string_view bytes, int scene, const Cancel &cance
     OperationProgress::Report("Validating GLB framing and semantics");
     auto frame = Frame(bytes);
     hz_import_memory_begin(128 * 1024 * 1024);
-    std::vector<MaterialExtensions> materialExtensions;
+    std::vector<MaterialSemantics> materialSemantics;
     {
         struct JSONOwner
         {
@@ -328,7 +327,7 @@ ImportedSceneData ReadGLB(std::string_view bytes, int scene, const Cancel &cance
                                      &error) &&
                     !hz_import_memory_failed(),
                 "malformed JSON or 64 MiB JSON allocation limit exceeded");
-        materialExtensions = Preflight(root.Value);
+        materialSemantics = Preflight(root.Value);
     }
     Require(!hz_import_memory_live(), "JSON preflight did not release memory");
     CheckCancelled(cancel);
@@ -372,7 +371,7 @@ ImportedSceneData ReadGLB(std::string_view bytes, int scene, const Cancel &cance
                 m.images_count <= 1024 && m.nodes_count <= 10000 && m.scenes_count &&
                 m.scenes_count <= 10000,
             "unsupported model counts/no scene geometry");
-    Require(materialExtensions.size() == m.materials_count,
+    Require(materialSemantics.size() == m.materials_count,
             "material order/count did not survive parser conversion");
     if (scene < 0)
     {
@@ -426,9 +425,11 @@ ImportedSceneData ReadGLB(std::string_view bytes, int scene, const Cancel &cance
         out.SourceKey = "material:" + std::to_string(i);
         auto &v = out.Values;
         v.Name = Name(in.name, "Material", i);
-        v.Model = materialExtensions[i].Model;
-        v.EmissiveStrength = materialExtensions[i].EmissiveStrength;
-        v.IndexOfRefraction = materialExtensions[i].IndexOfRefraction;
+        v.Model = materialSemantics[i].Model;
+        v.EmissiveStrength = materialSemantics[i].EmissiveStrength;
+        v.IndexOfRefraction = materialSemantics[i].IndexOfRefraction;
+        for (unsigned slot = 0; slot < v.Textures.size(); ++slot)
+            v.Textures[slot].Coordinates = materialSemantics[i].Coordinates[slot];
         auto &p = in.pbr_metallic_roughness;
         for (int j = 0; j < 4; ++j)
             v.BaseColor[j] = float(p.base_color_factor[j]);
@@ -443,12 +444,11 @@ ImportedSceneData ReadGLB(std::string_view bytes, int scene, const Cancel &cance
         auto alpha = String(in.alpha_mode);
         Require(alpha == "OPAQUE" || alpha == "MASK", "unsupported material alpha mode");
         v.Alpha = alpha == "MASK" ? MaterialAlpha::Mask : MaterialAlpha::Opaque;
-        Texture(m, p.base_color_texture.index, p.base_color_texture.tex_coord, out, 0);
-        Texture(m, p.metallic_roughness_texture.index, p.metallic_roughness_texture.tex_coord, out,
-                1);
-        Texture(m, in.normal_texture.index, in.normal_texture.tex_coord, out, 2);
-        Texture(m, in.occlusion_texture.index, in.occlusion_texture.tex_coord, out, 3);
-        Texture(m, in.emissive_texture.index, in.emissive_texture.tex_coord, out, 4);
+        Texture(m, p.base_color_texture.index, out, 0);
+        Texture(m, p.metallic_roughness_texture.index, out, 1);
+        Texture(m, in.normal_texture.index, out, 2);
+        Texture(m, in.occlusion_texture.index, out, 3);
+        Texture(m, in.emissive_texture.index, out, 4);
         if (v.Model == MaterialModel::Unlit)
             Require(out.Images[1] < 0 && out.Images[2] < 0 && out.Images[3] < 0 &&
                         out.Images[4] < 0 && v.Emissive == glm::vec3(0),
@@ -479,17 +479,18 @@ ImportedSceneData ReadGLB(std::string_view bytes, int scene, const Cancel &cance
             for (size_t k = 0; k < p.Vertices.size(); ++k)
                 for (int c = 0; c < 3; ++c)
                     p.Vertices[k].Position[c] = float(position.Read(k, c));
-            for (auto key : {"NORMAL", "TANGENT", "TEXCOORD_0", "COLOR_0"})
+            for (auto key : {"NORMAL", "TANGENT", "TEXCOORD_0", "TEXCOORD_1", "COLOR_0"})
             {
                 int index = Attribute(primitive, key);
                 if (index < 0)
                     continue;
                 bool normal = std::strcmp(key, "NORMAL") == 0,
                      tangent = std::strcmp(key, "TANGENT") == 0,
-                     uv = std::strcmp(key, "TEXCOORD_0") == 0;
+                     uv0 = std::strcmp(key, "TEXCOORD_0") == 0,
+                     uv1 = std::strcmp(key, "TEXCOORD_1") == 0;
                 int shape = normal    ? 3
                             : tangent ? 4
-                            : uv      ? 2
+                            : uv0 || uv1 ? 2
                             : At(m.accessors, m.accessors_count, index, "color accessor").type ==
                                     TG3_TYPE_VEC3
                                 ? 3
@@ -498,8 +499,9 @@ ImportedSceneData ReadGLB(std::string_view bytes, int scene, const Cancel &cance
                 Require(values.Count == position.Count, "attribute counts disagree");
                 p.Normals |= normal;
                 p.Tangents |= tangent;
-                p.UV0 |= uv;
-                p.Color0 |= !normal && !tangent && !uv;
+                p.UV0 |= uv0;
+                p.UV1 |= uv1;
+                p.Color0 |= !normal && !tangent && !uv0 && !uv1;
                 for (size_t k = 0; k < p.Vertices.size(); ++k)
                     for (int c = 0; c < shape; ++c)
                     {
@@ -509,8 +511,10 @@ ImportedSceneData ReadGLB(std::string_view bytes, int scene, const Cancel &cance
                             v.Normal[c] = value;
                         else if (tangent)
                             v.Tangent[c] = value;
-                        else if (uv)
+                        else if (uv0)
                             v.UV[c] = value;
+                        else if (uv1)
+                            v.UV1[c] = value;
                         else
                             v.Color[c] = value;
                     }

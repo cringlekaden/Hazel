@@ -31,7 +31,8 @@ Ref<MeshGeometry> ProjectAssets::RealizeMesh(const Ref<const MeshAsset> &mesh)
     auto found = m_GPU.find(key);
     if (found != m_GPU.end())
         return found->second.Resource;
-    size_t bytes = mesh->Geometry.Vertices.size() * 64 + mesh->Geometry.Indices.size() * 4;
+    size_t bytes = mesh->Geometry.Vertices.size() * MeshGeometry::VertexStride +
+                   mesh->Geometry.Indices.size() * sizeof(uint32_t);
     while (m_GPU.size() >= 64 || m_GPUBytes + bytes > 128 * 1024 * 1024)
     {
         auto victim = std::find_if(m_GPU.begin(), m_GPU.end(),

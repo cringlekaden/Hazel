@@ -39,8 +39,8 @@ void EnsureResources()
         return;
     const auto &caps = RenderCommand::GetCapabilities();
     if (caps.MaxTextureSlots < 15 || caps.MaxUniformBindings < 8 ||
-        caps.MaxUniformBlockBytes < sizeof(LocalLightData) || caps.MaxVertexAttributes < 5)
-        throw std::runtime_error("PBR/IBL/CSM needs fifteen texture slots, five vertex attributes, eight "
+        caps.MaxUniformBlockBytes < sizeof(LocalLightData) || caps.MaxVertexAttributes < 6)
+        throw std::runtime_error("PBR/IBL/CSM needs fifteen texture slots, six vertex attributes, eight "
                                  "uniform bindings and a 15376-byte uniform block");
     auto candidate = Shader::Create(
         (Hazel::Resources::Get().Root / "shaders/ForwardPBR.glsl").generic_u8string());
@@ -253,6 +253,15 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
             for (size_t i = 0; i < draw.Geometry->Geometry.Primitives.size(); ++i)
             {
                 auto &material = *draw.Materials[i];
+                const auto &range = draw.Geometry->Geometry.Primitives[i];
+                MaterialData values{material.BaseColor,
+                                    glm::vec4(material.Emissive * material.EmissiveStrength, material.AlphaCutoff),
+                                    {material.Metallic, material.Roughness, material.NormalScale,
+                                     material.OcclusionStrength},
+                                    {float(material.Model == MaterialModel::Unlit),
+                                     float(material.Alpha == MaterialAlpha::Mask), 0,
+                                     float(material.DoubleSided)},
+                                    {material.DielectricReflectance(), 0, 0, 0}};
                 int maps = 0;
                 for (unsigned role = 0; role < ((depthOnly || motionOnly) ? 1u : 5u); ++role)
                 {
@@ -264,18 +273,26 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
                             image.Image,
                             MaterialTextureSpecification(MaterialTexture(role), image));
                         maps |= 1 << role;
+                        const auto &uv = image.Coordinates;
+                        if (!(uv == MaterialCoordinates{}))
+                        {
+                            const auto linear = uv.LinearTransform();
+                            values.Coordinates[2 * role] = {linear[0][0], linear[1][0], uv.Offset.x,
+                                                           float(uv.Set)};
+                            values.Coordinates[2 * role + 1] = {linear[0][1], linear[1][1], uv.Offset.y, 1};
+                            values.Dielectric.y = 1;
+                        }
+                        if (role == unsigned(MaterialTexture::Normal))
+                        {
+                            const unsigned tangentSet = (range.Attributes & MeshTangentUV1) ? 1 : 0;
+                            values.Dielectric.z = float(uv.Set != tangentSet || uv.Rotation != 0 ||
+                                                       uv.Scale.x <= 0 || uv.Scale.y <= 0);
+                        }
                     }
                     Retain(texture);
                     texture->Bind(role);
                 }
-                MaterialData values{material.BaseColor,
-                                    glm::vec4(material.Emissive * material.EmissiveStrength, material.AlphaCutoff),
-                                    {material.Metallic, material.Roughness, material.NormalScale,
-                                     material.OcclusionStrength},
-                                    {float(material.Model == MaterialModel::Unlit),
-                                     float(material.Alpha == MaterialAlpha::Mask), float(maps),
-                                     float(material.DoubleSided)},
-                                    {material.DielectricReflectance(), 0, 0, 0}};
+                values.Options.z = float(maps);
                 materialBuffer->SetData(&values, sizeof(values));
                 auto state = RenderCommand::GetRasterState();
                 state.DepthTest = true;
@@ -285,7 +302,6 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
                 state.Cull = material.DoubleSided ? CullFace::None : CullFace::Back;
                 state.Clockwise = draw.Handedness < 0;
                 RenderCommand::SetRasterState(state);
-                auto &range = draw.Geometry->Geometry.Primitives[i];
                 RenderCommand::DrawIndexed(geometry->Vertices(), range.IndexCount,
                                            range.FirstIndex);
             }

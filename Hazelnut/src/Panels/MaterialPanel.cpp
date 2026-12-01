@@ -152,16 +152,18 @@ void MaterialPanel::Properties()
         PropertyUI::SliderFloat("cutoff", "Alpha cutoff", value.AlphaCutoff, 0, 1);
     PropertyUI::Checkbox("sided", "Double sided", value.DoubleSided);
     ImGui::Separator();
-    ImGui::TextUnformatted("Textures — UV0");
+    ImGui::TextUnformatted("Textures");
     for (unsigned i = 0; i < 5; ++i)
     {
         if (value.Model == MaterialModel::Unlit && i)
             continue;
         ImGui::PushID(int(i));
         auto &texture = value.Textures[i];
-        auto before = texture;
         AssetPicker("image", MaterialTextureName(MaterialTexture(i)), texture.Image, "Image",
                     m_Assets, m_Pickers[i]);
+        auto &preview = m_Previews[i];
+        if (preview.Source != texture.Image)
+            preview = {};
         auto encoding = MaterialTextureEncoding(MaterialTexture(i));
         ImGui::TextDisabled("%s", encoding == TextureEncoding::SRGB
                                       ? "sRGB color; alpha stays linear"
@@ -180,17 +182,21 @@ void MaterialPanel::Properties()
                 texture.S = TextureWrap(s);
             if (PropertyUI::Combo("t", "Wrap T", t, "Repeat\0Clamp to edge\0Mirrored repeat\0"))
                 texture.T = TextureWrap(t);
+            int set = int(texture.Coordinates.Set);
+            if (PropertyUI::Combo("uv-set", "UV set", set, "UV0\0UV1\0"))
+                texture.Coordinates.Set = unsigned(set);
+            PropertyUI::Vector("uv-offset", "UV offset", glm::value_ptr(texture.Coordinates.Offset), 2, .01f);
+            PropertyUI::Vector("uv-scale", "UV scale", glm::value_ptr(texture.Coordinates.Scale), 2, .01f);
+            PropertyUI::DragFloat("uv-rotation", "UV rotation (rad)", texture.Coordinates.Rotation, .01f);
             if (!texture.Image.empty())
                 try
                 {
-                    if (!(before == texture))
-                        m_Previews[i].reset();
-                    if (!m_Previews[i])
-                        m_Previews[i] = Texture2D::Create(
+                    if (!preview.Image)
+                        preview = {texture.Image, Texture2D::Create(
                             Project::ResolveOwnedAsset(m_Assets->Root(), texture.Image)
                                 .generic_u8string(),
-                            TextureSpecification::ImGuiFile());
-                    auto &image = m_Previews[i];
+                            TextureSpecification::ImGuiFile())};
+                    const auto &image = preview.Image;
                     float width = std::min(180.f, ImGui::GetContentRegionAvail().x);
                     ImGui::Image(ImGuiLayer::Texture(image->GetEditorTexture()),
                                  {width, width * image->GetHeight() / image->GetWidth()}, {0, 0},
@@ -210,7 +216,6 @@ void MaterialPanel::Properties()
         {
             m_Document->Preview(std::move(value));
             m_Error.clear();
-            m_Previews = {};
         }
         if (m_Document->Active() &&
             (activity.Committed || (!ImGui::IsAnyItemActive() &&
