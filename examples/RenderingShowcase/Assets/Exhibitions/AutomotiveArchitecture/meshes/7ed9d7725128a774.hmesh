@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: 7ed9d7725128a774
+  Name: Porcelain comparison plinth / Plinth
+  Import: Exhibitions/AutomotiveArchitecture/Import.himport
+  Slots:
+    - ID: 99ac7864c2dbfdb7
+      Name: Surface 1
+      Material: Exhibitions/AutomotiveArchitecture/materials/4597f524251e5b98.hmat

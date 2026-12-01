@@ -182,3 +182,19 @@ It preserves the original PNG payloads and 15 native RGBA8 images and uses the
 same opaque compatibility finish as the 1K preview. The recorded comparison
 measures the cost of restoring the opaque texture set.
 [Material import qualification and matched crops](../../docs/design/advanced-materials.md)
+
+## East wing source and cooked fidelity
+
+| Asset | Source geometry | Imported material behavior | Hazel authoring |
+| --- | --- | --- | --- |
+| Car Concept | 101 nodes, 97 meshes and 213,347 indexed triangles. The modified GLB retains 213,139 triangles, including the cabin, dashboard, windshield, brakes and wheel geometry. | The pinned Carmine configuration uses clearcoat, emissive strength, optical transmission and per-slot texture transforms. Eleven retained PNGs match the cooked RGBA8 pixel for pixel. | The prepared GLB removes three trademark textures, removes 208 zero-area triangles, and fixes the car to the source Carmine assignment. Original Pearl and Graphite variants require iridescence and a variant switcher. The gallery applies separate paint, rim and tinted glazing overrides. |
+| Glass Vase with Flowers | 4 nodes, 3 meshes and 10,218 triangles across both source variants, with instanced flowers. | Optical transmission, absorption, mask coverage on flowers and the source alpha-blend comparison. All four source images retain their dimensions and alpha. | The showcase displays the source transmission vase and one flower arrangement. |
+| Diffuse Transmission Teacup | 2 nodes, 2 meshes and 28,184 indexed triangles. | Authored diffuse transmission reads the alpha channel of each ceramic map. The six images retain their dimensions and alpha. | The backlit comparison places the source cup and an opaque copy on the same plinth. |
+
+The independent image audit decoded embedded PNG and JPEG payloads against
+native TGA maps. The PNGs match exactly. Comparison between Pillow's
+JPEG decoder and the producer found rounding differences in RGB on the
+vase and teacup. The retained source payloads are byte-identical to the
+upstream downloads. The exhibit project does not depend on them at runtime.
+[Evidence](../../docs/design/evidence/Exhibitions_v1/assets.json) ·
+[Attribution](NOTICE-Pavilion.md#automotive-gallery-and-east-wing)

@@ -1,0 +1,273 @@
+PrefabVersion: 3
+PrefabRoot: 8350567357112252617
+SceneVersion: 3
+Scene: Imported model
+Presentation:
+  Mode: DisplayReferred
+  Background: [0.0100228256, 0.0100228256, 0.0100228256, 1]
+Entities:
+  - Entity: 8350567357112252617
+    Relationship:
+      Parent: 0
+      Order: 0
+    TagComponent:
+      Tag: Imported model
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+  - Entity: 17659060928680656354
+    Relationship:
+      Parent: 8350567357112252617
+      Order: 0
+    TagComponent:
+      Tag: Floors / Anorthosite
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/AutomotiveArchitecture/meshes/8552e61473607538.hmesh
+      Materials:
+        []
+  - Entity: 5646156830818815418
+    Relationship:
+      Parent: 8350567357112252617
+      Order: 1
+    TagComponent:
+      Tag: Walls / Graphite
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/AutomotiveArchitecture/meshes/e11769e2ca5f04fa.hmesh
+      Materials:
+        []
+  - Entity: 8647478824693383627
+    Relationship:
+      Parent: 8350567357112252617
+      Order: 2
+    TagComponent:
+      Tag: Lab passage header / Graphite
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/AutomotiveArchitecture/meshes/16c0711887cc2d22.hmesh
+      Materials:
+        []
+  - Entity: 14200809899116267773
+    Relationship:
+      Parent: 8350567357112252617
+      Order: 3
+    TagComponent:
+      Tag: Ceiling / Graphite
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/AutomotiveArchitecture/meshes/0d10434e868fd159.hmesh
+      Materials:
+        []
+  - Entity: 12343389143812721813
+    Relationship:
+      Parent: 8350567357112252617
+      Order: 4
+    TagComponent:
+      Tag: Front entrance / Graphite
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/AutomotiveArchitecture/meshes/088442ddcc789ea1.hmesh
+      Materials:
+        []
+  - Entity: 7796164543991155929
+    Relationship:
+      Parent: 8350567357112252617
+      Order: 5
+    TagComponent:
+      Tag: Display platform / Plinth
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/AutomotiveArchitecture/meshes/09ccd7db77a953b3.hmesh
+      Materials:
+        []
+  - Entity: 6595095075406158023
+    Relationship:
+      Parent: 8350567357112252617
+      Order: 6
+    TagComponent:
+      Tag: Display edge / Bronze
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/AutomotiveArchitecture/meshes/e30a7ffa61b0c4f3.hmesh
+      Materials:
+        []
+  - Entity: 7203886311739884706
+    Relationship:
+      Parent: 8350567357112252617
+      Order: 7
+    TagComponent:
+      Tag: Structural bays / Bronze
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/AutomotiveArchitecture/meshes/94e090e861c3078c.hmesh
+      Materials:
+        []
+  - Entity: 14306711640022431809
+    Relationship:
+      Parent: 8350567357112252617
+      Order: 8
+    TagComponent:
+      Tag: Ceiling structure / Plinth
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/AutomotiveArchitecture/meshes/562ff2ff83ba8d1e.hmesh
+      Materials:
+        []
+  - Entity: 13478978337637281288
+    Relationship:
+      Parent: 8350567357112252617
+      Order: 9
+    TagComponent:
+      Tag: Ceiling softboxes / Softbox
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/AutomotiveArchitecture/meshes/b021ccddfd336985.hmesh
+      Materials:
+        []
+  - Entity: 11883605052364074563
+    Relationship:
+      Parent: 8350567357112252617
+      Order: 10
+    TagComponent:
+      Tag: Recessed strip lighting / Warm
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/AutomotiveArchitecture/meshes/1b3cd39bae4d7f2e.hmesh
+      Materials:
+        []
+  - Entity: 6012375315359802253
+    Relationship:
+      Parent: 8350567357112252617
+      Order: 11
+    TagComponent:
+      Tag: Finned feature wall / Bronze
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/AutomotiveArchitecture/meshes/c0c7efc78a256030.hmesh
+      Materials:
+        []
+  - Entity: 8043918722613953808
+    Relationship:
+      Parent: 8350567357112252617
+      Order: 12
+    TagComponent:
+      Tag: Title backing / Graphite
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/AutomotiveArchitecture/meshes/18cf4c1bc4239ce2.hmesh
+      Materials:
+        []
+  - Entity: 501291874361788133
+    Relationship:
+      Parent: 8350567357112252617
+      Order: 13
+    TagComponent:
+      Tag: Collection plinths / Plinth
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/AutomotiveArchitecture/meshes/c1c7986b1d5ceeeb.hmesh
+      Materials:
+        []
+  - Entity: 12043401889249244191
+    Relationship:
+      Parent: 8350567357112252617
+      Order: 14
+    TagComponent:
+      Tag: Collection top / Anorthosite
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/AutomotiveArchitecture/meshes/071e30ce5630c477.hmesh
+      Materials:
+        []
+  - Entity: 5902288372749244958
+    Relationship:
+      Parent: 8350567357112252617
+      Order: 15
+    TagComponent:
+      Tag: Porcelain comparison plinth / Plinth
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/AutomotiveArchitecture/meshes/7ed9d7725128a774.hmesh
+      Materials:
+        []
+  - Entity: 4323632850959993978
+    Relationship:
+      Parent: 8350567357112252617
+      Order: 16
+    TagComponent:
+      Tag: Porcelain comparison top / Anorthosite
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/AutomotiveArchitecture/meshes/0485f9be97ebcade.hmesh
+      Materials:
+        []

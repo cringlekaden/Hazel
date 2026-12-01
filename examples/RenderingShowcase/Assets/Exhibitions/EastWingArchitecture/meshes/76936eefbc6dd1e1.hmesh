@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: 76936eefbc6dd1e1
+  Name: Return path / Anorthosite
+  Import: Exhibitions/EastWingArchitecture/Import.himport
+  Slots:
+    - ID: e8ff638c34f9d4d1
+      Name: Surface 1
+      Material: Exhibitions/EastWingArchitecture/materials/f323afc601ddd6b1.hmat

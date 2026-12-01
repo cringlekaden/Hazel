@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: 0d10434e868fd159
+  Name: Ceiling / Graphite
+  Import: Exhibitions/AutomotiveArchitecture/Import.himport
+  Slots:
+    - ID: c57e742f0fba1f01
+      Name: Surface 1
+      Material: Exhibitions/AutomotiveArchitecture/materials/4597f524251e5b98.hmat

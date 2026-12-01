@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: b768cd6f2c203d2b
+  Name: License Plate
+  Import: Exhibitions/CarConcept/Import.himport
+  Slots:
+    - ID: 8816ffc58528b1ff
+      Name: Surface 1
+      Material: Exhibitions/CarConcept/materials/e701bb4e76788ceb.hmat

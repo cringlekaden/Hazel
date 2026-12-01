@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: 562ff2ff83ba8d1e
+  Name: Ceiling structure / Plinth
+  Import: Exhibitions/AutomotiveArchitecture/Import.himport
+  Slots:
+    - ID: c5925f3aaba35a01
+      Name: Surface 1
+      Material: Exhibitions/AutomotiveArchitecture/materials/4597f524251e5b98.hmat

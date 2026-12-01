@@ -10,6 +10,7 @@
 #include "Hazel/Scene/SceneSerializer.h"
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <fstream>
 #include <glad/glad.h>
@@ -94,7 +95,9 @@ inline void PavilionStudy(const std::filesystem::path& output, const Hazel::Ref<
     scene->OnViewportResize(spec.Width, spec.Height);
 
     const auto originalPresentation = scene->Presentation();
+    double submissionMilliseconds = 0;
     auto draw = [&](SceneRenderView& view, GLuint query = 0, float dt = 1.f / 30) {
+        const auto start = std::chrono::steady_clock::now();
         target->Bind();
         if (metal) target->Clear(scene->Presentation().Background);
         else {
@@ -105,6 +108,8 @@ inline void PavilionStudy(const std::filesystem::path& output, const Hazel::Ref<
         if (query) glBeginQuery(GL_TIME_ELAPSED, query);
         scene->OnUpdateRuntime(dt, &view, target);
         if (query) glEndQuery(GL_TIME_ELAPSED);
+        submissionMilliseconds = std::chrono::duration<double,std::milli>(
+            std::chrono::steady_clock::now() - start).count();
         if (!scene->RenderError().empty())
             throw std::runtime_error(scene->RenderError());
         const auto result = capture(target);
@@ -181,6 +186,18 @@ inline void PavilionStudy(const std::filesystem::path& output, const Hazel::Ref<
         SceneRenderView view;
         unsigned resets = 0;
         bool crossedSeam = false;
+        double captureStart = 0, captureEnd = track.Duration() + 1;
+        if (selection == "loop") {
+            const auto range = FileSystem::GetEnvironmentPath("HAZEL_PAVILION_LOOP_RANGE").string();
+            if (!range.empty()) {
+                std::istringstream values(range);
+                std::string trailing;
+                if (!(values >> captureStart >> captureEnd) || (values >> trailing) ||
+                    !std::isfinite(captureStart) || !std::isfinite(captureEnd) ||
+                    captureStart < 0 || captureEnd <= captureStart || captureEnd > track.Duration())
+                    throw std::runtime_error("Loop capture range requires two ordered times in seconds");
+            }
+        }
         for (unsigned n = 0; n <= unsigned(track.Duration() * 20) + 8; ++n) {
             track.Apply(camera, baseline, n / 20.);
             const auto image = draw(view, 0, .05f);
@@ -190,7 +207,7 @@ inline void PavilionStudy(const std::filesystem::path& output, const Hazel::Ref<
             }
             if (n == unsigned(track.Duration() * 20) && view.Temporal.Phase > 1)
                 crossedSeam = true;
-            if (selection == "loop") {
+            if (selection == "loop" && n / 20. >= captureStart && n / 20. < captureEnd) {
                 std::ostringstream name;
                 name << std::setfill('0') << std::setw(4) << n;
                 save(name.str(), image);
@@ -227,6 +244,7 @@ inline void PavilionStudy(const std::filesystem::path& output, const Hazel::Ref<
         std::cout << "PAVILION_SHIMMER temporalPhase=" << view.Temporal.Phase << '\n';
         return;
     }
+    const auto tourCamera = scene->GetPrimaryCameraEntity();
     std::vector<uint64_t> cameras;
     for (auto handle : scene->GetAllEntitiesWith<CameraComponent>()) {
         Entity camera(handle, scene.get());
@@ -266,11 +284,35 @@ inline void PavilionStudy(const std::filesystem::path& output, const Hazel::Ref<
         if (!metal) glGenQueries(1, &query.ID);
         std::ofstream csv(output / "passes.csv");
         csv << "shot,sample,serial,draws,gl_elapsed_ms,local_cull_ms,forward_ms,csm_ms,spot_ms,point_ms,"
-               "ao_ms,taa_resolve_ms,bloom_ms,exposure_ms,dof_ms,shutter_ms,lens_ms\n";
-        for (const auto id : {4u, 7u, 8u}) {
-            auto entity = scene->GetEntityByUUID(id);
+               "ao_ms,taa_resolve_ms,bloom_ms,exposure_ms,dof_ms,shutter_ms,lens_ms,cpu_submit_ms\n";
+        const bool benchmarkTrack = !FileSystem::GetEnvironmentPath("HAZEL_PAVILION_BENCHMARK_TRACK").empty();
+        std::optional<RuntimeCameraTour> track;
+        if (benchmarkTrack)
+            track.emplace(Project::ResolveOwnedAsset(assets->Root(), project->GetConfig().CameraTour));
+        std::vector<double> starts{8.5,15.5,25.5,48.5,62.5};
+        const auto times = FileSystem::GetEnvironmentPath("HAZEL_PAVILION_BENCHMARK_TIMES").string();
+        if (!times.empty()) {
+            if (!track) throw std::runtime_error("Benchmark times require a camera tour");
+            starts.clear();
+            std::istringstream input(times);
+            for (double time; input >> time;) {
+                if (!std::isfinite(time) || time < 0 || time >= track->Duration())
+                    throw std::runtime_error("Benchmark time is outside the camera tour");
+                starts.push_back(time);
+            }
+            if (!input.eof() || starts.empty())
+                throw std::runtime_error("Benchmark times require space-separated seconds");
+        }
+        std::vector<unsigned> cases{4,7,8};
+        if (benchmarkTrack) {
+            cases.resize(starts.size());
+            std::iota(cases.begin(), cases.end(), 0u);
+        }
+        for (const auto id : cases) {
+            auto entity = track ? tourCamera : scene->GetEntityByUUID(id);
             auto& camera = entity.GetComponent<CameraComponent>();
             camera.Primary = true;
+            const auto baseline = camera;
             SceneRenderView view;
             if (metal) {
                 view.BloomMetrics = std::make_shared<BloomTiming>();
@@ -281,7 +323,8 @@ inline void PavilionStudy(const std::filesystem::path& output, const Hazel::Ref<
             }
             const auto original = entity.GetComponent<TransformComponent>();
             for (unsigned n = 0; n < 24; ++n) {
-                place(entity, original, tour[id - 1], float(n) / 95);
+                if (track) track->Apply(entity, baseline, starts[id] + (int(n) - 6) / 30.);
+                else place(entity, original, tour[id - 1], float(n) / 95);
                 const auto before = RenderCommand::GetDrawSubmissionCount();
                 const auto image = draw(view, query.ID);
                 const auto draws = RenderCommand::GetDrawSubmissionCount() - before;
@@ -300,7 +343,10 @@ inline void PavilionStudy(const std::filesystem::path& output, const Hazel::Ref<
                     << ',' << (view.ExposureTiming ? view.ExposureTiming->Milliseconds : 0)
                     << ',' << (view.DefocusTiming ? total(view.DefocusTiming->Milliseconds) : 0)
                     << ',' << (view.ShutterTiming ? total(view.ShutterTiming->Milliseconds) : 0)
-                    << ',' << (view.LensTiming ? view.LensTiming->Milliseconds : 0) << '\n';
+                    << ',' << (view.LensTiming ? view.LensTiming->Milliseconds : 0)
+                    << ',' << submissionMilliseconds << '\n';
+                if (!times.empty() && n == 23)
+                    save("shot-" + std::to_string(id), image);
             }
             camera.Primary = false;
             entity.GetComponent<TransformComponent>() = original;

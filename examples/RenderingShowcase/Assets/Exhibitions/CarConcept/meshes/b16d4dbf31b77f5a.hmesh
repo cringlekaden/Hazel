@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: b16d4dbf31b77f5a
+  Name: InteriorSteeringEmblem
+  Import: Exhibitions/CarConcept/Import.himport
+  Slots:
+    - ID: c0562449c959ccb4
+      Name: Surface 1
+      Material: Exhibitions/CarConcept/materials/91ddbe666967a2e3.hmat

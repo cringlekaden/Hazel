@@ -10,6 +10,50 @@ direction and the local reflection bakes.
 [Helmet close-up](evidence/production/helmet.jpg) ·
 [Optics archive](evidence/production/archive.jpg)
 
+## Full exhibition and east wing
+
+![Carmine Concept in the Automotive Gallery](evidence/east-wing/carmine-concept.jpg)
+
+[East wing motion preview](evidence/east-wing/east-wing-tour.mp4) ·
+[Barn Lamp](evidence/east-wing/barn-lamp.jpg) ·
+[Porcelain comparison](evidence/east-wing/porcelain.jpg) ·
+[Cornell reference chamber](evidence/east-wing/cornell-reference.jpg)
+
+Open [Full Exhibition](RenderingShowcase-FullExhibition.hproj) in Nutella for
+the extended loop. The original aviation route leads back through the court
+to the Automotive Gallery, then follows the Materials Collection into the
+Cornell Lighting Laboratory.
+
+```sh
+python3 scripts/hazel.py run Nutella --config Release --metal \
+  --project examples/RenderingShowcase/RenderingShowcase-FullExhibition.hproj
+```
+
+[Full Exhibition High](RenderingShowcase-FullExhibition-High.hproj) uses the
+same camera route with lower shadow and screen effect settings.
+[Automotive](RenderingShowcase-Automotive.hproj),
+[Cornell Exhibition](RenderingShowcase-CornellExhibition.hproj), and
+[Cornell Reference](RenderingShowcase-CornellReference.hproj) open at fixed
+overview cameras. The original Pavilion stays available from
+[RenderingShowcase.hproj](RenderingShowcase.hproj).
+In Hazelnut, select one of the named cameras under **Automotive** or
+**Cornell Lab** and make it the primary camera to inspect a specific exhibit.
+
+| Where to look | What to observe |
+| --- | --- |
+| Aviation hall and optics archive | Directional, point and spot shadows, global and local reflection probes, roughness-dependent SSR, and the original Flight Helmet's transmissive visor. |
+| Carmine Concept | Separately roughened clearcoat over the flake finish, anisotropic satin front rims, blue-grey transmissive glazing, detailed cabin, and emissive headlamps and rear lamps. |
+| Materials Collection | Barn Lamp's directional brushing, coated wicker, the volume glass vase, and matched porcelain cups with and without diffuse transmission. |
+| Cornell Exhibition | Coated versus uncoated ceramic, diffuse and anisotropic controls, thin blue glass, amber volume and dispersion, and a paired paper backlight test. |
+| Cornell Reference | Fixed exposure and cameras, neutral floor and ceiling, red and green walls, and a single point source. This is a direct-light comparison chamber. The visible ceiling panel does not act as an area emitter. |
+| Metal tour | Physical focus and shutter through the cockpit and Helmet, TAA and ambient occlusion on the floor and under the chassis, and bloom from the practical fixtures. |
+
+The car, vase and porcelain use cooked glTF meshes and materials.
+The showpiece paint, glass, and wheel changes are separate native material
+assignments. [Sources and attribution](NOTICE-Pavilion.md#automotive-gallery-and-east-wing) ·
+[Asset fidelity audit](GLTF-AUDIT.md#east-wing-source-and-cooked-fidelity) ·
+[Qualification](../../docs/design/exhibition-expansion.md)
+
 ## Launch
 
 From the Hazel checkout root on Apple Silicon macOS, with the matching products

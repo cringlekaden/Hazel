@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: f6b6c5fc88ce938f
+  Name: Lab threshold / Anorthosite
+  Import: Exhibitions/EastWingArchitecture/Import.himport
+  Slots:
+    - ID: 89e798fb94b62462
+      Name: Surface 1
+      Material: Exhibitions/EastWingArchitecture/materials/f323afc601ddd6b1.hmat

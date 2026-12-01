@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: 453a70a04dc44204
+  Name: BodyDoorRWindowGasket
+  Import: Exhibitions/CarConcept/Import.himport
+  Slots:
+    - ID: 3488a328a8296b31
+      Name: Surface 1
+      Material: Exhibitions/CarConcept/materials/088d7e0f58e46bd3.hmat

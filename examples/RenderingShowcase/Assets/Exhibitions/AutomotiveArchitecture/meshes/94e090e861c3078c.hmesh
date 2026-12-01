@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: 94e090e861c3078c
+  Name: Structural bays / Bronze
+  Import: Exhibitions/AutomotiveArchitecture/Import.himport
+  Slots:
+    - ID: 9816d7f9202058e5
+      Name: Surface 1
+      Material: Exhibitions/AutomotiveArchitecture/materials/4597f524251e5b98.hmat

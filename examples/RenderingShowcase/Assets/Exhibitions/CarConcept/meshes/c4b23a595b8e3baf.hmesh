@@ -1,0 +1,12 @@
+Mesh:
+  Version: 1
+  ID: c4b23a595b8e3baf
+  Name: Mesh 93
+  Import: Exhibitions/CarConcept/Import.himport
+  Slots:
+    - ID: a506eedc88ec4d92
+      Name: Surface 1
+      Material: Exhibitions/CarConcept/materials/483df1cbb8541214.hmat
+    - ID: 70b86439e80fad18
+      Name: Surface 2
+      Material: Exhibitions/CarConcept/materials/53be0f48815e0234.hmat

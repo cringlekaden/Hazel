@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: 16c0711887cc2d22
+  Name: Lab passage header / Graphite
+  Import: Exhibitions/AutomotiveArchitecture/Import.himport
+  Slots:
+    - ID: 60e7b0f47979b6c0
+      Name: Surface 1
+      Material: Exhibitions/AutomotiveArchitecture/materials/4597f524251e5b98.hmat

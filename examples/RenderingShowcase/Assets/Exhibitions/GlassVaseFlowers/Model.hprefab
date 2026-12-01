@@ -1,0 +1,78 @@
+PrefabVersion: 3
+PrefabRoot: 11560906896089319408
+SceneVersion: 3
+Scene: Imported model
+Presentation:
+  Mode: DisplayReferred
+  Background: [0.0100228256, 0.0100228256, 0.0100228256, 1]
+Entities:
+  - Entity: 11560906896089319408
+    Relationship:
+      Parent: 0
+      Order: 0
+    TagComponent:
+      Tag: Imported model
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+  - Entity: 2757040219849722384
+    Relationship:
+      Parent: 11560906896089319408
+      Order: 0
+    TagComponent:
+      Tag: Flowers1
+    TransformComponent:
+      Translation: [0.00157174421, 0.0380421355, -0.00221169274]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/GlassVaseFlowers/meshes/44f840c78ec7ba87.hmesh
+      Materials:
+        []
+  - Entity: 13047663313613865552
+    Relationship:
+      Parent: 11560906896089319408
+      Order: 1
+    TagComponent:
+      Tag: GlassAlpha
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [1.57079649, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/GlassVaseFlowers/meshes/5bf25b5bcb8a31b6.hmesh
+      Materials:
+        []
+  - Entity: 14402286803706455818
+    Relationship:
+      Parent: 11560906896089319408
+      Order: 2
+    TagComponent:
+      Tag: Flowers2
+    TransformComponent:
+      Translation: [0.121571742, 0.0380421355, -0.00221169274]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/GlassVaseFlowers/meshes/44f840c78ec7ba87.hmesh
+      Materials:
+        []
+  - Entity: 7897010308770561843
+    Relationship:
+      Parent: 11560906896089319408
+      Order: 3
+    TagComponent:
+      Tag: GlassTransmission
+    TransformComponent:
+      Translation: [0.119999997, 0, 0]
+      Rotation: [1.57079649, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/GlassVaseFlowers/meshes/278b6ca4852b06d8.hmesh
+      Materials:
+        []

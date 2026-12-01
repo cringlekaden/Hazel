@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: 7fa76c2bba0d0738
+  Name: BodyDoorLHandle01
+  Import: Exhibitions/CarConcept/Import.himport
+  Slots:
+    - ID: d4320cb063471f86
+      Name: Surface 1
+      Material: Exhibitions/CarConcept/materials/088d7e0f58e46bd3.hmat

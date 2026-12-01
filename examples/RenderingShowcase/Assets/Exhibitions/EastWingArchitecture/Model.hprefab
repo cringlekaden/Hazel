@@ -1,0 +1,138 @@
+PrefabVersion: 3
+PrefabRoot: 1151696538829338447
+SceneVersion: 3
+Scene: Imported model
+Presentation:
+  Mode: DisplayReferred
+  Background: [0.0100228256, 0.0100228256, 0.0100228256, 1]
+Entities:
+  - Entity: 1151696538829338447
+    Relationship:
+      Parent: 0
+      Order: 0
+    TagComponent:
+      Tag: Imported model
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+  - Entity: 859677286063254537
+    Relationship:
+      Parent: 1151696538829338447
+      Order: 0
+    TagComponent:
+      Tag: East wing promenade / Anorthosite
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/EastWingArchitecture/meshes/09c8bbcb3f488045.hmesh
+      Materials:
+        []
+  - Entity: 9696189287279615987
+    Relationship:
+      Parent: 1151696538829338447
+      Order: 1
+    TagComponent:
+      Tag: Entrance forecourt / Anorthosite
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/EastWingArchitecture/meshes/071faef0934365ce.hmesh
+      Materials:
+        []
+  - Entity: 10628766946756346175
+    Relationship:
+      Parent: 1151696538829338447
+      Order: 2
+    TagComponent:
+      Tag: Lab threshold / Anorthosite
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/EastWingArchitecture/meshes/f6b6c5fc88ce938f.hmesh
+      Materials:
+        []
+  - Entity: 11301117068157387398
+    Relationship:
+      Parent: 1151696538829338447
+      Order: 3
+    TagComponent:
+      Tag: Lab threshold lintel / Graphite
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/EastWingArchitecture/meshes/c8bbf16989788a95.hmesh
+      Materials:
+        []
+  - Entity: 5452726119336419061
+    Relationship:
+      Parent: 1151696538829338447
+      Order: 4
+    TagComponent:
+      Tag: Lab threshold reveals / Bronze
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/EastWingArchitecture/meshes/0678da1b2554eea3.hmesh
+      Materials:
+        []
+  - Entity: 14106261941565104953
+    Relationship:
+      Parent: 1151696538829338447
+      Order: 5
+    TagComponent:
+      Tag: Return path / Anorthosite
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/EastWingArchitecture/meshes/76936eefbc6dd1e1.hmesh
+      Materials:
+        []
+  - Entity: 4622371028916588559
+    Relationship:
+      Parent: 1151696538829338447
+      Order: 6
+    TagComponent:
+      Tag: Entry bollards / Bronze
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/EastWingArchitecture/meshes/3c9910e18385cb0a.hmesh
+      Materials:
+        []
+  - Entity: 16630048643290315579
+    Relationship:
+      Parent: 1151696538829338447
+      Order: 7
+    TagComponent:
+      Tag: Bollard optics / Warm
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/EastWingArchitecture/meshes/56e804141d12b105.hmesh
+      Materials:
+        []

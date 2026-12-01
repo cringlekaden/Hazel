@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: 9c4c1f37406d908d
+  Name: InteriorSteeringWheel02
+  Import: Exhibitions/CarConcept/Import.himport
+  Slots:
+    - ID: 1e217624e2189f49
+      Name: Surface 1
+      Material: Exhibitions/CarConcept/materials/26bb8e64d79a93bd.hmat

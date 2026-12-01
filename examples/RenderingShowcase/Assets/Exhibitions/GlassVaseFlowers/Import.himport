@@ -1,0 +1,77 @@
+Import:
+  Version: 1
+  Recipe: StaticMesh_v1
+  Producer: GLB2/TinyGLTF-0d9ce1a9561688c6c6e7471430d15a50a0b15f1a/Mikk-3e895b49d05ea07e4c2133156cfa94369e19e409
+  SourceNotice: CC0, glass vase by Eric Chadwick, flowers by Rico Cilliers
+  ID: b18a72e8c54aa705
+  Generation: 2e16050ba2612f57
+  PrefabRoot: a0709791d6c487f0
+  Source: Exhibitions/GlassVaseFlowers/Source.glb
+  SourceHash: faa2e19329961652b585cc62132ef50b1d95dca8a6a2fd63409158e680563761
+  Scene: -1
+  Prefab: Exhibitions/GlassVaseFlowers/Model.hprefab
+  PrefabSource: 4c830559b227c26721276669491e15c37d1cd4dbe3fde2a54f5fdd477663d44f
+  PrefabAcceptedHash: 8bf2b304f73002fd79b555045123d0bf4bad559018472585eed3f28a8bab01b5
+  Materials:
+    - ID: 6aef09615e0a81a1
+      Source: c97a21fdb01e36a8a1c9edd9ac7979e6d54af78ed831f0f0a5cae4696f27e8ac
+      Output: Exhibitions/GlassVaseFlowers/materials/6aef09615e0a81a1.hmat
+      AcceptedHash: ffa1763a1a9a65e6203ea2a1b2a54214780fe95c3b23f6e424dbcb4e5ffa09e8
+      SourceKey: material:0
+    - ID: 194feb2edbfd19d7
+      Source: f3c7d9a1e2d7c2bdf0ed5d87a33e2bdced5de9db499b41946106370f6bd0e06e
+      Output: Exhibitions/GlassVaseFlowers/materials/194feb2edbfd19d7.hmat
+      AcceptedHash: e678f6046c4a7688d47756d3873ad231c8a5573634d8896df3206bc950560e15
+      SourceKey: material:1
+    - ID: 82f65d1a6d849767
+      Source: 9675644e56453142e2d452f31b6a68913002592ac4960ca576072cbf38bb1946
+      Output: Exhibitions/GlassVaseFlowers/materials/82f65d1a6d849767.hmat
+      AcceptedHash: 4788b5dc56db3f2b5ed8329aa2f8f4276f41a3e72b1b76686850fc60ee9444b8
+      SourceKey: material:2
+  Meshes:
+    - ID: 44f840c78ec7ba87
+      Source: f88acc9e752c5c3f520ed6979c5a4244e09bc0620754065b13ec2657356e1855
+      Output: Exhibitions/GlassVaseFlowers/meshes/44f840c78ec7ba87.hmesh
+      Geometry: Exhibitions/GlassVaseFlowers/generations/2e16050ba2612f57/44f840c78ec7ba87.hgeom
+      GeometryHash: e02890ac58969711aeacb66831178853d5e75ac92729f415ab733e065719e1f5
+      SourceKey: mesh:0
+      Slots:
+        - ID: fe4236dc6526f977
+          Source: dbf43386f4488257ad0a35ac25b97b0e9dfedcdc3d8fe08fb1663c28d186b636
+          SourceKey: mesh:0/primitive:0
+          Material: Exhibitions/GlassVaseFlowers/materials/6aef09615e0a81a1.hmat
+    - ID: 5bf25b5bcb8a31b6
+      Source: 5c2d4781067c211ffe4953f90b9f95ea052edfb6baaf9ebfe7757311d10a853f
+      Output: Exhibitions/GlassVaseFlowers/meshes/5bf25b5bcb8a31b6.hmesh
+      Geometry: Exhibitions/GlassVaseFlowers/generations/2e16050ba2612f57/5bf25b5bcb8a31b6.hgeom
+      GeometryHash: 3a9bfd7847be452693ac3dd153fb96ec9a1f11a4910bb7523fdac232051b8803
+      SourceKey: mesh:1
+      Slots:
+        - ID: 47cbe01466abf5df
+          Source: f3eb8b3b9b4526738a8582fa931fceb964a0f189cde2485993c39d979945d223
+          SourceKey: mesh:1/primitive:0
+          Material: Exhibitions/GlassVaseFlowers/materials/194feb2edbfd19d7.hmat
+    - ID: 278b6ca4852b06d8
+      Source: 492ef00f364d3efc0c22da47b195c24f43fe3bd2522c10ab6fb199c2705a49d7
+      Output: Exhibitions/GlassVaseFlowers/meshes/278b6ca4852b06d8.hmesh
+      Geometry: Exhibitions/GlassVaseFlowers/generations/2e16050ba2612f57/278b6ca4852b06d8.hgeom
+      GeometryHash: 615b90836ed089da48071925a37bf4e389daa5803fe52a0be5e54bf3f6a826ec
+      SourceKey: mesh:2
+      Slots:
+        - ID: a9651fe75579e748
+          Source: 7d310ff00a67c0c3b87538f6b5c4aba5f32c31fb5c2c8cb4fe1d90508d26eb1a
+          SourceKey: mesh:2/primitive:0
+          Material: Exhibitions/GlassVaseFlowers/materials/82f65d1a6d849767.hmat
+  Nodes:
+    - ID: 2642f978f79b8a10
+      Source: ae053c6e50d1234325b0821df5d00a848de3c7ab54556edc59c16d1b58ee3698
+      SourceKey: node:0
+    - ID: b5129ca77cd9c250
+      Source: e433af736a1db4e4f7e689bb63fa2475e731ab9fd7d5ee95bb8fb369e82756f7
+      SourceKey: node:1
+    - ID: c7df338a9838270a
+      Source: d773e02f1eef15826319feb6071b8800e50d96e688471d51b247e61b74884aa9
+      SourceKey: node:2
+    - ID: 6d97d10921ddff33
+      Source: 9c7eb2fce99a1e505b45f17a06d045d6470791c7c9b7bb3144f5ad8a1467750c
+      SourceKey: node:3

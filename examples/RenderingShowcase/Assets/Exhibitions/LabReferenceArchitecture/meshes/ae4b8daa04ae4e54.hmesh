@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: ae4b8daa04ae4e54
+  Name: Backlit sheets / Opaque paper
+  Import: Exhibitions/LabReferenceArchitecture/Import.himport
+  Slots:
+    - ID: 3b79a169cf1f4a8b
+      Name: Surface 1
+      Material: Exhibitions/LabReferenceArchitecture/materials/8648d118774fe0f9.hmat

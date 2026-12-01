@@ -1,0 +1,138 @@
+PrefabVersion: 3
+PrefabRoot: 4845932917988067037
+SceneVersion: 3
+Scene: Imported model
+Presentation:
+  Mode: DisplayReferred
+  Background: [0.0100228256, 0.0100228256, 0.0100228256, 1]
+Entities:
+  - Entity: 4845932917988067037
+    Relationship:
+      Parent: 0
+      Order: 0
+    TagComponent:
+      Tag: Imported model
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+  - Entity: 11763616564305114058
+    Relationship:
+      Parent: 4845932917988067037
+      Order: 0
+    TagComponent:
+      Tag: Room shell / Lab white
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/LabReferenceArchitecture/meshes/8d99271646a9001e.hmesh
+      Materials:
+        []
+  - Entity: 8261874930567347138
+    Relationship:
+      Parent: 4845932917988067037
+      Order: 1
+    TagComponent:
+      Tag: Red wall / Lab red
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/LabReferenceArchitecture/meshes/cce91b9e7797c4f0.hmesh
+      Materials:
+        []
+  - Entity: 4710274170623034314
+    Relationship:
+      Parent: 4845932917988067037
+      Order: 2
+    TagComponent:
+      Tag: Green wall / Lab green
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/LabReferenceArchitecture/meshes/b1c2b25ad7bc7543.hmesh
+      Materials:
+        []
+  - Entity: 1324473651001426068
+    Relationship:
+      Parent: 4845932917988067037
+      Order: 3
+    TagComponent:
+      Tag: Ceiling source / Softbox
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/LabReferenceArchitecture/meshes/f4e5c4ce86a1cc25.hmesh
+      Materials:
+        []
+  - Entity: 3315832415841281179
+    Relationship:
+      Parent: 4845932917988067037
+      Order: 4
+    TagComponent:
+      Tag: Neutral steps / Lab white
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/LabReferenceArchitecture/meshes/d1f132cb08c04053.hmesh
+      Materials:
+        []
+  - Entity: 17954420549647073895
+    Relationship:
+      Parent: 4845932917988067037
+      Order: 5
+    TagComponent:
+      Tag: Backlit sheets / Translucent paper
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/LabReferenceArchitecture/meshes/9ed3c28149bd8f4b.hmesh
+      Materials:
+        []
+  - Entity: 4945848208007825908
+    Relationship:
+      Parent: 4845932917988067037
+      Order: 6
+    TagComponent:
+      Tag: Sheet mounts / Bronze
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/LabReferenceArchitecture/meshes/ca9edfd52f7222a9.hmesh
+      Materials:
+        []
+  - Entity: 1359432195639901126
+    Relationship:
+      Parent: 4845932917988067037
+      Order: 7
+    TagComponent:
+      Tag: Backlit sheets / Opaque paper
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/LabReferenceArchitecture/meshes/ae4b8daa04ae4e54.hmesh
+      Materials:
+        []

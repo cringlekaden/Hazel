@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: 9dbe3478662083f4
+  Name: InteriorDashMid
+  Import: Exhibitions/CarConcept/Import.himport
+  Slots:
+    - ID: cc396a6d6d636a9e
+      Name: Surface 1
+      Material: Exhibitions/CarConcept/materials/26bb8e64d79a93bd.hmat

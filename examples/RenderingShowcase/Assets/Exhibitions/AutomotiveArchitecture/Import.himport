@@ -1,0 +1,260 @@
+Import:
+  Version: 1
+  Recipe: StaticMesh_v1
+  Producer: GLB2/TinyGLTF-0d9ce1a9561688c6c6e7471430d15a50a0b15f1a/Mikk-3e895b49d05ea07e4c2133156cfa94369e19e409
+  SourceNotice: Original Hazel Pavilion architecture, Apache-2.0
+  ID: 837feb6684504feb
+  Generation: 9a00a5f630137e80
+  PrefabRoot: 73e32cc4a1a5f8c9
+  Source: Exhibitions/AutomotiveArchitecture/Source.glb
+  SourceHash: 824160b9b0ccdf82dd3e147226e63db2782fd5d7071df7b3e422306c177c2ab8
+  Scene: -1
+  Prefab: Exhibitions/AutomotiveArchitecture/Model.hprefab
+  PrefabSource: 494b1517589b3b41572c8055ba61347a06bf782311b45364231e4bdeeecb3733
+  PrefabAcceptedHash: 4e49ff199693864c627679c6969097e84f9642d811a15cac2f5a67102b8904fb
+  Materials:
+    - ID: 4597f524251e5b98
+      Source: c236cddc2c5ae0edc86fe6e7a1ee72b4ae8af9beac3830c1253f724be5917efe
+      Output: Exhibitions/AutomotiveArchitecture/materials/4597f524251e5b98.hmat
+      AcceptedHash: 91b0e4f42541ca81ef692cfeb5f6e51f88c9d79eb391bc350e8cad4b94ab794f
+      SourceKey: default
+  Meshes:
+    - ID: 8552e61473607538
+      Source: 908a7fc6e1c3fe7783c16cfabb44eac3c7128a49b571c2a304697732628d3542
+      Output: Exhibitions/AutomotiveArchitecture/meshes/8552e61473607538.hmesh
+      Geometry: Exhibitions/AutomotiveArchitecture/generations/9a00a5f630137e80/8552e61473607538.hgeom
+      GeometryHash: a6036827080aafd753fdad22ceeaef04bbf3076c911462c95780b3ec56b24784
+      SourceKey: mesh:0
+      Slots:
+        - ID: b13f62cec9469f3f
+          Source: 726fa60453f5dc2798b0103f8ea11de1c35873585a852d425fa247d9e1ab1458
+          SourceKey: mesh:0/primitive:0
+          Material: Exhibitions/AutomotiveArchitecture/materials/4597f524251e5b98.hmat
+    - ID: e11769e2ca5f04fa
+      Source: 425ec17a9c3c344f1eb33e58c81c9d2225cdec92bf0c4092dd8d44e4a5223515
+      Output: Exhibitions/AutomotiveArchitecture/meshes/e11769e2ca5f04fa.hmesh
+      Geometry: Exhibitions/AutomotiveArchitecture/generations/9a00a5f630137e80/e11769e2ca5f04fa.hgeom
+      GeometryHash: f77987d065c9e12703fe690b784354dbcc393bdef535ba874f1dc35f028c7a30
+      SourceKey: mesh:1
+      Slots:
+        - ID: f6fa405be29499df
+          Source: a1092aa030c02c27e4ca660141db9ee653bb48cf2a8fc6544768e57a4ed74ffc
+          SourceKey: mesh:1/primitive:0
+          Material: Exhibitions/AutomotiveArchitecture/materials/4597f524251e5b98.hmat
+    - ID: 16c0711887cc2d22
+      Source: 61799bc1cd8fa2e330d9d60ae68b290a24dae473cf55a0e1d3847ffe81d49573
+      Output: Exhibitions/AutomotiveArchitecture/meshes/16c0711887cc2d22.hmesh
+      Geometry: Exhibitions/AutomotiveArchitecture/generations/9a00a5f630137e80/16c0711887cc2d22.hgeom
+      GeometryHash: 9bd84e8ed1edfd44b841043b9214c936e395a9e0a8c1502c86d503d8abb9b8c7
+      SourceKey: mesh:2
+      Slots:
+        - ID: 60e7b0f47979b6c0
+          Source: a4efb4797a2deea4b7bac47a8e361a472912e3bbff4686277a1d6375f9326f38
+          SourceKey: mesh:2/primitive:0
+          Material: Exhibitions/AutomotiveArchitecture/materials/4597f524251e5b98.hmat
+    - ID: 0d10434e868fd159
+      Source: 926c0de36adc5486cf78b4dddbbbba9b9110e7afee4341aa164d000fcd6fc7b0
+      Output: Exhibitions/AutomotiveArchitecture/meshes/0d10434e868fd159.hmesh
+      Geometry: Exhibitions/AutomotiveArchitecture/generations/9a00a5f630137e80/0d10434e868fd159.hgeom
+      GeometryHash: ebcac8d5522c4448a8ad41406faf52e5bfc9adf92ba75945b1b37b468516c6c5
+      SourceKey: mesh:3
+      Slots:
+        - ID: c57e742f0fba1f01
+          Source: 5de6f12be17372ac2352da15d456511a32e43480b60845462bdcef651e5bc0e5
+          SourceKey: mesh:3/primitive:0
+          Material: Exhibitions/AutomotiveArchitecture/materials/4597f524251e5b98.hmat
+    - ID: 088442ddcc789ea1
+      Source: 24bf92ffce715b8710840c19828e932b744d36324b35cd732001c3fa057afae0
+      Output: Exhibitions/AutomotiveArchitecture/meshes/088442ddcc789ea1.hmesh
+      Geometry: Exhibitions/AutomotiveArchitecture/generations/9a00a5f630137e80/088442ddcc789ea1.hgeom
+      GeometryHash: 7e2eb0a303bddcd1e4b83e326baee0fccba7f6c18d1974c3a540d19a6dc1b034
+      SourceKey: mesh:4
+      Slots:
+        - ID: 175d8c4cddf1d35a
+          Source: 201970b1133bf52f7798ba1a8a5ed1f82889ed47fb71ca90b52205976f92ede9
+          SourceKey: mesh:4/primitive:0
+          Material: Exhibitions/AutomotiveArchitecture/materials/4597f524251e5b98.hmat
+    - ID: 09ccd7db77a953b3
+      Source: 275a042fa61dd51c8b005a0815e4bf02e0638c7cc7bb58d7b58c93aa8552f7d9
+      Output: Exhibitions/AutomotiveArchitecture/meshes/09ccd7db77a953b3.hmesh
+      Geometry: Exhibitions/AutomotiveArchitecture/generations/9a00a5f630137e80/09ccd7db77a953b3.hgeom
+      GeometryHash: 122ed817c97e40ed1a9558e97b434560937f1e689735519727385520f9d6af09
+      SourceKey: mesh:5
+      Slots:
+        - ID: b088848728fe7e4b
+          Source: 433dff6242e47d7b68c2606bdb7457469d74963e5beed547bc19b6ec59292c83
+          SourceKey: mesh:5/primitive:0
+          Material: Exhibitions/AutomotiveArchitecture/materials/4597f524251e5b98.hmat
+    - ID: e30a7ffa61b0c4f3
+      Source: b0ee17763d9373beec86d7d8b2d750a71551e5f77b8d2a04a34fc344d8f08eb9
+      Output: Exhibitions/AutomotiveArchitecture/meshes/e30a7ffa61b0c4f3.hmesh
+      Geometry: Exhibitions/AutomotiveArchitecture/generations/9a00a5f630137e80/e30a7ffa61b0c4f3.hgeom
+      GeometryHash: 024edf7d9309e34619c493fb900366e79e2a8532c170402b5c1f0041e9752ad3
+      SourceKey: mesh:6
+      Slots:
+        - ID: 69a4203dc33ac33f
+          Source: fb261745355807c637d9296fc62a58e8e1a93f5fa39cc19d47746ec7bdc47b56
+          SourceKey: mesh:6/primitive:0
+          Material: Exhibitions/AutomotiveArchitecture/materials/4597f524251e5b98.hmat
+    - ID: 94e090e861c3078c
+      Source: 11533efd746567f66b593e7dbd64c6f333beb5b89a9bd1368bcc50f0b7bff6f3
+      Output: Exhibitions/AutomotiveArchitecture/meshes/94e090e861c3078c.hmesh
+      Geometry: Exhibitions/AutomotiveArchitecture/generations/9a00a5f630137e80/94e090e861c3078c.hgeom
+      GeometryHash: 8ae67c5b30eddd5cd13733e13db0bd5d28cf7a588de4b87874648764bba10670
+      SourceKey: mesh:7
+      Slots:
+        - ID: 9816d7f9202058e5
+          Source: a801541cc9d8381de8e467cd584b78be024ce0f5b0d3bf091cc23faaafeb1bda
+          SourceKey: mesh:7/primitive:0
+          Material: Exhibitions/AutomotiveArchitecture/materials/4597f524251e5b98.hmat
+    - ID: 562ff2ff83ba8d1e
+      Source: 0f6b8ec82ac91f42bf3f4c00c10be2735db8ab4f18029b0156a7b1f374f80927
+      Output: Exhibitions/AutomotiveArchitecture/meshes/562ff2ff83ba8d1e.hmesh
+      Geometry: Exhibitions/AutomotiveArchitecture/generations/9a00a5f630137e80/562ff2ff83ba8d1e.hgeom
+      GeometryHash: c84ab8b8bee9e646498bf7cd5f28a280a9e508b2b0e49a5a339513a04ccb1b30
+      SourceKey: mesh:8
+      Slots:
+        - ID: c5925f3aaba35a01
+          Source: 9dde0d63906e8b7c9914369eace17baef6753024060ccd457578222eefc84a28
+          SourceKey: mesh:8/primitive:0
+          Material: Exhibitions/AutomotiveArchitecture/materials/4597f524251e5b98.hmat
+    - ID: b021ccddfd336985
+      Source: bd7ac6a1cbf44819cf0a0a88a546067cc5ed9dfa4cd479d53615b2cb6391b099
+      Output: Exhibitions/AutomotiveArchitecture/meshes/b021ccddfd336985.hmesh
+      Geometry: Exhibitions/AutomotiveArchitecture/generations/9a00a5f630137e80/b021ccddfd336985.hgeom
+      GeometryHash: 13ee12aab501dd3e821ece7bf5440984df1db968b3dca70a52ea2759235589df
+      SourceKey: mesh:9
+      Slots:
+        - ID: 5341ecd0098046d1
+          Source: 31747b4a81dec6af7725a15d184b9dd8a380e6d2a0d6f8218f73664c7b3b5b30
+          SourceKey: mesh:9/primitive:0
+          Material: Exhibitions/AutomotiveArchitecture/materials/4597f524251e5b98.hmat
+    - ID: 1b3cd39bae4d7f2e
+      Source: a12d9ed55dc1e527d224826e3139d6a4b9db1f98b923b5885aac3964d5150c49
+      Output: Exhibitions/AutomotiveArchitecture/meshes/1b3cd39bae4d7f2e.hmesh
+      Geometry: Exhibitions/AutomotiveArchitecture/generations/9a00a5f630137e80/1b3cd39bae4d7f2e.hgeom
+      GeometryHash: 5a4a94a47b93136039c9108390f8569a4d4d7c555a847354ce87ce3510dcb209
+      SourceKey: mesh:10
+      Slots:
+        - ID: e5bb06fb5e6b6cb8
+          Source: b1bc1ca6bc0bf8042e15d2007cca3c34bc4dd19fd6243b2910ece53a642799d8
+          SourceKey: mesh:10/primitive:0
+          Material: Exhibitions/AutomotiveArchitecture/materials/4597f524251e5b98.hmat
+    - ID: c0c7efc78a256030
+      Source: 10119d5855af52fe57d6a94ce27cff211393f32891bc1a2a54676232d6d284b1
+      Output: Exhibitions/AutomotiveArchitecture/meshes/c0c7efc78a256030.hmesh
+      Geometry: Exhibitions/AutomotiveArchitecture/generations/9a00a5f630137e80/c0c7efc78a256030.hgeom
+      GeometryHash: a0267ceb0096482225c0615cd0a7f7dc2bc0cc60b8e53a04703e91fb884f0f7d
+      SourceKey: mesh:11
+      Slots:
+        - ID: 178bb42b98da463e
+          Source: d4e356c3f13be0e209725a7ab03d94807cb0e396c81edd2f7ab650858dfe8bba
+          SourceKey: mesh:11/primitive:0
+          Material: Exhibitions/AutomotiveArchitecture/materials/4597f524251e5b98.hmat
+    - ID: 18cf4c1bc4239ce2
+      Source: d0e506b6659347e45fd5e28764b7bb189ff311fc13cb884f76f7a235367561c3
+      Output: Exhibitions/AutomotiveArchitecture/meshes/18cf4c1bc4239ce2.hmesh
+      Geometry: Exhibitions/AutomotiveArchitecture/generations/9a00a5f630137e80/18cf4c1bc4239ce2.hgeom
+      GeometryHash: 921c5d08490da6e96070a166dd4fc34f39b4ab6fbc9ba78ef6b979f8e9e60e95
+      SourceKey: mesh:12
+      Slots:
+        - ID: ab1560961bbd9f52
+          Source: 1121041f12ab6abb87786b3c593ab61970a5dd9ed68328784b418f7c2f4ea601
+          SourceKey: mesh:12/primitive:0
+          Material: Exhibitions/AutomotiveArchitecture/materials/4597f524251e5b98.hmat
+    - ID: c1c7986b1d5ceeeb
+      Source: b69c5856087b928cb735681505f4474ece03e55e0103c77f3e19a0c53fb2e987
+      Output: Exhibitions/AutomotiveArchitecture/meshes/c1c7986b1d5ceeeb.hmesh
+      Geometry: Exhibitions/AutomotiveArchitecture/generations/9a00a5f630137e80/c1c7986b1d5ceeeb.hgeom
+      GeometryHash: 50e76fd680f47dc481608886f2df92cd0f57539ae6486b364e8efa7c9673ead9
+      SourceKey: mesh:13
+      Slots:
+        - ID: eb806080f97d6111
+          Source: e99f87fc5300a9cacc2fed85d46828eee501fb07dbe8fd6ddea35cfae7d3196d
+          SourceKey: mesh:13/primitive:0
+          Material: Exhibitions/AutomotiveArchitecture/materials/4597f524251e5b98.hmat
+    - ID: 071e30ce5630c477
+      Source: 962848a52453c38bf53450e22b18ec69b5e87ba870bd3b2e4cbbd579e07bb389
+      Output: Exhibitions/AutomotiveArchitecture/meshes/071e30ce5630c477.hmesh
+      Geometry: Exhibitions/AutomotiveArchitecture/generations/9a00a5f630137e80/071e30ce5630c477.hgeom
+      GeometryHash: e5a27dc25a250c390faf2d71551fce907d5af56c79fe55b0d92df0fbcd207309
+      SourceKey: mesh:14
+      Slots:
+        - ID: 9aa5f20f204b4485
+          Source: 386bb2a3c804cdd5f69a1050bd8fa06c298461891a49d842ab8d4185e69f9327
+          SourceKey: mesh:14/primitive:0
+          Material: Exhibitions/AutomotiveArchitecture/materials/4597f524251e5b98.hmat
+    - ID: 7ed9d7725128a774
+      Source: a90a8ad1775bd8ede8148987d13f8be95f5f942fa2e2527e152b808bb6baa159
+      Output: Exhibitions/AutomotiveArchitecture/meshes/7ed9d7725128a774.hmesh
+      Geometry: Exhibitions/AutomotiveArchitecture/generations/9a00a5f630137e80/7ed9d7725128a774.hgeom
+      GeometryHash: c4d05a178d1d6ceaaec8a1c1169745e432294f5a98f64a889aa52b9ab840b2c8
+      SourceKey: mesh:15
+      Slots:
+        - ID: 99ac7864c2dbfdb7
+          Source: 7058a17b227558ccca05be5474d3d80aed038f00331d09160494d149e4d56846
+          SourceKey: mesh:15/primitive:0
+          Material: Exhibitions/AutomotiveArchitecture/materials/4597f524251e5b98.hmat
+    - ID: 0485f9be97ebcade
+      Source: 96d636a9d406696f64f3ce41c9783ce308489091791ca150218c253f9781b74e
+      Output: Exhibitions/AutomotiveArchitecture/meshes/0485f9be97ebcade.hmesh
+      Geometry: Exhibitions/AutomotiveArchitecture/generations/9a00a5f630137e80/0485f9be97ebcade.hgeom
+      GeometryHash: 3fb072ba4be4b2948316097670a57c7d5e8226ef9ad9648db5c5451cedd25e5d
+      SourceKey: mesh:16
+      Slots:
+        - ID: eb60c204eee511b5
+          Source: 1c2c19d6dd4d393f616d44d7936aa65b2d1022d4167a8cd480a344dee633e9cd
+          SourceKey: mesh:16/primitive:0
+          Material: Exhibitions/AutomotiveArchitecture/materials/4597f524251e5b98.hmat
+  Nodes:
+    - ID: f511965a58fd7de2
+      Source: b45e01a3cdf96382c09e6b8930253eae13060b8c300932fd912b5cf70e94f6c4
+      SourceKey: node:0
+    - ID: 4e5b2db91719cdba
+      Source: 7d2126aaf242621a93cf3c3f6c0589b6e65e8463073dbbc21724f856442ac9ce
+      SourceKey: node:1
+    - ID: 7802042cbc8fc1cb
+      Source: 46253779c5bca9a69305373d3637931a8c2847c96134545b66c453f12c9fbef5
+      SourceKey: node:2
+    - ID: c513695d37ad08fd
+      Source: ce3e40a0d6a9dcfa7f1a1d06d5418c9059b3baaccc876aef8918fef85babcf85
+      SourceKey: node:3
+    - ID: ab4c8707395ecc95
+      Source: 96818108c936013748bbf0f90e1010b9e0a63d20f22225a1d71636acb995267f
+      SourceKey: node:4
+    - ID: 6c318a58cf168cd9
+      Source: f247396caf218f3c21b6440d3b7b725962fd02af050e950f4dc5d434d2d7788e
+      SourceKey: node:5
+    - ID: 5b867c075d8318c7
+      Source: 62853cb1ff731d807db99fa800da4b91a72c79fe6a8b98c5d6eef684db821a9e
+      SourceKey: node:6
+    - ID: 63f9586ec58e04a2
+      Source: 70685adfdf1ff35dd2939d1c62cfcfaa9cb06a171314cacdda71e723d7a51ab6
+      SourceKey: node:7
+    - ID: c68ba66fb77bb841
+      Source: d7ae377680995fc3f1ad5ef62191be8319b0b8a3bb7e31ec152fe14f421cb019
+      SourceKey: node:8
+    - ID: bb0ef362260e2e08
+      Source: c24b160f57a4dc1a0b1b1ebee14cb7aa1380f3b1f58a47cf5b2aa92621177d6b
+      SourceKey: node:9
+    - ID: a4eb0bd54532ae43
+      Source: 7bed8418d016e957ba598dd0ccff166bafb16119dd8540b61701131d03ae8704
+      SourceKey: node:10
+    - ID: 53703f7e9059238d
+      Source: b82bcd6e06fa13e49499d76b3c27a5eae9e50b4fc0f25f07751b094dc3e4269d
+      SourceKey: node:11
+    - ID: 6fa1bd75af84c510
+      Source: b56a85ee7fa6c490f983bba708da15690707209463221d248ceb17675d010221
+      SourceKey: node:12
+    - ID: 06f4f24dc41fc6e5
+      Source: 34919b1f135840586d3b5cca59c5694c6fce6a0b23682b5db3402606595171b3
+      SourceKey: node:13
+    - ID: a722c235a7f8341f
+      Source: 198f72de8cbe020678926dae7165a478b62d22d3b6d33c24d6069fb0a3c2ee03
+      SourceKey: node:14
+    - ID: 51e92400dba31a1e
+      Source: c71c9b0f669f940d9578898d603b7c1bf25e3a692c7cbf76f83a155a03c13450
+      SourceKey: node:15
+    - ID: 3c00a12b9cae0c7a
+      Source: 455bdb5e41f8f51f70419eb49eb16d1ec9bbd757dfb0f4ba71cc5a1814870866
+      SourceKey: node:16

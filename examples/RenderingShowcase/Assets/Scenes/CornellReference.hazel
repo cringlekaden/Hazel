@@ -1,0 +1,350 @@
+SceneVersion: 3
+Scene: The Pavilion | CornellReference
+Presentation:
+  Mode: SceneReferred
+  Exposure: 0
+  TemporalAA: false
+  Background: [0.18, 0.18, 0.18, 1]
+  Shadows:
+    Enabled: true
+    Distance: 16
+    Resolution: 1024
+    SplitLambda: 0.65
+    NormalBias: 0.2
+    DepthBias: 0.05
+    Blend: 0.15
+Entities:
+- Entity: 1
+  Relationship:
+    Parent: 0
+    Order: 0
+  TagComponent:
+    Tag: 01 Cornell chamber
+  TransformComponent:
+    Translation: [0, 2.1, 6.25]
+    Rotation: [-0.0347686, 0.0, 0]
+    Scale: [1, 1, 1]
+  CameraComponent:
+    Primary: true
+    FixedAspectRatio: false
+    Camera:
+      ProjectionType: 0
+      PerspectiveFOV: 0.75
+      PerspectiveNear: 0.045
+      PerspectiveFar: 120
+      OrthographicSize: 10
+      OrthographicNear: -1
+      OrthographicFar: 1
+      PhysicalLens:
+        Version: 1
+        Projection: true
+        FocalLengthMM: 29
+        SensorWidthMM: 36
+        SensorHeightMM: 24
+        Aperture: 5.6
+        ShutterSeconds: 0.016666666666666666
+        ISO: 100
+        FocusDistance: 6.904172651375399
+- Entity: 2
+  Relationship:
+    Parent: 0
+    Order: 1
+  TagComponent:
+    Tag: 02 Optical and coated samples
+  TransformComponent:
+    Translation: [0.84, 1.86, 3.3]
+    Rotation: [-0.2050303, 0.1109555, 0]
+    Scale: [1, 1, 1]
+  CameraComponent:
+    Primary: false
+    FixedAspectRatio: false
+    Camera:
+      ProjectionType: 0
+      PerspectiveFOV: 0.75
+      PerspectiveNear: 0.045
+      PerspectiveFar: 120
+      OrthographicSize: 10
+      OrthographicNear: -1
+      OrthographicFar: 1
+      PhysicalLens:
+        Version: 1
+        Projection: true
+        FocalLengthMM: 45
+        SensorWidthMM: 36
+        SensorHeightMM: 24
+        Aperture: 5.6
+        ShutterSeconds: 0.016666666666666666
+        ISO: 100
+        FocusDistance: 3.7819836065218473
+- Entity: 3
+  Relationship:
+    Parent: 0
+    Order: 2
+  TagComponent:
+    Tag: 03 Grazing light
+  TransformComponent:
+    Translation: [-1.89, 1.6, 2.06]
+    Rotation: [-0.1699603, -0.7037438, 0]
+    Scale: [1, 1, 1]
+  CameraComponent:
+    Primary: false
+    FixedAspectRatio: false
+    Camera:
+      ProjectionType: 0
+      PerspectiveFOV: 0.75
+      PerspectiveNear: 0.045
+      PerspectiveFar: 120
+      OrthographicSize: 10
+      OrthographicNear: -1
+      OrthographicFar: 1
+      PhysicalLens:
+        Version: 1
+        Projection: true
+        FocalLengthMM: 43
+        SensorWidthMM: 36
+        SensorHeightMM: 24
+        Aperture: 5.6
+        ShutterSeconds: 0.016666666666666666
+        ISO: 100
+        FocusDistance: 3.6064109582797133
+- Entity: 4
+  Relationship:
+    Parent: 0
+    Order: 3
+  TagComponent:
+    Tag: Diffuse
+  TransformComponent:
+    Translation: [-1.8, 0.855, -0.65]
+    Rotation: [-0.18, 0.42, 0]
+    Scale: [0.49, 0.49, 0.49]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Reference/Direct_v1/Sphere.hmesh
+    Materials:
+    - Slot: 000000000000000e
+      Material: Exhibitions/Surfaces/Matte laboratory reference.hmat
+- Entity: 5
+  Relationship:
+    Parent: 0
+    Order: 4
+  TagComponent:
+    Tag: Anisotropic aluminium
+  TransformComponent:
+    Translation: [-0.86, 0.89, -0.66]
+    Rotation: [-0.18, 0.42, 0]
+    Scale: [0.55, 0.55, 0.55]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Reference/Direct_v1/Sphere.hmesh
+    Materials:
+    - Slot: 000000000000000e
+      Material: Exhibitions/Surfaces/Anisotropic aluminium.hmat
+- Entity: 6
+  Relationship:
+    Parent: 0
+    Order: 5
+  TagComponent:
+    Tag: Uncoated dielectric
+  TransformComponent:
+    Translation: [0.23, 1.402, -1.54]
+    Rotation: [-0.18, 0.42, 0]
+    Scale: [0.55, 0.55, 0.55]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Reference/Direct_v1/Sphere.hmesh
+    Materials:
+    - Slot: 000000000000000e
+      Material: Exhibitions/Surfaces/Uncoated red ceramic.hmat
+- Entity: 7
+  Relationship:
+    Parent: 0
+    Order: 6
+  TagComponent:
+    Tag: Clearcoated dielectric
+  TransformComponent:
+    Translation: [1.15, 1.402, -1.54]
+    Rotation: [-0.18, 0.42, 0]
+    Scale: [0.55, 0.55, 0.55]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Reference/Direct_v1/Sphere.hmesh
+    Materials:
+    - Slot: 000000000000000e
+      Material: Exhibitions/Surfaces/Coated red ceramic.hmat
+- Entity: 8
+  Relationship:
+    Parent: 0
+    Order: 7
+  TagComponent:
+    Tag: Thin glass
+  TransformComponent:
+    Translation: [1.3, 0.69, 0.48]
+    Rotation: [-0.18, 0.42, 0]
+    Scale: [0.5, 0.5, 0.5]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Reference/Direct_v1/Sphere.hmesh
+    Materials:
+    - Slot: 000000000000000e
+      Material: Exhibitions/Surfaces/Thin blue optical interface.hmat
+- Entity: 9
+  Relationship:
+    Parent: 0
+    Order: 8
+  TagComponent:
+    Tag: Dispersive volume
+  TransformComponent:
+    Translation: [2.07, 0.69, 0.4]
+    Rotation: [-0.18, 0.42, 0]
+    Scale: [0.5, 0.5, 0.5]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Reference/Direct_v1/Sphere.hmesh
+    Materials:
+    - Slot: 000000000000000e
+      Material: Exhibitions/Surfaces/Dispersive amber volume.hmat
+- Entity: 10
+  Relationship:
+    Parent: 0
+    Order: 9
+  TagComponent:
+    Tag: Calibrated point source below panel
+  TransformComponent:
+    Translation: [0, 3.72, -0.4]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  PointLightComponent:
+    Enabled: true
+    Color: [1, 1, 1]
+    Intensity: 78
+    Range: 14
+    CastShadows: true
+    ShadowResolution: 512
+- Entity: 11
+  Relationship:
+    Parent: 0
+    Order: 10
+  TagComponent:
+    Tag: Room shell
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/LabReferenceArchitecture/meshes/8d99271646a9001e.hmesh
+    Materials:
+    - Slot: c475d883909a0759
+      Material: Exhibitions/Surfaces/Neutral laboratory paint.hmat
+- Entity: 12
+  Relationship:
+    Parent: 0
+    Order: 11
+  TagComponent:
+    Tag: Red wall
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/LabReferenceArchitecture/meshes/cce91b9e7797c4f0.hmesh
+    Materials:
+    - Slot: 4fae03486fd33550
+      Material: Exhibitions/Surfaces/Cornell red.hmat
+- Entity: 13
+  Relationship:
+    Parent: 0
+    Order: 12
+  TagComponent:
+    Tag: Green wall
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/LabReferenceArchitecture/meshes/b1c2b25ad7bc7543.hmesh
+    Materials:
+    - Slot: 2e204db487e89aae
+      Material: Exhibitions/Surfaces/Cornell green.hmat
+- Entity: 14
+  Relationship:
+    Parent: 0
+    Order: 13
+  TagComponent:
+    Tag: Ceiling source
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/LabReferenceArchitecture/meshes/f4e5c4ce86a1cc25.hmesh
+    Materials:
+    - Slot: 80c58fe94a57bbde
+      Material: Exhibitions/Surfaces/Ceiling diffusion panel.hmat
+- Entity: 15
+  Relationship:
+    Parent: 0
+    Order: 14
+  TagComponent:
+    Tag: Neutral steps
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/LabReferenceArchitecture/meshes/d1f132cb08c04053.hmesh
+    Materials:
+    - Slot: fa4d24f0bc201451
+      Material: Exhibitions/Surfaces/Neutral laboratory paint.hmat
+- Entity: 16
+  Relationship:
+    Parent: 0
+    Order: 15
+  TagComponent:
+    Tag: Backlit sheets
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/LabReferenceArchitecture/meshes/9ed3c28149bd8f4b.hmesh
+    Materials:
+    - Slot: b365d8a2a328b466
+      Material: Exhibitions/Surfaces/Warm translucent paper.hmat
+- Entity: 17
+  Relationship:
+    Parent: 0
+    Order: 16
+  TagComponent:
+    Tag: Sheet mounts
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/LabReferenceArchitecture/meshes/ca9edfd52f7222a9.hmesh
+    Materials:
+    - Slot: f83b9831b6ddffb1
+      Material: Exhibitions/Surfaces/Dark champagne bronze.hmat
+- Entity: 18
+  Relationship:
+    Parent: 0
+    Order: 17
+  TagComponent:
+    Tag: Backlit sheets
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/LabReferenceArchitecture/meshes/ae4b8daa04ae4e54.hmesh
+    Materials:
+    - Slot: 3b79a169cf1f4a8b
+      Material: Exhibitions/Surfaces/Warm opaque paper.hmat

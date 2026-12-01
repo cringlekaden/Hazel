@@ -1,0 +1,375 @@
+{
+  "CarConcept": {
+    "upstreamSHA256": "c272098089d78c5cd9fd9f24ff50ee8acf8d932c55f2d55fc10adb6c8998966b",
+    "packagedSourceSHA256": "1db0e056ac12dc1398a744c8b0b295484ec9fe2261440fd9f47e42b54e74b9c0",
+    "nodes": 101,
+    "meshes": 97,
+    "sourceTriangles": 213347,
+    "importInputTriangles": 213139,
+    "sourceExtensions": [
+      "KHR_materials_clearcoat",
+      "KHR_materials_emissive_strength",
+      "KHR_materials_iridescence",
+      "KHR_materials_transmission",
+      "KHR_materials_variants",
+      "KHR_texture_transform"
+    ],
+    "importedExtensions": [
+      "KHR_materials_clearcoat",
+      "KHR_materials_emissive_strength",
+      "KHR_materials_transmission",
+      "KHR_texture_transform"
+    ],
+    "images": [
+      {
+        "upstreamImage": 0,
+        "nativeImage": 0,
+        "size": [
+          512,
+          512
+        ],
+        "decodedRGBA8SHA256": "f9765ccefab1716d0bf71dadf09ebb75c214ddd1e152fbf67fc73aa3b61d6a81",
+        "maxRGBA8DecodeDelta": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "upstreamImage": 1,
+        "nativeImage": 1,
+        "size": [
+          512,
+          512
+        ],
+        "decodedRGBA8SHA256": "b4a3084d9e896c1d640790338eddb1780bdef800da4a375ddae8502fb3c7d4ea",
+        "maxRGBA8DecodeDelta": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "upstreamImage": 2,
+        "nativeImage": 2,
+        "size": [
+          2048,
+          2048
+        ],
+        "decodedRGBA8SHA256": "fa22030d7717c24fd4b3c74eb56869269b066dd37c48f88cb1211865dfbed9cf",
+        "maxRGBA8DecodeDelta": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "upstreamImage": 4,
+        "nativeImage": 3,
+        "size": [
+          64,
+          32
+        ],
+        "decodedRGBA8SHA256": "7c3f762a0373dd51e06a76ec6f5ccdedf430c064d677b8bea21d12a1bb9050bb",
+        "maxRGBA8DecodeDelta": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "upstreamImage": 5,
+        "nativeImage": 4,
+        "size": [
+          32,
+          32
+        ],
+        "decodedRGBA8SHA256": "2ec79e0256b89f0d71bee0599e3d6a1df4176e75f2ceaedbb8ceecf413ee3e91",
+        "maxRGBA8DecodeDelta": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "upstreamImage": 6,
+        "nativeImage": 5,
+        "size": [
+          1024,
+          256
+        ],
+        "decodedRGBA8SHA256": "d3221086d1d20f234bdd0d5771150436e8a8b8faeaf6a24b297bb025eb425244",
+        "maxRGBA8DecodeDelta": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "upstreamImage": 7,
+        "nativeImage": 6,
+        "size": [
+          128,
+          128
+        ],
+        "decodedRGBA8SHA256": "7b4593ea6dc3e5333ee44ee45ca08e5a51485f78c1a4b198c10917cbd298ef11",
+        "maxRGBA8DecodeDelta": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "upstreamImage": 8,
+        "nativeImage": 7,
+        "size": [
+          128,
+          128
+        ],
+        "decodedRGBA8SHA256": "f84eda501eccd963e318ecaec549194262a654876887cbc1574a004386ec380f",
+        "maxRGBA8DecodeDelta": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "upstreamImage": 9,
+        "nativeImage": 8,
+        "size": [
+          128,
+          128
+        ],
+        "decodedRGBA8SHA256": "b9035535b265666af530ffa611b7c38a11c98866303f3c467dcc67af3901fed1",
+        "maxRGBA8DecodeDelta": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "upstreamImage": 12,
+        "nativeImage": 9,
+        "size": [
+          512,
+          128
+        ],
+        "decodedRGBA8SHA256": "40e6c9b12d4119a5259a29564517b642bda71813c68ef463e6f7179d94ce13aa",
+        "maxRGBA8DecodeDelta": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "upstreamImage": 13,
+        "nativeImage": 10,
+        "size": [
+          512,
+          512
+        ],
+        "decodedRGBA8SHA256": "98281c7ea87c9f275445c6c7d77f245083c60bdcc6f5d97b6a795122305c10a5",
+        "maxRGBA8DecodeDelta": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    ]
+  },
+  "GlassVaseFlowers": {
+    "upstreamSHA256": "faa2e19329961652b585cc62132ef50b1d95dca8a6a2fd63409158e680563761",
+    "packagedSourceSHA256": "faa2e19329961652b585cc62132ef50b1d95dca8a6a2fd63409158e680563761",
+    "nodes": 4,
+    "meshes": 3,
+    "sourceTriangles": 10218,
+    "importInputTriangles": 10218,
+    "sourceExtensions": [
+      "KHR_materials_transmission",
+      "KHR_materials_volume"
+    ],
+    "importedExtensions": [
+      "KHR_materials_transmission",
+      "KHR_materials_volume"
+    ],
+    "images": [
+      {
+        "upstreamImage": 0,
+        "nativeImage": 0,
+        "size": [
+          1024,
+          1024
+        ],
+        "decodedRGBA8SHA256": "e100c8981c1f97408ca5f20dd09e6c42a827c678823b3793d0c155d4a9c0ac10",
+        "maxRGBA8DecodeDelta": [
+          3,
+          2,
+          3,
+          0
+        ]
+      },
+      {
+        "upstreamImage": 1,
+        "nativeImage": 1,
+        "size": [
+          1024,
+          1024
+        ],
+        "decodedRGBA8SHA256": "82acc94bbb8bf9208bff01985fcc00812d2696db7b6defbc4598af1b6cc6f11c",
+        "maxRGBA8DecodeDelta": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "upstreamImage": 2,
+        "nativeImage": 2,
+        "size": [
+          1024,
+          1024
+        ],
+        "decodedRGBA8SHA256": "3683a8b2fa6647659ea78164b64828078c7eefbcd5af4131e579026bcaf94b4a",
+        "maxRGBA8DecodeDelta": [
+          2,
+          2,
+          2,
+          0
+        ]
+      },
+      {
+        "upstreamImage": 3,
+        "nativeImage": 3,
+        "size": [
+          1024,
+          1024
+        ],
+        "decodedRGBA8SHA256": "f39ec871571f973d6b42f93804a7304add964d43a3cb244541f1660f1ff8eaf8",
+        "maxRGBA8DecodeDelta": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    ]
+  },
+  "DiffuseTransmissionTeacup": {
+    "upstreamSHA256": "d4f567186fea262819aac6664cb9d7cef7f4600406038046771a69e10363935b",
+    "packagedSourceSHA256": "d4f567186fea262819aac6664cb9d7cef7f4600406038046771a69e10363935b",
+    "nodes": 2,
+    "meshes": 2,
+    "sourceTriangles": 28184,
+    "importInputTriangles": 28184,
+    "sourceExtensions": [
+      "KHR_materials_diffuse_transmission"
+    ],
+    "importedExtensions": [
+      "KHR_materials_diffuse_transmission"
+    ],
+    "images": [
+      {
+        "upstreamImage": 0,
+        "nativeImage": 0,
+        "size": [
+          2048,
+          1024
+        ],
+        "decodedRGBA8SHA256": "720e6b7c0d4bcf1238f91a1bc283cba2ed5882206a93f6f52085b0aa7e70169c",
+        "maxRGBA8DecodeDelta": [
+          3,
+          2,
+          3,
+          0
+        ]
+      },
+      {
+        "upstreamImage": 1,
+        "nativeImage": 1,
+        "size": [
+          1024,
+          512
+        ],
+        "decodedRGBA8SHA256": "afbd88e0a386971cadcbd349203f7fd05609c22f5c8e9a860452664300a6265e",
+        "maxRGBA8DecodeDelta": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "upstreamImage": 2,
+        "nativeImage": 2,
+        "size": [
+          1024,
+          512
+        ],
+        "decodedRGBA8SHA256": "c9dd82aa52fbe0cc74b5c56785e3d7546f21d25c73ee677fc0e170b219b664ae",
+        "maxRGBA8DecodeDelta": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "upstreamImage": 3,
+        "nativeImage": 3,
+        "size": [
+          2048,
+          2048
+        ],
+        "decodedRGBA8SHA256": "81f3ff002701596ac76473593d40193db1ef670c1cafd5f7ee046cc9178eb576",
+        "maxRGBA8DecodeDelta": [
+          3,
+          3,
+          3,
+          0
+        ]
+      },
+      {
+        "upstreamImage": 4,
+        "nativeImage": 4,
+        "size": [
+          1024,
+          1024
+        ],
+        "decodedRGBA8SHA256": "3e8c3ff5e72eacbb5782f7ceea2183c2b0c18b40107e107b51a8f3a770babbe0",
+        "maxRGBA8DecodeDelta": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "upstreamImage": 5,
+        "nativeImage": 5,
+        "size": [
+          1024,
+          1024
+        ],
+        "decodedRGBA8SHA256": "41929f8d4607d5cad2971c2c9ac8305a9a1046485531ebe8b639817997a5dbc3",
+        "maxRGBA8DecodeDelta": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,55 @@
+Import:
+  Version: 1
+  Recipe: StaticMesh_v1
+  Producer: GLB2/TinyGLTF-0d9ce1a9561688c6c6e7471430d15a50a0b15f1a/Mikk-3e895b49d05ea07e4c2133156cfa94369e19e409
+  SourceNotice: CC0 public domain, model sourced from https://polyhaven.com/a/tea_set_01, edited by Eric Chadwick.
+  ID: 8a850638df680b34
+  Generation: 8776ad8baff2c82b
+  PrefabRoot: 6d8d825619a7ffc4
+  Source: Exhibitions/DiffuseTransmissionTeacup/Source.glb
+  SourceHash: d4f567186fea262819aac6664cb9d7cef7f4600406038046771a69e10363935b
+  Scene: -1
+  Prefab: Exhibitions/DiffuseTransmissionTeacup/Model.hprefab
+  PrefabSource: 57f8f91e09d40231d6b36ac848e674b43f775e92d05e18aa6bc486b7722a9599
+  PrefabAcceptedHash: 3e731ae09da03e03d9b9a53168c54b24c7509d912053e1c9f9ca25c1b32180b5
+  Materials:
+    - ID: d70f0e1e71d1f548
+      Source: 3a71ef261500039c0c48dd60eac1b0875514a1677e6a5c5ec47aec64394d415d
+      Output: Exhibitions/DiffuseTransmissionTeacup/materials/d70f0e1e71d1f548.hmat
+      AcceptedHash: d5c0471490da73bd95b86f266ead07bb64d5b6b30dfbece30cff13fc12bf484c
+      SourceKey: material:0
+    - ID: c9ef50f7e6699b8d
+      Source: d7238832f6b3af9067663beb4fc31eacfe0bb261b139bffc8c4a04f6069a12e2
+      Output: Exhibitions/DiffuseTransmissionTeacup/materials/c9ef50f7e6699b8d.hmat
+      AcceptedHash: cbeea0c4c5832351da1e17ba784645bd4651282471aff3231750ec1dd4558d6a
+      SourceKey: material:1
+  Meshes:
+    - ID: caff2382f77c3ba6
+      Source: 659d96ee332489f0e51abf11c99b6b268d023eec96b7fae9cb8d162e582cd736
+      Output: Exhibitions/DiffuseTransmissionTeacup/meshes/caff2382f77c3ba6.hmesh
+      Geometry: Exhibitions/DiffuseTransmissionTeacup/generations/8776ad8baff2c82b/caff2382f77c3ba6.hgeom
+      GeometryHash: ec0093f57021c0d057872df9fa41ede6c4ca264fcd6c2ca1b58ef97679f01227
+      SourceKey: mesh:0
+      Slots:
+        - ID: b4ecd09d4731a7a0
+          Source: 03fbffbbfc377d6479f2c5cb174939759caf74fb69175717ea015dedc69b7193
+          SourceKey: mesh:0/primitive:0
+          Material: Exhibitions/DiffuseTransmissionTeacup/materials/c9ef50f7e6699b8d.hmat
+    - ID: 7219988ad46a221f
+      Source: f921db02617ec21c54b2179a2a12bbc5ed253c8ae8d84ab82fe550afb6a192fb
+      Output: Exhibitions/DiffuseTransmissionTeacup/meshes/7219988ad46a221f.hmesh
+      Geometry: Exhibitions/DiffuseTransmissionTeacup/generations/8776ad8baff2c82b/7219988ad46a221f.hgeom
+      GeometryHash: 7431504d9525ad15c904eba2ded6f1e821a237b7d78d59db2c11afb82a330f63
+      SourceKey: mesh:1
+      Slots:
+        - ID: 8cc69a64c822b1c8
+          Source: 0c253e41a01920ec89e847f9673cd1f151083cf9c8c6659678d073084f2dbf35
+          SourceKey: mesh:1/primitive:0
+          Material: Exhibitions/DiffuseTransmissionTeacup/materials/d70f0e1e71d1f548.hmat
+  Nodes:
+    - ID: 4a970a9d73f50fea
+      Source: aa715e5ee29867990bab88e8e5345e520232c20df27a318dcac48d2d4e621814
+      SourceKey: node:0
+    - ID: ac7b6b3f219b5071
+      Source: 22d30720b265eaebefff0dfb2df8723f676ef41c41e5d08675ebaf6dd4a8026c
+      SourceKey: node:1

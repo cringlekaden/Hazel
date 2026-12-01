@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: 2aa51068f5d13fc6
+  Name: Room shell / Lab stone
+  Import: Exhibitions/LabArchitecture/Import.himport
+  Slots:
+    - ID: ebf22d0ea4e2e6bb
+      Name: Surface 1
+      Material: Exhibitions/LabArchitecture/materials/b957b895c764e205.hmat

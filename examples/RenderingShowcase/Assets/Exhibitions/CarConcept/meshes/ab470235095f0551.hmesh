@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: ab470235095f0551
+  Name: BodyDoorLColor2
+  Import: Exhibitions/CarConcept/Import.himport
+  Slots:
+    - ID: c427881873681945
+      Name: Surface 1
+      Material: Exhibitions/CarConcept/materials/d254b3fb99ec5b1a.hmat

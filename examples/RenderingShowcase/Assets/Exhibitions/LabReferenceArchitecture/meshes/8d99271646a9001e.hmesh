@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: 8d99271646a9001e
+  Name: Room shell / Lab white
+  Import: Exhibitions/LabReferenceArchitecture/Import.himport
+  Slots:
+    - ID: c475d883909a0759
+      Name: Surface 1
+      Material: Exhibitions/LabReferenceArchitecture/materials/8648d118774fe0f9.hmat

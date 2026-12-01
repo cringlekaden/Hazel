@@ -75,3 +75,26 @@ mask are original Hazel assets under Apache-2.0.
   original Khronos GLBs. The native scenes supply the cameras and lighting.
   [Rotation Test source and credits](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/e124e8d8d7330a5372bc2b4d00d39a4a9d7997ea/Models/AnisotropyRotationTest)
   [Disc Test source and credits](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/e124e8d8d7330a5372bc2b4d00d39a4a9d7997ea/Models/AnisotropyDiscTest)
+
+## Automotive Gallery and east wing
+
+- **Car Concept** began with Unity Fan's public-domain vehicle. Eric Chadwick
+  adapted the glTF for Darmstadt Graphics Group GmbH in 2024 under CC BY 4.0.
+  Hazel redistributes the Carmine configuration with the excluded Khronos
+  and 3D Commerce marks removed from badge and tire sidewall images.
+  [Pinned source and attribution](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/e124e8d8d7330a5372bc2b4d00d39a4a9d7997ea/Models/CarConcept)
+- **Glass Vase with Flowers** is by Eric Chadwick (vase) and Rico Cilliers
+  (flowers), redistributed under CC0. The exhibit places the source volume
+  glass and its flowers. The import also retains the source alpha-blend
+  comparison. [Pinned source and attribution](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/e124e8d8d7330a5372bc2b4d00d39a4a9d7997ea/Models/GlassVaseFlowers)
+- **Diffuse Transmission Teacup** is based on Poly Haven's Tea Set 01,
+  edited by Eric Chadwick and redistributed under CC0. The source porcelain
+  uses diffuse transmission. Hazel also authors an opaque material assignment
+  on the same cup and saucer.
+  [Pinned source and attribution](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/e124e8d8d7330a5372bc2b4d00d39a4a9d7997ea/Models/DiffuseTransmissionTeacup)
+- The architecture, exhibition lighting and camera route are Hazel-authored.
+  Barn Lamp and Clearcoat Wicker reuse the imported Materials Annex assets.
+
+The [asset audit](../../docs/design/evidence/Exhibitions_v1/assets.json)
+records source and imported hashes, triangle counts, extension declarations,
+texture dimensions, and independent source-to-cooked decode checks.

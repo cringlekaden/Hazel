@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: 44f840c78ec7ba87
+  Name: Flowers
+  Import: Exhibitions/GlassVaseFlowers/Import.himport
+  Slots:
+    - ID: fe4236dc6526f977
+      Name: Surface 1
+      Material: Exhibitions/GlassVaseFlowers/materials/6aef09615e0a81a1.hmat

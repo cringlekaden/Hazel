@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: e0a8ae2795fe0788
+  Name: WheelFrontLBrakeDisc
+  Import: Exhibitions/CarConcept/Import.himport
+  Slots:
+    - ID: c49783b627d4ec45
+      Name: Surface 1
+      Material: Exhibitions/CarConcept/materials/318605822262305f.hmat

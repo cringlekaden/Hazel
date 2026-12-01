@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: e668b7542d8a720a
+  Name: Sheet mounts / Bronze
+  Import: Exhibitions/LabArchitecture/Import.himport
+  Slots:
+    - ID: d9713d5d4a0535a5
+      Name: Surface 1
+      Material: Exhibitions/LabArchitecture/materials/b957b895c764e205.hmat

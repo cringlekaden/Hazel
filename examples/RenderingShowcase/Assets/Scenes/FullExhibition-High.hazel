@@ -1,0 +1,5253 @@
+SceneVersion: 3
+Scene: The Pavilion | Full Exhibition High
+Presentation:
+  Mode: SceneReferred
+  CameraExposure:
+    Version: 1
+    Mode: Automatic
+    CompensationStops: -0.28
+    Metering: CenterWeighted
+    IncludeSky: false
+    LowPercentile: 0.1
+    HighPercentile: 0.94
+    MinGainStops: -2.4
+    MaxGainStops: 3.3
+    BrighteningRate: 1.35
+    DarkeningRate: 2.2
+  TemporalAA: true
+  Background:
+  - 0.009
+  - 0.01
+  - 0.014
+  - 1
+  Environment:
+    Asset: Pavilion/Sunset.henv
+    Yaw: 0.94
+    Gain: 0.55
+    Lighting: true
+    Background: true
+  AmbientOcclusion:
+    Enabled: true
+    Quality: 2
+    Radius: 0.65
+    Strength: 0.78
+    Falloff: 0.615
+  ScreenReflections:
+    Enabled: true
+    Quality: 1
+    Steps: 36
+    Distance: 20
+    Thickness: 0.14
+  Bloom:
+    Enabled: true
+    Intensity: 0.09
+    Radius: 0.81
+  Shadows:
+    Enabled: true
+    Resolution: 1024
+    Distance: 56
+    SplitLambda: 0.65
+    NormalBias: 0.2
+    DepthBias: 0.05
+    Blend: 0.15
+Entities:
+- Entity: 1
+  Relationship:
+    Parent: 0
+    Order: 0
+  TagComponent:
+    Tag: 01 Arrival
+  TransformComponent:
+    Translation:
+    - 9.4
+    - 2.22
+    - 16.5
+    Rotation:
+    - 0.0258453
+    - 0.6726706
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  CameraComponent:
+    Camera:
+      ProjectionType: 0
+      PerspectiveFOV: 0.75
+      PerspectiveNear: 0.055
+      PerspectiveFar: 120
+      OrthographicSize: 10
+      OrthographicNear: -1
+      OrthographicFar: 1
+      PhysicalLens:
+        Version: 1
+        Projection: true
+        FocalLengthMM: 27
+        SensorWidthMM: 36
+        SensorHeightMM: 24
+        Aperture: 4
+        ShutterSeconds: 0.02
+        ISO: 500
+        FocusDistance: 6
+    Primary: true
+    FixedAspectRatio: false
+    ColorGrade:
+      Version: 1
+      WhiteKelvin: 5900
+      TintUV: 0.0011
+      Saturation: 0.93
+      Contrast: 0.13
+      Shadows: -0.1
+      Highlights: 0.04
+      LUT: Pavilion/Surfaces/NightFlight.cube
+      LUTStrength: 0.65
+    LensEffects:
+      Version: 1
+      FlareStrength: 0.18
+      GhostCount: 2
+      GhostSpacing: 0.32
+      HaloStrength: 0.065
+      HaloRadius: 0.41
+      Starburst: 0.15
+      AnamorphicStreak: 0.07
+      DirtTexture: Pavilion/Surfaces/CinematicDust.png
+      DirtStrength: 0.85
+      DirtScale: 1
+      Vignette: 0.15
+    DepthOfField:
+      Version: 1
+      Enabled: true
+      Quality: Balanced
+      ApertureBlades: 8
+      ApertureRotationRadians: 0.18
+      FocusHalfLifeSeconds: 0.12
+    MotionBlur:
+      Version: 1
+      Enabled: true
+      Shutter: Angle
+      ShutterAngleDegrees: 135
+      Quality: Balanced
+- Entity: 2
+  Relationship:
+    Parent: 0
+    Order: 1
+  TagComponent:
+    Tag: 02 Threshold
+  TransformComponent:
+    Translation:
+    - 0.4
+    - 1.65
+    - 8.7
+    Rotation:
+    - 0.003729
+    - 0.1271302
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  CameraComponent:
+    Camera:
+      ProjectionType: 0
+      PerspectiveFOV: 0.75
+      PerspectiveNear: 0.055
+      PerspectiveFar: 120
+      OrthographicSize: 10
+      OrthographicNear: -1
+      OrthographicFar: 1
+      PhysicalLens:
+        Version: 1
+        Projection: true
+        FocalLengthMM: 25
+        SensorWidthMM: 36
+        SensorHeightMM: 24
+        Aperture: 4
+        ShutterSeconds: 0.02
+        ISO: 500
+        FocusDistance: 6
+    Primary: false
+    FixedAspectRatio: false
+    ColorGrade:
+      Version: 1
+      WhiteKelvin: 5900
+      TintUV: 0.0011
+      Saturation: 0.93
+      Contrast: 0.13
+      Shadows: -0.1
+      Highlights: 0.04
+      LUT: Pavilion/Surfaces/NightFlight.cube
+      LUTStrength: 0.65
+- Entity: 3
+  Relationship:
+    Parent: 0
+    Order: 2
+  TagComponent:
+    Tag: 03 Night Flight
+  TransformComponent:
+    Translation:
+    - 3.2
+    - 2.5
+    - 4.9
+    Rotation:
+    - -0.0214058
+    - 0.5321583
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  CameraComponent:
+    Camera:
+      ProjectionType: 0
+      PerspectiveFOV: 0.75
+      PerspectiveNear: 0.055
+      PerspectiveFar: 120
+      OrthographicSize: 10
+      OrthographicNear: -1
+      OrthographicFar: 1
+      PhysicalLens:
+        Version: 1
+        Projection: true
+        FocalLengthMM: 25
+        SensorWidthMM: 36
+        SensorHeightMM: 24
+        Aperture: 4
+        ShutterSeconds: 0.02
+        ISO: 500
+        FocusDistance: 6
+    Primary: false
+    FixedAspectRatio: false
+    ColorGrade:
+      Version: 1
+      WhiteKelvin: 5900
+      TintUV: 0.0011
+      Saturation: 0.93
+      Contrast: 0.13
+      Shadows: -0.1
+      Highlights: 0.04
+      LUT: Pavilion/Surfaces/NightFlight.cube
+      LUTStrength: 0.65
+- Entity: 4
+  Relationship:
+    Parent: 0
+    Order: 3
+  TagComponent:
+    Tag: 04 Reflection sweep
+  TransformComponent:
+    Translation:
+    - 2.45
+    - 0.68
+    - 3.6
+    Rotation:
+    - 0.0538486
+    - 0.5416046
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  CameraComponent:
+    Camera:
+      ProjectionType: 0
+      PerspectiveFOV: 0.75
+      PerspectiveNear: 0.055
+      PerspectiveFar: 120
+      OrthographicSize: 10
+      OrthographicNear: -1
+      OrthographicFar: 1
+      PhysicalLens:
+        Version: 1
+        Projection: true
+        FocalLengthMM: 25
+        SensorWidthMM: 36
+        SensorHeightMM: 24
+        Aperture: 4
+        ShutterSeconds: 0.02
+        ISO: 500
+        FocusDistance: 6
+    Primary: false
+    FixedAspectRatio: false
+    ColorGrade:
+      Version: 1
+      WhiteKelvin: 5900
+      TintUV: 0.0011
+      Saturation: 0.93
+      Contrast: 0.13
+      Shadows: -0.1
+      Highlights: 0.04
+      LUT: Pavilion/Surfaces/NightFlight.cube
+      LUTStrength: 0.65
+- Entity: 5
+  Relationship:
+    Parent: 0
+    Order: 4
+  TagComponent:
+    Tag: 05 Kinetic exhibit
+  TransformComponent:
+    Translation:
+    - 3.1
+    - 1.54
+    - -0.32
+    Rotation:
+    - -0.0950314
+    - 0.4247713
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  CameraComponent:
+    Camera:
+      ProjectionType: 0
+      PerspectiveFOV: 0.75
+      PerspectiveNear: 0.055
+      PerspectiveFar: 120
+      OrthographicSize: 10
+      OrthographicNear: -1
+      OrthographicFar: 1
+      PhysicalLens:
+        Version: 1
+        Projection: true
+        FocalLengthMM: 43
+        SensorWidthMM: 36
+        SensorHeightMM: 24
+        Aperture: 4
+        ShutterSeconds: 0.02
+        ISO: 500
+        FocusDistance: 6
+    Primary: false
+    FixedAspectRatio: false
+    ColorGrade:
+      Version: 1
+      WhiteKelvin: 5900
+      TintUV: 0.0011
+      Saturation: 0.93
+      Contrast: 0.13
+      Shadows: -0.1
+      Highlights: 0.04
+      LUT: Pavilion/Surfaces/NightFlight.cube
+      LUTStrength: 0.65
+    MotionBlur:
+      Version: 1
+      Enabled: true
+      Shutter: Angle
+      ShutterAngleDegrees: 180
+      Quality: Balanced
+- Entity: 6
+  Relationship:
+    Parent: 0
+    Order: 5
+  TagComponent:
+    Tag: 06 Archive passage
+  TransformComponent:
+    Translation:
+    - 4.03
+    - 1.55
+    - -7.62
+    Rotation:
+    - 0.0266467
+    - -0.0319891
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  CameraComponent:
+    Camera:
+      ProjectionType: 0
+      PerspectiveFOV: 0.75
+      PerspectiveNear: 0.055
+      PerspectiveFar: 120
+      OrthographicSize: 10
+      OrthographicNear: -1
+      OrthographicFar: 1
+      PhysicalLens:
+        Version: 1
+        Projection: true
+        FocalLengthMM: 28
+        SensorWidthMM: 36
+        SensorHeightMM: 24
+        Aperture: 4
+        ShutterSeconds: 0.02
+        ISO: 500
+        FocusDistance: 6
+    Primary: false
+    FixedAspectRatio: false
+    ColorGrade:
+      Version: 1
+      WhiteKelvin: 5900
+      TintUV: 0.0011
+      Saturation: 0.93
+      Contrast: 0.13
+      Shadows: -0.1
+      Highlights: 0.04
+      LUT: Pavilion/Surfaces/NightFlight.cube
+      LUTStrength: 0.65
+    LensEffects:
+      Version: 1
+      FlareStrength: 0.065
+      GhostCount: 3
+      GhostSpacing: 0.32
+      HaloStrength: 0.076
+      HaloRadius: 0.41
+      Starburst: 0.11
+      AnamorphicStreak: 0.14
+      DirtTexture: Pavilion/Surfaces/OpticalDust.png
+      DirtStrength: 0.09
+      DirtScale: 1
+      Vignette: 0.15
+    CameraExposure:
+      Version: 1
+      Mode: Automatic
+      CompensationStops: -0.61
+      MinGainStops: -2
+      MaxGainStops: 1.35
+      HighPercentile: 0.91
+- Entity: 7
+  Relationship:
+    Parent: 0
+    Order: 6
+  TagComponent:
+    Tag: 07 Flight helmet
+  TransformComponent:
+    Translation:
+    - -0.7
+    - 1.72
+    - -0.76
+    Rotation:
+    - -0.0815532
+    - 0.2872815
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  CameraComponent:
+    Camera:
+      ProjectionType: 0
+      PerspectiveFOV: 0.75
+      PerspectiveNear: 0.055
+      PerspectiveFar: 120
+      OrthographicSize: 10
+      OrthographicNear: -1
+      OrthographicFar: 1
+      PhysicalLens:
+        Version: 1
+        Projection: true
+        FocalLengthMM: 63
+        SensorWidthMM: 36
+        SensorHeightMM: 24
+        Aperture: 1.3
+        ShutterSeconds: 0.02
+        ISO: 500
+        FocusDistance: 1.86
+    Primary: false
+    FixedAspectRatio: false
+    ColorGrade:
+      Version: 1
+      WhiteKelvin: 5900
+      TintUV: 0.0011
+      Saturation: 0.93
+      Contrast: 0.13
+      Shadows: -0.1
+      Highlights: 0.04
+      LUT: Pavilion/Surfaces/NightFlight.cube
+      LUTStrength: 0.65
+    LensEffects:
+      Version: 1
+      FlareStrength: 0.065
+      GhostCount: 3
+      GhostSpacing: 0.32
+      HaloStrength: 0.076
+      HaloRadius: 0.41
+      Starburst: 0.11
+      AnamorphicStreak: 0.14
+      DirtTexture: Pavilion/Surfaces/OpticalDust.png
+      DirtStrength: 0.09
+      DirtScale: 1
+      Vignette: 0.15
+    DepthOfField:
+      Version: 1
+      Enabled: true
+      Quality: Balanced
+      ApertureBlades: 8
+      ApertureRotationRadians: 0.18
+      FocusHalfLifeSeconds: 0.23
+      TrackedSubject: 67
+- Entity: 8
+  Relationship:
+    Parent: 0
+    Order: 7
+  TagComponent:
+    Tag: 08 Shutter sweep
+  TransformComponent:
+    Translation:
+    - 0.92
+    - 1.54
+    - 0.36
+    Rotation:
+    - -0.0
+    - 0.4484133
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  CameraComponent:
+    Camera:
+      ProjectionType: 0
+      PerspectiveFOV: 0.75
+      PerspectiveNear: 0.055
+      PerspectiveFar: 120
+      OrthographicSize: 10
+      OrthographicNear: -1
+      OrthographicFar: 1
+      PhysicalLens:
+        Version: 1
+        Projection: true
+        FocalLengthMM: 39
+        SensorWidthMM: 36
+        SensorHeightMM: 24
+        Aperture: 4
+        ShutterSeconds: 0.02
+        ISO: 500
+        FocusDistance: 6
+    Primary: false
+    FixedAspectRatio: false
+    ColorGrade:
+      Version: 1
+      WhiteKelvin: 5900
+      TintUV: 0.0011
+      Saturation: 0.93
+      Contrast: 0.13
+      Shadows: -0.1
+      Highlights: 0.04
+      LUT: Pavilion/Surfaces/NightFlight.cube
+      LUTStrength: 0.65
+    MotionBlur:
+      Version: 1
+      Enabled: true
+      Shutter: Angle
+      ShutterAngleDegrees: 180
+      Quality: Balanced
+- Entity: 9
+  Relationship:
+    Parent: 0
+    Order: 8
+  TagComponent:
+    Tag: 09 Closing gallery
+  TransformComponent:
+    Translation:
+    - -5.65
+    - 2.48
+    - 3.4
+    Rotation:
+    - -0.0251277
+    - -0.5803982
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  CameraComponent:
+    Camera:
+      ProjectionType: 0
+      PerspectiveFOV: 0.75
+      PerspectiveNear: 0.055
+      PerspectiveFar: 120
+      OrthographicSize: 10
+      OrthographicNear: -1
+      OrthographicFar: 1
+      PhysicalLens:
+        Version: 1
+        Projection: true
+        FocalLengthMM: 25
+        SensorWidthMM: 36
+        SensorHeightMM: 24
+        Aperture: 4
+        ShutterSeconds: 0.02
+        ISO: 500
+        FocusDistance: 6
+    Primary: false
+    FixedAspectRatio: false
+    ColorGrade:
+      Version: 1
+      WhiteKelvin: 5900
+      TintUV: 0.0011
+      Saturation: 0.93
+      Contrast: 0.13
+      Shadows: -0.1
+      Highlights: 0.04
+      LUT: Pavilion/Surfaces/NightFlight.cube
+      LUTStrength: 0.65
+    LensEffects:
+      Version: 1
+      FlareStrength: 0.065
+      GhostCount: 3
+      GhostSpacing: 0.32
+      HaloStrength: 0.076
+      HaloRadius: 0.41
+      Starburst: 0.11
+      AnamorphicStreak: 0.14
+      DirtTexture: Pavilion/Surfaces/OpticalDust.png
+      DirtStrength: 0.09
+      DirtScale: 1
+      Vignette: 0.15
+- Entity: 10
+  Relationship:
+    Parent: 0
+    Order: 9
+  TagComponent:
+    Tag: Late sunlight
+  TransformComponent:
+    Translation:
+    - 0
+    - 0
+    - 0
+    Rotation:
+    - -0.4303421
+    - -0.9874233
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  DirectionalLightComponent:
+    Enabled: true
+    Color:
+    - 1
+    - 0.68
+    - 0.4
+    Intensity: 3.8
+- Entity: 11
+  Relationship:
+    Parent: 0
+    Order: 10
+  TagComponent:
+    Tag: Exhibit warm key
+  TransformComponent:
+    Translation:
+    - 0.2
+    - 4.51
+    - -0.96
+    Rotation:
+    - -0.8943091
+    - 0.704975
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  SpotLightComponent:
+    Enabled: true
+    Color:
+    - 1
+    - 0.68
+    - 0.44
+    Intensity: 71
+    Range: 9
+    InnerCone: 0.248
+    OuterCone: 0.4
+    CastShadows: true
+    ShadowResolution: 512
+- Entity: 12
+  Relationship:
+    Parent: 0
+    Order: 11
+  TagComponent:
+    Tag: Exhibit cool edge
+  TransformComponent:
+    Translation:
+    - -3.3
+    - 4.56
+    - -3.65
+    Rotation:
+    - -0.9091305
+    - -2.059248
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  SpotLightComponent:
+    Enabled: true
+    Color:
+    - 0.5
+    - 0.74
+    - 1
+    Intensity: 78
+    Range: 8
+    InnerCone: 0.2294
+    OuterCone: 0.37
+    CastShadows: true
+    ShadowResolution: 512
+- Entity: 13
+  Relationship:
+    Parent: 0
+    Order: 12
+  TagComponent:
+    Tag: Kinetic spotlight
+  TransformComponent:
+    Translation:
+    - 1.65
+    - 3.8
+    - -3.18
+    Rotation:
+    - -1.4464413
+    - 0.0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  SpotLightComponent:
+    Enabled: true
+    Color:
+    - 1
+    - 0.78
+    - 0.55
+    Intensity: 67
+    Range: 6
+    InnerCone: 0.248
+    OuterCone: 0.4
+    CastShadows: true
+    ShadowResolution: 512
+- Entity: 14
+  Relationship:
+    Parent: 0
+    Order: 13
+  TagComponent:
+    Tag: Passage warm graze
+  TransformComponent:
+    Translation:
+    - 4.34
+    - 3.21
+    - -10.3
+    Rotation:
+    - -1.0404515
+    - 0.6422786
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  SpotLightComponent:
+    Enabled: true
+    Color:
+    - 1
+    - 0.58
+    - 0.3
+    Intensity: 72
+    Range: 6
+    InnerCone: 0.2976
+    OuterCone: 0.48
+    CastShadows: true
+    ShadowResolution: 512
+- Entity: 15
+  Relationship:
+    Parent: 0
+    Order: 14
+  TagComponent:
+    Tag: Gallery warm practical
+  TransformComponent:
+    Translation:
+    - 2.6
+    - 2.56
+    - -4.8
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  PointLightComponent:
+    Enabled: true
+    Color:
+    - 1
+    - 0.6
+    - 0.31
+    Intensity: 39
+    Range: 6
+    CastShadows: true
+    ShadowResolution: 256
+- Entity: 16
+  Relationship:
+    Parent: 0
+    Order: 15
+  TagComponent:
+    Tag: Passage blue practical
+  TransformComponent:
+    Translation:
+    - 4.57
+    - 2.49
+    - -13.46
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  PointLightComponent:
+    Enabled: true
+    Color:
+    - 0.17
+    - 0.54
+    - 1
+    Intensity: 7
+    Range: 3.45
+    CastShadows: true
+    ShadowResolution: 256
+- Entity: 17
+  Relationship:
+    Parent: 0
+    Order: 16
+  TagComponent:
+    Tag: Ceiling bounce 0
+  TransformComponent:
+    Translation:
+    - 1
+    - 4.05
+    - -5.7
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  PointLightComponent:
+    Enabled: true
+    Color:
+    - 0.8
+    - 0.7
+    - 0.59
+    Intensity: 55
+    Range: 6.7
+    CastShadows: false
+    ShadowResolution: 512
+- Entity: 18
+  Relationship:
+    Parent: 0
+    Order: 17
+  TagComponent:
+    Tag: Window bounce 0
+  TransformComponent:
+    Translation:
+    - -5.8
+    - 2.55
+    - -5.7
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  PointLightComponent:
+    Enabled: true
+    Color:
+    - 0.39
+    - 0.56
+    - 0.82
+    Intensity: 14
+    Range: 5.4
+    CastShadows: false
+    ShadowResolution: 512
+- Entity: 19
+  Relationship:
+    Parent: 0
+    Order: 18
+  TagComponent:
+    Tag: Ceiling bounce 1
+  TransformComponent:
+    Translation:
+    - 1
+    - 4.05
+    - -2.9
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  PointLightComponent:
+    Enabled: true
+    Color:
+    - 0.8
+    - 0.7
+    - 0.59
+    Intensity: 55
+    Range: 6.7
+    CastShadows: false
+    ShadowResolution: 512
+- Entity: 20
+  Relationship:
+    Parent: 0
+    Order: 19
+  TagComponent:
+    Tag: Window bounce 1
+  TransformComponent:
+    Translation:
+    - -5.8
+    - 2.55
+    - -2.9
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  PointLightComponent:
+    Enabled: true
+    Color:
+    - 0.39
+    - 0.56
+    - 0.82
+    Intensity: 14
+    Range: 5.4
+    CastShadows: false
+    ShadowResolution: 512
+- Entity: 21
+  Relationship:
+    Parent: 0
+    Order: 20
+  TagComponent:
+    Tag: Ceiling bounce 2
+  TransformComponent:
+    Translation:
+    - 1
+    - 4.05
+    - -0.2
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  PointLightComponent:
+    Enabled: true
+    Color:
+    - 0.8
+    - 0.7
+    - 0.59
+    Intensity: 55
+    Range: 6.7
+    CastShadows: false
+    ShadowResolution: 512
+- Entity: 22
+  Relationship:
+    Parent: 0
+    Order: 21
+  TagComponent:
+    Tag: Window bounce 2
+  TransformComponent:
+    Translation:
+    - -5.8
+    - 2.55
+    - -0.2
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  PointLightComponent:
+    Enabled: true
+    Color:
+    - 0.39
+    - 0.56
+    - 0.82
+    Intensity: 14
+    Range: 5.4
+    CastShadows: false
+    ShadowResolution: 512
+- Entity: 23
+  Relationship:
+    Parent: 0
+    Order: 22
+  TagComponent:
+    Tag: Ceiling bounce 3
+  TransformComponent:
+    Translation:
+    - 1
+    - 4.05
+    - 2.5
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  PointLightComponent:
+    Enabled: true
+    Color:
+    - 0.8
+    - 0.7
+    - 0.59
+    Intensity: 55
+    Range: 6.7
+    CastShadows: false
+    ShadowResolution: 512
+- Entity: 24
+  Relationship:
+    Parent: 0
+    Order: 23
+  TagComponent:
+    Tag: Window bounce 3
+  TransformComponent:
+    Translation:
+    - -5.8
+    - 2.55
+    - 2.5
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  PointLightComponent:
+    Enabled: true
+    Color:
+    - 0.39
+    - 0.56
+    - 0.82
+    Intensity: 14
+    Range: 5.4
+    CastShadows: false
+    ShadowResolution: 512
+- Entity: 25
+  Relationship:
+    Parent: 0
+    Order: 24
+  TagComponent:
+    Tag: Passage warm fill
+  TransformComponent:
+    Translation:
+    - 4.14
+    - 2.9
+    - -8.38
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  PointLightComponent:
+    Enabled: true
+    Color:
+    - 1
+    - 0.55
+    - 0.26
+    Intensity: 6
+    Range: 3.5
+    CastShadows: false
+    ShadowResolution: 512
+- Entity: 26
+  Relationship:
+    Parent: 0
+    Order: 25
+  TagComponent:
+    Tag: Passage warm fill
+  TransformComponent:
+    Translation:
+    - 4.14
+    - 2.9
+    - -12.51
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  PointLightComponent:
+    Enabled: true
+    Color:
+    - 1
+    - 0.55
+    - 0.26
+    Intensity: 6
+    Range: 3.5
+    CastShadows: false
+    ShadowResolution: 512
+- Entity: 27
+  Relationship:
+    Parent: 0
+    Order: 26
+  TagComponent:
+    Tag: Passage warm fill
+  TransformComponent:
+    Translation:
+    - 4.14
+    - 2.9
+    - -14.43
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  PointLightComponent:
+    Enabled: true
+    Color:
+    - 1
+    - 0.55
+    - 0.26
+    Intensity: 6
+    Range: 3.5
+    CastShadows: false
+    ShadowResolution: 512
+- Entity: 28
+  Relationship:
+    Parent: 0
+    Order: 27
+  TagComponent:
+    Tag: Entrance sconce
+  TransformComponent:
+    Translation:
+    - -5.0
+    - 3.7
+    - 5.25
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  PointLightComponent:
+    Enabled: true
+    Color:
+    - 1
+    - 0.57
+    - 0.29
+    Intensity: 23
+    Range: 5.5
+    CastShadows: false
+    ShadowResolution: 512
+- Entity: 29
+  Relationship:
+    Parent: 0
+    Order: 28
+  TagComponent:
+    Tag: Entrance sconce
+  TransformComponent:
+    Translation:
+    - 5.0
+    - 3.7
+    - 5.25
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  PointLightComponent:
+    Enabled: true
+    Color:
+    - 1
+    - 0.57
+    - 0.29
+    Intensity: 23
+    Range: 5.5
+    CastShadows: false
+    ShadowResolution: 512
+- Entity: 30
+  Relationship:
+    Parent: 0
+    Order: 29
+  TagComponent:
+    Tag: Courtyard practical
+  TransformComponent:
+    Translation:
+    - -6.16
+    - 0.62
+    - 7.7
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  PointLightComponent:
+    Enabled: true
+    Color:
+    - 1
+    - 0.51
+    - 0.23
+    Intensity: 2.1
+    Range: 2.8
+    CastShadows: false
+    ShadowResolution: 512
+- Entity: 31
+  Relationship:
+    Parent: 0
+    Order: 30
+  TagComponent:
+    Tag: Courtyard practical
+  TransformComponent:
+    Translation:
+    - -6.16
+    - 0.62
+    - 12.6
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  PointLightComponent:
+    Enabled: true
+    Color:
+    - 1
+    - 0.51
+    - 0.23
+    Intensity: 2.1
+    Range: 2.8
+    CastShadows: false
+    ShadowResolution: 512
+- Entity: 32
+  Relationship:
+    Parent: 0
+    Order: 31
+  TagComponent:
+    Tag: Courtyard practical
+  TransformComponent:
+    Translation:
+    - -6.16
+    - 0.62
+    - 17.5
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  PointLightComponent:
+    Enabled: true
+    Color:
+    - 1
+    - 0.51
+    - 0.23
+    Intensity: 2.1
+    Range: 2.8
+    CastShadows: false
+    ShadowResolution: 512
+- Entity: 33
+  Relationship:
+    Parent: 0
+    Order: 32
+  TagComponent:
+    Tag: Courtyard practical
+  TransformComponent:
+    Translation:
+    - 6.16
+    - 0.62
+    - 7.7
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  PointLightComponent:
+    Enabled: true
+    Color:
+    - 1
+    - 0.51
+    - 0.23
+    Intensity: 2.1
+    Range: 2.8
+    CastShadows: false
+    ShadowResolution: 512
+- Entity: 34
+  Relationship:
+    Parent: 0
+    Order: 33
+  TagComponent:
+    Tag: Courtyard practical
+  TransformComponent:
+    Translation:
+    - 6.16
+    - 0.62
+    - 12.6
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  PointLightComponent:
+    Enabled: true
+    Color:
+    - 1
+    - 0.51
+    - 0.23
+    Intensity: 2.1
+    Range: 2.8
+    CastShadows: false
+    ShadowResolution: 512
+- Entity: 35
+  Relationship:
+    Parent: 0
+    Order: 34
+  TagComponent:
+    Tag: Courtyard practical
+  TransformComponent:
+    Translation:
+    - 6.16
+    - 0.62
+    - 17.5
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  PointLightComponent:
+    Enabled: true
+    Color:
+    - 1
+    - 0.51
+    - 0.23
+    Intensity: 2.1
+    Range: 2.8
+    CastShadows: false
+    ShadowResolution: 512
+- Entity: 36
+  Relationship:
+    Parent: 0
+    Order: 35
+  TagComponent:
+    Tag: 01 Gallery probe
+  TransformComponent:
+    Translation:
+    - -1.9
+    - 2.05
+    - -1.8
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  ReflectionProbeComponent:
+    Environment: Pavilion/Reflections/Cinematic/Hall.henv
+    Enabled: true
+    InfluenceHalfSize:
+    - 5.38
+    - 2.09
+    - 5.1
+    ProjectionOffset:
+    - 1.9
+    - 0.45
+    - 0.89
+    ProjectionHalfSize:
+    - 7.3
+    - 2.55
+    - 7.0
+    BlendDistance: 1.1
+- Entity: 37
+  Relationship:
+    Parent: 0
+    Order: 36
+  TagComponent:
+    Tag: 02 Threshold probe
+  TransformComponent:
+    Translation:
+    - 4.28
+    - 1.6
+    - -6.65
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  ReflectionProbeComponent:
+    Environment: Pavilion/Reflections/Cinematic/Archive.henv
+    Enabled: true
+    InfluenceHalfSize:
+    - 1.69
+    - 1.65
+    - 2.91
+    ProjectionOffset:
+    - 0
+    - 0.16
+    - -0.53
+    ProjectionHalfSize:
+    - 1.85
+    - 1.87
+    - 3.55
+    BlendDistance: 1.1
+- Entity: 38
+  Relationship:
+    Parent: 0
+    Order: 37
+  TagComponent:
+    Tag: Aggregate architecture
+  TransformComponent:
+    Translation:
+    - 0
+    - 0
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Pavilion/Architecture/meshes/0c6cbedb31c8e0b9.hmesh
+    Materials:
+    - Slot: 05f560d84b55e967
+      Material: Pavilion/Surfaces/Aggregate.hmat
+- Entity: 39
+  Relationship:
+    Parent: 0
+    Order: 38
+  TagComponent:
+    Tag: Black architecture
+  TransformComponent:
+    Translation:
+    - 0
+    - 0
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Pavilion/Architecture/meshes/1731ada5e6a39464.hmesh
+    Materials:
+    - Slot: e3773052c80ecb2c
+      Material: Pavilion/Surfaces/SatinGraphite.hmat
+- Entity: 40
+  Relationship:
+    Parent: 0
+    Order: 39
+  TagComponent:
+    Tag: Bronze architecture
+  TransformComponent:
+    Translation:
+    - 0
+    - 0
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Pavilion/Architecture/meshes/7b742e0865e29013.hmesh
+    Materials:
+    - Slot: bee1249d229d4ae9
+      Material: Pavilion/Surfaces/SatinBronze.hmat
+- Entity: 41
+  Relationship:
+    Parent: 0
+    Order: 40
+  TagComponent:
+    Tag: Concrete architecture
+  TransformComponent:
+    Translation:
+    - 0
+    - 0
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Pavilion/Architecture/meshes/a1a359b5da61ce07.hmesh
+    Materials:
+    - Slot: c5cd039b68831b35
+      Material: Pavilion/Surfaces/Concrete.hmat
+- Entity: 42
+  Relationship:
+    Parent: 0
+    Order: 41
+  TagComponent:
+    Tag: Amber architecture
+  TransformComponent:
+    Translation:
+    - 0
+    - 0
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Pavilion/Architecture/meshes/40482c8c2212e05d.hmesh
+    Materials:
+    - Slot: 45ca41c0222e40d2
+      Material: Pavilion/Surfaces/Amber.hmat
+- Entity: 43
+  Relationship:
+    Parent: 0
+    Order: 42
+  TagComponent:
+    Tag: Oak architecture
+  TransformComponent:
+    Translation:
+    - 0
+    - 0
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Pavilion/Architecture/meshes/0f55735a33fc82c6.hmesh
+    Materials:
+    - Slot: 3c6ff97a6e652d78
+      Material: Pavilion/Surfaces/Oak.hmat
+- Entity: 44
+  Relationship:
+    Parent: 0
+    Order: 43
+  TagComponent:
+    Tag: Marble architecture
+  TransformComponent:
+    Translation:
+    - 0
+    - 0
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Pavilion/Architecture/meshes/8176cb8701f17e06.hmesh
+    Materials:
+    - Slot: 3fd67eadd0f0c73d
+      Material: Pavilion/Surfaces/HonedMarble.hmat
+- Entity: 45
+  Relationship:
+    Parent: 0
+    Order: 44
+  TagComponent:
+    Tag: Warm architecture
+  TransformComponent:
+    Translation:
+    - 0
+    - 0
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Pavilion/ExhibitDetails/meshes/73b84bf6b66c1d51.hmesh
+    Materials:
+    - Slot: dbaa7c9bb85bfd70
+      Material: Pavilion/Surfaces/CoveDiffuser.hmat
+- Entity: 46
+  Relationship:
+    Parent: 0
+    Order: 45
+  TagComponent:
+    Tag: Slate architecture
+  TransformComponent:
+    Translation:
+    - 0
+    - 0
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Pavilion/Architecture/meshes/967351e735800838.hmesh
+    Materials:
+    - Slot: 3ec2bb0b775930c8
+      Material: Pavilion/Surfaces/Slate.hmat
+- Entity: 47
+  Relationship:
+    Parent: 0
+    Order: 46
+  TagComponent:
+    Tag: Orbital sculpture outer
+  TransformComponent:
+    Translation:
+    - -1.39
+    - 2.85
+    - -3.52
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Pavilion/ExhibitDetails/meshes/1e7ee9e815ba2cde.hmesh
+    Materials:
+    - Slot: a256e56ceb4e2ca4
+      Material: Pavilion/Surfaces/SatinBronze.hmat
+- Entity: 48
+  Relationship:
+    Parent: 0
+    Order: 47
+  TagComponent:
+    Tag: Orbital sculpture inner
+  TransformComponent:
+    Translation:
+    - -1.39
+    - 2.85
+    - -3.52
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Pavilion/ExhibitDetails/meshes/7c551a1fbf400f06.hmesh
+    Materials:
+    - Slot: 87b5637b3304cc38
+      Material: Pavilion/Surfaces/SatinSteel.hmat
+- Entity: 49
+  Relationship:
+    Parent: 0
+    Order: 48
+  TagComponent:
+    Tag: Orbital sculpture arc
+  TransformComponent:
+    Translation:
+    - -1.39
+    - 2.85
+    - -3.52
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Pavilion/ExhibitDetails/meshes/848c17329a854f66.hmesh
+    Materials:
+    - Slot: ad0559cdf3978741
+      Material: Pavilion/Surfaces/OpalGuide.hmat
+- Entity: 50
+  Relationship:
+    Parent: 0
+    Order: 49
+  TagComponent:
+    Tag: Kinetic exhibit
+  TransformComponent:
+    Translation:
+    - 1.6
+    - 1.151
+    - -3.5
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Pavilion/Architecture/meshes/800fd3e656365e11.hmesh
+    Materials:
+    - Slot: 8308ceca3660a5aa
+      Material: Pavilion/Surfaces/Bronze.hmat
+- Entity: 51
+  Relationship:
+    Parent: 0
+    Order: 50
+  TagComponent:
+    Tag: Archive lens housing
+  TransformComponent:
+    Translation:
+    - 2.24
+    - 1.104
+    - -3.48
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Pavilion/Architecture/meshes/a670306ed0c3ae71.hmesh
+    Materials:
+    - Slot: f0f90f9f4631cae0
+      Material: Pavilion/Surfaces/Steel.hmat
+- Entity: 52
+  Relationship:
+    Parent: 0
+    Order: 51
+  TagComponent:
+    Tag: Archive lens rim
+  TransformComponent:
+    Translation:
+    - 2.24
+    - 1.102
+    - -3.42
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Pavilion/Architecture/meshes/13fa9ea3cc127478.hmesh
+    Materials:
+    - Slot: eb3e13fd34815a7a
+      Material: Pavilion/Surfaces/Bronze.hmat
+- Entity: 53
+  Relationship:
+    Parent: 0
+    Order: 52
+  TagComponent:
+    Tag: Cold architecture
+  TransformComponent:
+    Translation:
+    - 0
+    - 0
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Pavilion/Architecture/meshes/4802f7b6073c1717.hmesh
+    Materials:
+    - Slot: 815f8479c7b01f69
+      Material: Pavilion/Surfaces/Cold.hmat
+- Entity: 54
+  Relationship:
+    Parent: 0
+    Order: 53
+  TagComponent:
+    Tag: Exit architecture
+  TransformComponent:
+    Translation:
+    - 0
+    - 0
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Pavilion/Architecture/meshes/511ecfea16bdf945.hmesh
+    Materials:
+    - Slot: dc398c0eebe0018a
+      Material: Pavilion/Surfaces/Exit.hmat
+- Entity: 55
+  Relationship:
+    Parent: 0
+    Order: 54
+  TagComponent:
+    Tag: Title architecture
+  TransformComponent:
+    Translation:
+    - 0
+    - 0
+    - 0.035
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Pavilion/Architecture/meshes/cba676d9a18c3bb1.hmesh
+    Materials:
+    - Slot: d6a7c1ae5f95f26f
+      Material: Pavilion/Surfaces/Title.hmat
+- Entity: 56
+  Relationship:
+    Parent: 0
+    Order: 55
+  TagComponent:
+    Tag: Exhibition architecture
+  TransformComponent:
+    Translation:
+    - 0
+    - 0
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Pavilion/Architecture/meshes/904c74d3fc14e3cc.hmesh
+    Materials:
+    - Slot: 32af7fd8e73ac26e
+      Material: Pavilion/Surfaces/Exhibition.hmat
+- Entity: 57
+  Relationship:
+    Parent: 0
+    Order: 56
+  TagComponent:
+    Tag: Label architecture
+  TransformComponent:
+    Translation:
+    - 0
+    - 0
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Pavilion/Architecture/meshes/c56ef470896ca0ce.hmesh
+    Materials:
+    - Slot: 57cd5377b3494a74
+      Material: Pavilion/Surfaces/Label.hmat
+- Entity: 58
+  Relationship:
+    Parent: 0
+    Order: 57
+  TagComponent:
+    Tag: Court grasses
+  TransformComponent:
+    Translation:
+    - 0
+    - 0
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Pavilion/Architecture/meshes/76a578d8ca5f88b5.hmesh
+    Materials:
+    - Slot: 943cde45ce3465df
+      Material: Pavilion/Surfaces/Leaves.hmat
+- Entity: 59
+  Relationship:
+    Parent: 0
+    Order: 58
+  TagComponent:
+    Tag: Title sign backing
+  TransformComponent:
+    Translation:
+    - 0
+    - 4.93
+    - 7.927
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 4.74
+    - 0.46
+    - 0.038
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Native/Direct_v1/UnitCube.hmesh
+    Materials:
+    - Slot: '0000000000000007'
+      Material: Pavilion/Surfaces/Black.hmat
+- Entity: 60
+  Relationship:
+    Parent: 0
+    Order: 59
+  TagComponent:
+    Tag: "A\u201311 flight helmet"
+  TransformComponent:
+    Translation:
+    - -1.25
+    - 1.159
+    - -2.56
+    Rotation:
+    - 0
+    - 0.31
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+- Entity: 61
+  Relationship:
+    Parent: 60
+    Order: 0
+  TagComponent:
+    Tag: Hose_low
+  TransformComponent:
+    Translation:
+    - 0
+    - 0
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Pavilion/FlightHelmetOriginal/meshes/3ec577b26c6c06dc.hmesh
+    Materials: []
+- Entity: 62
+  Relationship:
+    Parent: 60
+    Order: 1
+  TagComponent:
+    Tag: RubberWood_low
+  TransformComponent:
+    Translation:
+    - 0
+    - 0
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Pavilion/FlightHelmetOriginal/meshes/a1ff5d1eeb8ddbb3.hmesh
+    Materials: []
+- Entity: 63
+  Relationship:
+    Parent: 60
+    Order: 2
+  TagComponent:
+    Tag: GlassPlastic_low
+  TransformComponent:
+    Translation:
+    - 0
+    - 0
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Pavilion/FlightHelmetOriginal/meshes/1d70c359c3a74b19.hmesh
+    Materials: []
+- Entity: 64
+  Relationship:
+    Parent: 60
+    Order: 3
+  TagComponent:
+    Tag: MetalParts_low
+  TransformComponent:
+    Translation:
+    - 0
+    - 0
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Pavilion/FlightHelmetOriginal/meshes/2c57134caaef2f34.hmesh
+    Materials: []
+- Entity: 65
+  Relationship:
+    Parent: 60
+    Order: 4
+  TagComponent:
+    Tag: LeatherParts_low
+  TransformComponent:
+    Translation:
+    - 0
+    - 0
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Pavilion/FlightHelmetOriginal/meshes/b6a036c7ea30eeab.hmesh
+    Materials: []
+- Entity: 66
+  Relationship:
+    Parent: 60
+    Order: 5
+  TagComponent:
+    Tag: Lenses_low
+  TransformComponent:
+    Translation:
+    - 0
+    - 0
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Pavilion/FlightHelmetOriginal/meshes/a0c440f6a603a984.hmesh
+    Materials: []
+- Entity: 67
+  Relationship:
+    Parent: 0
+    Order: 60
+  TagComponent:
+    Tag: "A\u201311 focus pivot"
+  TransformComponent:
+    Translation:
+    - -1.21
+    - 1.71
+    - -2.46
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+- Entity: 68
+  Relationship:
+    Parent: 0
+    Order: 61
+  TagComponent:
+    Tag: Archive focus mark
+  TransformComponent:
+    Translation:
+    - -1.75
+    - 2.82
+    - -6.81
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+- Entity: 69
+  Relationship:
+    Parent: 0
+    Order: 62
+  TagComponent:
+    Tag: Foreground focus mark
+  TransformComponent:
+    Translation:
+    - -1.45
+    - 1.19
+    - -0.65
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+- Entity: 70
+  Relationship:
+    Parent: 0
+    Order: 63
+  TagComponent:
+    Tag: Exhibit key housing
+  TransformComponent:
+    Translation:
+    - 0
+    - 0
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Pavilion/ExhibitDetails/meshes/e0cb617ff4d2b83e.hmesh
+    Materials:
+    - Slot: 8f7142dbcad452fa
+      Material: Pavilion/Surfaces/Black.hmat
+- Entity: 71
+  Relationship:
+    Parent: 0
+    Order: 64
+  TagComponent:
+    Tag: Exhibit key diffuser
+  TransformComponent:
+    Translation:
+    - 0
+    - 0
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Pavilion/ExhibitDetails/meshes/30e6562d389c26a2.hmesh
+    Materials:
+    - Slot: 096f41b36724e28a
+      Material: Pavilion/Surfaces/ExhibitDiffuser.hmat
+- Entity: 72
+  TagComponent:
+    Tag: East wing promenade
+  Relationship:
+    Parent: 0
+    Order: 65
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+- Entity: 73
+  Relationship:
+    Parent: 72
+    Order: 0
+  TagComponent:
+    Tag: Automotive entrance title
+  TransformComponent:
+    Translation: [13.75, 3.86, 8.117]
+    Rotation: [0, 0, 0]
+    Scale: [0.33, 0.33, 0.33]
+  TextComponent:
+    TextString: AUTOMOTIVE   /   EAST WING
+    FontFamily: ''
+    FontStyle: 0
+    Color: [0.92, 0.89, 0.8, 1]
+    Kerning: 0.009
+    LineSpacing: 0
+- Entity: 74
+  Relationship:
+    Parent: 72
+    Order: 1
+  TagComponent:
+    Tag: East wing promenade
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/EastWingArchitecture/meshes/09c8bbcb3f488045.hmesh
+    Materials:
+    - Slot: 94bb71d33b695412
+      Material: Exhibitions/Surfaces/Honed anorthosite.hmat
+- Entity: 75
+  Relationship:
+    Parent: 72
+    Order: 2
+  TagComponent:
+    Tag: Entrance forecourt
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/EastWingArchitecture/meshes/071faef0934365ce.hmesh
+    Materials:
+    - Slot: 422c29312f4d24ee
+      Material: Exhibitions/Surfaces/Honed anorthosite.hmat
+- Entity: 76
+  Relationship:
+    Parent: 72
+    Order: 3
+  TagComponent:
+    Tag: Lab threshold
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/EastWingArchitecture/meshes/f6b6c5fc88ce938f.hmesh
+    Materials:
+    - Slot: 89e798fb94b62462
+      Material: Exhibitions/Surfaces/Honed anorthosite.hmat
+- Entity: 77
+  Relationship:
+    Parent: 72
+    Order: 4
+  TagComponent:
+    Tag: Lab threshold lintel
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/EastWingArchitecture/meshes/c8bbf16989788a95.hmesh
+    Materials:
+    - Slot: a24a6dde0f73f83e
+      Material: Exhibitions/Surfaces/Graphite wall panels.hmat
+- Entity: 78
+  Relationship:
+    Parent: 72
+    Order: 5
+  TagComponent:
+    Tag: Lab threshold reveals
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/EastWingArchitecture/meshes/0678da1b2554eea3.hmesh
+    Materials:
+    - Slot: 390e66236e814a36
+      Material: Exhibitions/Surfaces/Dark champagne bronze.hmat
+- Entity: 79
+  Relationship:
+    Parent: 72
+    Order: 6
+  TagComponent:
+    Tag: Return path
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/EastWingArchitecture/meshes/76936eefbc6dd1e1.hmesh
+    Materials:
+    - Slot: e8ff638c34f9d4d1
+      Material: Exhibitions/Surfaces/Honed anorthosite.hmat
+- Entity: 80
+  Relationship:
+    Parent: 72
+    Order: 7
+  TagComponent:
+    Tag: Entry bollards
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/EastWingArchitecture/meshes/3c9910e18385cb0a.hmesh
+    Materials:
+    - Slot: a502be24950a1f55
+      Material: Exhibitions/Surfaces/Dark champagne bronze.hmat
+- Entity: 81
+  Relationship:
+    Parent: 72
+    Order: 8
+  TagComponent:
+    Tag: Bollard optics
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/EastWingArchitecture/meshes/56e804141d12b105.hmesh
+    Materials:
+    - Slot: 0d664c0d0ecd853f
+      Material: Exhibitions/Surfaces/Amber guide strip.hmat
+- Entity: 82
+  TagComponent:
+    Tag: Automotive
+  Relationship:
+    Parent: 0
+    Order: 66
+  TransformComponent:
+    Translation: [16, 0, 1]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+- Entity: 83
+  Relationship:
+    Parent: 82
+    Order: 0
+  TagComponent:
+    Tag: Automotive / Automotive Gallery
+  TransformComponent:
+    Translation: [4.6, 2.02, 6.9]
+    Rotation: [-0.1384462, 0.5531514, 0]
+    Scale: [1, 1, 1]
+  CameraComponent:
+    Primary: false
+    FixedAspectRatio: false
+    Camera:
+      ProjectionType: 0
+      PerspectiveFOV: 0.75
+      PerspectiveNear: 0.045
+      PerspectiveFar: 120
+      OrthographicSize: 10
+      OrthographicNear: -1
+      OrthographicFar: 1
+      PhysicalLens:
+        Version: 1
+        Projection: true
+        FocalLengthMM: 30
+        SensorWidthMM: 36
+        SensorHeightMM: 24
+        Aperture: 5.6
+        ShutterSeconds: 0.016666666666666666
+        ISO: 100
+        FocusDistance: 8.840299768673006
+- Entity: 84
+  Relationship:
+    Parent: 82
+    Order: 1
+  TagComponent:
+    Tag: Automotive / Front coachwork
+  TransformComponent:
+    Translation: [2.7, 1.29, 4.5]
+    Rotation: [-0.1186741, 0.6252898, 0]
+    Scale: [1, 1, 1]
+  CameraComponent:
+    Primary: false
+    FixedAspectRatio: false
+    Camera:
+      ProjectionType: 0
+      PerspectiveFOV: 0.75
+      PerspectiveNear: 0.045
+      PerspectiveFar: 120
+      OrthographicSize: 10
+      OrthographicNear: -1
+      OrthographicFar: 1
+      PhysicalLens:
+        Version: 1
+        Projection: true
+        FocalLengthMM: 43
+        SensorWidthMM: 36
+        SensorHeightMM: 24
+        Aperture: 5.6
+        ShutterSeconds: 0.016666666666666666
+        ISO: 100
+        FocusDistance: 4.645438622993527
+- Entity: 85
+  Relationship:
+    Parent: 82
+    Order: 2
+  TagComponent:
+    Tag: Automotive / Machined front wheel
+  TransformComponent:
+    Translation: [2.15, 0.77, 2.55]
+    Rotation: [-0.1295223, 0.7941699, 0]
+    Scale: [1, 1, 1]
+  CameraComponent:
+    Primary: false
+    FixedAspectRatio: false
+    Camera:
+      ProjectionType: 0
+      PerspectiveFOV: 0.75
+      PerspectiveNear: 0.045
+      PerspectiveFar: 120
+      OrthographicSize: 10
+      OrthographicNear: -1
+      OrthographicFar: 1
+      PhysicalLens:
+        Version: 1
+        Projection: true
+        FocalLengthMM: 56
+        SensorWidthMM: 36
+        SensorHeightMM: 24
+        Aperture: 5.6
+        ShutterSeconds: 0.016666666666666666
+        ISO: 100
+        FocusDistance: 1.6258843747327174
+- Entity: 86
+  Relationship:
+    Parent: 82
+    Order: 3
+  TagComponent:
+    Tag: Automotive / Windshield and instrument panel
+  TransformComponent:
+    Translation: [1.95, 1.76, 2.9]
+    Rotation: [-0.1125567, 0.5831795, 0]
+    Scale: [1, 1, 1]
+  CameraComponent:
+    Primary: false
+    FixedAspectRatio: false
+    Camera:
+      ProjectionType: 0
+      PerspectiveFOV: 0.75
+      PerspectiveNear: 0.045
+      PerspectiveFar: 120
+      OrthographicSize: 10
+      OrthographicNear: -1
+      OrthographicFar: 1
+      PhysicalLens:
+        Version: 1
+        Projection: true
+        FocalLengthMM: 49
+        SensorWidthMM: 36
+        SensorHeightMM: 24
+        Aperture: 5.6
+        ShutterSeconds: 0.016666666666666666
+        ISO: 100
+        FocusDistance: 3.4722471110219097
+- Entity: 87
+  Relationship:
+    Parent: 82
+    Order: 4
+  TagComponent:
+    Tag: Automotive / Cabin and upholstery
+  TransformComponent:
+    Translation: [1.33, 1.55, -0.08]
+    Rotation: [-0.3294151, 1.7327637, 0]
+    Scale: [1, 1, 1]
+  CameraComponent:
+    Primary: false
+    FixedAspectRatio: false
+    Camera:
+      ProjectionType: 0
+      PerspectiveFOV: 0.75
+      PerspectiveNear: 0.045
+      PerspectiveFar: 120
+      OrthographicSize: 10
+      OrthographicNear: -1
+      OrthographicFar: 1
+      PhysicalLens:
+        Version: 1
+        Projection: true
+        FocalLengthMM: 28
+        SensorWidthMM: 36
+        SensorHeightMM: 24
+        Aperture: 5.6
+        ShutterSeconds: 0.016666666666666666
+        ISO: 100
+        FocusDistance: 1.6383833495247686
+- Entity: 88
+  Relationship:
+    Parent: 82
+    Order: 5
+  TagComponent:
+    Tag: Automotive / Rear lighting and body
+  TransformComponent:
+    Translation: [3.84, 1.28, -4.08]
+    Rotation: [-0.0927993, 2.2777044, 0]
+    Scale: [1, 1, 1]
+  CameraComponent:
+    Primary: false
+    FixedAspectRatio: false
+    Camera:
+      ProjectionType: 0
+      PerspectiveFOV: 0.75
+      PerspectiveNear: 0.045
+      PerspectiveFar: 120
+      OrthographicSize: 10
+      OrthographicNear: -1
+      OrthographicFar: 1
+      PhysicalLens:
+        Version: 1
+        Projection: true
+        FocalLengthMM: 38
+        SensorWidthMM: 36
+        SensorHeightMM: 24
+        Aperture: 5.6
+        ShutterSeconds: 0.016666666666666666
+        ISO: 100
+        FocusDistance: 5.071972003077304
+- Entity: 89
+  Relationship:
+    Parent: 82
+    Order: 6
+  TagComponent:
+    Tag: Automotive / Glass and woven metal collection
+  TransformComponent:
+    Translation: [3.9, 1.66, 0.25]
+    Rotation: [-0.100506, -0.6575589, 0]
+    Scale: [1, 1, 1]
+  CameraComponent:
+    Primary: false
+    FixedAspectRatio: false
+    Camera:
+      ProjectionType: 0
+      PerspectiveFOV: 0.75
+      PerspectiveNear: 0.045
+      PerspectiveFar: 120
+      OrthographicSize: 10
+      OrthographicNear: -1
+      OrthographicFar: 1
+      PhysicalLens:
+        Version: 1
+        Projection: true
+        FocalLengthMM: 39
+        SensorWidthMM: 36
+        SensorHeightMM: 24
+        Aperture: 5.6
+        ShutterSeconds: 0.016666666666666666
+        ISO: 100
+        FocusDistance: 3.288920795641026
+- Entity: 90
+  Relationship:
+    Parent: 82
+    Order: 7
+  TagComponent:
+    Tag: Automotive / Collection detail
+  TransformComponent:
+    Translation: [4.67, 1.57, -1.43]
+    Rotation: [-0.1493907, -0.9752037, 0]
+    Scale: [1, 1, 1]
+  CameraComponent:
+    Primary: false
+    FixedAspectRatio: false
+    Camera:
+      ProjectionType: 0
+      PerspectiveFOV: 0.75
+      PerspectiveNear: 0.045
+      PerspectiveFar: 120
+      OrthographicSize: 10
+      OrthographicNear: -1
+      OrthographicFar: 1
+      PhysicalLens:
+        Version: 1
+        Projection: true
+        FocalLengthMM: 56
+        SensorWidthMM: 36
+        SensorHeightMM: 24
+        Aperture: 5.6
+        ShutterSeconds: 0.016666666666666666
+        ISO: 100
+        FocusDistance: 1.4781407240178452
+- Entity: 91
+  Relationship:
+    Parent: 82
+    Order: 8
+  TagComponent:
+    Tag: Exhibition title
+  TransformComponent:
+    Translation: [-4.87, 2.89, -7.46]
+    Rotation: [0, 0, 0]
+    Scale: [0.37, 0.37, 0.37]
+  TextComponent:
+    TextString: PAVILION   /   COACHWORK
+    FontFamily: ''
+    FontStyle: 0
+    Color: [0.92, 0.89, 0.8, 1]
+    Kerning: 0.009
+    LineSpacing: 0
+- Entity: 92
+  Relationship:
+    Parent: 82
+    Order: 9
+  TagComponent:
+    Tag: Exhibition subtitle
+  TransformComponent:
+    Translation: [-4.86, 2.54, -7.46]
+    Rotation: [0, 0, 0]
+    Scale: [0.16, 0.16, 0.16]
+  TextComponent:
+    TextString: "CARMINE CONCEPT   \u2022   SURFACE AND LIGHT"
+    FontFamily: ''
+    FontStyle: 0
+    Color: [0.92, 0.89, 0.8, 1]
+    Kerning: 0.009
+    LineSpacing: 0
+- Entity: 93
+  Relationship:
+    Parent: 82
+    Order: 10
+  TagComponent:
+    Tag: Collection caption
+  TransformComponent:
+    Translation: [6.94, 2.32, -4.89]
+    Rotation: [0, -1.5707963, 0]
+    Scale: [0.19, 0.19, 0.19]
+  TextComponent:
+    TextString: MATERIALS COLLECTION
+    FontFamily: ''
+    FontStyle: 0
+    Color: [0.92, 0.89, 0.8, 1]
+    Kerning: 0.009
+    LineSpacing: 0
+- Entity: 94
+  Relationship:
+    Parent: 82
+    Order: 11
+  TagComponent:
+    Tag: Laboratory wayfinding
+  TransformComponent:
+    Translation: [7.2, 3.28, -0.85]
+    Rotation: [0, -1.5707963, 0]
+    Scale: [0.23, 0.23, 0.23]
+  TextComponent:
+    TextString: LIGHT LAB
+    FontFamily: ''
+    FontStyle: 0
+    Color: [0.92, 0.89, 0.8, 1]
+    Kerning: 0.009
+    LineSpacing: 0
+- Entity: 95
+  Relationship:
+    Parent: 82
+    Order: 12
+  TagComponent:
+    Tag: Porcelain exhibit caption
+  TransformComponent:
+    Translation: [5.035, 0.91, 4.88]
+    Rotation: [0, -1.5707963, 0]
+    Scale: [0.104, 0.104, 0.104]
+  TextComponent:
+    TextString: PORCELAIN   /   DIFFUSE TRANSMISSION
+    FontFamily: ''
+    FontStyle: 0
+    Color: [0.92, 0.89, 0.8, 1]
+    Kerning: 0.009
+    LineSpacing: 0
+- Entity: 96
+  Relationship:
+    Parent: 82
+    Order: 13
+  TagComponent:
+    Tag: Porcelain | source diffuse transmission
+  TransformComponent:
+    Translation: [5.87, 1.166, 3.57]
+    Rotation: [0, 0.2, 0]
+    Scale: [4.6, 4.6, 4.6]
+- Entity: 97
+  Relationship:
+    Parent: 96
+    Order: 0
+  TagComponent:
+    Tag: Imported model
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+- Entity: 98
+  Relationship:
+    Parent: 97
+    Order: 0
+  TagComponent:
+    Tag: tea_cup
+  TransformComponent:
+    Translation: [8.5e-06, 0, -0.000306]
+    Rotation: [0.0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/DiffuseTransmissionTeacup/meshes/caff2382f77c3ba6.hmesh
+    Materials: []
+- Entity: 99
+  Relationship:
+    Parent: 97
+    Order: 1
+  TagComponent:
+    Tag: tea_saucer
+  TransformComponent:
+    Translation: [8.4e-06, 0, 7.5e-06]
+    Rotation: [0.0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/DiffuseTransmissionTeacup/meshes/7219988ad46a221f.hmesh
+    Materials: []
+- Entity: 100
+  Relationship:
+    Parent: 82
+    Order: 14
+  TagComponent:
+    Tag: Porcelain | opaque comparison
+  TransformComponent:
+    Translation: [5.87, 1.166, 4.53]
+    Rotation: [0, 0.2, 0]
+    Scale: [4.6, 4.6, 4.6]
+- Entity: 101
+  Relationship:
+    Parent: 100
+    Order: 0
+  TagComponent:
+    Tag: Imported model
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+- Entity: 102
+  Relationship:
+    Parent: 101
+    Order: 0
+  TagComponent:
+    Tag: tea_cup
+  TransformComponent:
+    Translation: [8.5e-06, 0, -0.000306]
+    Rotation: [0.0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/DiffuseTransmissionTeacup/meshes/caff2382f77c3ba6.hmesh
+    Materials:
+    - Slot: b4ecd09d4731a7a0
+      Material: Exhibitions/Surfaces/c9ef50f7e6699b8d-OpaquePorcelain.hmat
+- Entity: 103
+  Relationship:
+    Parent: 101
+    Order: 1
+  TagComponent:
+    Tag: tea_saucer
+  TransformComponent:
+    Translation: [8.4e-06, 0, 7.5e-06]
+    Rotation: [0.0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/DiffuseTransmissionTeacup/meshes/7219988ad46a221f.hmesh
+    Materials:
+    - Slot: 8cc69a64c822b1c8
+      Material: Exhibitions/Surfaces/d70f0e1e71d1f548-OpaquePorcelain.hmat
+- Entity: 104
+  Relationship:
+    Parent: 82
+    Order: 15
+  TagComponent:
+    Tag: Porcelain raking backlight
+  TransformComponent:
+    Translation: [7.08, 1.63, 4.13]
+    Rotation: [-0.2675417, 1.5466075, 0]
+    Scale: [1, 1, 1]
+  SpotLightComponent:
+    Enabled: true
+    Color: [1, 0.72, 0.43]
+    Intensity: 20
+    Range: 3.4
+    InnerCone: 0.3965
+    OuterCone: 0.61
+    CastShadows: false
+    ShadowResolution: 512
+- Entity: 105
+  Relationship:
+    Parent: 82
+    Order: 16
+  TagComponent:
+    Tag: Carmine Concept
+  TransformComponent:
+    Translation: [0, 0.267, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+- Entity: 106
+  Relationship:
+    Parent: 105
+    Order: 0
+  TagComponent:
+    Tag: Imported model
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+- Entity: 107
+  Relationship:
+    Parent: 106
+    Order: 0
+  TagComponent:
+    Tag: BodyUnderside
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [-1.5707964, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/cec81aecf5c25ead.hmesh
+    Materials: []
+- Entity: 108
+  Relationship:
+    Parent: 107
+    Order: 0
+  TagComponent:
+    Tag: BodyWindshield
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/46cf147c924aa26a.hmesh
+    Materials:
+    - Slot: 03f9a43dbcbd849c
+      Material: Exhibitions/Surfaces/Pavilion blue-grey automotive glazing.hmat
+- Entity: 109
+  Relationship:
+    Parent: 107
+    Order: 1
+  TagComponent:
+    Tag: BodyWindshieldGasket
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/6150c91dd854f499.hmesh
+    Materials: []
+- Entity: 110
+  Relationship:
+    Parent: 107
+    Order: 2
+  TagComponent:
+    Tag: BodyWindshieldWipers
+  TransformComponent:
+    Translation: [0.6815395, -1.4272207, 0.8494512]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/41d1f839f42e68ea.hmesh
+    Materials: []
+- Entity: 111
+  Relationship:
+    Parent: 107
+    Order: 3
+  TagComponent:
+    Tag: BodyWindshieldWipersBase
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/40050778593daac0.hmesh
+    Materials: []
+- Entity: 112
+  Relationship:
+    Parent: 107
+    Order: 4
+  TagComponent:
+    Tag: Engine
+  TransformComponent:
+    Translation: [0, -2.0756941, 0.14]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/9b309423e2d988c4.hmesh
+    Materials: []
+- Entity: 113
+  Relationship:
+    Parent: 107
+    Order: 5
+  TagComponent:
+    Tag: InteriorCage
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/4536261b1e3e2eb2.hmesh
+    Materials: []
+- Entity: 114
+  Relationship:
+    Parent: 107
+    Order: 6
+  TagComponent:
+    Tag: InteriorDashMid
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/9dbe3478662083f4.hmesh
+    Materials: []
+- Entity: 115
+  Relationship:
+    Parent: 107
+    Order: 7
+  TagComponent:
+    Tag: InteriorDashSides
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/483d59d5cbd56c3f.hmesh
+    Materials: []
+- Entity: 116
+  Relationship:
+    Parent: 107
+    Order: 8
+  TagComponent:
+    Tag: InteriorFloor
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/b88e5a57bb9e1afa.hmesh
+    Materials: []
+- Entity: 117
+  Relationship:
+    Parent: 107
+    Order: 9
+  TagComponent:
+    Tag: InteriorFloormats
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/367f1faf1fab7005.hmesh
+    Materials: []
+- Entity: 118
+  Relationship:
+    Parent: 107
+    Order: 10
+  TagComponent:
+    Tag: InteriorMid
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/bf4ce89b73e95328.hmesh
+    Materials: []
+- Entity: 119
+  Relationship:
+    Parent: 107
+    Order: 11
+  TagComponent:
+    Tag: InteriorPedalAccel
+  TransformComponent:
+    Translation: [-0.0748928, -1.4588344, 0.1292079]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/18a09154d87be71e.hmesh
+    Materials: []
+- Entity: 120
+  Relationship:
+    Parent: 107
+    Order: 12
+  TagComponent:
+    Tag: InteriorPedalAccelArm
+  TransformComponent:
+    Translation: [-0.0762586, -1.4588344, 0.1292079]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/e09c8b562e27bde7.hmesh
+    Materials: []
+- Entity: 121
+  Relationship:
+    Parent: 107
+    Order: 13
+  TagComponent:
+    Tag: InteriorPedalBrake
+  TransformComponent:
+    Translation: [0.0762205, -1.5225804, 0.2097991]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/2ce080373fba5916.hmesh
+    Materials: []
+- Entity: 122
+  Relationship:
+    Parent: 107
+    Order: 14
+  TagComponent:
+    Tag: InteriorPedalBrakeArm
+  TransformComponent:
+    Translation: [0.0762586, -1.4272026, 0.1286986]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/7895a74a6c65df84.hmesh
+    Materials: []
+- Entity: 123
+  Relationship:
+    Parent: 107
+    Order: 15
+  TagComponent:
+    Tag: InteriorPillar
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/cfcf11199544ed96.hmesh
+    Materials: []
+- Entity: 124
+  Relationship:
+    Parent: 107
+    Order: 16
+  TagComponent:
+    Tag: InteriorSeatsColor1
+  TransformComponent:
+    Translation: [0.5086425, -0.1334674, -0.1597571]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/04003308c5ff77f3.hmesh
+    Materials: []
+- Entity: 125
+  Relationship:
+    Parent: 107
+    Order: 17
+  TagComponent:
+    Tag: InteriorSeatsColor2
+  TransformComponent:
+    Translation: [0, -0.8046443, -0.192855]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/245cfc281276d1b8.hmesh
+    Materials: []
+- Entity: 126
+  Relationship:
+    Parent: 107
+    Order: 18
+  TagComponent:
+    Tag: InteriorSeatsFrame1
+  TransformComponent:
+    Translation: [-0.0, 0.6064264, -0.1804433]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/9b72fd7d24d8dd76.hmesh
+    Materials: []
+- Entity: 127
+  Relationship:
+    Parent: 107
+    Order: 19
+  TagComponent:
+    Tag: InteriorSeatsFrame2
+  TransformComponent:
+    Translation: [0, -0.8046443, -0.192855]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/8b2d8eab959c77ea.hmesh
+    Materials: []
+- Entity: 128
+  Relationship:
+    Parent: 107
+    Order: 20
+  TagComponent:
+    Tag: InteriorSteeringBase
+  TransformComponent:
+    Translation: [0.0, -0.9291375, 0.6415594]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/2abdb2e521e78c12.hmesh
+    Materials: []
+- Entity: 129
+  Relationship:
+    Parent: 107
+    Order: 21
+  TagComponent:
+    Tag: InteriorSteeringCylinder
+  TransformComponent:
+    Translation: [0.0009215, -1.1625408, 0.5512652]
+    Rotation: [0.3904021, -0.2428951, -0.0986562]
+    Scale: [1, 1, 0.9999999]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/f93a49da14af5fc8.hmesh
+    Materials: []
+- Entity: 130
+  Relationship:
+    Parent: 129
+    Order: 0
+  TagComponent:
+    Tag: InteriorSteeringEmblem
+  TransformComponent:
+    Translation: [0, 0.250249, -0.0021873]
+    Rotation: [-0.3783517, 0.0, -0.0]
+    Scale: [1.0000001, 1, 0.9999999]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/b16d4dbf31b77f5a.hmesh
+    Materials: []
+- Entity: 131
+  Relationship:
+    Parent: 129
+    Order: 1
+  TagComponent:
+    Tag: InteriorSteeringWheel04
+  TransformComponent:
+    Translation: [0, 0.1973379, -0.0006373]
+    Rotation: [-0.3783517, 0.0, -0.0]
+    Scale: [1.0000001, 1, 0.9999999]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/0893a379aa2a1b99.hmesh
+    Materials: []
+- Entity: 132
+  Relationship:
+    Parent: 129
+    Order: 2
+  TagComponent:
+    Tag: InteriorSteeringWheel01
+  TransformComponent:
+    Translation: [0, 0.250249, -0.0021873]
+    Rotation: [-0.3783517, 0.0, -0.0]
+    Scale: [1.0000001, 1, 0.9999999]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/fdba0c8fe9a71d62.hmesh
+    Materials: []
+- Entity: 133
+  Relationship:
+    Parent: 129
+    Order: 3
+  TagComponent:
+    Tag: InteriorSteeringWheel02
+  TransformComponent:
+    Translation: [0, 0.250249, -0.0021873]
+    Rotation: [-0.3783517, 0.0, -0.0]
+    Scale: [1.0000001, 1, 0.9999999]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/9c4c1f37406d908d.hmesh
+    Materials: []
+- Entity: 134
+  Relationship:
+    Parent: 129
+    Order: 4
+  TagComponent:
+    Tag: InteriorSteeringWheel03
+  TransformComponent:
+    Translation: [0, 0.250249, -0.0021873]
+    Rotation: [-0.3783517, 0.0, -0.0]
+    Scale: [1.0000001, 1, 0.9999999]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/ebf1fd4c5b4ceb76.hmesh
+    Materials: []
+- Entity: 135
+  Relationship:
+    Parent: 107
+    Order: 22
+  TagComponent:
+    Tag: InteriorSteeringDash
+  TransformComponent:
+    Translation: [-0.0058313, -1.0221848, 0.6130816]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/f9b9d9c12cac4245.hmesh
+    Materials: []
+- Entity: 136
+  Relationship:
+    Parent: 107
+    Order: 23
+  TagComponent:
+    Tag: InteriorSteeringDashColumn
+  TransformComponent:
+    Translation: [-0.0058313, -1.0221848, 0.6130816]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/f5cdd07df28ddd6f.hmesh
+    Materials: []
+- Entity: 137
+  Relationship:
+    Parent: 107
+    Order: 24
+  TagComponent:
+    Tag: InteriorSteeringHandleL
+  TransformComponent:
+    Translation: [0.0722166, -1.1995974, 0.5295243]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/b9867cef233667d2.hmesh
+    Materials: []
+- Entity: 138
+  Relationship:
+    Parent: 107
+    Order: 25
+  TagComponent:
+    Tag: InteriorSteeringHandleR
+  TransformComponent:
+    Translation: [-0.0702543, -1.1995974, 0.5295243]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/6adfea332cbcf180.hmesh
+    Materials: []
+- Entity: 139
+  Relationship:
+    Parent: 107
+    Order: 26
+  TagComponent:
+    Tag: License Plate
+  TransformComponent:
+    Translation: [0, 1.8854051, 0.2553785]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/b768cd6f2c203d2b.hmesh
+    Materials: []
+- Entity: 140
+  Relationship:
+    Parent: 107
+    Order: 27
+  TagComponent:
+    Tag: BodyRoofPanel
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/9f7edac8bba920b1.hmesh
+    Materials: []
+- Entity: 141
+  Relationship:
+    Parent: 107
+    Order: 28
+  TagComponent:
+    Tag: BodyRearPanelsColor1
+  TransformComponent:
+    Translation: [0, 1.9285271, 0.4230138]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/95a9c844250d953c.hmesh
+    Materials:
+    - Slot: b56ff37a710a46b3
+      Material: Exhibitions/Surfaces/Pavilion Carmine clearcoat.hmat
+- Entity: 142
+  Relationship:
+    Parent: 141
+    Order: 0
+  TagComponent:
+    Tag: InteriorRearHatch
+  TransformComponent:
+    Translation: [0, -1.9270389, -0.4297431]
+    Rotation: [-5.0e-07, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/8fcb3cd9e8608aa7.hmesh
+    Materials: []
+- Entity: 143
+  Relationship:
+    Parent: 141
+    Order: 1
+  TagComponent:
+    Tag: InteriorRearPanels
+  TransformComponent:
+    Translation: [0, -1.9270389, -0.4297431]
+    Rotation: [-5.0e-07, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/d2ebd747f7b7335c.hmesh
+    Materials: []
+- Entity: 144
+  Relationship:
+    Parent: 141
+    Order: 2
+  TagComponent:
+    Tag: BodyWindowsRearSides
+  TransformComponent:
+    Translation: [0, -1.9270389, -0.4297431]
+    Rotation: [-5.0e-07, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/64203bcc26f39701.hmesh
+    Materials:
+    - Slot: 6cce5c9a4b18f5c4
+      Material: Exhibitions/Surfaces/Pavilion blue-grey automotive glazing.hmat
+- Entity: 145
+  Relationship:
+    Parent: 141
+    Order: 3
+  TagComponent:
+    Tag: BodyTurnsignalsRear
+  TransformComponent:
+    Translation: [0, -1.9270396, -0.4297434]
+    Rotation: [-5.0e-07, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/8ae716571bd2918b.hmesh
+    Materials: []
+- Entity: 146
+  Relationship:
+    Parent: 141
+    Order: 4
+  TagComponent:
+    Tag: BodyTaillightsPanels
+  TransformComponent:
+    Translation: [0, -1.9270396, -0.4297434]
+    Rotation: [-5.0e-07, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/565018bfa8b5fbbe.hmesh
+    Materials: []
+- Entity: 147
+  Relationship:
+    Parent: 141
+    Order: 5
+  TagComponent:
+    Tag: BodyTaillights
+  TransformComponent:
+    Translation: [0, -1.9270396, -0.4297434]
+    Rotation: [-5.0e-07, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/643c1e90c4722198.hmesh
+    Materials: []
+- Entity: 148
+  Relationship:
+    Parent: 141
+    Order: 6
+  TagComponent:
+    Tag: BodyRearwindow
+  TransformComponent:
+    Translation: [0, -1.9270389, -0.4297431]
+    Rotation: [-5.0e-07, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/c7294da1d5e80b49.hmesh
+    Materials:
+    - Slot: 8c01e5cfa81026c7
+      Material: Exhibitions/Surfaces/Pavilion blue-grey automotive glazing.hmat
+- Entity: 149
+  Relationship:
+    Parent: 107
+    Order: 29
+  TagComponent:
+    Tag: BodyPillars
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/c0a4cff92ba558a4.hmesh
+    Materials:
+    - Slot: 1553a560a5010686
+      Material: Exhibitions/Surfaces/Pavilion Carmine clearcoat.hmat
+- Entity: 150
+  Relationship:
+    Parent: 107
+    Order: 30
+  TagComponent:
+    Tag: BodyPanelsColor2
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/2aba9bcb529af7cd.hmesh
+    Materials: []
+- Entity: 151
+  Relationship:
+    Parent: 107
+    Order: 31
+  TagComponent:
+    Tag: BodyHood
+  TransformComponent:
+    Translation: [-0.0, -2.3793886, 0.1760146]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/1b9dcb4f35c842e6.hmesh
+    Materials:
+    - Slot: f7a4881b08d72dc2
+      Material: Exhibitions/Surfaces/Pavilion Carmine clearcoat.hmat
+- Entity: 152
+  Relationship:
+    Parent: 151
+    Order: 0
+  TagComponent:
+    Tag: BodyHoodInterior01
+  TransformComponent:
+    Translation: [0.0, 2.3784342, -0.1884706]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/ff849447300ce200.hmesh
+    Materials: []
+- Entity: 153
+  Relationship:
+    Parent: 151
+    Order: 1
+  TagComponent:
+    Tag: BodyHoodInterior02
+  TransformComponent:
+    Translation: [0.0, 2.3784342, -0.1884706]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/abe193b9835538e7.hmesh
+    Materials: []
+- Entity: 154
+  Relationship:
+    Parent: 151
+    Order: 2
+  TagComponent:
+    Tag: BodyHoodTopgrill
+  TransformComponent:
+    Translation: [0.0, 2.3784342, -0.1884706]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/e3999f8248955240.hmesh
+    Materials: []
+- Entity: 155
+  Relationship:
+    Parent: 151
+    Order: 3
+  TagComponent:
+    Tag: BodyHoodUnder
+  TransformComponent:
+    Translation: [0.0, 2.3784342, -0.1884706]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/8178885172282264.hmesh
+    Materials: []
+- Entity: 156
+  Relationship:
+    Parent: 151
+    Order: 4
+  TagComponent:
+    Tag: BodyHeadlights
+  TransformComponent:
+    Translation: [0.0, 2.3784342, -0.1884706]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/45e09e334e77ad42.hmesh
+    Materials: []
+- Entity: 157
+  Relationship:
+    Parent: 107
+    Order: 32
+  TagComponent:
+    Tag: BodyDoorRColor1
+  TransformComponent:
+    Translation: [-1.0871999, -0.9975427, 0.6429662]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/2b42b88852acf6da.hmesh
+    Materials:
+    - Slot: db2a81f6dc60f082
+      Material: Exhibitions/Surfaces/Pavilion Carmine clearcoat.hmat
+- Entity: 158
+  Relationship:
+    Parent: 157
+    Order: 0
+  TagComponent:
+    Tag: BodyDoorRColor2
+  TransformComponent:
+    Translation: [1.0906753, 0.9937423, -0.6429662]
+    Rotation: [0, 0, 1.0e-07]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/5b5af2f3f5948dbf.hmesh
+    Materials: []
+- Entity: 159
+  Relationship:
+    Parent: 157
+    Order: 1
+  TagComponent:
+    Tag: BodyDoorRHandle01
+  TransformComponent:
+    Translation: [1.0906753, 0.9937423, -0.6429662]
+    Rotation: [0, 0, 1.0e-07]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/ecd3e90ae27ed857.hmesh
+    Materials: []
+- Entity: 160
+  Relationship:
+    Parent: 157
+    Order: 2
+  TagComponent:
+    Tag: BodyDoorRHandle02
+  TransformComponent:
+    Translation: [1.0906753, 0.9937423, -0.6429662]
+    Rotation: [0, 0, 1.0e-07]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/cdd81ce0fae9cb8d.hmesh
+    Materials: []
+- Entity: 161
+  Relationship:
+    Parent: 157
+    Order: 3
+  TagComponent:
+    Tag: BodyDoorRMirror
+  TransformComponent:
+    Translation: [1.0906753, 0.9937423, -0.6429662]
+    Rotation: [0, 0, 1.0e-07]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/bc18c7a2f3291289.hmesh
+    Materials: []
+- Entity: 162
+  Relationship:
+    Parent: 157
+    Order: 4
+  TagComponent:
+    Tag: BodyDoorRMirrorColor1
+  TransformComponent:
+    Translation: [1.0906753, 0.9937423, -0.6429662]
+    Rotation: [0, 0, 1.0e-07]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/76643be0279fa2b8.hmesh
+    Materials:
+    - Slot: c49305474b21709a
+      Material: Exhibitions/Surfaces/Pavilion Carmine clearcoat.hmat
+- Entity: 163
+  Relationship:
+    Parent: 157
+    Order: 5
+  TagComponent:
+    Tag: BodyDoorRMirrorColor2
+  TransformComponent:
+    Translation: [1.0906753, 0.9937423, -0.6429662]
+    Rotation: [0, 0, 1.0e-07]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/9e69f9b7ddb19e03.hmesh
+    Materials: []
+- Entity: 164
+  Relationship:
+    Parent: 157
+    Order: 6
+  TagComponent:
+    Tag: BodyDoorRWindow
+  TransformComponent:
+    Translation: [1.0906753, 0.9937423, -0.6429662]
+    Rotation: [0, 0, 1.0e-07]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/6d1fbff7c0e52218.hmesh
+    Materials:
+    - Slot: ddf4a5065639b1e7
+      Material: Exhibitions/Surfaces/Pavilion blue-grey automotive glazing.hmat
+- Entity: 165
+  Relationship:
+    Parent: 157
+    Order: 7
+  TagComponent:
+    Tag: BodyDoorRWindowGasket
+  TransformComponent:
+    Translation: [1.0906753, 0.9937423, -0.6429662]
+    Rotation: [0, 0, 1.0e-07]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/453a70a04dc44204.hmesh
+    Materials: []
+- Entity: 166
+  Relationship:
+    Parent: 157
+    Order: 8
+  TagComponent:
+    Tag: InteriorDoorR01
+  TransformComponent:
+    Translation: [1.0906753, 0.9937423, -0.6429662]
+    Rotation: [0, 0, 1.0e-07]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/9cac899f6ee82c31.hmesh
+    Materials: []
+- Entity: 167
+  Relationship:
+    Parent: 157
+    Order: 9
+  TagComponent:
+    Tag: InteriorDoorR02
+  TransformComponent:
+    Translation: [1.0906753, 0.9937423, -0.6429662]
+    Rotation: [0, 0, 1.0e-07]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/afcd4af5b17d1857.hmesh
+    Materials: []
+- Entity: 168
+  Relationship:
+    Parent: 157
+    Order: 10
+  TagComponent:
+    Tag: InteriorDoorR03
+  TransformComponent:
+    Translation: [1.0906753, 0.9937423, -0.6429662]
+    Rotation: [0, 0, 1.0e-07]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/4722766b890c3030.hmesh
+    Materials: []
+- Entity: 169
+  Relationship:
+    Parent: 157
+    Order: 11
+  TagComponent:
+    Tag: InteriorDoorR04
+  TransformComponent:
+    Translation: [1.0906753, 0.9937423, -0.6429662]
+    Rotation: [0, 0, 1.0e-07]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/04f3f71ade5165f0.hmesh
+    Materials: []
+- Entity: 170
+  Relationship:
+    Parent: 157
+    Order: 12
+  TagComponent:
+    Tag: InteriorDoorR05
+  TransformComponent:
+    Translation: [1.0906753, 0.9937423, -0.6429662]
+    Rotation: [0, 0, 1.0e-07]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/5aa308abd8b824f4.hmesh
+    Materials: []
+- Entity: 171
+  Relationship:
+    Parent: 157
+    Order: 13
+  TagComponent:
+    Tag: InteriorDoorR06
+  TransformComponent:
+    Translation: [1.0906753, 0.9937423, -0.6429662]
+    Rotation: [0, 0, 1.0e-07]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/ad696b390fb66031.hmesh
+    Materials: []
+- Entity: 172
+  Relationship:
+    Parent: 107
+    Order: 33
+  TagComponent:
+    Tag: BodyDoorLColor1
+  TransformComponent:
+    Translation: [1.0886823, -0.9975707, 0.6430185]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/769cacbb25084af3.hmesh
+    Materials:
+    - Slot: 01061dd45718cdcf
+      Material: Exhibitions/Surfaces/Pavilion Carmine clearcoat.hmat
+- Entity: 173
+  Relationship:
+    Parent: 172
+    Order: 0
+  TagComponent:
+    Tag: InteriorDoorL04
+  TransformComponent:
+    Translation: [-1.0921578, 0.993765, -0.6430185]
+    Rotation: [0, 0, -5.0e-07]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/ba6fc1467acd7726.hmesh
+    Materials: []
+- Entity: 174
+  Relationship:
+    Parent: 172
+    Order: 1
+  TagComponent:
+    Tag: InteriorDoorL01
+  TransformComponent:
+    Translation: [-1.0921578, 0.993765, -0.6430185]
+    Rotation: [0, 0, -5.0e-07]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/7875f42d10b435a4.hmesh
+    Materials: []
+- Entity: 175
+  Relationship:
+    Parent: 172
+    Order: 2
+  TagComponent:
+    Tag: InteriorDoorL02
+  TransformComponent:
+    Translation: [-1.0921578, 0.993765, -0.6430185]
+    Rotation: [0, 0, -5.0e-07]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/2035f11f11ad7ad4.hmesh
+    Materials: []
+- Entity: 176
+  Relationship:
+    Parent: 172
+    Order: 3
+  TagComponent:
+    Tag: InteriorDoorL03
+  TransformComponent:
+    Translation: [-1.0921578, 0.993765, -0.6430185]
+    Rotation: [0, 0, -5.0e-07]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/a24e6687a77783b8.hmesh
+    Materials: []
+- Entity: 177
+  Relationship:
+    Parent: 172
+    Order: 4
+  TagComponent:
+    Tag: InteriorDoorL05
+  TransformComponent:
+    Translation: [-1.0921578, 0.993765, -0.6430185]
+    Rotation: [0, 0, -5.0e-07]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/9f48a744b4a6f3a9.hmesh
+    Materials: []
+- Entity: 178
+  Relationship:
+    Parent: 172
+    Order: 5
+  TagComponent:
+    Tag: InteriorDoorL06
+  TransformComponent:
+    Translation: [-1.0921578, 0.993765, -0.6430185]
+    Rotation: [0, 0, -5.0e-07]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/fa27e7d72da00a50.hmesh
+    Materials: []
+- Entity: 179
+  Relationship:
+    Parent: 172
+    Order: 6
+  TagComponent:
+    Tag: BodyDoorLColor2
+  TransformComponent:
+    Translation: [-1.0921578, 0.993765, -0.6430185]
+    Rotation: [0, 0, -5.0e-07]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/ab470235095f0551.hmesh
+    Materials: []
+- Entity: 180
+  Relationship:
+    Parent: 172
+    Order: 7
+  TagComponent:
+    Tag: BodyDoorLHandle01
+  TransformComponent:
+    Translation: [-1.0921578, 0.993765, -0.6430185]
+    Rotation: [0, 0, -5.0e-07]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/7fa76c2bba0d0738.hmesh
+    Materials: []
+- Entity: 181
+  Relationship:
+    Parent: 172
+    Order: 8
+  TagComponent:
+    Tag: BodyDoorLHandle02
+  TransformComponent:
+    Translation: [-1.0921578, 0.993765, -0.6430185]
+    Rotation: [0, 0, -5.0e-07]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/455da3128873f66c.hmesh
+    Materials: []
+- Entity: 182
+  Relationship:
+    Parent: 172
+    Order: 9
+  TagComponent:
+    Tag: BodyDoorLMirror
+  TransformComponent:
+    Translation: [-1.0921578, 0.993765, -0.6430185]
+    Rotation: [0, 0, -5.0e-07]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/d19dbcdedc8c5277.hmesh
+    Materials: []
+- Entity: 183
+  Relationship:
+    Parent: 172
+    Order: 10
+  TagComponent:
+    Tag: BodyDoorLMirrorColor1
+  TransformComponent:
+    Translation: [-1.0921578, 0.993765, -0.6430185]
+    Rotation: [0, 0, -5.0e-07]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/8eec911209d03a20.hmesh
+    Materials:
+    - Slot: ffc2a8c5f78ec807
+      Material: Exhibitions/Surfaces/Pavilion Carmine clearcoat.hmat
+- Entity: 184
+  Relationship:
+    Parent: 172
+    Order: 11
+  TagComponent:
+    Tag: BodyDoorLWindowGasket
+  TransformComponent:
+    Translation: [-1.0921578, 0.993765, -0.6430185]
+    Rotation: [0, 0, -5.0e-07]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/11ce4f31877a0d91.hmesh
+    Materials: []
+- Entity: 185
+  Relationship:
+    Parent: 172
+    Order: 12
+  TagComponent:
+    Tag: BodyDoorLWindow
+  TransformComponent:
+    Translation: [-1.0921578, 0.993765, -0.6430185]
+    Rotation: [0, 0, -5.0e-07]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/9ff71532749af337.hmesh
+    Materials:
+    - Slot: 53545c0d80777ee0
+      Material: Exhibitions/Surfaces/Pavilion blue-grey automotive glazing.hmat
+- Entity: 186
+  Relationship:
+    Parent: 172
+    Order: 13
+  TagComponent:
+    Tag: BodyDoorLMirrorColor2
+  TransformComponent:
+    Translation: [-1.0921578, 0.993765, -0.6430185]
+    Rotation: [0, 0, -5.0e-07]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/d02a96be6b25dc70.hmesh
+    Materials: []
+- Entity: 187
+  Relationship:
+    Parent: 107
+    Order: 34
+  TagComponent:
+    Tag: WheelFrontL
+  TransformComponent:
+    Translation: [0.9754932, -1.4856806, 0.383759]
+    Rotation: [2.0943952, -0.0, -0.5235987]
+    Scale: [1, 1, 1]
+- Entity: 188
+  Relationship:
+    Parent: 187
+    Order: 0
+  TagComponent:
+    Tag: WheelFrontLRim
+  TransformComponent:
+    Translation: [-0.0012147, 0, -3.74e-05]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/703145da057abc6c.hmesh
+    Materials:
+    - Slot: 4c6e254db06576e4
+      Material: Exhibitions/Surfaces/Pavilion satin machined rim.hmat
+- Entity: 189
+  Relationship:
+    Parent: 187
+    Order: 1
+  TagComponent:
+    Tag: WheelFrontLBrakePad
+  TransformComponent:
+    Translation: [-0.0012147, 0, -3.7e-05]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/7a3a267722af0e44.hmesh
+    Materials: []
+- Entity: 190
+  Relationship:
+    Parent: 187
+    Order: 2
+  TagComponent:
+    Tag: WheelFrontLBrakeDisc
+  TransformComponent:
+    Translation: [-0.0012147, 0, -3.7e-05]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/e0a8ae2795fe0788.hmesh
+    Materials: []
+- Entity: 191
+  Relationship:
+    Parent: 187
+    Order: 3
+  TagComponent:
+    Tag: Node 85
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/bfe4908ada193792.hmesh
+    Materials: []
+- Entity: 192
+  Relationship:
+    Parent: 107
+    Order: 35
+  TagComponent:
+    Tag: WheelFrontR
+  TransformComponent:
+    Translation: [-0.9766749, -1.4839685, 0.383759]
+    Rotation: [0.7853981, -0.0, -0.5235988]
+    Scale: [1, 0.9999999, 0.9999999]
+- Entity: 193
+  Relationship:
+    Parent: 192
+    Order: 0
+  TagComponent:
+    Tag: WheelFrontRRim
+  TransformComponent:
+    Translation: [-0.0002908, -0.0014226, 1.0e-07]
+    Rotation: [0, 0, 0]
+    Scale: [1, 0.9999999, 0.9999999]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/c4b23a595b8e3baf.hmesh
+    Materials:
+    - Slot: a506eedc88ec4d92
+      Material: Exhibitions/Surfaces/Pavilion satin machined rim.hmat
+- Entity: 194
+  Relationship:
+    Parent: 192
+    Order: 1
+  TagComponent:
+    Tag: WheelFrontRBrakePad
+  TransformComponent:
+    Translation: [-0.0002909, -0.0014225, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 0.9999999, 0.9999999]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/cfddf876e68a8d33.hmesh
+    Materials: []
+- Entity: 195
+  Relationship:
+    Parent: 192
+    Order: 2
+  TagComponent:
+    Tag: WheelFrontRBrakeDisc
+  TransformComponent:
+    Translation: [-0.0002909, -0.0014225, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 0.9999999, 0.9999999]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/20c0ad81bd258520.hmesh
+    Materials: []
+- Entity: 196
+  Relationship:
+    Parent: 192
+    Order: 3
+  TagComponent:
+    Tag: Node 90
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/0f311340d5c90fa2.hmesh
+    Materials: []
+- Entity: 197
+  Relationship:
+    Parent: 107
+    Order: 36
+  TagComponent:
+    Tag: WheelRearL
+  TransformComponent:
+    Translation: [0.9825137, 1.3140624, 0.383759]
+    Rotation: [-1.9198621, 0, 0]
+    Scale: [1, 0.9999999, 0.9999999]
+- Entity: 198
+  Relationship:
+    Parent: 197
+    Order: 0
+  TagComponent:
+    Tag: WheelRearLBrakeDisc
+  TransformComponent:
+    Translation: [-4.0e-07, -5.6e-05, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 0.9999999, 0.9999999]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/af8b0f99c53a287c.hmesh
+    Materials: []
+- Entity: 199
+  Relationship:
+    Parent: 197
+    Order: 1
+  TagComponent:
+    Tag: WheelRearLBrakePad
+  TransformComponent:
+    Translation: [-4.0e-07, -5.6e-05, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 0.9999999, 0.9999999]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/4ec6d268d80cdf00.hmesh
+    Materials: []
+- Entity: 200
+  Relationship:
+    Parent: 197
+    Order: 2
+  TagComponent:
+    Tag: WheelRearLRim
+  TransformComponent:
+    Translation: [-4.0e-07, -5.6e-05, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 0.9999999, 0.9999999]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/ec99183c3ebca635.hmesh
+    Materials:
+    - Slot: aecb4c2cd19fdf0c
+      Material: Exhibitions/Surfaces/Pavilion satin machined rim.hmat
+- Entity: 201
+  Relationship:
+    Parent: 197
+    Order: 3
+  TagComponent:
+    Tag: Node 95
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/0d4946b4e74e4418.hmesh
+    Materials: []
+- Entity: 202
+  Relationship:
+    Parent: 107
+    Order: 37
+  TagComponent:
+    Tag: WheelRearR
+  TransformComponent:
+    Translation: [-0.9817048, 1.3140624, 0.383759]
+    Rotation: [-0.9599311, 0, 0]
+    Scale: [1, 1, 1]
+- Entity: 203
+  Relationship:
+    Parent: 202
+    Order: 0
+  TagComponent:
+    Tag: WheelRearRBrakeDisc
+  TransformComponent:
+    Translation: [-0.0008093, -5.26e-05, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/d82880c0726b7a19.hmesh
+    Materials: []
+- Entity: 204
+  Relationship:
+    Parent: 202
+    Order: 1
+  TagComponent:
+    Tag: WheelRearRBrakePad
+  TransformComponent:
+    Translation: [-0.0008093, -5.26e-05, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/11db411ea7e8ae2d.hmesh
+    Materials: []
+- Entity: 205
+  Relationship:
+    Parent: 202
+    Order: 2
+  TagComponent:
+    Tag: WheelRearRRim
+  TransformComponent:
+    Translation: [-0.0008093, -5.22e-05, 1.0e-07]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/a183267e05606865.hmesh
+    Materials:
+    - Slot: 949cbe86c6635e27
+      Material: Exhibitions/Surfaces/Pavilion satin machined rim.hmat
+- Entity: 206
+  Relationship:
+    Parent: 202
+    Order: 3
+  TagComponent:
+    Tag: Node 100
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/58a587bcc4b583e3.hmesh
+    Materials: []
+- Entity: 207
+  Relationship:
+    Parent: 107
+    Order: 38
+  TagComponent:
+    Tag: Axles
+  TransformComponent:
+    Translation: [-0.0001611, -0.0906695, 0.3838681]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/CarConcept/meshes/c2b74fe2c510abbc.hmesh
+    Materials: []
+- Entity: 208
+  Relationship:
+    Parent: 82
+    Order: 17
+  TagComponent:
+    Tag: Transmission vase and flowers
+  TransformComponent:
+    Translation: [5.8, 1.107, -2.25]
+    Rotation: [0, -1.0, 0]
+    Scale: [2.85, 2.85, 2.85]
+- Entity: 209
+  Relationship:
+    Parent: 208
+    Order: 0
+  TagComponent:
+    Tag: Imported model
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+- Entity: 210
+  Relationship:
+    Parent: 209
+    Order: 0
+  TagComponent:
+    Tag: Flowers2
+  TransformComponent:
+    Translation: [0.1215717, 0.0380421, -0.0022117]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/GlassVaseFlowers/meshes/44f840c78ec7ba87.hmesh
+    Materials: []
+- Entity: 211
+  Relationship:
+    Parent: 209
+    Order: 1
+  TagComponent:
+    Tag: GlassTransmission
+  TransformComponent:
+    Translation: [0.12, 0, 0]
+    Rotation: [1.5707965, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/GlassVaseFlowers/meshes/278b6ca4852b06d8.hmesh
+    Materials: []
+- Entity: 212
+  Relationship:
+    Parent: 82
+    Order: 18
+  TagComponent:
+    Tag: Barn Lamp | directional brushing
+  TransformComponent:
+    Translation: [6.3, 1.108, -4.62]
+    Rotation: [-1.5707963, -0.2, 0]
+    Scale: [3.5, 3.5, 3.5]
+- Entity: 213
+  Relationship:
+    Parent: 212
+    Order: 0
+  TagComponent:
+    Tag: Imported model
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+- Entity: 214
+  Relationship:
+    Parent: 213
+    Order: 0
+  TagComponent:
+    Tag: Lamp Metal
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: MaterialAnnex/AnisotropyBarnLamp/meshes/0c8415bce011ca13.hmesh
+    Materials: []
+- Entity: 215
+  Relationship:
+    Parent: 213
+    Order: 1
+  TagComponent:
+    Tag: Lamp Filament
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: MaterialAnnex/AnisotropyBarnLamp/meshes/b6a373264f3b9f3b.hmesh
+    Materials: []
+- Entity: 216
+  Relationship:
+    Parent: 213
+    Order: 2
+  TagComponent:
+    Tag: Lamp Glass
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: MaterialAnnex/AnisotropyBarnLamp/meshes/9542f0b13a51f540.hmesh
+    Materials: []
+- Entity: 217
+  Relationship:
+    Parent: 82
+    Order: 19
+  TagComponent:
+    Tag: Wicker | coated weave
+  TransformComponent:
+    Translation: [5.9, 1.107, -0.23]
+    Rotation: [0, -0.6, 0]
+    Scale: [1.0, 1.0, 1.0]
+- Entity: 218
+  Relationship:
+    Parent: 217
+    Order: 0
+  TagComponent:
+    Tag: Imported model
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+- Entity: 219
+  Relationship:
+    Parent: 218
+    Order: 0
+  TagComponent:
+    Tag: Sphere
+  TransformComponent:
+    Translation: [0, 0.5, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: MaterialAnnex/ClearcoatWicker/meshes/a9252f5018b67966.hmesh
+    Materials: []
+- Entity: 220
+  Relationship:
+    Parent: 82
+    Order: 20
+  TagComponent:
+    Tag: Carmine front key
+  TransformComponent:
+    Translation: [1.6, 4.15, 3.7]
+    Rotation: [-0.8326469, 0.5349551, 0]
+    Scale: [1, 1, 1]
+  SpotLightComponent:
+    Enabled: true
+    Color: [1, 0.88, 0.76]
+    Intensity: 145
+    Range: 11
+    InnerCone: 0.45499999999999996
+    OuterCone: 0.7
+    CastShadows: false
+    ShadowResolution: 512
+- Entity: 221
+  Relationship:
+    Parent: 82
+    Order: 21
+  TagComponent:
+    Tag: Wheel and trim wash
+  TransformComponent:
+    Translation: [4.7, 2.62, 2.38]
+    Rotation: [-0.4755858, 1.1694981, 0]
+    Scale: [1, 1, 1]
+  SpotLightComponent:
+    Enabled: true
+    Color: [0.71, 0.85, 1]
+    Intensity: 65
+    Range: 7
+    InnerCone: 0.377
+    OuterCone: 0.58
+    CastShadows: false
+    ShadowResolution: 512
+- Entity: 222
+  Relationship:
+    Parent: 82
+    Order: 22
+  TagComponent:
+    Tag: Roof and glass key
+  TransformComponent:
+    Translation: [-2.08, 4.1, -0.67]
+    Rotation: [-0.9606339, -1.7930258, 0]
+    Scale: [1, 1, 1]
+  SpotLightComponent:
+    Enabled: true
+    Color: [0.82, 0.92, 1]
+    Intensity: 100
+    Range: 8
+    InnerCone: 0.44200000000000006
+    OuterCone: 0.68
+    CastShadows: false
+    ShadowResolution: 512
+- Entity: 223
+  Relationship:
+    Parent: 82
+    Order: 23
+  TagComponent:
+    Tag: Rear paint rim
+  TransformComponent:
+    Translation: [-1.55, 3.97, -4.27]
+    Rotation: [-0.7602317, -2.6478584, 0]
+    Scale: [1, 1, 1]
+  SpotLightComponent:
+    Enabled: true
+    Color: [1, 0.65, 0.39]
+    Intensity: 135
+    Range: 8
+    InnerCone: 0.44849999999999995
+    OuterCone: 0.69
+    CastShadows: false
+    ShadowResolution: 512
+- Entity: 224
+  Relationship:
+    Parent: 82
+    Order: 24
+  TagComponent:
+    Tag: Collection spot
+  TransformComponent:
+    Translation: [4.72, 3.5, -1.9]
+    Rotation: [-1.0922571, -1.1784562, 0]
+    Scale: [1, 1, 1]
+  SpotLightComponent:
+    Enabled: true
+    Color: [1, 0.86, 0.76]
+    Intensity: 55
+    Range: 7
+    InnerCone: 0.42250000000000004
+    OuterCone: 0.65
+    CastShadows: false
+    ShadowResolution: 512
+- Entity: 225
+  Relationship:
+    Parent: 82
+    Order: 25
+  TagComponent:
+    Tag: Collection accent
+  TransformComponent:
+    Translation: [4.65, 3.5, -4.35]
+    Rotation: [-1.0689872, -1.9568971, 0]
+    Scale: [1, 1, 1]
+  SpotLightComponent:
+    Enabled: true
+    Color: [0.58, 0.74, 1]
+    Intensity: 42
+    Range: 7
+    InnerCone: 0.42900000000000005
+    OuterCone: 0.66
+    CastShadows: false
+    ShadowResolution: 512
+- Entity: 226
+  Relationship:
+    Parent: 82
+    Order: 26
+  TagComponent:
+    Tag: Floors
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/AutomotiveArchitecture/meshes/8552e61473607538.hmesh
+    Materials:
+    - Slot: b13f62cec9469f3f
+      Material: Exhibitions/Surfaces/Honed anorthosite.hmat
+- Entity: 227
+  Relationship:
+    Parent: 82
+    Order: 27
+  TagComponent:
+    Tag: Walls
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/AutomotiveArchitecture/meshes/e11769e2ca5f04fa.hmesh
+    Materials:
+    - Slot: f6fa405be29499df
+      Material: Exhibitions/Surfaces/Graphite wall panels.hmat
+- Entity: 228
+  Relationship:
+    Parent: 82
+    Order: 28
+  TagComponent:
+    Tag: Lab passage header
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/AutomotiveArchitecture/meshes/16c0711887cc2d22.hmesh
+    Materials:
+    - Slot: 60e7b0f47979b6c0
+      Material: Exhibitions/Surfaces/Graphite wall panels.hmat
+- Entity: 229
+  Relationship:
+    Parent: 82
+    Order: 29
+  TagComponent:
+    Tag: Ceiling
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/AutomotiveArchitecture/meshes/0d10434e868fd159.hmesh
+    Materials:
+    - Slot: c57e742f0fba1f01
+      Material: Exhibitions/Surfaces/Graphite wall panels.hmat
+- Entity: 230
+  Relationship:
+    Parent: 82
+    Order: 30
+  TagComponent:
+    Tag: Front entrance
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/AutomotiveArchitecture/meshes/088442ddcc789ea1.hmesh
+    Materials:
+    - Slot: 175d8c4cddf1d35a
+      Material: Exhibitions/Surfaces/Graphite wall panels.hmat
+- Entity: 231
+  Relationship:
+    Parent: 82
+    Order: 31
+  TagComponent:
+    Tag: Display platform
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/AutomotiveArchitecture/meshes/09ccd7db77a953b3.hmesh
+    Materials:
+    - Slot: b088848728fe7e4b
+      Material: Exhibitions/Surfaces/Dark plinth stone.hmat
+- Entity: 232
+  Relationship:
+    Parent: 82
+    Order: 32
+  TagComponent:
+    Tag: Display edge
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/AutomotiveArchitecture/meshes/e30a7ffa61b0c4f3.hmesh
+    Materials:
+    - Slot: 69a4203dc33ac33f
+      Material: Exhibitions/Surfaces/Dark champagne bronze.hmat
+- Entity: 233
+  Relationship:
+    Parent: 82
+    Order: 33
+  TagComponent:
+    Tag: Structural bays
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/AutomotiveArchitecture/meshes/94e090e861c3078c.hmesh
+    Materials:
+    - Slot: 9816d7f9202058e5
+      Material: Exhibitions/Surfaces/Dark champagne bronze.hmat
+- Entity: 234
+  Relationship:
+    Parent: 82
+    Order: 34
+  TagComponent:
+    Tag: Ceiling structure
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/AutomotiveArchitecture/meshes/562ff2ff83ba8d1e.hmesh
+    Materials:
+    - Slot: c5925f3aaba35a01
+      Material: Exhibitions/Surfaces/Dark plinth stone.hmat
+- Entity: 235
+  Relationship:
+    Parent: 82
+    Order: 35
+  TagComponent:
+    Tag: Ceiling softboxes
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/AutomotiveArchitecture/meshes/b021ccddfd336985.hmesh
+    Materials:
+    - Slot: 5341ecd0098046d1
+      Material: Exhibitions/Surfaces/Ceiling diffusion panel.hmat
+- Entity: 236
+  Relationship:
+    Parent: 82
+    Order: 36
+  TagComponent:
+    Tag: Recessed strip lighting
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/AutomotiveArchitecture/meshes/1b3cd39bae4d7f2e.hmesh
+    Materials:
+    - Slot: e5bb06fb5e6b6cb8
+      Material: Exhibitions/Surfaces/Amber guide strip.hmat
+- Entity: 237
+  Relationship:
+    Parent: 82
+    Order: 37
+  TagComponent:
+    Tag: Finned feature wall
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/AutomotiveArchitecture/meshes/c0c7efc78a256030.hmesh
+    Materials:
+    - Slot: 178bb42b98da463e
+      Material: Exhibitions/Surfaces/Dark champagne bronze.hmat
+- Entity: 238
+  Relationship:
+    Parent: 82
+    Order: 38
+  TagComponent:
+    Tag: Title backing
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/AutomotiveArchitecture/meshes/18cf4c1bc4239ce2.hmesh
+    Materials:
+    - Slot: ab1560961bbd9f52
+      Material: Exhibitions/Surfaces/Graphite wall panels.hmat
+- Entity: 239
+  Relationship:
+    Parent: 82
+    Order: 39
+  TagComponent:
+    Tag: Collection plinths
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/AutomotiveArchitecture/meshes/c1c7986b1d5ceeeb.hmesh
+    Materials:
+    - Slot: eb806080f97d6111
+      Material: Exhibitions/Surfaces/Dark plinth stone.hmat
+- Entity: 240
+  Relationship:
+    Parent: 82
+    Order: 40
+  TagComponent:
+    Tag: Collection top
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/AutomotiveArchitecture/meshes/071e30ce5630c477.hmesh
+    Materials:
+    - Slot: 9aa5f20f204b4485
+      Material: Exhibitions/Surfaces/Honed anorthosite.hmat
+- Entity: 241
+  Relationship:
+    Parent: 82
+    Order: 41
+  TagComponent:
+    Tag: Porcelain comparison plinth
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/AutomotiveArchitecture/meshes/7ed9d7725128a774.hmesh
+    Materials:
+    - Slot: 99ac7864c2dbfdb7
+      Material: Exhibitions/Surfaces/Dark plinth stone.hmat
+- Entity: 242
+  Relationship:
+    Parent: 82
+    Order: 42
+  TagComponent:
+    Tag: Porcelain comparison top
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/AutomotiveArchitecture/meshes/0485f9be97ebcade.hmesh
+    Materials:
+    - Slot: eb60c204eee511b5
+      Material: Exhibitions/Surfaces/Honed anorthosite.hmat
+- Entity: 243
+  TagComponent:
+    Tag: Cornell Lab
+  Relationship:
+    Parent: 0
+    Order: 67
+  TransformComponent:
+    Translation: [27.5, 0, 1]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+- Entity: 244
+  Relationship:
+    Parent: 243
+    Order: 0
+  TagComponent:
+    Tag: Cornell Lab / Cornell chamber
+  TransformComponent:
+    Translation: [0, 2.1, 6.25]
+    Rotation: [-0.0347686, 0.0, 0]
+    Scale: [1, 1, 1]
+  CameraComponent:
+    Primary: false
+    FixedAspectRatio: false
+    Camera:
+      ProjectionType: 0
+      PerspectiveFOV: 0.75
+      PerspectiveNear: 0.045
+      PerspectiveFar: 120
+      OrthographicSize: 10
+      OrthographicNear: -1
+      OrthographicFar: 1
+      PhysicalLens:
+        Version: 1
+        Projection: true
+        FocalLengthMM: 29
+        SensorWidthMM: 36
+        SensorHeightMM: 24
+        Aperture: 5.6
+        ShutterSeconds: 0.016666666666666666
+        ISO: 100
+        FocusDistance: 6.904172651375399
+- Entity: 245
+  Relationship:
+    Parent: 243
+    Order: 1
+  TagComponent:
+    Tag: Cornell Lab / Optical and coated samples
+  TransformComponent:
+    Translation: [0.84, 1.86, 3.3]
+    Rotation: [-0.2050303, 0.1109555, 0]
+    Scale: [1, 1, 1]
+  CameraComponent:
+    Primary: false
+    FixedAspectRatio: false
+    Camera:
+      ProjectionType: 0
+      PerspectiveFOV: 0.75
+      PerspectiveNear: 0.045
+      PerspectiveFar: 120
+      OrthographicSize: 10
+      OrthographicNear: -1
+      OrthographicFar: 1
+      PhysicalLens:
+        Version: 1
+        Projection: true
+        FocalLengthMM: 45
+        SensorWidthMM: 36
+        SensorHeightMM: 24
+        Aperture: 5.6
+        ShutterSeconds: 0.016666666666666666
+        ISO: 100
+        FocusDistance: 3.7819836065218473
+- Entity: 246
+  Relationship:
+    Parent: 243
+    Order: 2
+  TagComponent:
+    Tag: Cornell Lab / Grazing light
+  TransformComponent:
+    Translation: [-1.89, 1.6, 2.06]
+    Rotation: [-0.1699603, -0.7037438, 0]
+    Scale: [1, 1, 1]
+  CameraComponent:
+    Primary: false
+    FixedAspectRatio: false
+    Camera:
+      ProjectionType: 0
+      PerspectiveFOV: 0.75
+      PerspectiveNear: 0.045
+      PerspectiveFar: 120
+      OrthographicSize: 10
+      OrthographicNear: -1
+      OrthographicFar: 1
+      PhysicalLens:
+        Version: 1
+        Projection: true
+        FocalLengthMM: 43
+        SensorWidthMM: 36
+        SensorHeightMM: 24
+        Aperture: 5.6
+        ShutterSeconds: 0.016666666666666666
+        ISO: 100
+        FocusDistance: 3.6064109582797133
+- Entity: 247
+  Relationship:
+    Parent: 243
+    Order: 3
+  TagComponent:
+    Tag: Diffuse
+  TransformComponent:
+    Translation: [-1.8, 0.855, -0.65]
+    Rotation: [-0.18, 0.42, 0]
+    Scale: [0.49, 0.49, 0.49]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Reference/Direct_v1/Sphere.hmesh
+    Materials:
+    - Slot: 000000000000000e
+      Material: Exhibitions/Surfaces/Matte laboratory reference.hmat
+- Entity: 248
+  Relationship:
+    Parent: 243
+    Order: 4
+  TagComponent:
+    Tag: Anisotropic aluminium
+  TransformComponent:
+    Translation: [-0.86, 0.89, -0.66]
+    Rotation: [-0.18, 0.42, 0]
+    Scale: [0.55, 0.55, 0.55]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Reference/Direct_v1/Sphere.hmesh
+    Materials:
+    - Slot: 000000000000000e
+      Material: Exhibitions/Surfaces/Anisotropic aluminium.hmat
+- Entity: 249
+  Relationship:
+    Parent: 243
+    Order: 5
+  TagComponent:
+    Tag: Uncoated dielectric
+  TransformComponent:
+    Translation: [0.23, 1.402, -1.54]
+    Rotation: [-0.18, 0.42, 0]
+    Scale: [0.55, 0.55, 0.55]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Reference/Direct_v1/Sphere.hmesh
+    Materials:
+    - Slot: 000000000000000e
+      Material: Exhibitions/Surfaces/Uncoated red ceramic.hmat
+- Entity: 250
+  Relationship:
+    Parent: 243
+    Order: 6
+  TagComponent:
+    Tag: Clearcoated dielectric
+  TransformComponent:
+    Translation: [1.15, 1.402, -1.54]
+    Rotation: [-0.18, 0.42, 0]
+    Scale: [0.55, 0.55, 0.55]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Reference/Direct_v1/Sphere.hmesh
+    Materials:
+    - Slot: 000000000000000e
+      Material: Exhibitions/Surfaces/Coated red ceramic.hmat
+- Entity: 251
+  Relationship:
+    Parent: 243
+    Order: 7
+  TagComponent:
+    Tag: Thin glass
+  TransformComponent:
+    Translation: [1.3, 0.69, 0.48]
+    Rotation: [-0.18, 0.42, 0]
+    Scale: [0.5, 0.5, 0.5]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Reference/Direct_v1/Sphere.hmesh
+    Materials:
+    - Slot: 000000000000000e
+      Material: Exhibitions/Surfaces/Thin blue optical interface.hmat
+- Entity: 252
+  Relationship:
+    Parent: 243
+    Order: 8
+  TagComponent:
+    Tag: Dispersive volume
+  TransformComponent:
+    Translation: [2.07, 0.69, 0.4]
+    Rotation: [-0.18, 0.42, 0]
+    Scale: [0.5, 0.5, 0.5]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Reference/Direct_v1/Sphere.hmesh
+    Materials:
+    - Slot: 000000000000000e
+      Material: Exhibitions/Surfaces/Dispersive amber volume.hmat
+- Entity: 253
+  Relationship:
+    Parent: 243
+    Order: 9
+  TagComponent:
+    Tag: Lab title
+  TransformComponent:
+    Translation: [-2.38, 2.82, -3.867]
+    Rotation: [0, 0, 0]
+    Scale: [0.33, 0.33, 0.33]
+  TextComponent:
+    TextString: CORNELL   /   LIGHT LAB
+    FontFamily: ''
+    FontStyle: 0
+    Color: [0.92, 0.89, 0.8, 1]
+    Kerning: 0.009
+    LineSpacing: 0
+- Entity: 254
+  Relationship:
+    Parent: 243
+    Order: 10
+  TagComponent:
+    Tag: Lab subtitle
+  TransformComponent:
+    Translation: [-2.37, 2.46, -3.867]
+    Rotation: [0, 0, 0]
+    Scale: [0.14, 0.14, 0.14]
+  TextComponent:
+    TextString: "DIFFUSE   \u2022   METAL   \u2022   COATED   \u2022   OPTICAL"
+    FontFamily: ''
+    FontStyle: 0
+    Color: [0.92, 0.89, 0.8, 1]
+    Kerning: 0.009
+    LineSpacing: 0
+- Entity: 255
+  Relationship:
+    Parent: 243
+    Order: 11
+  TagComponent:
+    Tag: Neutral key from ceiling
+  TransformComponent:
+    Translation: [0, 3.76, -0.38]
+    Rotation: [-1.3566102, 0.0, 0]
+    Scale: [1, 1, 1]
+  SpotLightComponent:
+    Enabled: true
+    Color: [1, 0.93, 0.82]
+    Intensity: 104
+    Range: 10
+    InnerCone: 0.6174999999999999
+    OuterCone: 0.95
+    CastShadows: false
+    ShadowResolution: 512
+- Entity: 256
+  Relationship:
+    Parent: 243
+    Order: 12
+  TagComponent:
+    Tag: Cool grazing light
+  TransformComponent:
+    Translation: [2.87, 2.36, 2.25]
+    Rotation: [-0.3243281, 0.7929452, 0]
+    Scale: [1, 1, 1]
+  SpotLightComponent:
+    Enabled: true
+    Color: [0.58, 0.73, 1]
+    Intensity: 47
+    Range: 8
+    InnerCone: 0.43550000000000005
+    OuterCone: 0.67
+    CastShadows: false
+    ShadowResolution: 512
+- Entity: 257
+  Relationship:
+    Parent: 243
+    Order: 13
+  TagComponent:
+    Tag: Neutral frontal fill
+  TransformComponent:
+    Translation: [-2.82, 2.62, 2.76]
+    Rotation: [-0.4407217, -0.4967846, 0]
+    Scale: [1, 1, 1]
+  SpotLightComponent:
+    Enabled: true
+    Color: [1, 0.87, 0.71]
+    Intensity: 47
+    Range: 10
+    InnerCone: 0.481
+    OuterCone: 0.74
+    CastShadows: false
+    ShadowResolution: 512
+- Entity: 258
+  Relationship:
+    Parent: 243
+    Order: 14
+  TagComponent:
+    Tag: Room shell
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/LabArchitecture/meshes/2aa51068f5d13fc6.hmesh
+    Materials:
+    - Slot: ebf22d0ea4e2e6bb
+      Material: Exhibitions/Surfaces/Warm neutral laboratory stone.hmat
+- Entity: 259
+  Relationship:
+    Parent: 243
+    Order: 15
+  TagComponent:
+    Tag: Red wall
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/LabArchitecture/meshes/78a7d2b4eb0f9e7d.hmesh
+    Materials:
+    - Slot: 2a567dd0cc988aeb
+      Material: Exhibitions/Surfaces/Cornell red.hmat
+- Entity: 260
+  Relationship:
+    Parent: 243
+    Order: 16
+  TagComponent:
+    Tag: Green wall
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/LabArchitecture/meshes/727387e76366e290.hmesh
+    Materials:
+    - Slot: 040707105994c0c8
+      Material: Exhibitions/Surfaces/Cornell green.hmat
+- Entity: 261
+  Relationship:
+    Parent: 243
+    Order: 17
+  TagComponent:
+    Tag: Ceiling source
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/LabArchitecture/meshes/9a51033a8604a483.hmesh
+    Materials:
+    - Slot: 8b6f6b6fbc1a375c
+      Material: Exhibitions/Surfaces/Ceiling diffusion panel.hmat
+- Entity: 262
+  Relationship:
+    Parent: 243
+    Order: 18
+  TagComponent:
+    Tag: Neutral steps
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/LabArchitecture/meshes/8764c815f1e7bc84.hmesh
+    Materials:
+    - Slot: 1403f0685e072a61
+      Material: Exhibitions/Surfaces/Warm neutral laboratory stone.hmat
+- Entity: 263
+  Relationship:
+    Parent: 243
+    Order: 19
+  TagComponent:
+    Tag: Backlit sheets
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/LabArchitecture/meshes/7a7a0c1fc0cd88d2.hmesh
+    Materials:
+    - Slot: a0ef3223fb74670e
+      Material: Exhibitions/Surfaces/Warm translucent paper.hmat
+- Entity: 264
+  Relationship:
+    Parent: 243
+    Order: 20
+  TagComponent:
+    Tag: Sheet mounts
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/LabArchitecture/meshes/e668b7542d8a720a.hmesh
+    Materials:
+    - Slot: d9713d5d4a0535a5
+      Material: Exhibitions/Surfaces/Dark champagne bronze.hmat
+- Entity: 265
+  Relationship:
+    Parent: 243
+    Order: 21
+  TagComponent:
+    Tag: Backlit sheets
+  TransformComponent:
+    Translation: [0, 0, 0]
+    Rotation: [0, 0, 0]
+    Scale: [1, 1, 1]
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Exhibitions/LabArchitecture/meshes/4a9319748dd9b3d8.hmesh
+    Materials:
+    - Slot: 9db42534dfe9edda
+      Material: Exhibitions/Surfaces/Warm opaque paper.hmat

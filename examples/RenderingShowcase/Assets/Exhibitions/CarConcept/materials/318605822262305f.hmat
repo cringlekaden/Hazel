@@ -1,0 +1,59 @@
+Material:
+  Version: 3
+  Name: Disc
+  Model: MetallicRoughness
+  BaseColor: [1, 1, 1, 1]
+  Emissive: [0, 0, 0]
+  Metallic: 1
+  Roughness: 0.730000019
+  NormalScale: 1
+  OcclusionStrength: 0.850000024
+  Alpha: Opaque
+  AlphaCutoff: 0.5
+  DoubleSided: true
+  Textures:
+    BaseColor:
+      Image: Exhibitions/CarConcept/images/7.tga
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+      Coordinates:
+        Set: 0
+        Offset: [0, 0]
+        Scale: [20, 10]
+        Rotation: 0
+    MetallicRoughness:
+      Image: ""
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    Normal:
+      Image: Exhibitions/CarConcept/images/8.tga
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+      Coordinates:
+        Set: 0
+        Offset: [0, 0]
+        Scale: [20, 10]
+        Rotation: 0
+    Occlusion:
+      Image: Exhibitions/CarConcept/images/2.tga
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+      Coordinates:
+        Set: 1
+        Offset: [0, 0]
+        Scale: [1, 1]
+        Rotation: 0
+    Emissive:
+      Image: ""
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat

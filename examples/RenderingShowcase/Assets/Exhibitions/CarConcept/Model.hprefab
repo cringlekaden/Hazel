@@ -1,0 +1,1513 @@
+PrefabVersion: 3
+PrefabRoot: 1475216477781786788
+SceneVersion: 3
+Scene: Imported model
+Presentation:
+  Mode: DisplayReferred
+  Background: [0.0100228256, 0.0100228256, 0.0100228256, 1]
+Entities:
+  - Entity: 1475216477781786788
+    Relationship:
+      Parent: 0
+      Order: 0
+    TagComponent:
+      Tag: Imported model
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+  - Entity: 10652294933362703343
+    Relationship:
+      Parent: 1475216477781786788
+      Order: 0
+    TagComponent:
+      Tag: BodyUnderside
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [-1.57079637, 0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/cec81aecf5c25ead.hmesh
+      Materials:
+        []
+  - Entity: 14217579030985885174
+    Relationship:
+      Parent: 10652294933362703343
+      Order: 0
+    TagComponent:
+      Tag: BodyWindshield
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/46cf147c924aa26a.hmesh
+      Materials:
+        []
+  - Entity: 2051077497657023584
+    Relationship:
+      Parent: 10652294933362703343
+      Order: 1
+    TagComponent:
+      Tag: BodyWindshieldGasket
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/6150c91dd854f499.hmesh
+      Materials:
+        []
+  - Entity: 10841540255942354943
+    Relationship:
+      Parent: 10652294933362703343
+      Order: 2
+    TagComponent:
+      Tag: BodyWindshieldWipers
+    TransformComponent:
+      Translation: [0.681539536, -1.4272207, 0.849451244]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/41d1f839f42e68ea.hmesh
+      Materials:
+        []
+  - Entity: 4365376377670391459
+    Relationship:
+      Parent: 10652294933362703343
+      Order: 3
+    TagComponent:
+      Tag: BodyWindshieldWipersBase
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/40050778593daac0.hmesh
+      Materials:
+        []
+  - Entity: 5296596517122874533
+    Relationship:
+      Parent: 10652294933362703343
+      Order: 4
+    TagComponent:
+      Tag: Engine
+    TransformComponent:
+      Translation: [0, -2.07569408, 0.139999986]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/9b309423e2d988c4.hmesh
+      Materials:
+        []
+  - Entity: 11383017568259323811
+    Relationship:
+      Parent: 10652294933362703343
+      Order: 5
+    TagComponent:
+      Tag: InteriorCage
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/4536261b1e3e2eb2.hmesh
+      Materials:
+        []
+  - Entity: 12955356985000405248
+    Relationship:
+      Parent: 10652294933362703343
+      Order: 6
+    TagComponent:
+      Tag: InteriorDashMid
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/9dbe3478662083f4.hmesh
+      Materials:
+        []
+  - Entity: 13230891693643192928
+    Relationship:
+      Parent: 10652294933362703343
+      Order: 7
+    TagComponent:
+      Tag: InteriorDashSides
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/483d59d5cbd56c3f.hmesh
+      Materials:
+        []
+  - Entity: 3713407622093925444
+    Relationship:
+      Parent: 10652294933362703343
+      Order: 8
+    TagComponent:
+      Tag: InteriorFloor
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/b88e5a57bb9e1afa.hmesh
+      Materials:
+        []
+  - Entity: 15419997648520697945
+    Relationship:
+      Parent: 10652294933362703343
+      Order: 9
+    TagComponent:
+      Tag: InteriorFloormats
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/367f1faf1fab7005.hmesh
+      Materials:
+        []
+  - Entity: 11030512431720589011
+    Relationship:
+      Parent: 10652294933362703343
+      Order: 10
+    TagComponent:
+      Tag: InteriorMid
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/bf4ce89b73e95328.hmesh
+      Materials:
+        []
+  - Entity: 9306260247146192785
+    Relationship:
+      Parent: 10652294933362703343
+      Order: 11
+    TagComponent:
+      Tag: InteriorPedalAccel
+    TransformComponent:
+      Translation: [-0.0748928487, -1.45883441, 0.129207909]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/18a09154d87be71e.hmesh
+      Materials:
+        []
+  - Entity: 11691168131477877005
+    Relationship:
+      Parent: 10652294933362703343
+      Order: 12
+    TagComponent:
+      Tag: InteriorPedalAccelArm
+    TransformComponent:
+      Translation: [-0.0762585551, -1.45883441, 0.129207909]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/e09c8b562e27bde7.hmesh
+      Materials:
+        []
+  - Entity: 14610857736545416607
+    Relationship:
+      Parent: 10652294933362703343
+      Order: 13
+    TagComponent:
+      Tag: InteriorPedalBrake
+    TransformComponent:
+      Translation: [0.0762205124, -1.52258039, 0.209799066]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/2ce080373fba5916.hmesh
+      Materials:
+        []
+  - Entity: 17311131469429323770
+    Relationship:
+      Parent: 10652294933362703343
+      Order: 14
+    TagComponent:
+      Tag: InteriorPedalBrakeArm
+    TransformComponent:
+      Translation: [0.07625857, -1.42720258, 0.128698647]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/7895a74a6c65df84.hmesh
+      Materials:
+        []
+  - Entity: 4648112363211018282
+    Relationship:
+      Parent: 10652294933362703343
+      Order: 15
+    TagComponent:
+      Tag: InteriorPillar
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/cfcf11199544ed96.hmesh
+      Materials:
+        []
+  - Entity: 15720293786258726978
+    Relationship:
+      Parent: 10652294933362703343
+      Order: 16
+    TagComponent:
+      Tag: InteriorSeatsColor1
+    TransformComponent:
+      Translation: [0.508642495, -0.133467436, -0.159757137]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/04003308c5ff77f3.hmesh
+      Materials:
+        []
+  - Entity: 9297843439018943227
+    Relationship:
+      Parent: 10652294933362703343
+      Order: 17
+    TagComponent:
+      Tag: InteriorSeatsColor2
+    TransformComponent:
+      Translation: [0, -0.804644346, -0.192855]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/245cfc281276d1b8.hmesh
+      Materials:
+        []
+  - Entity: 11013930539530314735
+    Relationship:
+      Parent: 10652294933362703343
+      Order: 18
+    TagComponent:
+      Tag: InteriorSeatsFrame1
+    TransformComponent:
+      Translation: [-4.52100425e-25, 0.606426418, -0.180443317]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/9b72fd7d24d8dd76.hmesh
+      Materials:
+        []
+  - Entity: 4600198018576136134
+    Relationship:
+      Parent: 10652294933362703343
+      Order: 19
+    TagComponent:
+      Tag: InteriorSeatsFrame2
+    TransformComponent:
+      Translation: [0, -0.804644346, -0.192855]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/8b2d8eab959c77ea.hmesh
+      Materials:
+        []
+  - Entity: 9163561649099854992
+    Relationship:
+      Parent: 10652294933362703343
+      Order: 20
+    TagComponent:
+      Tag: InteriorSteeringBase
+    TransformComponent:
+      Translation: [9.31322575e-10, -0.929137468, 0.641559422]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/2abdb2e521e78c12.hmesh
+      Materials:
+        []
+  - Entity: 765985067284317524
+    Relationship:
+      Parent: 10652294933362703343
+      Order: 21
+    TagComponent:
+      Tag: InteriorSteeringCylinder
+    TransformComponent:
+      Translation: [0.000921505969, -1.16254079, 0.55126524]
+      Rotation: [0.390402108, -0.242895126, -0.0986561626]
+      Scale: [1, 1, 0.99999994]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/f93a49da14af5fc8.hmesh
+      Materials:
+        []
+  - Entity: 7923009022981502463
+    Relationship:
+      Parent: 765985067284317524
+      Order: 0
+    TagComponent:
+      Tag: InteriorSteeringEmblem
+    TransformComponent:
+      Translation: [0, 0.250249028, -0.00218725204]
+      Rotation: [-0.378351688, 6.15778895e-09, -8.17861601e-09]
+      Scale: [1.00000012, 1, 0.999999881]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/b16d4dbf31b77f5a.hmesh
+      Materials:
+        []
+  - Entity: 215277511539266989
+    Relationship:
+      Parent: 765985067284317524
+      Order: 1
+    TagComponent:
+      Tag: InteriorSteeringWheel04
+    TransformComponent:
+      Translation: [0, 0.197337866, -0.000637292862]
+      Rotation: [-0.378351688, 6.15778895e-09, -8.17861601e-09]
+      Scale: [1.00000012, 1, 0.999999881]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/0893a379aa2a1b99.hmesh
+      Materials:
+        []
+  - Entity: 4209696378007238672
+    Relationship:
+      Parent: 765985067284317524
+      Order: 2
+    TagComponent:
+      Tag: InteriorSteeringWheel01
+    TransformComponent:
+      Translation: [0, 0.250249028, -0.00218725204]
+      Rotation: [-0.378351688, 6.15778895e-09, -8.17861601e-09]
+      Scale: [1.00000012, 1, 0.999999881]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/fdba0c8fe9a71d62.hmesh
+      Materials:
+        []
+  - Entity: 686780856147942853
+    Relationship:
+      Parent: 765985067284317524
+      Order: 3
+    TagComponent:
+      Tag: InteriorSteeringWheel02
+    TransformComponent:
+      Translation: [0, 0.250249028, -0.00218725204]
+      Rotation: [-0.378351688, 6.15778895e-09, -8.17861601e-09]
+      Scale: [1.00000012, 1, 0.999999881]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/9c4c1f37406d908d.hmesh
+      Materials:
+        []
+  - Entity: 4561319691682210575
+    Relationship:
+      Parent: 765985067284317524
+      Order: 4
+    TagComponent:
+      Tag: InteriorSteeringWheel03
+    TransformComponent:
+      Translation: [0, 0.250249028, -0.00218725204]
+      Rotation: [-0.378351688, 6.15778895e-09, -8.17861601e-09]
+      Scale: [1.00000012, 1, 0.999999881]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/ebf1fd4c5b4ceb76.hmesh
+      Materials:
+        []
+  - Entity: 13609320297525437330
+    Relationship:
+      Parent: 10652294933362703343
+      Order: 22
+    TagComponent:
+      Tag: InteriorSteeringDash
+    TransformComponent:
+      Translation: [-0.00583128165, -1.02218485, 0.613081574]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/f9b9d9c12cac4245.hmesh
+      Materials:
+        []
+  - Entity: 4341792967940839127
+    Relationship:
+      Parent: 10652294933362703343
+      Order: 23
+    TagComponent:
+      Tag: InteriorSteeringDashColumn
+    TransformComponent:
+      Translation: [-0.00583128165, -1.02218485, 0.613081574]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/f5cdd07df28ddd6f.hmesh
+      Materials:
+        []
+  - Entity: 18231257338707952888
+    Relationship:
+      Parent: 10652294933362703343
+      Order: 24
+    TagComponent:
+      Tag: InteriorSteeringHandleL
+    TransformComponent:
+      Translation: [0.0722166002, -1.19959736, 0.529524326]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/b9867cef233667d2.hmesh
+      Materials:
+        []
+  - Entity: 12370587163133102977
+    Relationship:
+      Parent: 10652294933362703343
+      Order: 25
+    TagComponent:
+      Tag: InteriorSteeringHandleR
+    TransformComponent:
+      Translation: [-0.070254311, -1.19959736, 0.529524326]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/6adfea332cbcf180.hmesh
+      Materials:
+        []
+  - Entity: 2562625920866925910
+    Relationship:
+      Parent: 10652294933362703343
+      Order: 26
+    TagComponent:
+      Tag: License Plate
+    TransformComponent:
+      Translation: [0, 1.88540506, 0.255378485]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/b768cd6f2c203d2b.hmesh
+      Materials:
+        []
+  - Entity: 4513775969568504935
+    Relationship:
+      Parent: 10652294933362703343
+      Order: 27
+    TagComponent:
+      Tag: BodyRoofPanel
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/9f7edac8bba920b1.hmesh
+      Materials:
+        []
+  - Entity: 1744526870087121587
+    Relationship:
+      Parent: 10652294933362703343
+      Order: 28
+    TagComponent:
+      Tag: BodyRearPanelsColor1
+    TransformComponent:
+      Translation: [0, 1.92852712, 0.423013777]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/95a9c844250d953c.hmesh
+      Materials:
+        []
+  - Entity: 7649244510820155058
+    Relationship:
+      Parent: 1744526870087121587
+      Order: 0
+    TagComponent:
+      Tag: InteriorRearHatch
+    TransformComponent:
+      Translation: [0, -1.92703891, -0.429743052]
+      Rotation: [-4.76837158e-07, 0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/8fcb3cd9e8608aa7.hmesh
+      Materials:
+        []
+  - Entity: 8258912219494250844
+    Relationship:
+      Parent: 1744526870087121587
+      Order: 1
+    TagComponent:
+      Tag: InteriorRearPanels
+    TransformComponent:
+      Translation: [0, -1.92703891, -0.429743052]
+      Rotation: [-4.76837158e-07, 0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/d2ebd747f7b7335c.hmesh
+      Materials:
+        []
+  - Entity: 5753132093236070218
+    Relationship:
+      Parent: 1744526870087121587
+      Order: 2
+    TagComponent:
+      Tag: BodyWindowsRearSides
+    TransformComponent:
+      Translation: [0, -1.92703891, -0.429743052]
+      Rotation: [-4.76837158e-07, 0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/64203bcc26f39701.hmesh
+      Materials:
+        []
+  - Entity: 7021365362649943398
+    Relationship:
+      Parent: 1744526870087121587
+      Order: 3
+    TagComponent:
+      Tag: BodyTurnsignalsRear
+    TransformComponent:
+      Translation: [0, -1.92703962, -0.429743409]
+      Rotation: [-4.76837158e-07, 0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/8ae716571bd2918b.hmesh
+      Materials:
+        []
+  - Entity: 4029283365295954812
+    Relationship:
+      Parent: 1744526870087121587
+      Order: 4
+    TagComponent:
+      Tag: BodyTaillightsPanels
+    TransformComponent:
+      Translation: [0, -1.92703962, -0.429743409]
+      Rotation: [-4.76837158e-07, 0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/565018bfa8b5fbbe.hmesh
+      Materials:
+        []
+  - Entity: 14622293536691747873
+    Relationship:
+      Parent: 1744526870087121587
+      Order: 5
+    TagComponent:
+      Tag: BodyTaillights
+    TransformComponent:
+      Translation: [0, -1.92703962, -0.429743409]
+      Rotation: [-4.76837158e-07, 0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/643c1e90c4722198.hmesh
+      Materials:
+        []
+  - Entity: 11746498462894992925
+    Relationship:
+      Parent: 1744526870087121587
+      Order: 6
+    TagComponent:
+      Tag: BodyRearwindow
+    TransformComponent:
+      Translation: [0, -1.92703891, -0.429743052]
+      Rotation: [-4.76837158e-07, 0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/c7294da1d5e80b49.hmesh
+      Materials:
+        []
+  - Entity: 7088194390203867965
+    Relationship:
+      Parent: 10652294933362703343
+      Order: 29
+    TagComponent:
+      Tag: BodyPillars
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/c0a4cff92ba558a4.hmesh
+      Materials:
+        []
+  - Entity: 4978693151657235587
+    Relationship:
+      Parent: 10652294933362703343
+      Order: 30
+    TagComponent:
+      Tag: BodyPanelsColor2
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/2aba9bcb529af7cd.hmesh
+      Materials:
+        []
+  - Entity: 1826251166037872341
+    Relationship:
+      Parent: 10652294933362703343
+      Order: 31
+    TagComponent:
+      Tag: BodyHood
+    TransformComponent:
+      Translation: [-1.08825327e-09, -2.37938857, 0.176014617]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/1b9dcb4f35c842e6.hmesh
+      Materials:
+        []
+  - Entity: 6701120795269544699
+    Relationship:
+      Parent: 1826251166037872341
+      Order: 0
+    TagComponent:
+      Tag: BodyHoodInterior01
+    TransformComponent:
+      Translation: [1.08825327e-09, 2.37843418, -0.188470602]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/ff849447300ce200.hmesh
+      Materials:
+        []
+  - Entity: 11504047548922428467
+    Relationship:
+      Parent: 1826251166037872341
+      Order: 1
+    TagComponent:
+      Tag: BodyHoodInterior02
+    TransformComponent:
+      Translation: [1.08825327e-09, 2.37843418, -0.188470602]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/abe193b9835538e7.hmesh
+      Materials:
+        []
+  - Entity: 18004642751071877820
+    Relationship:
+      Parent: 1826251166037872341
+      Order: 2
+    TagComponent:
+      Tag: BodyHoodTopgrill
+    TransformComponent:
+      Translation: [1.08825327e-09, 2.37843418, -0.188470602]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/e3999f8248955240.hmesh
+      Materials:
+        []
+  - Entity: 10623364615307928547
+    Relationship:
+      Parent: 1826251166037872341
+      Order: 3
+    TagComponent:
+      Tag: BodyHoodUnder
+    TransformComponent:
+      Translation: [1.08825327e-09, 2.37843418, -0.188470602]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/8178885172282264.hmesh
+      Materials:
+        []
+  - Entity: 1156121485103130563
+    Relationship:
+      Parent: 1826251166037872341
+      Order: 4
+    TagComponent:
+      Tag: BodyHeadlights
+    TransformComponent:
+      Translation: [1.08825327e-09, 2.37843418, -0.188470602]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/45e09e334e77ad42.hmesh
+      Materials:
+        []
+  - Entity: 841354608696098473
+    Relationship:
+      Parent: 10652294933362703343
+      Order: 32
+    TagComponent:
+      Tag: BodyDoorRColor1
+    TransformComponent:
+      Translation: [-1.08719993, -0.997542679, 0.642966151]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/2b42b88852acf6da.hmesh
+      Materials:
+        []
+  - Entity: 7659097226643651829
+    Relationship:
+      Parent: 841354608696098473
+      Order: 0
+    TagComponent:
+      Tag: BodyDoorRColor2
+    TransformComponent:
+      Translation: [1.09067535, 0.993742287, -0.642966151]
+      Rotation: [0, -0, 8.94069672e-08]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/5b5af2f3f5948dbf.hmesh
+      Materials:
+        []
+  - Entity: 11197823160295628836
+    Relationship:
+      Parent: 841354608696098473
+      Order: 1
+    TagComponent:
+      Tag: BodyDoorRHandle01
+    TransformComponent:
+      Translation: [1.09067535, 0.993742287, -0.642966151]
+      Rotation: [0, -0, 8.94069672e-08]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/ecd3e90ae27ed857.hmesh
+      Materials:
+        []
+  - Entity: 1086429569015786310
+    Relationship:
+      Parent: 841354608696098473
+      Order: 2
+    TagComponent:
+      Tag: BodyDoorRHandle02
+    TransformComponent:
+      Translation: [1.09067535, 0.993742287, -0.642966151]
+      Rotation: [0, -0, 8.94069672e-08]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/cdd81ce0fae9cb8d.hmesh
+      Materials:
+        []
+  - Entity: 10531130411010250876
+    Relationship:
+      Parent: 841354608696098473
+      Order: 3
+    TagComponent:
+      Tag: BodyDoorRMirror
+    TransformComponent:
+      Translation: [1.09067535, 0.993742287, -0.642966151]
+      Rotation: [0, -0, 8.94069672e-08]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/bc18c7a2f3291289.hmesh
+      Materials:
+        []
+  - Entity: 12222960999137568716
+    Relationship:
+      Parent: 841354608696098473
+      Order: 4
+    TagComponent:
+      Tag: BodyDoorRMirrorColor1
+    TransformComponent:
+      Translation: [1.09067535, 0.993742287, -0.642966151]
+      Rotation: [0, -0, 8.94069672e-08]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/76643be0279fa2b8.hmesh
+      Materials:
+        []
+  - Entity: 12191943760149373370
+    Relationship:
+      Parent: 841354608696098473
+      Order: 5
+    TagComponent:
+      Tag: BodyDoorRMirrorColor2
+    TransformComponent:
+      Translation: [1.09067535, 0.993742287, -0.642966151]
+      Rotation: [0, -0, 8.94069672e-08]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/9e69f9b7ddb19e03.hmesh
+      Materials:
+        []
+  - Entity: 5832437195633577614
+    Relationship:
+      Parent: 841354608696098473
+      Order: 6
+    TagComponent:
+      Tag: BodyDoorRWindow
+    TransformComponent:
+      Translation: [1.09067535, 0.993742287, -0.642966151]
+      Rotation: [0, -0, 8.94069672e-08]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/6d1fbff7c0e52218.hmesh
+      Materials:
+        []
+  - Entity: 2218336905459912575
+    Relationship:
+      Parent: 841354608696098473
+      Order: 7
+    TagComponent:
+      Tag: BodyDoorRWindowGasket
+    TransformComponent:
+      Translation: [1.09067535, 0.993742287, -0.642966151]
+      Rotation: [0, -0, 8.94069672e-08]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/453a70a04dc44204.hmesh
+      Materials:
+        []
+  - Entity: 7615539258447045562
+    Relationship:
+      Parent: 841354608696098473
+      Order: 8
+    TagComponent:
+      Tag: InteriorDoorR01
+    TransformComponent:
+      Translation: [1.09067535, 0.993742287, -0.642966151]
+      Rotation: [0, -0, 8.94069672e-08]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/9cac899f6ee82c31.hmesh
+      Materials:
+        []
+  - Entity: 5117053397938769320
+    Relationship:
+      Parent: 841354608696098473
+      Order: 9
+    TagComponent:
+      Tag: InteriorDoorR02
+    TransformComponent:
+      Translation: [1.09067535, 0.993742287, -0.642966151]
+      Rotation: [0, -0, 8.94069672e-08]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/afcd4af5b17d1857.hmesh
+      Materials:
+        []
+  - Entity: 13925918535971172324
+    Relationship:
+      Parent: 841354608696098473
+      Order: 10
+    TagComponent:
+      Tag: InteriorDoorR03
+    TransformComponent:
+      Translation: [1.09067535, 0.993742287, -0.642966151]
+      Rotation: [0, -0, 8.94069672e-08]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/4722766b890c3030.hmesh
+      Materials:
+        []
+  - Entity: 5634952838838545450
+    Relationship:
+      Parent: 841354608696098473
+      Order: 11
+    TagComponent:
+      Tag: InteriorDoorR04
+    TransformComponent:
+      Translation: [1.09067535, 0.993742287, -0.642966151]
+      Rotation: [0, -0, 8.94069672e-08]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/04f3f71ade5165f0.hmesh
+      Materials:
+        []
+  - Entity: 6083095227505902485
+    Relationship:
+      Parent: 841354608696098473
+      Order: 12
+    TagComponent:
+      Tag: InteriorDoorR05
+    TransformComponent:
+      Translation: [1.09067535, 0.993742287, -0.642966151]
+      Rotation: [0, -0, 8.94069672e-08]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/5aa308abd8b824f4.hmesh
+      Materials:
+        []
+  - Entity: 4713372786532510990
+    Relationship:
+      Parent: 841354608696098473
+      Order: 13
+    TagComponent:
+      Tag: InteriorDoorR06
+    TransformComponent:
+      Translation: [1.09067535, 0.993742287, -0.642966151]
+      Rotation: [0, -0, 8.94069672e-08]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/ad696b390fb66031.hmesh
+      Materials:
+        []
+  - Entity: 11282421252627570205
+    Relationship:
+      Parent: 10652294933362703343
+      Order: 33
+    TagComponent:
+      Tag: BodyDoorLColor1
+    TransformComponent:
+      Translation: [1.08868229, -0.997570693, 0.643018544]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/769cacbb25084af3.hmesh
+      Materials:
+        []
+  - Entity: 7511916425857565046
+    Relationship:
+      Parent: 11282421252627570205
+      Order: 0
+    TagComponent:
+      Tag: InteriorDoorL04
+    TransformComponent:
+      Translation: [-1.09215784, 0.993764997, -0.643018544]
+      Rotation: [0, 0, -4.76837158e-07]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/ba6fc1467acd7726.hmesh
+      Materials:
+        []
+  - Entity: 9787801244899548791
+    Relationship:
+      Parent: 11282421252627570205
+      Order: 1
+    TagComponent:
+      Tag: InteriorDoorL01
+    TransformComponent:
+      Translation: [-1.09215784, 0.993764997, -0.643018544]
+      Rotation: [0, 0, -4.76837158e-07]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/7875f42d10b435a4.hmesh
+      Materials:
+        []
+  - Entity: 11345455029460253894
+    Relationship:
+      Parent: 11282421252627570205
+      Order: 2
+    TagComponent:
+      Tag: InteriorDoorL02
+    TransformComponent:
+      Translation: [-1.09215784, 0.993764997, -0.643018544]
+      Rotation: [0, 0, -4.76837158e-07]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/2035f11f11ad7ad4.hmesh
+      Materials:
+        []
+  - Entity: 5643552901998216680
+    Relationship:
+      Parent: 11282421252627570205
+      Order: 3
+    TagComponent:
+      Tag: InteriorDoorL03
+    TransformComponent:
+      Translation: [-1.09215784, 0.993764997, -0.643018544]
+      Rotation: [0, 0, -4.76837158e-07]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/a24e6687a77783b8.hmesh
+      Materials:
+        []
+  - Entity: 928806779660633795
+    Relationship:
+      Parent: 11282421252627570205
+      Order: 4
+    TagComponent:
+      Tag: InteriorDoorL05
+    TransformComponent:
+      Translation: [-1.09215784, 0.993764997, -0.643018544]
+      Rotation: [0, 0, -4.76837158e-07]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/9f48a744b4a6f3a9.hmesh
+      Materials:
+        []
+  - Entity: 502075655236667761
+    Relationship:
+      Parent: 11282421252627570205
+      Order: 5
+    TagComponent:
+      Tag: InteriorDoorL06
+    TransformComponent:
+      Translation: [-1.09215784, 0.993764997, -0.643018544]
+      Rotation: [0, 0, -4.76837158e-07]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/fa27e7d72da00a50.hmesh
+      Materials:
+        []
+  - Entity: 6097479112365936500
+    Relationship:
+      Parent: 11282421252627570205
+      Order: 6
+    TagComponent:
+      Tag: BodyDoorLColor2
+    TransformComponent:
+      Translation: [-1.09215784, 0.993764997, -0.643018544]
+      Rotation: [0, 0, -4.76837158e-07]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/ab470235095f0551.hmesh
+      Materials:
+        []
+  - Entity: 6999013307428061240
+    Relationship:
+      Parent: 11282421252627570205
+      Order: 7
+    TagComponent:
+      Tag: BodyDoorLHandle01
+    TransformComponent:
+      Translation: [-1.09215784, 0.993764997, -0.643018544]
+      Rotation: [0, 0, -4.76837158e-07]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/7fa76c2bba0d0738.hmesh
+      Materials:
+        []
+  - Entity: 16266096546782618567
+    Relationship:
+      Parent: 11282421252627570205
+      Order: 8
+    TagComponent:
+      Tag: BodyDoorLHandle02
+    TransformComponent:
+      Translation: [-1.09215784, 0.993764997, -0.643018544]
+      Rotation: [0, 0, -4.76837158e-07]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/455da3128873f66c.hmesh
+      Materials:
+        []
+  - Entity: 15885557761849689385
+    Relationship:
+      Parent: 11282421252627570205
+      Order: 9
+    TagComponent:
+      Tag: BodyDoorLMirror
+    TransformComponent:
+      Translation: [-1.09215784, 0.993764997, -0.643018544]
+      Rotation: [0, 0, -4.76837158e-07]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/d19dbcdedc8c5277.hmesh
+      Materials:
+        []
+  - Entity: 16339862800126630050
+    Relationship:
+      Parent: 11282421252627570205
+      Order: 10
+    TagComponent:
+      Tag: BodyDoorLMirrorColor1
+    TransformComponent:
+      Translation: [-1.09215784, 0.993764997, -0.643018544]
+      Rotation: [0, 0, -4.76837158e-07]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/8eec911209d03a20.hmesh
+      Materials:
+        []
+  - Entity: 1745644126204493392
+    Relationship:
+      Parent: 11282421252627570205
+      Order: 11
+    TagComponent:
+      Tag: BodyDoorLWindowGasket
+    TransformComponent:
+      Translation: [-1.09215784, 0.993764997, -0.643018544]
+      Rotation: [0, 0, -4.76837158e-07]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/11ce4f31877a0d91.hmesh
+      Materials:
+        []
+  - Entity: 1614518027603815666
+    Relationship:
+      Parent: 11282421252627570205
+      Order: 12
+    TagComponent:
+      Tag: BodyDoorLWindow
+    TransformComponent:
+      Translation: [-1.09215784, 0.993764997, -0.643018544]
+      Rotation: [0, 0, -4.76837158e-07]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/9ff71532749af337.hmesh
+      Materials:
+        []
+  - Entity: 9102580771872550071
+    Relationship:
+      Parent: 11282421252627570205
+      Order: 13
+    TagComponent:
+      Tag: BodyDoorLMirrorColor2
+    TransformComponent:
+      Translation: [-1.09215784, 0.993764997, -0.643018544]
+      Rotation: [0, 0, -4.76837158e-07]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/d02a96be6b25dc70.hmesh
+      Materials:
+        []
+  - Entity: 3166448351032667444
+    Relationship:
+      Parent: 10652294933362703343
+      Order: 34
+    TagComponent:
+      Tag: WheelFrontL
+    TransformComponent:
+      Translation: [0.975493193, -1.48568058, 0.383759022]
+      Rotation: [2.09439516, -7.8502147e-09, -0.523598731]
+      Scale: [1, 1, 1]
+  - Entity: 5752644037000852843
+    Relationship:
+      Parent: 3166448351032667444
+      Order: 0
+    TagComponent:
+      Tag: WheelFrontLRim
+    TransformComponent:
+      Translation: [-0.00121474266, 0, -3.74019146e-05]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/703145da057abc6c.hmesh
+      Materials:
+        []
+  - Entity: 5050535347248951729
+    Relationship:
+      Parent: 3166448351032667444
+      Order: 1
+    TagComponent:
+      Tag: WheelFrontLBrakePad
+    TransformComponent:
+      Translation: [-0.00121474266, 0, -3.70442867e-05]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/7a3a267722af0e44.hmesh
+      Materials:
+        []
+  - Entity: 2238913718188886057
+    Relationship:
+      Parent: 3166448351032667444
+      Order: 2
+    TagComponent:
+      Tag: WheelFrontLBrakeDisc
+    TransformComponent:
+      Translation: [-0.00121474266, 0, -3.70442867e-05]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/e0a8ae2795fe0788.hmesh
+      Materials:
+        []
+  - Entity: 1282272613866795529
+    Relationship:
+      Parent: 3166448351032667444
+      Order: 3
+    TagComponent:
+      Tag: Node 85
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/bfe4908ada193792.hmesh
+      Materials:
+        []
+  - Entity: 16272814409964226016
+    Relationship:
+      Parent: 10652294933362703343
+      Order: 35
+    TagComponent:
+      Tag: WheelFrontR
+    TransformComponent:
+      Translation: [-0.976674914, -1.4839685, 0.383758962]
+      Rotation: [0.785398126, -1.04644187e-08, -0.52359879]
+      Scale: [1, 0.99999994, 0.99999994]
+  - Entity: 4059991004691566268
+    Relationship:
+      Parent: 16272814409964226016
+      Order: 0
+    TagComponent:
+      Tag: WheelFrontRRim
+    TransformComponent:
+      Translation: [-0.000290811062, -0.00142258406, 1.1920929e-07]
+      Rotation: [0, -0, 0]
+      Scale: [1, 0.999999881, 0.999999881]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/c4b23a595b8e3baf.hmesh
+      Materials:
+        []
+  - Entity: 10332408645548897708
+    Relationship:
+      Parent: 16272814409964226016
+      Order: 1
+    TagComponent:
+      Tag: WheelFrontRBrakePad
+    TransformComponent:
+      Translation: [-0.000290870667, -0.00142246485, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 0.999999881, 0.999999881]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/cfddf876e68a8d33.hmesh
+      Materials:
+        []
+  - Entity: 16476751379377153548
+    Relationship:
+      Parent: 16272814409964226016
+      Order: 2
+    TagComponent:
+      Tag: WheelFrontRBrakeDisc
+    TransformComponent:
+      Translation: [-0.000290870667, -0.00142246485, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 0.999999881, 0.999999881]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/20c0ad81bd258520.hmesh
+      Materials:
+        []
+  - Entity: 11734336307730495629
+    Relationship:
+      Parent: 16272814409964226016
+      Order: 3
+    TagComponent:
+      Tag: Node 90
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/0f311340d5c90fa2.hmesh
+      Materials:
+        []
+  - Entity: 4162136659096487578
+    Relationship:
+      Parent: 10652294933362703343
+      Order: 36
+    TagComponent:
+      Tag: WheelRearL
+    TransformComponent:
+      Translation: [0.982513666, 1.31406236, 0.383758962]
+      Rotation: [-1.91986215, -0, 0]
+      Scale: [1, 0.99999994, 0.99999994]
+  - Entity: 11796186394742901087
+    Relationship:
+      Parent: 4162136659096487578
+      Order: 0
+    TagComponent:
+      Tag: WheelRearLBrakeDisc
+    TransformComponent:
+      Translation: [-3.57627869e-07, -5.60283661e-05, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 0.99999994, 0.99999994]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/af8b0f99c53a287c.hmesh
+      Materials:
+        []
+  - Entity: 10987831040064140342
+    Relationship:
+      Parent: 4162136659096487578
+      Order: 1
+    TagComponent:
+      Tag: WheelRearLBrakePad
+    TransformComponent:
+      Translation: [-3.57627869e-07, -5.60283661e-05, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 0.99999994, 0.99999994]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/4ec6d268d80cdf00.hmesh
+      Materials:
+        []
+  - Entity: 7048627213003781442
+    Relationship:
+      Parent: 4162136659096487578
+      Order: 2
+    TagComponent:
+      Tag: WheelRearLRim
+    TransformComponent:
+      Translation: [-3.57627869e-07, -5.60283661e-05, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 0.99999994, 0.99999994]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/ec99183c3ebca635.hmesh
+      Materials:
+        []
+  - Entity: 16776816149638039084
+    Relationship:
+      Parent: 4162136659096487578
+      Order: 3
+    TagComponent:
+      Tag: Node 95
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/0d4946b4e74e4418.hmesh
+      Materials:
+        []
+  - Entity: 2748036745360642090
+    Relationship:
+      Parent: 10652294933362703343
+      Order: 37
+    TagComponent:
+      Tag: WheelRearR
+    TransformComponent:
+      Translation: [-0.981704831, 1.31406236, 0.383758962]
+      Rotation: [-0.959931076, 0, 0]
+      Scale: [1, 1, 1]
+  - Entity: 12488836073629560538
+    Relationship:
+      Parent: 2748036745360642090
+      Order: 0
+    TagComponent:
+      Tag: WheelRearRBrakeDisc
+    TransformComponent:
+      Translation: [-0.000809311867, -5.26309013e-05, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/d82880c0726b7a19.hmesh
+      Materials:
+        []
+  - Entity: 5287540797918390949
+    Relationship:
+      Parent: 2748036745360642090
+      Order: 1
+    TagComponent:
+      Tag: WheelRearRBrakePad
+    TransformComponent:
+      Translation: [-0.000809311867, -5.26309013e-05, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/11db411ea7e8ae2d.hmesh
+      Materials:
+        []
+  - Entity: 7514382808790468808
+    Relationship:
+      Parent: 2748036745360642090
+      Order: 2
+    TagComponent:
+      Tag: WheelRearRRim
+    TransformComponent:
+      Translation: [-0.000809311867, -5.21838665e-05, 1.1920929e-07]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/a183267e05606865.hmesh
+      Materials:
+        []
+  - Entity: 6216808175515720316
+    Relationship:
+      Parent: 2748036745360642090
+      Order: 3
+    TagComponent:
+      Tag: Node 100
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/58a587bcc4b583e3.hmesh
+      Materials:
+        []
+  - Entity: 17505457481892389980
+    Relationship:
+      Parent: 10652294933362703343
+      Order: 38
+    TagComponent:
+      Tag: Axles
+    TransformComponent:
+      Translation: [-0.000161111355, -0.0906695127, 0.383868128]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/CarConcept/meshes/c2b74fe2c510abbc.hmesh
+      Materials:
+        []

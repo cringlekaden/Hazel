@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: d1f132cb08c04053
+  Name: Neutral steps / Lab white
+  Import: Exhibitions/LabReferenceArchitecture/Import.himport
+  Slots:
+    - ID: fa4d24f0bc201451
+      Name: Surface 1
+      Material: Exhibitions/LabReferenceArchitecture/materials/8648d118774fe0f9.hmat

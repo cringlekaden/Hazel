@@ -1,0 +1,48 @@
+PrefabVersion: 3
+PrefabRoot: 7894109028159586244
+SceneVersion: 3
+Scene: Imported model
+Presentation:
+  Mode: DisplayReferred
+  Background: [0.0100228256, 0.0100228256, 0.0100228256, 1]
+Entities:
+  - Entity: 7894109028159586244
+    Relationship:
+      Parent: 0
+      Order: 0
+    TagComponent:
+      Tag: Imported model
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+  - Entity: 5374776351661559786
+    Relationship:
+      Parent: 7894109028159586244
+      Order: 0
+    TagComponent:
+      Tag: tea_cup
+    TransformComponent:
+      Translation: [8.45780596e-06, 0, -0.000305973925]
+      Rotation: [4.37113883e-08, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/DiffuseTransmissionTeacup/meshes/caff2382f77c3ba6.hmesh
+      Materials:
+        []
+  - Entity: 12428645515549954161
+    Relationship:
+      Parent: 7894109028159586244
+      Order: 1
+    TagComponent:
+      Tag: tea_saucer
+    TransformComponent:
+      Translation: [8.42800364e-06, 0, 7.5167045e-06]
+      Rotation: [4.37113883e-08, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Exhibitions/DiffuseTransmissionTeacup/meshes/7219988ad46a221f.hmesh
+      Materials:
+        []

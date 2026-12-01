@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: cfddf876e68a8d33
+  Name: WheelFrontRBrakePad
+  Import: Exhibitions/CarConcept/Import.himport
+  Slots:
+    - ID: 5e897a290852fda4
+      Name: Surface 1
+      Material: Exhibitions/CarConcept/materials/7e80cbd3d3e250f9.hmat

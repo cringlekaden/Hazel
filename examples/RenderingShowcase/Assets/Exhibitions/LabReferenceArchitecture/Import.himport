@@ -1,0 +1,134 @@
+Import:
+  Version: 1
+  Recipe: StaticMesh_v1
+  Producer: GLB2/TinyGLTF-0d9ce1a9561688c6c6e7471430d15a50a0b15f1a/Mikk-3e895b49d05ea07e4c2133156cfa94369e19e409
+  SourceNotice: Original Hazel Pavilion architecture, Apache-2.0
+  ID: 2f8464c41fe7dce9
+  Generation: 3a24546e3a3c6607
+  PrefabRoot: 43403650660d06dd
+  Source: Exhibitions/LabReferenceArchitecture/Source.glb
+  SourceHash: 75c5361fea3b4b15360ae8555da0e48c905c3d1fba574d9b7da1ef2f45fafdce
+  Scene: -1
+  Prefab: Exhibitions/LabReferenceArchitecture/Model.hprefab
+  PrefabSource: 093b6b29d33f2a0ab5493cd66d0890540e651e58ecb901dfd550d040d08ce8a7
+  PrefabAcceptedHash: 4942fc4462ca708e4d9ef55901165cd3be99b4a69df81bc7bf60b4ff0533b257
+  Materials:
+    - ID: 8648d118774fe0f9
+      Source: c236cddc2c5ae0edc86fe6e7a1ee72b4ae8af9beac3830c1253f724be5917efe
+      Output: Exhibitions/LabReferenceArchitecture/materials/8648d118774fe0f9.hmat
+      AcceptedHash: 91b0e4f42541ca81ef692cfeb5f6e51f88c9d79eb391bc350e8cad4b94ab794f
+      SourceKey: default
+  Meshes:
+    - ID: 8d99271646a9001e
+      Source: af8dcc995b7f86199e695948fa6b3c27c0b4a661def8c3c793dffdf9bd1ec700
+      Output: Exhibitions/LabReferenceArchitecture/meshes/8d99271646a9001e.hmesh
+      Geometry: Exhibitions/LabReferenceArchitecture/generations/3a24546e3a3c6607/8d99271646a9001e.hgeom
+      GeometryHash: 2158f39c5102a7bded35253c4632739a2ae811a362808e223969887fc2e40122
+      SourceKey: mesh:0
+      Slots:
+        - ID: c475d883909a0759
+          Source: c03a811a455209e20ba4049ebba57b802ed015f37916d8dc8f6be88c9724279b
+          SourceKey: mesh:0/primitive:0
+          Material: Exhibitions/LabReferenceArchitecture/materials/8648d118774fe0f9.hmat
+    - ID: cce91b9e7797c4f0
+      Source: a76c75d38b6e4852e9f81fabb05afd85656d5318f5137ce3929556acf64fc4c1
+      Output: Exhibitions/LabReferenceArchitecture/meshes/cce91b9e7797c4f0.hmesh
+      Geometry: Exhibitions/LabReferenceArchitecture/generations/3a24546e3a3c6607/cce91b9e7797c4f0.hgeom
+      GeometryHash: c644139b7f2492543a4c0d1b886de4963d4df9ec695c0c3ab879ca14cc0c5645
+      SourceKey: mesh:1
+      Slots:
+        - ID: 4fae03486fd33550
+          Source: f5569d31809d8494e6ad452f6a550771b05aedff45a68b05110169de27b41b83
+          SourceKey: mesh:1/primitive:0
+          Material: Exhibitions/LabReferenceArchitecture/materials/8648d118774fe0f9.hmat
+    - ID: b1c2b25ad7bc7543
+      Source: 22ee5cbbce7d159dfaf33381a046af766b6958091a1278f3787f9e2d6520d2aa
+      Output: Exhibitions/LabReferenceArchitecture/meshes/b1c2b25ad7bc7543.hmesh
+      Geometry: Exhibitions/LabReferenceArchitecture/generations/3a24546e3a3c6607/b1c2b25ad7bc7543.hgeom
+      GeometryHash: 919d6669033a4cab3882c47475e5d65041d74759be51a831529363fdeafe5305
+      SourceKey: mesh:2
+      Slots:
+        - ID: 2e204db487e89aae
+          Source: 27483ccf9cb3732f957c0e2f5ef132e028c1893acdaf0778a8047892b50d07e6
+          SourceKey: mesh:2/primitive:0
+          Material: Exhibitions/LabReferenceArchitecture/materials/8648d118774fe0f9.hmat
+    - ID: f4e5c4ce86a1cc25
+      Source: e461fa826aeda1d9c127ca57a56d105ca18df88495902329c2f78ea49823c0fd
+      Output: Exhibitions/LabReferenceArchitecture/meshes/f4e5c4ce86a1cc25.hmesh
+      Geometry: Exhibitions/LabReferenceArchitecture/generations/3a24546e3a3c6607/f4e5c4ce86a1cc25.hgeom
+      GeometryHash: 5db19d04ac35f35fbd64ff17195236bda766be29d1f3b21aa50d86ffc306d5f6
+      SourceKey: mesh:3
+      Slots:
+        - ID: 80c58fe94a57bbde
+          Source: 942c495806b127cb10351e843234cb92366355749fb21e8efc998708f9280001
+          SourceKey: mesh:3/primitive:0
+          Material: Exhibitions/LabReferenceArchitecture/materials/8648d118774fe0f9.hmat
+    - ID: d1f132cb08c04053
+      Source: 8fc39cc3274a252c7691712b357b450cd4bc2228ae8fc220a7acdf5fd2a304de
+      Output: Exhibitions/LabReferenceArchitecture/meshes/d1f132cb08c04053.hmesh
+      Geometry: Exhibitions/LabReferenceArchitecture/generations/3a24546e3a3c6607/d1f132cb08c04053.hgeom
+      GeometryHash: dd6aadc7e7cb7369f0153cf99222b606822171a091a17db7453583b892920870
+      SourceKey: mesh:4
+      Slots:
+        - ID: fa4d24f0bc201451
+          Source: bc859668accce564de5f9cd94b3d2bf1a1ea69206caed54d96225a7db803e088
+          SourceKey: mesh:4/primitive:0
+          Material: Exhibitions/LabReferenceArchitecture/materials/8648d118774fe0f9.hmat
+    - ID: 9ed3c28149bd8f4b
+      Source: b57ff1cae1ee19256af85983e57c717e72e7b6d4319c51225d7370ed6f2de41e
+      Output: Exhibitions/LabReferenceArchitecture/meshes/9ed3c28149bd8f4b.hmesh
+      Geometry: Exhibitions/LabReferenceArchitecture/generations/3a24546e3a3c6607/9ed3c28149bd8f4b.hgeom
+      GeometryHash: ea54bdf593dba45b4df0e144548da8cc57b8c19b22598fa2fe7ee2945fab1552
+      SourceKey: mesh:5
+      Slots:
+        - ID: b365d8a2a328b466
+          Source: 43f99acc11d2e4fe12215b265ce6644ad5ba84d8fbe84b34d465dab174001708
+          SourceKey: mesh:5/primitive:0
+          Material: Exhibitions/LabReferenceArchitecture/materials/8648d118774fe0f9.hmat
+    - ID: ca9edfd52f7222a9
+      Source: 32eaf2609a96568c62214071df7eaff6ebc5de812e96ea9bc284a99cb51a9a64
+      Output: Exhibitions/LabReferenceArchitecture/meshes/ca9edfd52f7222a9.hmesh
+      Geometry: Exhibitions/LabReferenceArchitecture/generations/3a24546e3a3c6607/ca9edfd52f7222a9.hgeom
+      GeometryHash: 3b949c0140b2759a83cd866aa455736321d9d19e385b9e786b48ae0171ee2751
+      SourceKey: mesh:6
+      Slots:
+        - ID: f83b9831b6ddffb1
+          Source: 8883131d0625f9907f65540c43072acec67ee0cadf66bab6fa2d0c236913a304
+          SourceKey: mesh:6/primitive:0
+          Material: Exhibitions/LabReferenceArchitecture/materials/8648d118774fe0f9.hmat
+    - ID: ae4b8daa04ae4e54
+      Source: 9664fd3d55a82843b9186756f0a63fc5cf706c56e5194442a9ff8ca2b862e66f
+      Output: Exhibitions/LabReferenceArchitecture/meshes/ae4b8daa04ae4e54.hmesh
+      Geometry: Exhibitions/LabReferenceArchitecture/generations/3a24546e3a3c6607/ae4b8daa04ae4e54.hgeom
+      GeometryHash: f543963cb27582a0cd500d7aa515e3d21e0a9f3496bb5bcbd81d5d77287c8591
+      SourceKey: mesh:7
+      Slots:
+        - ID: 3b79a169cf1f4a8b
+          Source: 20935297872430b2d497bb90d17d8119e40d977bad1c8451da7bd2f996c64ef2
+          SourceKey: mesh:7/primitive:0
+          Material: Exhibitions/LabReferenceArchitecture/materials/8648d118774fe0f9.hmat
+  Nodes:
+    - ID: a340c2f05d4eb3ca
+      Source: 06cce884b376431ff9ea1f19221b8df929b5dff0d25651599ee4760e47978d0f
+      SourceKey: node:0
+    - ID: 72a81379df2bfbc2
+      Source: 1bba0a5959d13109152d85346365f730ea840689ed812d43e9bae4215a41fa77
+      SourceKey: node:1
+    - ID: 415e4166eeaf03ca
+      Source: c3dec01fbf4c6b9b41e6637b870c3d5c9c7189a72bdbd2950bfa76edf934dd7d
+      SourceKey: node:2
+    - ID: 126179c4aa4e0094
+      Source: 84dd0dcd468e4da1b5c0ec27ec1bec38708241762097c5afff561250afc23dab
+      SourceKey: node:3
+    - ID: 2e043403a0f1e49b
+      Source: 27e56e910a5b4043a9f7764d940f353a699e91162c1c0c6d14923675629e9acf
+      SourceKey: node:4
+    - ID: f92aea5d01b00267
+      Source: 6545d8fc52b2663ce9bfe26e1c88d515e68ce3ff98d48a9055d0130da09c9f80
+      SourceKey: node:5
+    - ID: 44a32ebdaf4f09f4
+      Source: 0acde6500f442a1ba1fc3b5c24ae475346fcb9a8a629331deaf57388d1dca1d2
+      SourceKey: node:6
+    - ID: 12ddac611d587bc6
+      Source: c7f23fc4dc93e451b00f0baf5eb567251f456e2871788374863c1dac4f43efbf
+      SourceKey: node:7

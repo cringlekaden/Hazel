@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: 8fcb3cd9e8608aa7
+  Name: InteriorRearHatch
+  Import: Exhibitions/CarConcept/Import.himport
+  Slots:
+    - ID: 958f5400a57b1578
+      Name: Surface 1
+      Material: Exhibitions/CarConcept/materials/088d7e0f58e46bd3.hmat

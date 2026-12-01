@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: c1c7986b1d5ceeeb
+  Name: Collection plinths / Plinth
+  Import: Exhibitions/AutomotiveArchitecture/Import.himport
+  Slots:
+    - ID: eb806080f97d6111
+      Name: Surface 1
+      Material: Exhibitions/AutomotiveArchitecture/materials/4597f524251e5b98.hmat

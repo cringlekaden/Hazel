@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: 643c1e90c4722198
+  Name: BodyTaillights
+  Import: Exhibitions/CarConcept/Import.himport
+  Slots:
+    - ID: 2313f40c2fa533bf
+      Name: Surface 1
+      Material: Exhibitions/CarConcept/materials/5969a42df25cf539.hmat

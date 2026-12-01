@@ -1,0 +1,54 @@
+Material:
+  Version: 3
+  Name: Floormat
+  Model: MetallicRoughness
+  BaseColor: [0.00120173965, 0.00120173965, 0.00120173965, 1]
+  Emissive: [0, 0, 0]
+  Metallic: 0
+  Roughness: 0.5
+  NormalScale: 1
+  OcclusionStrength: 0.850000024
+  Alpha: Opaque
+  AlphaCutoff: 0.5
+  DoubleSided: false
+  Textures:
+    BaseColor:
+      Image: ""
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    MetallicRoughness:
+      Image: ""
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    Normal:
+      Image: Exhibitions/CarConcept/images/3.tga
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+      Coordinates:
+        Set: 0
+        Offset: [0, 0]
+        Scale: [2, 3]
+        Rotation: 0
+    Occlusion:
+      Image: Exhibitions/CarConcept/images/2.tga
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+      Coordinates:
+        Set: 1
+        Offset: [0, 0]
+        Scale: [1, 1]
+        Rotation: 0
+    Emissive:
+      Image: ""
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat

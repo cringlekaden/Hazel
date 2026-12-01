@@ -1,0 +1,134 @@
+Import:
+  Version: 1
+  Recipe: StaticMesh_v1
+  Producer: GLB2/TinyGLTF-0d9ce1a9561688c6c6e7471430d15a50a0b15f1a/Mikk-3e895b49d05ea07e4c2133156cfa94369e19e409
+  SourceNotice: Original Hazel Pavilion architecture, Apache-2.0
+  ID: 2612d127b5fc2487
+  Generation: 198fb1bc1a452e57
+  PrefabRoot: 0ffba5e66df8374f
+  Source: Exhibitions/EastWingArchitecture/Source.glb
+  SourceHash: 0835238b42c8645cf53ec3114a315f769bb22424380e4b68f5e9e46e3080ee72
+  Scene: -1
+  Prefab: Exhibitions/EastWingArchitecture/Model.hprefab
+  PrefabSource: ad1b286a863424c558e4b4280c04e0257078a17ac2c6a45d179f5084011789d1
+  PrefabAcceptedHash: a9df37441958d517ae49975886a5e15e025e5644a24d5274c0bf20ca5c0eb21a
+  Materials:
+    - ID: f323afc601ddd6b1
+      Source: c236cddc2c5ae0edc86fe6e7a1ee72b4ae8af9beac3830c1253f724be5917efe
+      Output: Exhibitions/EastWingArchitecture/materials/f323afc601ddd6b1.hmat
+      AcceptedHash: 91b0e4f42541ca81ef692cfeb5f6e51f88c9d79eb391bc350e8cad4b94ab794f
+      SourceKey: default
+  Meshes:
+    - ID: 09c8bbcb3f488045
+      Source: 12003198c7e4d2b7b0b001585f0e7089c5d7be0ad8cf16bb7835145657ced063
+      Output: Exhibitions/EastWingArchitecture/meshes/09c8bbcb3f488045.hmesh
+      Geometry: Exhibitions/EastWingArchitecture/generations/198fb1bc1a452e57/09c8bbcb3f488045.hgeom
+      GeometryHash: 2d78d20244655fdb8d7178562fb1520015545d94fce5ecda9af0d9cdd599052c
+      SourceKey: mesh:0
+      Slots:
+        - ID: 94bb71d33b695412
+          Source: be856810771ac67a500d8d9f01099ba5c0db7d2003593a9dc20ab5946001096f
+          SourceKey: mesh:0/primitive:0
+          Material: Exhibitions/EastWingArchitecture/materials/f323afc601ddd6b1.hmat
+    - ID: 071faef0934365ce
+      Source: d1a21cb43d617e549f99476635ebfe4e4525be0ac59afae41655f03fad2e345f
+      Output: Exhibitions/EastWingArchitecture/meshes/071faef0934365ce.hmesh
+      Geometry: Exhibitions/EastWingArchitecture/generations/198fb1bc1a452e57/071faef0934365ce.hgeom
+      GeometryHash: 12d609ebad4d983ba7dcf01b54e2dfe378e419922ec25eb7f68074801c91ad89
+      SourceKey: mesh:1
+      Slots:
+        - ID: 422c29312f4d24ee
+          Source: 7acd93da5acc52e77f9064d996d0466d2ed17d74f9442944638f7fab67c6e461
+          SourceKey: mesh:1/primitive:0
+          Material: Exhibitions/EastWingArchitecture/materials/f323afc601ddd6b1.hmat
+    - ID: f6b6c5fc88ce938f
+      Source: 0425e1484e701242b971df0df3bcf2d2ee3fd96cefc0b20b95ee9dda303cb2b2
+      Output: Exhibitions/EastWingArchitecture/meshes/f6b6c5fc88ce938f.hmesh
+      Geometry: Exhibitions/EastWingArchitecture/generations/198fb1bc1a452e57/f6b6c5fc88ce938f.hgeom
+      GeometryHash: 51948de79981fbbdacb9eaca56f1ad6557f3fc772a5e6b427526c1b292c70922
+      SourceKey: mesh:2
+      Slots:
+        - ID: 89e798fb94b62462
+          Source: 068030bd9385741651a1888ebcfa7ea5b53657a533d5f1570853853f51684125
+          SourceKey: mesh:2/primitive:0
+          Material: Exhibitions/EastWingArchitecture/materials/f323afc601ddd6b1.hmat
+    - ID: c8bbf16989788a95
+      Source: 7b5b39d7b6042bc866417743fe317d3639af0ed96ebd9f93e540ca9ce8050789
+      Output: Exhibitions/EastWingArchitecture/meshes/c8bbf16989788a95.hmesh
+      Geometry: Exhibitions/EastWingArchitecture/generations/198fb1bc1a452e57/c8bbf16989788a95.hgeom
+      GeometryHash: ce5e3ad3ade9fa66b934009b2bf368dc1b2eb326fb7b83c542659d45a9954478
+      SourceKey: mesh:3
+      Slots:
+        - ID: a24a6dde0f73f83e
+          Source: 4b9fc777e87e7e0397a14c4a657ec7d3c1f1aae79e014f97475ce1cd6ea0604d
+          SourceKey: mesh:3/primitive:0
+          Material: Exhibitions/EastWingArchitecture/materials/f323afc601ddd6b1.hmat
+    - ID: 0678da1b2554eea3
+      Source: d9ad9c7a534912b7cfeafec314979efb6d5a72cb75912b4452bc8655fe0e1fba
+      Output: Exhibitions/EastWingArchitecture/meshes/0678da1b2554eea3.hmesh
+      Geometry: Exhibitions/EastWingArchitecture/generations/198fb1bc1a452e57/0678da1b2554eea3.hgeom
+      GeometryHash: abdc5e69793a46ac0c13aae44372f4ef583b1595da46b64b6a01da787f1fb214
+      SourceKey: mesh:4
+      Slots:
+        - ID: 390e66236e814a36
+          Source: 7410b839987dc2dd608c40b7394af85697826f46f462843407d25f237723a4ab
+          SourceKey: mesh:4/primitive:0
+          Material: Exhibitions/EastWingArchitecture/materials/f323afc601ddd6b1.hmat
+    - ID: 76936eefbc6dd1e1
+      Source: a878de5582b23e49e88c18be18398d69819dc93a459c6fbb488e9f5aa61d6382
+      Output: Exhibitions/EastWingArchitecture/meshes/76936eefbc6dd1e1.hmesh
+      Geometry: Exhibitions/EastWingArchitecture/generations/198fb1bc1a452e57/76936eefbc6dd1e1.hgeom
+      GeometryHash: 3c9c4da106b954b2b4cbae2a0fb76bc1bb15151926d1f337651b93daad68a205
+      SourceKey: mesh:5
+      Slots:
+        - ID: e8ff638c34f9d4d1
+          Source: f9e8a3b1b8fb222c98be1a95cf7a933b4834bc1a62c3d73eeae45ef45832328d
+          SourceKey: mesh:5/primitive:0
+          Material: Exhibitions/EastWingArchitecture/materials/f323afc601ddd6b1.hmat
+    - ID: 3c9910e18385cb0a
+      Source: dc97ff91d92b141dc616a980d58220bcae61c47a2b4cbfb6dea404bd8891789b
+      Output: Exhibitions/EastWingArchitecture/meshes/3c9910e18385cb0a.hmesh
+      Geometry: Exhibitions/EastWingArchitecture/generations/198fb1bc1a452e57/3c9910e18385cb0a.hgeom
+      GeometryHash: 32bbb5426d58c9a78c4718c0071d8b889548c188deb6ee19bbb8f5a40bccd9aa
+      SourceKey: mesh:6
+      Slots:
+        - ID: a502be24950a1f55
+          Source: d8e06474f92c75226c4e0c075e43dd7424b8d4f5641d7835c278f947703d8286
+          SourceKey: mesh:6/primitive:0
+          Material: Exhibitions/EastWingArchitecture/materials/f323afc601ddd6b1.hmat
+    - ID: 56e804141d12b105
+      Source: 1296eab5e3e11ad4e5da248f41bd0375dadafad33cf3f98d9e79344973022767
+      Output: Exhibitions/EastWingArchitecture/meshes/56e804141d12b105.hmesh
+      Geometry: Exhibitions/EastWingArchitecture/generations/198fb1bc1a452e57/56e804141d12b105.hgeom
+      GeometryHash: d89c4e0fcd9b8b60a6468485795e0fc4bd125ad5228415d84f739604566e6025
+      SourceKey: mesh:7
+      Slots:
+        - ID: 0d664c0d0ecd853f
+          Source: 7ac9b1c574fafef706620070ac027f95b41f18899f9c49d38b60bcc7d3446122
+          SourceKey: mesh:7/primitive:0
+          Material: Exhibitions/EastWingArchitecture/materials/f323afc601ddd6b1.hmat
+  Nodes:
+    - ID: 0bee2fefd945ac09
+      Source: 94ad057cf556dfb47307a542ac3822a686d09b2ac940ca4d76c2e8e22dc84578
+      SourceKey: node:0
+    - ID: 868fc8c8bf3fdff3
+      Source: 4f1dbe4b0ea70db0fe3670157e5257a46a043a5f0f31a31cf36758cf5b840404
+      SourceKey: node:1
+    - ID: 9380f73975d3413f
+      Source: d940af0edefc9fc5181b9100383a86617321e46691d5f3ea2b6f7fe3d1f7ce74
+      SourceKey: node:2
+    - ID: 9cd5a218fca00286
+      Source: aa9fea18f2115cd03ddd2dc4638e791da49f6e5db8a224b79748605579b05694
+      SourceKey: node:3
+    - ID: 4babf984088a9ef5
+      Source: eeb19f178fbd242afdd61c437e4c631cc594335be453a2c6b243a8b95c42dc34
+      SourceKey: node:4
+    - ID: c3c3827f6799a339
+      Source: 1f1ac6901f97f44077ad4cbeb5ded421821666f38a00eaf9e87c8ca475971ffa
+      SourceKey: node:5
+    - ID: 4025f5f5dea1500f
+      Source: a2be21db442a99f2d0eabb217efc906a957e656fae13e4a15554668ff5d086c4
+      SourceKey: node:6
+    - ID: e6c9cd219cc93b3b
+      Source: 34507edb134ffb535c6bfdb76ab132192254ea3249ec4f35f6040a0f15cc503d
+      SourceKey: node:7

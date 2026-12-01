@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: caff2382f77c3ba6
+  Name: tea_cup
+  Import: Exhibitions/DiffuseTransmissionTeacup/Import.himport
+  Slots:
+    - ID: b4ecd09d4731a7a0
+      Name: Surface 1
+      Material: Exhibitions/DiffuseTransmissionTeacup/materials/c9ef50f7e6699b8d.hmat

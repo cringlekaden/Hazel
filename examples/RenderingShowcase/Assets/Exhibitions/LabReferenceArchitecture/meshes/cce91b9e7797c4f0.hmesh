@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: cce91b9e7797c4f0
+  Name: Red wall / Lab red
+  Import: Exhibitions/LabReferenceArchitecture/Import.himport
+  Slots:
+    - ID: 4fae03486fd33550
+      Name: Surface 1
+      Material: Exhibitions/LabReferenceArchitecture/materials/8648d118774fe0f9.hmat

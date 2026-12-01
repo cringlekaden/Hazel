@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: bc18c7a2f3291289
+  Name: BodyDoorRMirror
+  Import: Exhibitions/CarConcept/Import.himport
+  Slots:
+    - ID: 992b35afe82b3b98
+      Name: Surface 1
+      Material: Exhibitions/CarConcept/materials/a8af17fc6336b7f9.hmat

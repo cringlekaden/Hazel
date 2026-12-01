@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: 4722766b890c3030
+  Name: InteriorDoorR03
+  Import: Exhibitions/CarConcept/Import.himport
+  Slots:
+    - ID: 56d86e0b266fae87
+      Name: Surface 1
+      Material: Exhibitions/CarConcept/materials/cd3c4be2c171dc60.hmat

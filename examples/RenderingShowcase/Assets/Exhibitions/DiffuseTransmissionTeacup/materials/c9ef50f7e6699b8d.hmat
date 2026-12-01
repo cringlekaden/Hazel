@@ -1,0 +1,52 @@
+Material:
+  Version: 13
+  Name: tea_cup
+  Model: MetallicRoughness
+  BaseColor: [1, 1, 1, 1]
+  Emissive: [0, 0, 0]
+  DiffuseTransmissionFactor: 1
+  DiffuseTransmissionColor: [0.839999974, 0.800000012, 0.74000001]
+  Metallic: 1
+  Roughness: 1
+  NormalScale: 1
+  OcclusionStrength: 1
+  Alpha: Opaque
+  AlphaCutoff: 0.5
+  DoubleSided: false
+  Textures:
+    BaseColor:
+      Image: Exhibitions/DiffuseTransmissionTeacup/images/3.tga
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    MetallicRoughness:
+      Image: Exhibitions/DiffuseTransmissionTeacup/images/5.tga
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    Normal:
+      Image: Exhibitions/DiffuseTransmissionTeacup/images/4.tga
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    Occlusion:
+      Image: Exhibitions/DiffuseTransmissionTeacup/images/5.tga
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    Emissive:
+      Image: ""
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    DiffuseTransmissionWeight:
+      Image: Exhibitions/DiffuseTransmissionTeacup/images/5.tga
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
