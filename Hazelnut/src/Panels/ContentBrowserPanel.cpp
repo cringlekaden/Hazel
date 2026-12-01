@@ -27,7 +27,7 @@ const char *Type(const std::filesystem::path &path)
     if (extension == ".henv" || extension == ".hdr")return "Environment";
     if (extension == ".hmat")return "Material";
     if (extension == ".hmesh")return "Mesh";
-    if (extension == ".himport"||extension==".glb")return "Model Import";
+    if (extension == ".himport"||extension==".glb"||extension==".gltf")return "Model Import";
     if (extension == ".hstyle")return "UI Style";
     if (extension == ".hfont")return "Font Family";
     if (extension == ".ttf" || extension == ".otf")return "Font Face";
@@ -141,7 +141,7 @@ void ContentBrowserPanel::OnImGuiRender()
     if (ImGui::Button("Import Texture...") && Allowed(EditorAction::EditAsset) && ImportTexture)
         ImportTexture();
     PropertyUI::WrapButton("Import GLB...");
-    if(ImGui::Button("Import GLB...")&&ImportGLB&&Allowed(EditorAction::EditAsset))ImportGLB(Folder());
+    if(ImGui::Button("Import glTF...")&&ImportGLB&&Allowed(EditorAction::EditAsset))ImportGLB(Folder());
     PropertyUI::WrapButton("New Environment...");
     if(ImGui::Button("New Environment...")&&CreateEnvironment&&Allowed(EditorAction::EditAsset))CreateEnvironment(Folder());
     PropertyUI::WrapButton("New Material...");

@@ -119,10 +119,12 @@ Remaining manual checks are physical Windows AMD gameplay with the new binaries,
 
 Final review checked scene/domain ownership, reference rejection, shared CLI/editor services, tool process lifetime, portable paths, fresh Release assemblies, editor exposure and removed fixed-entity workarounds. The working tree is clean after the evidence commit. Recursive vendor working trees and all gitlinks match the starting branch; the existing stash, local .vscode settings and saved user layout are preserved. Test-owned windows are closed. No production logs/captures/builds were added.
 
-## Native GLB and materials
+## Native glTF and materials
 
-Use **Content Browser > Import GLB…**, choose the source, a new asset folder and
-the default/selected scene. Console reports native progress/diagnostics; Cancel
+Use **Content Browser > Import glTF…**, choose a `.gltf` or `.glb` source,
+a new asset folder and the default or selected scene. Keep external buffers
+and images beside or below the source file. The importer snapshots those files
+for reimport. Console reports native progress and diagnostics. Cancel
 terminates the owned import. Editing/import requires no Python or scripting SDK.
 Unsupported content rejects before acceptance.
 

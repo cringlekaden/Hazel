@@ -133,3 +133,29 @@ a repeated root in an unused scene, an orphan cycle, and deformation and
 extension diagnostics. Logs are in `build/static-gltf/a1-*-scene-foundation.log`.
 The checkpoint retains the existing native cooked representation. GPU
 and editor interaction were not exercised for this change.
+
+## A1 glTF resource bundle checkpoint
+
+The source adapter reads both JSON glTF and GLB through the same bounded
+validation and canonical conversion. TinyGLTF reads buffers and the producer
+decodes embedded, base64 or external images. Local paths are percent-decoded,
+checked against portable path rules, and resolved beneath the source
+directory. The producer rejects network and absolute references and symlinks
+that escape that directory. The 64 MiB source-file limit, 64 MiB aggregate
+external byte budget, 1 MiB JSON string limit and existing decoded budgets
+bound memory.
+
+An import snapshots local dependencies beside its retained source document,
+under `source/` in the native import folder. Existing self-contained GLBs
+retain their `Source.glb` location. Sorted dependency paths and content hashes
+join the source hash and the producer rechecks the inputs at acceptance.
+Native geometry, materials, prefab and package dependency formats are the
+same. Existing imports with no sidecars retain their original hash contract.
+
+Release Hazelnut, HazelProject and SceneFoundationSmoke built. The Release
+CPU workflow passed mixed local buffers/images, base64 buffers/images,
+Unicode and percent-encoded paths, unchanged and changed dependency
+reimport, and rejected missing, traversal and network dependencies without
+publication. The test reorganizes the checked-in Khronos
+TextureTransformTest GLB under a single selected root, with no network
+retrieval. Evidence is in `build/static-gltf/resources-release-*.log`.

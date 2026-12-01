@@ -1,6 +1,6 @@
 # Hazel glTF 2.0 capabilities
 
-Hazel accepts an embedded GLB 2.0 static-mesh subset and cooks it to native
+Hazel accepts a glTF 2.0 static-mesh subset in .gltf and .glb and cooks it to native
 meshes, materials, images and a prefab. Hazelnut and Nutella render those
 assets on Metal 4 and OpenGL 4.1. The native materials are editable and
 versioned. A cooked project can run without its authoring GLBs or HDRIs.
@@ -13,8 +13,8 @@ before it publishes a generation.
 
 | Feature | Importer status | Native/runtime status | Scope and evidence |
 | --- | --- | --- | --- |
-| GLB 2.0 container | Supported for one embedded buffer | Not applicable | Framing, ranges, counts, MIME and memory budgets are checked. |
-| External and data-URI buffers/images, standalone .gltf | Unsupported | Not applicable | Export a self-contained GLB. |
+| GLB 2.0 container and standalone .gltf | Supported for the static subset | Native cooked assets | GLB accepts a single BIN chunk and can reference additional local resources. |
+| Local external and data-URI buffers/images | Supported with bounded local resolution | Source bundle used for authoring and reimport | Keep resources beside or below the source document. Portable percent-encoded paths and base64 data URIs are accepted within producer limits. |
 | Static triangle lists, strips and fans | Supported | Supported as triangle lists | Indexed and unindexed. The producer expands strips and fans before mesh cooking and preserves winding and material slots. |
 | Points and lines | Unsupported | Partial | The editor has separate line APIs. |
 | Node hierarchy, TRS and matrices | Partial | Supported for signed TRS | Shared meshes and ordinary hierarchies. Shear and singular elements receive producer diagnostics. |
@@ -23,7 +23,7 @@ before it publishes a generation.
 | Sparse accessors | Supported for static attributes and indices | Decoded into ordinary cooked streams | Sorted replacements over a dense or zero-initialized base. Khronos SimpleSparseAccessor and a synthetic zero/dense-base fixture. |
 | Matrix accessors | Unsupported | Not applicable | Producer-side input gap. |
 | Core metallic/roughness PBR | Supported for the static subset | Supported | Base and emission RGB decode as sRGB. Data maps and texture alpha stay linear. Metallic is B, roughness G and AO R. |
-| PNG/JPEG and samplers | Partial | RGBA8 cooking and native mips | Full decoded 8-bit dimensions and channel values survive cooking. Samplers keep independent filters and wrap. Authored compressed mip chains are unsupported. |
+| PNG/JPEG and samplers | Supported for the static subset | RGBA8 cooking and native mips | Full decoded 8-bit dimensions and channel values survive cooking. Samplers keep independent filters and wrap. Authored compressed mip chains are unsupported. |
 | UV0, UV1 and tangent frames | Supported | Supported | Per-slot chart and transform. Authored tangent signs survive cooking. MikkTSpace generates missing tangents where applicable. Higher UV sets receive a diagnostic. |
 | Opaque, mask and double-sided coverage | Supported | Supported | Base factor, vertex alpha and texture alpha control masks across forward, depth, picking and motion. |
 | Core alpha blend | Supported | Back-to-front source-over in linear HDR | Uses per-primitive bounds sorting, read-only opaque/optical depth, and nonzero-alpha picking. Editable in the Material panel. [Coverage model](alpha-coverage.md) |

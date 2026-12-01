@@ -28,8 +28,8 @@ constexpr const char* Usage =
     "Usage: HazelProject COMMAND [arguments]\n"
     "  create --name NAME --identifier ID --destination FOLDER --templates FOLDER\n"
     "  create-rendering-reference FOLDER TEMPLATES  (maintainer Core_v1 recipe)\n"
-    "  import-glb PROJECT.hproj SOURCE.glb ASSET_FOLDER [--scene INDEX] [--cancel-file ABSOLUTE]\n"
-    "  reimport-glb PROJECT.hproj ASSET_FOLDER/Import.himport [--cancel-file ABSOLUTE]\n"
+    "  import-gltf PROJECT.hproj SOURCE.gltf|SOURCE.glb ASSET_FOLDER [--scene INDEX] [--cancel-file ABSOLUTE]\n"
+    "  reimport-gltf PROJECT.hproj ASSET_FOLDER/Import.himport [--cancel-file ABSOLUTE]\n"
     "  prepare-environment PROJECT.hproj ASSET.henv [--cancel-file ABSOLUTE]\n"
     "  prepare-runtime-brdf OUTPUT.hlight SIDE  (maintainer RuntimeBRDF_v2 recipe)\n"
     "  validate PROJECT.hproj\n"
@@ -75,8 +75,9 @@ int main(int argc, char **argv) {
             Hazel::OperationProgress::Scope progress([&](const std::string &label,size_t done,size_t total){auto bucket=total?done*20/total:0;if(label!=previous||bucket!=last){std::cout<<"[prepare] "<<label<<' '<<done<<'/'<<total<<std::endl;previous=label;last=bucket;}});
             Hazel::EnvironmentBake::PrepareImage(project->GetAssetRoot(),std::filesystem::u8path(args[3]),[&]{return !cancel.empty()&&std::filesystem::exists(cancel);});return 0;
         }
-        if(args.size()>=4 && (args[1]=="import-glb"||args[1]=="reimport-glb")) {
-            const bool reimport=args[1]=="reimport-glb";const size_t required=reimport?4:5;
+        if(args.size()>=4 && (args[1]=="import-gltf"||args[1]=="reimport-gltf"||
+                              args[1]=="import-glb"||args[1]=="reimport-glb")) {
+            const bool reimport=args[1]=="reimport-gltf"||args[1]=="reimport-glb";const size_t required=reimport?4:5;
             if(args.size()<required||(args.size()-required)%2)throw std::runtime_error(Usage);
             int scene=-1;std::filesystem::path cancelFile;
             std::set<std::string> options;

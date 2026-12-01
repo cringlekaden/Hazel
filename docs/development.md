@@ -94,8 +94,8 @@ Run `bin/Debug-linux-x86_64/HazelProject/HazelProject --help` after building (Wi
 ```text
 create --name NAME --identifier ID --destination FOLDER --templates FOLDER
 validate PROJECT.hproj
-import-glb PROJECT.hproj SOURCE.glb ASSET_FOLDER [--scene INDEX]
-reimport-glb PROJECT.hproj ASSET_FOLDER/Import.himport
+import-gltf PROJECT.hproj SOURCE.gltf|SOURCE.glb ASSET_FOLDER [--scene INDEX]
+reimport-gltf PROJECT.hproj ASSET_FOLDER/Import.himport
 slice-sheet ASSETS_ROOT SHEET IMAGE TILE_SIZE
 add-clip ASSETS_ROOT SHEET NAME DURATION ORDINALS_CSV
 set-region ASSETS_ROOT SHEET REGION_ID X Y WIDTH HEIGHT NAME
@@ -103,6 +103,9 @@ measure-scene PROJECT.hproj SCENE_ASSET
 ```
 
 Sheet/image/scene arguments are asset-relative; use a disposable project for write commands. `slice-sheet` refuses existing files; normal edits should preserve region IDs in Hazelnut. `measure-scene` is a **maintainer CPU diagnostic**: metadata parse, ten YAML dirty snapshots and one hundred exact authored snapshots. It does not measure GPU rendering, whole frames or interactive editor-open latency. `--contract` is the internal creation readiness handshake; `--import-contract` identifies the matching native asset importer. [Native import](design/3d-import-stage2.md) records supported semantics and acceptance rules.
+
+The existing `import-glb` and `reimport-glb` command aliases remain available.
+The [glTF capability matrix](design/gltf-capabilities.md) lists supported assets and encodings.
 
 `SpriteAssetAudit` is the native package metadata/dependency authority, invoked by packaging; it is not an alternative authoring path. Historical Lightkeeper generators and migration comparison tools are described in [history](history.md#historical-tools), not required by setup/build/export.
 

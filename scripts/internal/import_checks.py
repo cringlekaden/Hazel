@@ -1,4 +1,5 @@
 """Maintained native CLI fixture checks inside the existing sequential runner."""
+import base64
 import copy
 import hashlib
 import json
@@ -288,6 +289,65 @@ def reference_imports(configuration, working, env):
     if result.returncode:
         raise RuntimeError('Khronos SimpleSparseAccessor import failed: '+result.stdout+result.stderr)
     print('PASS: Khronos SimpleSparseAccessor embedded geometry and sparse position overrides', flush=True)
+    gltf_root = working/'glTF source é'
+    gltf_root.mkdir()
+    external = gltf_root/'External.gltf'
+    original = transform.read_bytes()
+    json_size = struct.unpack_from('<I', original, 12)[0]
+    document = json.loads(original[20:20+json_size])
+    selected_root = next(index for index in document['scenes'][document.get('scene', 0)]['nodes']
+                         if 'mesh' in document['nodes'][index] and not document['nodes'][index].get('children'))
+    document['scenes'] = [{'nodes': [selected_root]}]
+    document['scene'] = 0
+    buffer_length = document['buffers'][0]['byteLength']
+    buffer_bytes = original[28+json_size:28+json_size+buffer_length]
+    sidecar = gltf_root/'mesh data.bin'
+    sidecar.write_bytes(buffer_bytes + b'\0\0\0\0')
+    document['buffers'][0].update(uri='mesh%20data.bin', byteLength=buffer_length+4)
+    for index, image in enumerate(document['images']):
+        view = document['bufferViews'][image.pop('bufferView')]
+        offset = view.get('byteOffset', 0)
+        pixels = buffer_bytes[offset:offset+view['byteLength']]
+        if index % 2:
+            image['uri'] = 'data:' + image['mimeType'] + ';base64,' + base64.b64encode(pixels).decode()
+        else:
+            name = f'image{index}.image'
+            (gltf_root/name).write_bytes(pixels)
+            image['uri'] = name
+    external.write_text(json.dumps(document), encoding='utf-8')
+    destination = Path('Imported/External')
+    result = run(['import-gltf', descriptor, external, destination])
+    if result.returncode:
+        raise RuntimeError('External glTF import failed: ' + result.stdout + result.stderr)
+    accepted = project/'Assets'/destination
+    manifest = Path(destination/'Import.himport')
+    accepted_source = accepted/'source'/'Source.gltf'
+    if (accepted_source.read_bytes() != external.read_bytes() or
+            (accepted_source.parent/sidecar.name).read_bytes() != sidecar.read_bytes()):
+        raise RuntimeError('Import failed to snapshot the relative source bundle')
+    result = run(['reimport-gltf', descriptor, manifest])
+    if result.returncode or '(unchanged)' not in result.stdout:
+        raise RuntimeError('Unchanged glTF dependency reimport failed: ' + result.stdout + result.stderr)
+    (accepted_source.parent/sidecar.name).write_bytes(buffer_bytes + b'\0\0\0\x01')
+    result = run(['reimport-gltf', descriptor, manifest])
+    if result.returncode or '(accepted)' not in result.stdout:
+        raise RuntimeError('Changed dependency left the source hash unchanged: ' + result.stdout + result.stderr)
+    document['buffers'][0]['uri'] = 'data:application/octet-stream;base64,' + base64.b64encode(buffer_bytes).decode()
+    document['buffers'][0]['byteLength'] = len(buffer_bytes)
+    embedded = gltf_root/'DataURI.gltf'
+    embedded.write_text(json.dumps(document), encoding='utf-8')
+    result = run(['import-gltf', descriptor, embedded, 'Imported/DataURI'])
+    if result.returncode:
+        raise RuntimeError('Data-URI glTF import failed: ' + result.stdout + result.stderr)
+    for index, uri in enumerate(('missing.bin', '%2e%2e/escape.bin', 'https://example.test/buffer.bin')):
+        document['buffers'][0]['uri'] = uri
+        malformed = gltf_root/f'Invalid{index}.gltf'
+        malformed.write_text(json.dumps(document), encoding='utf-8')
+        destination = Path(f'Imported/InvalidURI{index}')
+        result = run(['import-gltf', descriptor, malformed, destination])
+        if result.returncode == 0 or (project/'Assets'/destination).exists():
+            raise RuntimeError('Unsafe or missing dependency was accepted: ' + uri)
+    print('PASS: local and data-URI glTF resources, source bundle reimport and URI rejection', flush=True)
     assets=project/'Assets'
     inventory=working/'native-import-inventory.txt'
     files=sorted(p.relative_to(assets).as_posix() for p in assets.rglob('*') if p.is_file() and 'Intermediates' not in p.relative_to(assets).parts)

@@ -2,6 +2,7 @@
 #include "Allocation.h"
 #include "tiny_gltf_v3.h"
 #include "GLBSemantics.h"
+#include "GLTFResources.h"
 #include "Hazel/Core/OperationProgress.h"
 #include <glm/gtc/quaternion.hpp>
 #include <glm/gtc/matrix_transform.hpp>
@@ -412,11 +413,13 @@ void ValidateHierarchy(const tg3_model &m)
         }
 }
 } // namespace
-ImportedSceneData ReadGLB(std::string_view bytes, int scene, const Cancel &cancel)
+ImportedSceneData GLBPrivate::ReadDocument(std::string_view bytes, bool binary, int scene,
+                                           const Cancel &cancel, SourceResources &resources)
 {
     CheckCancelled(cancel);
-    OperationProgress::Report("Validating GLB framing and semantics");
-    auto frame = Frame(bytes);
+    OperationProgress::Report("Validating glTF framing and semantics");
+    Require(bytes.size() <= SourceByteLimit, "source exceeds 64 MiB");
+    auto frame = binary ? Frame(bytes) : Framing{bytes, {}};
     hz_import_memory_begin(128 * 1024 * 1024);
     DocumentSemantics semantics;
     {
@@ -464,20 +467,35 @@ ImportedSceneData ReadGLB(std::string_view bytes, int scene, const Cancel &cance
     options.skip_extras_values = 1;
     options.memory.memory_budget = 64 * 1024 * 1024;
     options.memory.max_single_alloc = 32 * 1024 * 1024;
-    auto code =
-        tg3_parse_glb(&owner.Model, &owner.Errors, reinterpret_cast<const uint8_t *>(bytes.data()),
-                      bytes.size(), nullptr, 0, &options);
+    options.fs.read_file = SourceResources::ReadExternal;
+    options.fs.user_data = &resources;
+    const auto parse = binary ? tg3_parse_glb : tg3_parse;
+    const auto code = parse(&owner.Model, &owner.Errors,
+                            reinterpret_cast<const uint8_t *>(bytes.data()), bytes.size(),
+                            nullptr, 0, &options);
+    if (resources.Error)
+        std::rethrow_exception(resources.Error);
     // Never read upstream message/json_path pointers (including under arena exhaustion).
     Require(code == TG3_OK && !owner.Errors.has_error && !hz_import_memory_failed(),
             std::string(hz_import_memory_failed() ? "parser allocation budget exceeded"
                                                   : ParserReason(code)) +
                 " (code " + std::to_string(unsigned(code)) + ")");
     const auto &m = owner.Model;
-    Require(m.buffers_count == 1 && m.buffers[0].byte_length <= frame.Bin.size() &&
-                frame.Bin.size() - m.buffers[0].byte_length <= 3,
-            "BIN length does not match its single embedded buffer");
-    for (size_t i = size_t(m.buffers[0].byte_length); i < frame.Bin.size(); ++i)
-        Require(frame.Bin[i] == 0, "BIN padding must be zero");
+    for (uint32_t i = 0; i < m.buffers_count; ++i)
+    {
+        const auto &buffer = m.buffers[i];
+        Require(buffer.data.count == buffer.byte_length,
+                "buffers[" + std::to_string(i) + "] does not match the declared byteLength");
+    }
+    if (!frame.Bin.empty())
+    {
+        Require(m.buffers_count && !m.buffers[0].uri.len &&
+                    m.buffers[0].byte_length <= frame.Bin.size() &&
+                    frame.Bin.size() - m.buffers[0].byte_length <= 3,
+                "BIN length does not match buffers[0]");
+        for (size_t i = size_t(m.buffers[0].byte_length); i < frame.Bin.size(); ++i)
+            Require(frame.Bin[i] == 0, "BIN padding must be zero");
+    }
     Require(m.meshes_count && m.meshes_count <= 1024 && m.materials_count <= 4096 &&
                 m.images_count <= 1024 && m.nodes_count <= 10000 && m.scenes_count &&
                 m.scenes_count <= 10000,
@@ -497,7 +515,8 @@ ImportedSceneData ReadGLB(std::string_view bytes, int scene, const Cancel &cance
     }
     auto &selected = At(m.scenes, m.scenes_count, scene, "selected scene");
     ImportedSceneData d;
-    d.Adapter = "GLB2/TinyGLTF-" HZ_IMPORT_TINYGLTF_COMMIT;
+    d.Adapter = binary ? "GLB2/TinyGLTF-" HZ_IMPORT_TINYGLTF_COMMIT :
+                         "glTF2/TinyGLTF-" HZ_IMPORT_TINYGLTF_COMMIT;
     d.SourceNotice = String(m.asset.copyright);
     AssetNotice(d.SourceNotice);
     size_t imageBytes = 0, vertexCount = 0, indexCount = 0;
@@ -509,17 +528,36 @@ ImportedSceneData ReadGLB(std::string_view bytes, int scene, const Cancel &cance
     for (uint32_t i = 0; i < m.images_count; ++i)
     {
         CheckCancelled(cancel);
-        OperationProgress::Report("Decoding embedded image", i, m.images_count);
+        OperationProgress::Report("Decoding glTF image", i, m.images_count);
         auto &image = m.images[i];
-        auto encoded = View(m, image.buffer_view);
-        auto mime = String(image.mime_type);
-        Require((mime == "image/png" && encoded.Size >= 8 &&
-                 std::memcmp(encoded.Data, "\x89PNG\r\n\x1a\n", 8) == 0) ||
-                    (mime == "image/jpeg" && encoded.Size >= 3 && encoded.Data[0] == 255 &&
-                     encoded.Data[1] == 216 && encoded.Data[2] == 255),
-                "image MIME and encoded bytes disagree");
         try
         {
+            const auto uri = image.uri.len ? std::string_view(image.uri.data, image.uri.len) :
+                                            std::string_view();
+            auto mime = String(image.mime_type);
+            std::string dataURI;
+            Span encoded{};
+            if (image.buffer_view >= 0)
+                encoded = View(m, image.buffer_view);
+            else if (uri.substr(0, 5) == "data:")
+            {
+                auto inlineImage = DecodeDataImage(uri);
+                Require(mime.empty() || mime == inlineImage.MIME, "image MIME and data URI disagree");
+                mime = inlineImage.MIME;
+                dataURI = std::move(inlineImage.Bytes);
+                encoded = {reinterpret_cast<const uint8_t *>(dataURI.data()), dataURI.size()};
+            }
+            else
+            {
+                const auto &contents = resources.External(uri);
+                encoded = {reinterpret_cast<const uint8_t *>(contents.data()), contents.size()};
+            }
+            const bool png = encoded.Size >= 8 && std::memcmp(encoded.Data, "\x89PNG\r\n\x1a\n", 8) == 0;
+            const bool jpeg = encoded.Size >= 3 && encoded.Data[0] == 255 &&
+                              encoded.Data[1] == 216 && encoded.Data[2] == 255;
+            Require((png && (mime.empty() || mime == "image/png")) ||
+                        (jpeg && (mime.empty() || mime == "image/jpeg")),
+                    "expected PNG/JPEG bytes matching the image MIME");
             auto pixels = Texture2D::ReadImageBytes(encoded.Data, size_t(encoded.Size),
                 ImageFormat::RGBA8, (MaxImportedImageBytes - imageBytes) / 4, true);
             imageBytes += pixels.Pixels.size();
@@ -733,5 +771,11 @@ ImportedSceneData ReadGLB(std::string_view bytes, int scene, const Cancel &cance
     CheckCancelled(cancel);
     ValidateImported(d);
     return d;
+}
+
+ImportedSceneData ReadGLB(std::string_view bytes, int scene, const Cancel &cancel)
+{
+    SourceResources resources;
+    return ReadDocument(bytes, true, scene, cancel, resources);
 }
 } // namespace Hazel::Import

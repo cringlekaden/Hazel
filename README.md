@@ -55,6 +55,11 @@ and [Metal shader/build commands](docs/development.md#experimental-metal-shader-
 clean-source, application packaging, platform CI and matched measurements.
 M6 is a revision-specific qualification record. The [next default-backend checkpoint](docs/design/metal-default-qualification.md) tracks Automatic selection, renderer cleanup and measured verification/performance work; the accepted checkpoint keeps the remaining Windows full-suite timeout explicitly deferred.
 
+Hazelnut imports static glTF 2.0 meshes as editable native materials, meshes
+and prefabs. Both `.gltf` and `.glb` accept local sidecar resources and
+base64 data URIs. See the [glTF capability matrix](docs/design/gltf-capabilities.md)
+for supported source features and renderer limits.
+
 ## Status and support
 
 Windows/Linux require **OpenGL 4.1 core**; macOS uses the [selected backend](docs/backend-selection.md). Windows x64 and Linux x86_64/X11 (including Xwayland) are maintained; official Linux packages target Ubuntu 24.04/glibc 2.39+. Native Wayland is not implemented. Native arm64 macOS 27.0+ supports [Xcode development and local ad-hoc bundles](docs/getting-started.md#apple-silicon-macos-270), qualified with real Apple rendering, relocated products and cross-platform CI. Outstanding physical clipboard/mixed-display/controller checks and distribution-signing limits are recorded in the [Mac qualification record](docs/design/macos-port.md). See [platform scope and UI limits](docs/platforms-and-dependencies.md#platform-status).

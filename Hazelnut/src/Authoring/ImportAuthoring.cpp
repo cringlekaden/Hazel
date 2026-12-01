@@ -15,7 +15,7 @@ void AuthoringPanel::BeginImport(const std::filesystem::path &folder,
         return;
     std::string file = source.generic_u8string();
     if (file.empty())
-        file = FileDialogs::OpenFile("glTF Binary (*.glb)\0*.glb\0");
+        file = FileDialogs::OpenFile("glTF (*.gltf, *.glb)\0*.gltf;*.glb\0");
     if (file.empty())
         return;
     m_ImportSource = file;
@@ -44,7 +44,7 @@ bool AuthoringPanel::StartImport(bool reimport, const std::filesystem::path &man
         request.Project = m_Editor.m_ProjectPath;
         request.Generation = m_ProjectGeneration;
         request.Completion = ToolCompletion::RefreshImportedAssets;
-        request.Label = reimport ? "Reimport GLB" : "Import GLB";
+        request.Label = reimport ? "Reimport glTF" : "Import glTF";
         if (reimport)
         {
             AssetPath(manifest, ".himport");
@@ -55,16 +55,16 @@ bool AuthoringPanel::StartImport(bool reimport, const std::filesystem::path &man
         else
         {
             auto source = std::filesystem::u8path(m_ImportSource);
-            if (!source.is_absolute() || source.extension() != ".glb" ||
+            if (!source.is_absolute() || (source.extension() != ".glb" && source.extension() != ".gltf") ||
                 !std::filesystem::is_regular_file(source))
-                throw std::runtime_error("Choose an existing absolute .glb source file");
+                throw std::runtime_error("Choose an existing .gltf or .glb source file");
             auto destination = std::filesystem::u8path(m_ImportDestination);
             AssetPath(destination);
             if (std::filesystem::exists(
                     Project::ResolveOwnedAsset(Project::GetAssetDirectory(), destination)))
                 throw std::runtime_error("Destination exists; choose a new folder or select "
                                          "Import.himport for Reimport");
-            request.Arguments = {"import-glb",
+            request.Arguments = {source.extension() == ".gltf" ? "import-gltf" : "import-glb",
                                  request.Project.generic_u8string(),
                                  source.generic_u8string(),
                                  destination.generic_u8string(),
@@ -90,10 +90,11 @@ void AuthoringPanel::ImportAssets()
     if (m_ShowImport)
     {
         ImGui::SetNextWindowSize({560, 0}, ImGuiCond_FirstUseEver);
-        if (ImGui::Begin("Import GLB", &m_ShowImport, ImGuiWindowFlags_AlwaysAutoResize))
+        if (ImGui::Begin("Import glTF", &m_ShowImport, ImGuiWindowFlags_AlwaysAutoResize))
         {
             ImGui::TextWrapped(
-                "Static triangles, UV0 and embedded 8-bit PNG/JPEG. Unsupported "
+                "Static triangle meshes, UV0/UV1, and 8-bit PNG/JPEG. Keep external "
+                "buffers and images beside or below the source file. Unsupported "
                 "content is rejected with diagnostics. Produces native meshes, "
                 "materials and a detached prefab. Lit materials use scene-referred presentation.");
             ImGui::BeginDisabled(m_Tools.Busy() || !Availability(EditorAction::EditAsset));

@@ -1,4 +1,5 @@
 #include "Import.h"
+#include "GLTFResources.h"
 #include "Hazel/Core/FileSystem.h"
 #include "Hazel/Core/FileDocument.h"
 #include "Hazel/Core/FileLease.h"
@@ -143,11 +144,29 @@ std::string PrefabBytes(const ImportedSceneData &data, const ImportManifest &man
         scene->Reparent(nodes.at(size_t(i)), root, TransformPolicy::KeepLocal);
     return Prefab::Serialize(assets, scene, root, true);
 }
-void CheckSource(const Request &r, const std::string &bytes)
+void CheckSource(const Request &r, const std::string &bytes,
+                 const GLBPrivate::SourceDependencies &dependencies)
 {
     Require(ReadAssetBytes(r.Source, 67108864) == bytes,
             "Source changed during import; retry after saving the source. Accepted generation "
             "retained");
+    for (const auto &[path, contents] : dependencies)
+    {
+        CheckCancelled(r.Cancelled);
+        Require(ReadAssetBytes(Project::ResolveOwnedAsset(r.Source.parent_path(), path),
+                               GLBPrivate::SourceByteLimit) == contents,
+                "Source dependency changed during import: " + path.generic_u8string());
+    }
+}
+std::string SourceHash(std::string_view bytes, const GLBPrivate::SourceDependencies &dependencies)
+{
+    const auto root = AssetHash(bytes);
+    if (dependencies.empty())
+        return root;
+    std::string recipe = "glTF source bundle v1\n" + root + '\n';
+    for (const auto &[path, contents] : dependencies)
+        recipe += path.generic_u8string() + '\n' + AssetHash(contents) + '\n';
+    return AssetHash(recipe);
 }
 void CheckMappings(const std::filesystem::path &root, const std::filesystem::path &manifestPath,
                    const ImportManifest &m)
@@ -173,12 +192,21 @@ void CheckMappings(const std::filesystem::path &root, const std::filesystem::pat
     }
 }
 } // namespace
+static Result PublishBundle(const Request &r, ImportedSceneData d, const std::string &sourceBytes,
+                            const GLBPrivate::SourceDependencies &dependencies, bool reimport);
+
+static Result ImportSource(const Request &r, bool reimport)
+{
+    const bool binary = r.Source.extension() == ".glb";
+    Require(binary || r.Source.extension() == ".gltf", "glTF import requires .gltf or .glb");
+    auto bytes = ReadAssetBytes(r.Source, GLBPrivate::SourceByteLimit);
+    GLBPrivate::SourceResources resources(r.Source);
+    auto data = GLBPrivate::ReadDocument(bytes, binary, r.Scene, r.Cancelled, resources);
+    return PublishBundle(r, std::move(data), bytes, resources.Dependencies, reimport);
+}
 Result ImportGLB(const Request &r)
 {
-    Require(r.Source.extension() == ".glb", "GLB import requires a .glb source file");
-    auto bytes = ReadAssetBytes(r.Source, 67108864);
-    auto data = ReadGLB(bytes, r.Scene, r.Cancelled);
-    return Publish(r, std::move(data), bytes, false);
+    return ImportSource(r, false);
 }
 Result ReimportGLB(const std::filesystem::path &assets, const std::filesystem::path &reference,
                    const Cancel &cancel)
@@ -190,12 +218,14 @@ Result ReimportGLB(const std::filesystem::path &assets, const std::filesystem::p
             "Use the import folder's Import.himport manifest");
     Request r{assets, Project::ResolveOwnedAsset(assets, m.Source), reference.parent_path(),
               m.Scene, cancel};
-    auto bytes = ReadAssetBytes(r.Source, 67108864);
-    Require(r.Source.extension() == ".glb", "This reimport command accepts GLB sources only");
-    auto data = ReadGLB(bytes, r.Scene, cancel);
-    return Publish(r, std::move(data), bytes, true);
+    return ImportSource(r, true);
 }
 Result Publish(const Request &r, ImportedSceneData d, const std::string &sourceBytes, bool reimport)
+{
+    return PublishBundle(r, std::move(d), sourceBytes, {}, reimport);
+}
+static Result PublishBundle(const Request &r, ImportedSceneData d, const std::string &sourceBytes,
+                            const GLBPrivate::SourceDependencies &dependencies, bool reimport)
 {
     ValidateImported(d);
     CheckCancelled(r.Cancelled);
@@ -207,6 +237,10 @@ Result Publish(const Request &r, ImportedSceneData d, const std::string &sourceB
     auto sourceName = std::filesystem::u8path("Source" + r.Source.extension().generic_u8string());
     AssetPath(sourceName);
     Require(!r.Source.extension().empty(), "An adapter must provide a named source extension");
+    auto sourceReference = r.Destination / sourceName;
+    if (!dependencies.empty() || r.Source.extension() == ".gltf")
+        sourceReference = r.Destination / "source" / sourceName;
+    const auto sourceHash = SourceHash(sourceBytes, dependencies);
     auto destination = Project::ResolveOwnedAsset(r.Assets, r.Destination);
     auto manifestPath = r.Destination / "Import.himport";
     Require(reimport ? std::filesystem::is_directory(destination)
@@ -239,8 +273,9 @@ Result Publish(const Request &r, ImportedSceneData d, const std::string &sourceB
         Require(old.Producer == d.Adapter + "/Mikk-" HZ_IMPORT_MIKK_COMMIT,
                 "Import producer revision changed; import into a new folder to inspect/reconcile "
                 "the new recipe");
-        Require(old.Source == r.Destination / sourceName && old.Scene == r.Scene,
+        Require(Project::ResolveOwnedAsset(r.Assets, old.Source) == r.Source && old.Scene == r.Scene,
                 "Import source/options conflict; import into a new destination");
+        sourceReference = old.Source;
         for (auto &material : old.Materials)
         {
             authored[material.Output] =
@@ -256,9 +291,9 @@ Result Publish(const Request &r, ImportedSceneData d, const std::string &sourceB
         authored[old.Prefab] =
             ReadAssetBytes(Project::ResolveOwnedAsset(r.Assets, old.Prefab), 64 * 1024 * 1024);
         Prefab::Load(r.Assets, old.Prefab, false, ResourceLoading::MetadataOnly);
-        if (old.SourceHash == AssetHash(sourceBytes))
+        if (old.SourceHash == sourceHash)
         {
-            CheckSource(r, sourceBytes);
+            CheckSource(r, sourceBytes, dependencies);
             return {manifestPath, old.Prefab, old.Generation, true};
         }
     }
@@ -282,8 +317,8 @@ Result Publish(const Request &r, ImportedSceneData d, const std::string &sourceB
     m.ID = reimport ? old.ID : NewID(ids);
     m.PrefabRoot = reimport ? old.PrefabRoot : NewID(ids);
     m.Generation = NewID(ids);
-    m.Source = r.Destination / sourceName;
-    m.SourceHash = AssetHash(sourceBytes);
+    m.Source = sourceReference;
+    m.SourceHash = sourceHash;
     m.SourceNotice = d.SourceNotice;
     m.Producer = d.Adapter + "/Mikk-" HZ_IMPORT_MIKK_COMMIT;
     m.Scene = r.Scene;
@@ -534,6 +569,11 @@ Result Publish(const Request &r, ImportedSceneData d, const std::string &sourceB
         m.PrefabAcceptedHash = AssetHash(prefab);
         Put(stagedRoot / m.Prefab, prefab);
         Put(stagedRoot / m.Source, sourceBytes);
+        for (const auto &[path, contents] : dependencies)
+        {
+            CheckCancelled(r.Cancelled);
+            Put(stagedRoot / m.Source.parent_path() / path, contents);
+        }
     }
     m.Validate();
     CheckMappings(reimport ? r.Assets : stagedRoot, manifestPath, m);
@@ -552,7 +592,7 @@ Result Publish(const Request &r, ImportedSceneData d, const std::string &sourceB
                     "Authored asset changed during reimport; retry. Accepted generation retained");
     OperationProgress::Report("Accepting validated import generation");
     CheckCancelled(r.Cancelled);
-    CheckSource(r, sourceBytes);
+    CheckSource(r, sourceBytes, dependencies);
     if (!reimport)
     {
         std::filesystem::create_directories(destination.parent_path());
@@ -569,7 +609,7 @@ Result Publish(const Request &r, ImportedSceneData d, const std::string &sourceB
         // files published before it are harmless unaccepted output after a kill.
         // Never delete a generation after an uncertain replacement failure.
         CheckCancelled(r.Cancelled);
-        CheckSource(r, sourceBytes);
+        CheckSource(r, sourceBytes, dependencies);
         manifestFile.Check();
         for (auto &pair : authored)
             Require(ReadAssetBytes(Project::ResolveOwnedAsset(r.Assets, pair.first),

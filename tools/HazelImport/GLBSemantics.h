@@ -281,13 +281,15 @@ inline DocumentSemantics Preflight(const JSON &root)
     Require(!meshQuantization || required.count(MeshQuantizationExtension),
             "KHR_mesh_quantization must be declared in extensionsRequired");
     IntField(root, "scene", 9999);
-    Each(root, "buffers", 1, [](auto &n) {
-        Object(n, {"name", "byteLength"});
+    Each(root, "buffers", 4096, [](auto &n) {
+        Object(n, {"name", "byteLength", "uri"});
         Require(Integer(Need(n, "byteLength"), 67108864) > 0, "empty buffer is unsupported");
+        if (auto uri = Get(n, "uri"))
+            Require(!Text(*uri).empty(), "buffer URI is empty");
     });
     Each(root, "bufferViews", 65536, [](auto &n) {
         Object(n, {"name", "buffer", "byteOffset", "byteLength", "byteStride", "target"});
-        Integer(Need(n, "buffer"), 0);
+        Integer(Need(n, "buffer"), 4095);
         Require(Integer(Need(n, "byteLength"), 67108864) > 0, "empty buffer view");
         IntField(n, "byteOffset", 67108864);
         if (auto s = Get(n, "byteStride"))
@@ -362,11 +364,22 @@ inline DocumentSemantics Preflight(const JSON &root)
         IntField(n, "sampler", 4095);
     });
     Each(root, "images", 1024, [](auto &n) {
-        Object(n, {"name", "bufferView", "mimeType"});
-        Integer(Need(n, "bufferView"), 65535);
-        auto mime = Text(Need(n, "mimeType"));
-        Require(mime == "image/png" || mime == "image/jpeg",
-                "embedded image requires PNG/JPEG; URIs and compressed textures are unsupported");
+        Object(n, {"name", "bufferView", "mimeType", "uri"});
+        const auto bufferView = Get(n, "bufferView");
+        const auto uri = Get(n, "uri");
+        Require(bool(uri) != bool(bufferView), "image requires exactly one of uri and bufferView");
+        if (bufferView)
+        {
+            Integer(*bufferView, 65535);
+            Need(n, "mimeType");
+        }
+        if (uri)
+            Require(!Text(*uri).empty(), "image URI is empty");
+        if (const auto field = Get(n, "mimeType"))
+        {
+            const auto mime = Text(*field);
+            Require(mime == "image/png" || mime == "image/jpeg", "image MIME must be PNG or JPEG");
+        }
     });
     std::vector<MaterialSemantics> materialSemantics;
     Each(root, "materials", 4096, [&](auto &n) {

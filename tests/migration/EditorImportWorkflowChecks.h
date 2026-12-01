@@ -56,7 +56,7 @@ void ImportWorkflowUpdate()
         if (owner.m_Tools.Busy())
             return;
         if(!owner.m_Report.Success || owner.m_Report.Request.NativeExecutable.empty()) {
-            const auto* window=ImGui::FindWindowByName("Import GLB");
+            const auto* window=ImGui::FindWindowByName("Import glTF");
             std::cerr<<"Native import activation evidence: report="<<owner.m_Report.Request.Label
                      <<" request="<<owner.m_Tools.Request().Label<<" import error="<<owner.m_ImportError
                      <<" action error="<<m_Editor.m_ActionError<<" edit available="<<bool(owner.Availability(EditorAction::EditAsset))
@@ -388,7 +388,7 @@ void DrawImportWorkflow()
     }
     else if (m_ImportPhase == 2)
     {
-        if (activate("Import GLB", "Import"))
+        if (activate("Import glTF", "Import"))
             m_ImportPhase = 3;
     }
     else if (m_ImportPhase == 4)

@@ -1404,7 +1404,7 @@ void AuthoringPanel::SelectAsset(const std::filesystem::path &path)
     if(path.extension()==".ttf" || path.extension()==".otf") {
         if(Require(EditorAction::EditAsset))m_Fonts.BeginCreate(path);return;
     }
-    if(path.extension()==".glb"){BeginImport(path.parent_path().lexically_relative(Project::GetAssetDirectory()),path);return;}
+    if(path.extension()==".glb"||path.extension()==".gltf"){BeginImport(path.parent_path().lexically_relative(Project::GetAssetDirectory()),path);return;}
     if(path.extension()==".himport"){m_MeshReference=Project::MakeAssetReference(Project::GetAssetDirectory(),path);m_ShowMesh=true;return;}
     if(path.extension()==".hmesh"){m_MeshReference=Project::MakeAssetReference(Project::GetAssetDirectory(),path);m_ShowMesh=true;return;}
     if(path.extension()==".hdr"){if(Require(EditorAction::EditAsset))m_Environments.BeginCreate(path.parent_path().lexically_relative(Project::GetAssetDirectory()),false,Project::MakeAssetReference(Project::GetAssetDirectory(),path));return;}
