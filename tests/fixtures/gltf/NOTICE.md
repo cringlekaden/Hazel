@@ -36,3 +36,9 @@ Copyright 2020 Analytical Graphics, Inc. Model and textures by Ed Mackey.
 Licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 [Khronos source and credits](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/4995a638c96dbc94376d3d6164e70fee3ac7f7a2/Models/ClearCoatTest)
 [Khronos source and credits](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/4995a638c96dbc94376d3d6164e70fee3ac7f7a2/Models/SpecularTest)
+
+`SimpleSparseAccessor.glb` contains the original sparse mesh from the same
+Khronos revision. The GLB conversion embeds the unchanged bytes of the
+upstream data-URI buffer and changes the container. Model by Marco Hutter,
+2017, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+[Khronos source and credits](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/4995a638c96dbc94376d3d6164e70fee3ac7f7a2/Models/SimpleSparseAccessor)

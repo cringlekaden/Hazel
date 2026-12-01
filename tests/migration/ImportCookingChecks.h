@@ -183,6 +183,48 @@ inline void ImportCookingChecks()
     badStrip[82] = char(4);
     rejects([&] { ReadGLB(ImportGLB(quantizedJSON, badStrip), -1); });
     std::cout << "PASS: interleaved quantized static attributes and bounded triangle strip/fan conversion\n";
+    const std::string sparseJSON = R"({
+        "asset":{"version":"2.0"},"buffers":[{"byteLength":68}],
+        "bufferViews":[{"buffer":0,"byteLength":2},{"buffer":0,"byteOffset":4,"byteLength":24},
+            {"buffer":0,"byteOffset":28,"byteLength":24},{"buffer":0,"byteOffset":52,"byteLength":16}],
+        "accessors":[
+            {"componentType":5126,"count":3,"type":"VEC3","min":[0,0,0],"max":[1,1,0],
+             "sparse":{"count":2,"indices":{"bufferView":0,"componentType":5121},"values":{"bufferView":1}}},
+            {"bufferView":2,"componentType":5126,"count":3,"type":"VEC2",
+             "sparse":{"count":2,"indices":{"bufferView":0,"componentType":5121},"values":{"bufferView":3}}}],
+        "meshes":[{"primitives":[{"attributes":{"POSITION":0,"TEXCOORD_0":1}}]}],
+        "nodes":[{"mesh":0}],"scenes":[{"nodes":[0]}],"scene":0
+    })";
+    std::string sparseBIN;
+    ImportU32(sparseBIN, 0x00000201); // Sparse indices 1 and 2, then alignment padding.
+    for (float value : {
+             1.f,0.f,0.f, 0.f,1.f,0.f, // position overrides
+             .25f,.5f, .25f,.5f, .25f,.5f, // dense UVs
+             .75f,.5f, .25f,.875f}) // UV overrides
+    {
+        uint32_t bits;
+        std::memcpy(&bits, &value, sizeof(bits));
+        ImportU32(sparseBIN, bits);
+    }
+    const auto sparse = ReadGLB(ImportGLB(sparseJSON, sparseBIN), -1);
+    const auto &s = sparse.Meshes.front().Primitives.front().Vertices;
+    Check(s.size() == 3 && s[0].Position == glm::vec3(0) && s[1].Position == glm::vec3(1,0,0) &&
+              s[2].Position == glm::vec3(0,1,0) && s[0].UV == glm::vec2(.25f,.5f) &&
+              s[1].UV == glm::vec2(.75f,.5f) && s[2].UV == glm::vec2(.25f,.875f),
+          "Sparse substitutions changed zero-initialized positions or dense base UVs");
+    const auto sparseGeometry = CookMesh(sparse.Meshes.front(), sparse.Materials, 111, {112});
+    Check(sparseGeometry.Vertices.size() == 3 && sparseGeometry.Bounds.Max == glm::vec3(1,1,0),
+          "Sparse substitutions did not reach native bounds and geometry");
+    for (char secondIndex : {char(0), char(1), char(3)})
+    {
+        auto malformed = sparseBIN;
+        malformed[1] = secondIndex;
+        rejects([&] { ReadGLB(ImportGLB(sparseJSON, malformed), -1); });
+    }
+    auto shortOverrides = sparseJSON;
+    shortOverrides.replace(shortOverrides.find("\"byteLength\":16"), 15, "\"byteLength\":15");
+    rejects([&] { ReadGLB(ImportGLB(shortOverrides, sparseBIN), -1); });
+    std::cout << "PASS: sparse zero and dense bases, checked override order, bounds and storage\n";
     for (const auto &change : std::vector<std::pair<std::string, std::string>>{
              {"\"translation\":[2,0,0]", "\"translation\":[2,0]"},
              {"\"metallicFactor\":0", "\"metallicFactor\":0,\"metallicFactor\":1"},

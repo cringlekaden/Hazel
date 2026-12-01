@@ -277,6 +277,13 @@ def reference_imports(configuration, working, env):
         raise RuntimeError('ClearCoatTest map inventory changed')
     print('PASS: Khronos ClearCoatCarPaint, all four ClearCoatTest map bindings and explicit blend diagnostic',
           flush=True)
+    sparse = hz.ROOT/'tests/fixtures/gltf/SimpleSparseAccessor.glb'
+    if hashlib.sha256(sparse.read_bytes()).hexdigest() != 'd91f1caafb51679007cf16f1302b7b7297da65c4c94c6ade74a3bfb653f2b563':
+        raise RuntimeError('Khronos SimpleSparseAccessor fixture hash changed')
+    result = run(['import-glb', descriptor, sparse, 'Imported/SimpleSparseAccessor'])
+    if result.returncode:
+        raise RuntimeError('Khronos SimpleSparseAccessor import failed: '+result.stdout+result.stderr)
+    print('PASS: Khronos SimpleSparseAccessor embedded geometry and sparse position overrides', flush=True)
     assets=project/'Assets'
     inventory=working/'native-import-inventory.txt'
     files=sorted(p.relative_to(assets).as_posix() for p in assets.rglob('*') if p.is_file() and 'Intermediates' not in p.relative_to(assets).parts)

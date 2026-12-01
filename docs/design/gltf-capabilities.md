@@ -20,7 +20,8 @@ before it publishes a generation.
 | Node hierarchy, TRS and matrices | Partial | Supported for signed TRS | Shared meshes and ordinary hierarchies. Shear and singular elements receive producer diagnostics. |
 | Multiple scenes | Partial | One cooked scene per import | Uses the declared default or an explicit scene index. |
 | Dense, interleaved and normalized accessors | Supported for static triangles | Cooked float vertices and indexed draws | Core float attributes, normalized unsigned UV/color, unsigned indices, and typed quantized attributes with the required extension. |
-| Sparse and matrix accessors | Unsupported | Not applicable | Producer-side input gap. |
+| Sparse accessors | Supported for static attributes and indices | Decoded into ordinary cooked streams | Sorted replacements over a dense or zero-initialized base. Khronos SimpleSparseAccessor and a synthetic zero/dense-base fixture. |
+| Matrix accessors | Unsupported | Not applicable | Producer-side input gap. |
 | Core metallic/roughness PBR | Supported for the static subset | Supported | Base and emission RGB decode as sRGB. Data maps and texture alpha stay linear. Metallic is B, roughness G and AO R. |
 | PNG/JPEG and samplers | Partial | RGBA8 cooking and native mips | Full decoded 8-bit dimensions and channel values survive cooking. Samplers keep independent filters and wrap. Authored compressed mip chains are unsupported. |
 | UV0, UV1 and tangent frames | Supported | Supported | Per-slot chart and transform. Authored tangent signs survive cooking. MikkTSpace generates missing tangents where applicable. Higher UV sets receive a diagnostic. |
@@ -102,3 +103,25 @@ python3 scripts/hazel.py test --config Release --suite cpu --only SceneFoundatio
 ```
 
 [Khronos mesh quantization specification](https://github.com/KhronosGroup/glTF/blob/main/extensions/2.0/Khronos/KHR_mesh_quantization/README.md)
+
+## Sparse accessor qualification
+
+The producer validates the count, strictly increasing indices, packed
+buffer views, alignment and ranges before decoding. An omitted base view
+starts at zero. The decoder references the validated source spans and uses
+the existing typed component conversion for each substituted element. It
+avoids allocating a second dense source buffer. The cooked index and vertex
+formats are unchanged.
+
+- Debug and Release SceneFoundationSmoke pass for zero and dense bases,
+  duplicate, descending and out-of-range override indices, a truncated
+  value span, and the original malformed fixture in Import_v1.
+- The maintained CLI test imports and audits Khronos SimpleSparseAccessor
+  using the original data buffer embedded in a GLB. glTF Validator
+  2.0.0-dev.3.10 reports zero errors, zero warnings, and one hint about
+  the original base view's absent target.
+- An independently expanded dense representation and the sparse source
+  render byte-identically at 1280×720 on both Apple backends in Release.
+  This verifies the cooked path without adding a sparse runtime input.
+
+[Khronos sparse accessor specification](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#sparse-accessors)

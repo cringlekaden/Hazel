@@ -268,8 +268,10 @@ inline DocumentSemantics Preflight(const JSON &root)
     });
     Each(root, "accessors", 65536, [](auto &n) {
         Object(n, {"name", "bufferView", "byteOffset", "componentType", "normalized", "count",
-                   "type", "min", "max"});
-        Integer(Need(n, "bufferView"), 65535);
+                   "type", "min", "max", "sparse"});
+        IntField(n, "bufferView", 65535);
+        Require(!Get(n, "byteOffset") || Get(n, "bufferView"),
+                "accessor byteOffset requires a base bufferView");
         IntField(n, "byteOffset", 67108864);
         auto count = Integer(Need(n, "count"), 3000000);
         Require(count > 0, "empty accessor");
@@ -294,6 +296,24 @@ inline DocumentSemantics Preflight(const JSON &root)
         }
         VecField(n, "min", shape);
         VecField(n, "max", shape);
+        if (const auto sparse = Get(n, "sparse"))
+        {
+            Object(*sparse, {"count", "indices", "values"});
+            Require(Get(*sparse, "count") && Get(*sparse, "indices") && Get(*sparse, "values"),
+                    "sparse accessor requires count, indices and values");
+            Require(Integer(Need(*sparse, "count"), count) > 0, "sparse accessor has no overrides");
+            const auto &indices = Need(*sparse, "indices");
+            Object(indices, {"bufferView", "byteOffset", "componentType"});
+            Integer(Need(indices, "bufferView"), 65535);
+            IntField(indices, "byteOffset", 67108864);
+            const auto indexType = Integer(Need(indices, "componentType"));
+            Require(indexType == 5121 || indexType == 5123 || indexType == 5125,
+                    "sparse indices must use unsigned BYTE, SHORT or INT");
+            const auto &values = Need(*sparse, "values");
+            Object(values, {"bufferView", "byteOffset"});
+            Integer(Need(values, "bufferView"), 65535);
+            IntField(values, "byteOffset", 67108864);
+        }
     });
     Each(root, "samplers", 4096, [](auto &n) {
         Object(n, {"name", "minFilter", "magFilter", "wrapS", "wrapT"});

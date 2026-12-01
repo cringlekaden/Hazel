@@ -107,24 +107,55 @@ Span View(const tg3_model &m, int index)
             "bufferView escapes its declared buffer");
     return {b.data.data + v.byte_offset, v.byte_length};
 }
+unsigned ComponentBytes(int component)
+{
+    return component == 5126 || component == 5125 ? 4 :
+           component == 5122 || component == 5123 ? 2 : 1;
+}
+uint32_t ReadUnsigned(const uint8_t *p, unsigned bytes)
+{
+    uint32_t value = uint32_t(p[0]);
+    if (bytes >= 2)
+        value |= uint32_t(p[1]) << 8;
+    if (bytes == 4)
+        value |= (uint32_t(p[2]) << 16) | (uint32_t(p[3]) << 24);
+    return value;
+}
 struct Accessor
 {
-    const uint8_t *Data;
     uint64_t Count, Stride;
     int Component, Components;
     bool Normalized;
+    const uint8_t *Data = nullptr, *SparseIndices = nullptr, *SparseValues = nullptr;
+    unsigned SparseCount = 0, SparseIndexBytes = 0;
+
+    uint32_t SparseIndex(unsigned entry) const
+    {
+        return ReadUnsigned(SparseIndices + size_t(entry) * SparseIndexBytes, SparseIndexBytes);
+    }
+
     double Read(uint64_t index, int component) const
     {
-        Require(index < Count && component < Components, "accessor element out of range");
-        auto p = Data + index * Stride +
-                 component * (Component == 5126 || Component == 5125   ? 4
-                              : Component == 5122 || Component == 5123 ? 2
-                                                                       : 1);
-        uint32_t value = uint32_t(p[0]);
-        if (Component == 5122 || Component == 5123 || Component == 5125 || Component == 5126)
-            value |= uint32_t(p[1]) << 8;
-        if (Component == 5125 || Component == 5126)
-            value |= (uint32_t(p[2]) << 16) | (uint32_t(p[3]) << 24);
+        Require(index < Count && component >= 0 && component < Components, "accessor element out of range");
+        const auto bytes = ComponentBytes(Component);
+        const uint8_t *row = Data ? Data + index * Stride : nullptr;
+        if (SparseCount)
+        {
+            unsigned first = 0, end = SparseCount;
+            while (first < end)
+            {
+                const auto middle = first + (end - first) / 2;
+                if (SparseIndex(middle) < index)
+                    first = middle + 1;
+                else
+                    end = middle;
+            }
+            if (first < SparseCount && SparseIndex(first) == index)
+                row = SparseValues + size_t(first) * bytes * Components;
+        }
+        if (!row)
+            return 0;
+        const auto value = ReadUnsigned(row + component * bytes, bytes);
         if (Component == 5126)
         {
             float f;
@@ -151,8 +182,8 @@ Accessor ReadAccessor(const tg3_model &m, int index, int components, AccessorUse
                       bool quantization = false)
 {
     auto &a = At(m.accessors, m.accessors_count, index, "accessor");
-    auto &v = At(m.buffer_views, m.buffer_views_count, a.buffer_view, "accessor bufferView");
-    Require(!a.sparse.is_sparse, "sparse accessors are unsupported");
+    const auto *base = a.buffer_view >= 0 ?
+        &At(m.buffer_views, m.buffer_views_count, a.buffer_view, "accessor bufferView") : nullptr;
     auto type = components == 1 ? TG3_TYPE_SCALAR : components;
     Require(a.type == type, "accessor has the wrong vector shape");
     const bool indices = use == AccessorUse::Index;
@@ -167,29 +198,59 @@ Accessor ReadAccessor(const tg3_model &m, int index, int components, AccessorUse
     if (indices)
         Require(
             (unsignedInteger || a.component_type == 5125) &&
-                !a.normalized && !v.byte_stride,
+                !a.normalized && (!base || !base->byte_stride),
             "indices require tightly packed unsigned BYTE/SHORT/INT");
     else
         Require(coreAttribute || extendedAttribute,
                 "accessor component type/normalization is unsupported for this vertex attribute");
-    uint64_t size = a.component_type == 5126 || a.component_type == 5125   ? 4
-                    : a.component_type == 5122 || a.component_type == 5123 ? 2
-                                                                           : 1;
-    auto element = size * components;
-    auto stride = v.byte_stride ? v.byte_stride : element;
-    auto span = View(m, a.buffer_view);
-    Require(a.count && a.count <= (indices ? 3000000 : 1000000) && stride >= element &&
-                stride <= 252 && stride % size == 0 && a.byte_offset % size == 0 &&
-                v.byte_offset % size == 0 && a.byte_offset <= span.Size,
-            "invalid accessor count/stride/alignment/offset");
-    if (!coreAttribute && extendedAttribute)
-        Require(stride % 4 == 0 && a.byte_offset % 4 == 0,
-                "quantized vertex elements must be aligned to four bytes within the bufferView");
-    Require(element <= span.Size - a.byte_offset &&
-                (a.count - 1) <= (span.Size - a.byte_offset - element) / stride,
-            "accessor range escapes its bufferView");
-    return {span.Data + a.byte_offset, a.count,    stride,
-            a.component_type,          components, a.normalized != 0};
+    const auto size = ComponentBytes(a.component_type);
+    const auto element = uint64_t(size) * components;
+    const auto stride = base && base->byte_stride ? base->byte_stride : element;
+    Require(a.count && a.count <= (indices ? 3000000 : 1000000), "invalid accessor count");
+    Accessor result{a.count, stride, a.component_type, components, a.normalized != 0};
+    if (base)
+    {
+        const auto span = View(m, a.buffer_view);
+        Require(stride >= element && stride <= 252 && stride % size == 0 &&
+                    a.byte_offset % size == 0 && base->byte_offset % size == 0 && a.byte_offset <= span.Size,
+                "invalid accessor stride/alignment/offset");
+        if (!coreAttribute && extendedAttribute)
+            Require(stride % 4 == 0 && a.byte_offset % 4 == 0,
+                    "quantized vertex elements must be aligned to four bytes within the bufferView");
+        Require(element <= span.Size - a.byte_offset &&
+                    a.count - 1 <= (span.Size - a.byte_offset - element) / stride,
+                "accessor range escapes its bufferView");
+        result.Data = span.Data + a.byte_offset;
+    }
+    if (a.sparse.is_sparse)
+    {
+        const auto &sparse = a.sparse;
+        Require(sparse.count > 0 && uint64_t(sparse.count) <= result.Count,
+                "invalid sparse accessor count");
+        result.SparseCount = unsigned(sparse.count);
+        result.SparseIndexBytes = ComponentBytes(sparse.indices.component_type);
+        const auto sparseData = [&](int view, uint64_t offset, unsigned alignment, uint64_t bytes) {
+            const auto &layout = At(m.buffer_views, m.buffer_views_count, view, "sparse bufferView");
+            const auto span = View(m, view);
+            Require(!layout.byte_stride && !layout.target && layout.byte_offset % alignment == 0 &&
+                        offset % alignment == 0 && offset <= span.Size && bytes <= span.Size - offset,
+                    "sparse accessor has invalid bufferView layout or range");
+            return span.Data + offset;
+        };
+        result.SparseIndices = sparseData(sparse.indices.buffer_view, sparse.indices.byte_offset,
+            result.SparseIndexBytes, uint64_t(result.SparseCount) * result.SparseIndexBytes);
+        result.SparseValues = sparseData(sparse.values.buffer_view, sparse.values.byte_offset,
+            size, uint64_t(result.SparseCount) * element);
+        uint32_t previous = 0;
+        for (unsigned i = 0; i < result.SparseCount; ++i)
+        {
+            const auto value = result.SparseIndex(i);
+            Require(value < result.Count && (!i || previous < value),
+                    "sparse accessor indices must be strictly increasing and in bounds");
+            previous = value;
+        }
+    }
+    return result;
 }
 int Attribute(const tg3_primitive &p, const char *key)
 {
