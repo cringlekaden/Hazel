@@ -31,6 +31,9 @@ python3 scripts/hazel.py run Nutella --config Release --metal \
 
 [Full Exhibition High](RenderingShowcase-FullExhibition-High.hproj) uses the
 same camera route with lower shadow and screen effect settings.
+[Exhibition Highlights](RenderingShowcase-Highlights.hproj) runs an 87.9-second
+loop through the courtyard, Flight Helmet and optics archive, then gives the
+car reveal, coachwork, Materials Collection and Cornell chamber their own views.
 [Automotive](RenderingShowcase-Automotive.hproj),
 [Cornell Exhibition](RenderingShowcase-CornellExhibition.hproj), and
 [Cornell Reference](RenderingShowcase-CornellReference.hproj) open at fixed
