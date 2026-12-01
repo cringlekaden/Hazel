@@ -53,7 +53,8 @@ before it publishes a generation.
 | KHR_lights_punctual | Unsupported | Native directional, point and spot lights have separate photometric conventions. |
 | KHR_mesh_quantization | Supported for static triangles | Bounded interleaved input, signed and unsigned position/UV conversions, normalized signed normals and tangents, and preserved node and texture transforms. Uses the existing cooked vertex format. |
 | KHR_draco_mesh_compression, KHR_meshopt_compression, EXT_meshopt_compression | Unsupported | Producer-side decoding gaps. |
-| KHR_texture_basisu, EXT_texture_webp, MSFT_texture_dds | Unsupported | Producer decoding and source mip import are unavailable for these encodings. |
+| EXT_texture_webp | Supported for static 2D images | Local, embedded or base64 WebP. The producer cooks decoded RGBA8 and keeps per-slot transfer and sampler semantics. An optional unusable WebP source may use its core PNG/JPEG fallback with a diagnostic. |
+| KHR_texture_basisu, MSFT_texture_dds | Unsupported | Producer decoding and source mip import are unavailable for these encodings. |
 | EXT_mesh_gpu_instancing | Unsupported | Ordinary nodes can reference shared cooked geometry. |
 | KHR_animation_pointer, KHR_node_visibility and other extensions outside the allowlist | Unsupported | See the official registry and the producer for the admission boundary. |
 

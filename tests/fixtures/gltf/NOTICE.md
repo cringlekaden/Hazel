@@ -42,3 +42,9 @@ Khronos revision. The GLB conversion embeds the unchanged bytes of the
 upstream data-URI buffer and changes the container. Model by Marco Hutter,
 2017, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 [Khronos source and credits](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/4995a638c96dbc94376d3d6164e70fee3ac7f7a2/Models/SimpleSparseAccessor)
+
+`WebPStaticLossless.webp` is a Hazel-authored 2 × 2 lossless RGBA control
+generated with libwebp 1.6.0's `WebPEncodeLosslessRGBA`. Its independent RGBA
+pixels are `[1,35,89,255]`, `[123,200,4,192]`, `[246,25,97,128]`,
+`[13,11,9,7]` in row-major order under the repository license.
+SHA-256 `b1883fd69302b41711b2d17e466f5bd268ab992aa5b4cf93d896d852161a4b7f`.

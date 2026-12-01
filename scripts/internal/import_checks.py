@@ -348,6 +348,54 @@ def reference_imports(configuration, working, env):
         if result.returncode == 0 or (project/'Assets'/destination).exists():
             raise RuntimeError('Unsafe or missing dependency was accepted: ' + uri)
     print('PASS: local and data-URI glTF resources, source bundle reimport and URI rejection', flush=True)
+    webp = (hz.ROOT/'tests/fixtures/gltf/WebPStaticLossless.webp').read_bytes()
+    if hashlib.sha256(webp).hexdigest() != 'b1883fd69302b41711b2d17e466f5bd268ab992aa5b4cf93d896d852161a4b7f':
+        raise RuntimeError('WebP control checksum changed')
+    (gltf_root/'control.webp').write_bytes(webp)
+    (gltf_root/'broken.webp').write_bytes(webp[:-6])
+    document['buffers'][0]['uri'] = 'mesh%20data.bin'
+    document['buffers'][0]['byteLength'] = buffer_length+4
+    webp_source = len(document['images'])
+    texture = document['textures'][0]
+    texture['extensions'] = {'EXT_texture_webp': {'source': webp_source}}
+    document.setdefault('extensionsUsed', []).append('EXT_texture_webp')
+    document['images'].append({'uri': 'control.webp'})
+    expected = bytes((89,35,1,255,4,200,123,192,97,25,246,128,9,11,13,7))
+    def verify_pixels(destination):
+        image = (project/'Assets'/destination/'images/0.tga').read_bytes()
+        if struct.unpack_from('<HH', image, 12) != (2, 2) or image[18:] != expected:
+            raise RuntimeError('WebP did not retain the independent RGBA control pixels')
+    webp_document = gltf_root/'WebP.gltf'
+    webp_document.write_text(json.dumps(document), encoding='utf-8')
+    result = run(['import-gltf', descriptor, webp_document, 'Imported/WebPExternal'])
+    if result.returncode:
+        raise RuntimeError('External WebP import failed: ' + result.stdout + result.stderr)
+    verify_pixels('Imported/WebPExternal')
+    document['images'][webp_source]['uri'] = 'broken.webp'
+    webp_document.write_text(json.dumps(document), encoding='utf-8')
+    result = run(['import-gltf', descriptor, webp_document, 'Imported/WebPFallback'])
+    if result.returncode or 'using core fallback' not in result.stdout:
+        raise RuntimeError('Optional WebP fallback failed: ' + result.stdout + result.stderr)
+    del texture['source']
+    document.setdefault('extensionsRequired', []).append('EXT_texture_webp')
+    webp_document.write_text(json.dumps(document), encoding='utf-8')
+    result = run(['import-gltf', descriptor, webp_document, 'Imported/WebPInvalid'])
+    if (not result.returncode or 'WebP RIFF' not in result.stderr or
+            (project/'Assets/Imported/WebPInvalid').exists()):
+        raise RuntimeError('Invalid required WebP source was accepted')
+    offset = (buffer_length + 3) & ~3
+    bin_bytes = buffer_bytes.ljust(offset, b'\0') + webp
+    document['bufferViews'].append({'buffer': 0, 'byteOffset': offset, 'byteLength': len(webp)})
+    document['images'][webp_source] = {'bufferView': len(document['bufferViews'])-1, 'mimeType': 'image/webp'}
+    document['buffers'][0] = {'byteLength': len(bin_bytes)}
+    padded = bin_bytes.ljust((len(bin_bytes) + 3) & ~3, b'\0')
+    embedded_webp = gltf_root/'EmbeddedWebP.glb'
+    pack_fixture(embedded_webp, document, struct.pack('<II',len(padded),0x004e4942)+padded)
+    result = run(['import-gltf', descriptor, embedded_webp, 'Imported/WebPEmbedded'])
+    if result.returncode:
+        raise RuntimeError('Required embedded WebP import failed: ' + result.stdout + result.stderr)
+    verify_pixels('Imported/WebPEmbedded')
+    print('PASS: external and embedded WebP pixels and alpha, optional fallback, required truncated rejection', flush=True)
     assets=project/'Assets'
     inventory=working/'native-import-inventory.txt'
     files=sorted(p.relative_to(assets).as_posix() for p in assets.rglob('*') if p.is_file() and 'Intermediates' not in p.relative_to(assets).parts)

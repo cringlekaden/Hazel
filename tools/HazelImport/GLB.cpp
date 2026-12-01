@@ -4,6 +4,7 @@
 #include "GLBSemantics.h"
 #include "GLTFResources.h"
 #include "Hazel/Core/OperationProgress.h"
+#include "src/webp/decode.h"
 #include <glm/gtc/quaternion.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtx/quaternion.hpp>
@@ -301,13 +302,13 @@ TextureWrap Wrap(int value)
         throw std::runtime_error("GLB: unknown sampler wrap");
     }
 }
-void Texture(const tg3_model &m, int texture, ImportedMaterialData &material, unsigned slot)
+void Texture(const tg3_model &m, const std::vector<int> &images, int texture,
+             ImportedMaterialData &material, unsigned slot)
 {
     if (texture < 0)
         return;
     auto &t = At(m.textures, m.textures_count, texture, "texture");
-    At(m.images, m.images_count, t.source, "texture image");
-    material.Images[slot] = t.source;
+    material.Images[slot] = images[size_t(texture)];
     auto &value = material.Values.Textures[slot];
     if (t.sampler >= 0)
     {
@@ -317,6 +318,25 @@ void Texture(const tg3_model &m, int texture, ImportedMaterialData &material, un
         value.S = Wrap(s.wrap_s);
         value.T = Wrap(s.wrap_t);
     }
+}
+TextureImage DecodeWebP(Span input, size_t pixelBudget)
+{
+    Require(input.Size >= 12 && std::memcmp(input.Data, "RIFF", 4) == 0 &&
+                std::memcmp(input.Data + 8, "WEBP", 4) == 0 &&
+                ReadUnsigned(input.Data + 4, 4) == input.Size - 8,
+            "invalid WebP RIFF container");
+    WebPBitstreamFeatures info{};
+    Require(WebPGetFeatures(input.Data, size_t(input.Size), &info) == VP8_STATUS_OK &&
+                !info.has_animation && info.width > 0 && info.height > 0,
+            "invalid or animated WebP image");
+    const size_t pixels = size_t(info.width) * size_t(info.height);
+    Require(pixels <= pixelBudget, "WebP image exceeds remaining pixel decode budget");
+    TextureImage image{uint32_t(info.width), uint32_t(info.height), ImageFormat::RGBA8,
+                       std::vector<uint8_t>(pixels * 4)};
+    Require(WebPDecodeRGBAInto(input.Data, size_t(input.Size), image.Pixels.data(),
+                               image.Pixels.size(), info.width * 4),
+            "corrupted or truncated WebP bitstream");
+    return image;
 }
 void Transform(const tg3_node &n, ImportedNodeData &out)
 {
@@ -514,6 +534,27 @@ ImportedSceneData GLBPrivate::ReadDocument(std::string_view bytes, bool binary, 
         }
     }
     auto &selected = At(m.scenes, m.scenes_count, scene, "selected scene");
+    Require(semantics.WebPImages.size() == m.textures_count, "texture count changed during parsing");
+    std::vector<bool> webp(m.images_count), hasCoreFallback(m.images_count, !semantics.WebPRequired);
+    for (uint32_t i = 0; i < m.textures_count; ++i)
+    {
+        const int source = semantics.WebPImages[i];
+        if (source < 0)
+            continue;
+        At(m.images, m.images_count, source, "EXT_texture_webp source");
+        webp[source] = true;
+        hasCoreFallback[source] = hasCoreFallback[source] && m.textures[i].source >= 0;
+    }
+    for (uint32_t i = 0; i < m.textures_count; ++i)
+    {
+        const int source = m.textures[i].source;
+        if (source >= 0)
+        {
+            At(m.images, m.images_count, source, "core texture source");
+            Require(!webp[source], "core texture source must use PNG or JPEG");
+        }
+    }
+    std::vector<int> imageRemap(m.images_count, -1);
     ImportedSceneData d;
     d.Adapter = binary ? "GLB2/TinyGLTF-" HZ_IMPORT_TINYGLTF_COMMIT :
                          "glTF2/TinyGLTF-" HZ_IMPORT_TINYGLTF_COMMIT;
@@ -525,8 +566,7 @@ ImportedSceneData GLBPrivate::ReadDocument(std::string_view bytes, bool binary, 
                     MaxImportedPayloadBytes,
                 "source exceeds 320 MiB owned vertex/index/image budget");
     };
-    for (uint32_t i = 0; i < m.images_count; ++i)
-    {
+    const auto decodeImage = [&](uint32_t i) {
         CheckCancelled(cancel);
         OperationProgress::Report("Decoding glTF image", i, m.images_count);
         auto &image = m.images[i];
@@ -555,19 +595,71 @@ ImportedSceneData GLBPrivate::ReadDocument(std::string_view bytes, bool binary, 
             const bool png = encoded.Size >= 8 && std::memcmp(encoded.Data, "\x89PNG\r\n\x1a\n", 8) == 0;
             const bool jpeg = encoded.Size >= 3 && encoded.Data[0] == 255 &&
                               encoded.Data[1] == 216 && encoded.Data[2] == 255;
-            Require((png && (mime.empty() || mime == "image/png")) ||
-                        (jpeg && (mime.empty() || mime == "image/jpeg")),
-                    "expected PNG/JPEG bytes matching the image MIME");
-            auto pixels = Texture2D::ReadImageBytes(encoded.Data, size_t(encoded.Size),
-                ImageFormat::RGBA8, (MaxImportedImageBytes - imageBytes) / 4, true);
-            imageBytes += pixels.Pixels.size();
+            const size_t pixelBudget = (MaxImportedImageBytes - imageBytes) / 4;
+            TextureImage pixels;
+            if (webp[i])
+            {
+                Require(mime.empty() || mime == "image/webp", "EXT_texture_webp source MIME must be image/webp");
+                pixels = DecodeWebP(encoded, pixelBudget);
+            }
+            else
+            {
+                Require((png && (mime.empty() || mime == "image/png")) ||
+                            (jpeg && (mime.empty() || mime == "image/jpeg")),
+                        "expected PNG/JPEG bytes matching the image MIME");
+                pixels = Texture2D::ReadImageBytes(encoded.Data, size_t(encoded.Size),
+                                                   ImageFormat::RGBA8, pixelBudget, true);
+            }
+            const auto size = pixels.Pixels.size();
             d.Images.push_back(
                 {"image:" + std::to_string(i), Name(image.name, "Image", i), std::move(pixels)});
+            imageBytes += size;
+            imageRemap[i] = int(d.Images.size()) - 1;
         }
         catch (const std::exception &error)
         {
+            if (webp[i] && hasCoreFallback[i])
+            {
+                OperationProgress::Report("EXT_texture_webp images[" + std::to_string(i) +
+                                          "] using core fallback: " + error.what());
+                return;
+            }
             throw std::runtime_error("GLB images[" + std::to_string(i) + "]: " + error.what());
         }
+    };
+    bool usesWebP = false;
+    for (uint32_t i = 0; i < m.images_count; ++i)
+        if (webp[i])
+        {
+            usesWebP = true;
+            decodeImage(i);
+        }
+    std::vector<bool> needsCoreImage(m.images_count, !usesWebP);
+    for (uint32_t i = 0; i < m.textures_count; ++i)
+    {
+        const auto preferred = semantics.WebPImages[i];
+        const auto fallback = m.textures[i].source;
+        if ((preferred < 0 || imageRemap[preferred] < 0) && fallback >= 0)
+            needsCoreImage[fallback] = true;
+        else if (fallback >= 0 && m.images[fallback].uri.len)
+        {
+            const auto &uri = m.images[fallback].uri;
+            const std::string_view path(uri.data, uri.len);
+            // Keep the source bundle complete without decoding a second image.
+            if (path.substr(0, 5) != "data:")
+                resources.External(path);
+        }
+    }
+    for (uint32_t i = 0; i < m.images_count; ++i)
+        if (needsCoreImage[i])
+            decodeImage(i);
+    std::vector<int> textureImages(m.textures_count);
+    for (uint32_t i = 0; i < m.textures_count; ++i)
+    {
+        const auto preferred = semantics.WebPImages[i];
+        const auto source = preferred >= 0 && imageRemap[preferred] >= 0 ? preferred : m.textures[i].source;
+        Require(source >= 0 && imageRemap[source] >= 0, "texture has no decoded source image");
+        textureImages[i] = imageRemap[source];
     }
     for (uint32_t i = 0; i < m.materials_count; ++i)
     {
@@ -619,7 +711,7 @@ ImportedSceneData GLBPrivate::ReadDocument(std::string_view bytes, bool binary, 
         {
             const auto &texture = materialSemantics[i].Textures[slot];
             v.Textures[slot].Coordinates = texture.Coordinates;
-            Texture(m, texture.Index, out, slot);
+            Texture(m, textureImages, texture.Index, out, slot);
         }
         if (v.Model == MaterialModel::Unlit)
             Require(out.Images[1] < 0 && out.Images[2] < 0 && out.Images[3] < 0 &&

@@ -159,3 +159,20 @@ reimport, and rejected missing, traversal and network dependencies without
 publication. The test reorganizes the checked-in Khronos
 TextureTransformTest GLB under a single selected root, with no network
 retrieval. Evidence is in `build/static-gltf/resources-release-*.log`.
+
+## A2 WebP checkpoint
+
+The producer resolves `EXT_texture_webp` per texture, validates the RIFF
+container and static dimensions, and decodes with a pinned libwebp subset
+directly into the canonical RGBA8 allocation. Source images that are shared
+by several texture slots decode once. An unused core fallback is retained in
+the source bundle but its pixels are not decoded or cooked. Optional malformed
+WebP reports the resource and uses its declared usable core image. Required
+malformed WebP rejects the import. The archive uses existing native textures
+and generated mips. WebP is source compression and this representation does
+not reduce GPU texture allocation.
+
+The deterministic CLI test checks exact BGRA bytes against independent
+authored RGBA values, including alpha, and tests external and embedded images,
+optional fallback, and a truncated required source. BasisU/KTX2 and native
+compressed texture residency remain separate A2 gates.

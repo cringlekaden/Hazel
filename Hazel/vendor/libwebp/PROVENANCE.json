@@ -1,0 +1,8 @@
+{
+  "repository": "https://github.com/webmproject/libwebp",
+  "commit": "4fa21912338357f89e4fd51cf2368325b59e9bd9",
+  "version": "v1.6.0",
+  "archive_sha256": "923f3382a47a2af185c3240c954cf004428b237bd7317413a95146d01eb4b94b",
+  "license": "BSD-3-Clause",
+  "subset": "Decoder, common DSP and utilities, decoder SIMD, and included headers from the upstream dec/dsp/utils Makefile.am source lists. No encoder, demuxer, CLI, or binary."
+}

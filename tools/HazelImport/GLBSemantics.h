@@ -156,6 +156,7 @@ inline constexpr char TransmissionExtension[] = "KHR_materials_transmission";
 inline constexpr char VolumeExtension[] = "KHR_materials_volume";
 inline constexpr char DispersionExtension[] = "KHR_materials_dispersion";
 inline constexpr char MeshQuantizationExtension[] = "KHR_mesh_quantization";
+inline constexpr char WebPExtension[] = "EXT_texture_webp";
 struct TextureSemantics
 {
     int Index = -1;
@@ -229,6 +230,8 @@ struct DocumentSemantics
 {
     std::vector<MaterialSemantics> Materials;
     bool MeshQuantization = false;
+    std::vector<int> WebPImages;
+    bool WebPRequired = false;
 };
 inline DocumentSemantics Preflight(const JSON &root)
 {
@@ -259,7 +262,7 @@ inline DocumentSemantics Preflight(const JSON &root)
                     name == SpecularExtension || name == ClearcoatExtension || name == TransmissionExtension ||
                     name == VolumeExtension || name == DispersionExtension || name == AnisotropyExtension ||
                     name == DiffuseTransmissionExtension || name == SheenExtension || name == IridescenceExtension ||
-                    name == MeshQuantizationExtension;
+                    name == MeshQuantizationExtension || name == WebPExtension;
     };
     Each(root, "extensionsUsed", 256, [&](const auto &e) {
         const auto name = Text(e);
@@ -358,10 +361,28 @@ inline DocumentSemantics Preflight(const JSON &root)
         for (auto key : {"minFilter", "magFilter", "wrapS", "wrapT"})
             IntField(n, key);
     });
-    Each(root, "textures", 4096, [](auto &n) {
-        Object(n, {"name", "sampler", "source"});
-        Integer(Need(n, "source"), 1023);
+    const bool webPRequired = required.count(WebPExtension) != 0;
+    std::vector<int> webPImages;
+    Each(root, "textures", 4096, [&](auto &n) {
+        Object(n, {"name", "sampler", "source", "extensions"});
+        const auto source = Get(n, "source");
+        if (source)
+            Integer(*source, 1023);
         IntField(n, "sampler", 4095);
+        int webp = -1;
+        if (const auto extensions = Get(n, "extensions"))
+        {
+            Object(*extensions, {WebPExtension});
+            if (const auto selection = Get(*extensions, WebPExtension))
+            {
+                Require(used.count(WebPExtension), "undeclared EXT_texture_webp");
+                Object(*selection, {"source"});
+                webp = int(Integer(Need(*selection, "source"), 1023));
+            }
+        }
+        Require(source || (webp >= 0 && webPRequired),
+                "texture requires a core source or a required EXT_texture_webp source");
+        webPImages.push_back(webp);
     });
     Each(root, "images", 1024, [](auto &n) {
         Object(n, {"name", "bufferView", "mimeType", "uri"});
@@ -378,7 +399,8 @@ inline DocumentSemantics Preflight(const JSON &root)
         if (const auto field = Get(n, "mimeType"))
         {
             const auto mime = Text(*field);
-            Require(mime == "image/png" || mime == "image/jpeg", "image MIME must be PNG or JPEG");
+            Require(mime == "image/png" || mime == "image/jpeg" || mime == "image/webp",
+                    "image MIME must be PNG, JPEG or WebP");
         }
     });
     std::vector<MaterialSemantics> materialSemantics;
@@ -708,6 +730,6 @@ inline DocumentSemantics Preflight(const JSON &root)
         for (size_t i = 0; i < nodes.u.array.count; ++i)
             Integer(nodes.u.array.items[i], 9999);
     });
-    return {std::move(materialSemantics), meshQuantization};
+    return {std::move(materialSemantics), meshQuantization, std::move(webPImages), webPRequired};
 }
 } // namespace Hazel::Import::GLBPrivate

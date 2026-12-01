@@ -245,7 +245,7 @@ def licenses(package):
     for source in (hz.ROOT/'Hazel/vendor').iterdir():
         if source.is_dir():
             for notice in source.rglob('*'):
-                if notice.is_file() and notice.name.lower().startswith(('license', 'licence', 'copying', 'copyright', 'notice')):
+                if notice.is_file() and notice.name.lower().startswith(('license', 'licence', 'copying', 'copyright', 'notice', 'patents')):
                     hz.copy_changed(notice, package/'licenses/vendor'/source.name/notice.relative_to(source))
     for config in ('Release',):
         path = hz.ROOT/'build/dependencies/install'/f'{config}-{hz.SYSTEM}-{hz.ARCHITECTURE}/licenses'

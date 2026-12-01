@@ -40,3 +40,12 @@ The full owned C++ import/cook/publication CPU foundation also passes Apple Clan
 21 ASan/UBSan. Source hashes remain pristine. Cross-platform compile/execution
 and current CI limits are recorded in [stage-2 qualification](3d-import-stage2.md#ci-and-remaining-limits);
 Windows compilation alone is not claimed as full corpus/runtime qualification.
+## libwebp static image decoder
+
+The producer links the [libwebp v1.6.0 decoder subset](../../Hazel/vendor/libwebp/PROVENANCE.json)
+at `4fa21912338357f89e4fd51cf2368325b59e9bd9`. Premake compiles the checked-in
+decoder sources, including portable routines and the upstream architecture
+guards. The snapshot includes [BSD-3-Clause terms](../../Hazel/vendor/libwebp/COPYING)
+and the [patent grant](../../Hazel/vendor/libwebp/PATENTS).
+Hazel and Nutella use native cooked texture files. The decoder is linked into
+HazelProject and the import qualification target.
