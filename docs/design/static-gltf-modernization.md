@@ -1,0 +1,105 @@
+# Static glTF modernization
+
+## A0 baseline and admission audit
+
+Starting branch `feature/3d-foundations`, local and remote HEAD
+`1c2b4071be3e8e826b512725719b10e6ab5f0587`. Host Apple M4, 16 GiB,
+macOS 27.3 build 26C5056a. The working tree already contained renderer,
+showcase and test changes. Local evidence is under `build/static-gltf/`;
+`initial-status.txt` and `initial-owner.patch` describe the tracked
+differences. Historical committed-source results use the tree specified in
+their own manifest.
+
+The implementation references the published [glTF 2.0.1 specification](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html)
+at `8e798b02d254cea97659a333cfcb20875b62bdd4` and the
+[Khronos extension registry snapshot](https://github.com/KhronosGroup/glTF/blob/c995323e16cccb299298dfa07697b0e39be76517/extensions/README.md)
+at `c995323e16cccb299298dfa07697b0e39be76517`.
+[KHR meshopt](https://github.com/KhronosGroup/glTF/blob/c995323e16cccb299298dfa07697b0e39be76517/extensions/2.0/Khronos/KHR_meshopt_compression/README.md)
+is a release candidate. Its v1 vertex coding and COLOR filter extend the
+[ratified EXT extension](https://github.com/KhronosGroup/glTF/blob/c995323e16cccb299298dfa07697b0e39be76517/extensions/2.0/Vendor/EXT_meshopt_compression/README.md).
+
+| Source capability at A0 | Operational scope | Existing qualification |
+| --- | --- | --- |
+| GLB 2, embedded buffer, embedded PNG/JPEG | One BIN resource. Upstream TinyGLTF also exposes URI parsing, which Hazel's admission gate excludes. Standalone glTF, external and data URIs are absent from the producer workflow. | Both Apple backends render ordinary native output. Source-free Exhibition package exercises native resources. |
+| Accessors | Bounded interleaved, normalized and sparse scalar/vector data, including sparse zero bases. Matrix data outside admission. | Native CPU, sparse and quantized images compared on both Apple backends. |
+| Primitives | Indexed and implicit triangles, strips and fans. Points and lines rejected. | Native CPU and both Apple backends for static triangles. |
+| Hierarchy and scenes | Shared meshes, signed local TRS and decomposable matrices, one default or selected scene per import. Selected tree checked for repeated nodes and depth. | CPU prefab/scene tests and existing Exhibition. |
+| Core PBR, unlit, emissive strength, texture transform, IOR, specular, clearcoat, anisotropy, sheen, iridescence, transmission, volume, dispersion and diffuse transmission | Operational with UV0/UV1, transfer interpretation and samplers per slot, and documented optical approximations. Emission gain limited to 1000. | Per-extension gates in the [capability matrix](gltf-capabilities.md) and [advanced materials](advanced-materials.md). Metal argument buffers retain expanded map combinations. Apple OpenGL has a documented 16-unit fallback. |
+| BasisU/KTX2 and WebP | Absent from producer admission and native imported texture cooking. | No qualification. |
+| Quantization | Required extension, static attribute decoding to native float vertices. | CPU and Apple Metal/OpenGL comparisons. |
+| EXT/KHR meshopt, Draco | Absent from integrated producer. A pre-existing untracked meshoptimizer v0.25 snapshot is available for provenance verification. | No qualification. |
+| EXT GPU instancing | Absent. Shared mesh resources already serve ordinary nodes. | No qualification. |
+| Material variants | Absent. Native per-slot editable overrides exist. | No qualification of source mapping or selection. |
+| Punctual lights, core cameras | Source admission excludes these. Native editable components already exist. | No qualification of source projection or photometric conversion. |
+| Retroreflection | Absent. Registry lists it as ratified. | No qualification. |
+| Animation, skinning, morphs and animation pointer | Outside static source admission. | Deferred. |
+
+Producer data travels from `GLBSemantics.h` and `GLB.cpp` through
+`ImportedSceneData.h` to `Cooking.cpp` and transactional publication in
+`Import.cpp`. Native prefab, mesh, geometry, material and TGA output enters
+the same scene and asset system in Hazelnut and Nutella. Publication stages
+a detached generation and accepts it by exclusive directory publication or
+atomic manifest replacement. Existing cooked asset identifiers and material
+slots are retained on an unambiguous reimport. Packaging follows the native
+asset closure. The player does not link TinyGLTF. The Metal mesh cache
+already has a retained-byte budget.
+
+### Baseline evidence
+
+Reuse the [Layered Exhibition qualification](layered-exhibition-qualification.md)
+and its manifest for committed-source native builds, native material checks,
+package execution after relocation, resource pressure and the 206-second
+presentation study. The historical Release Metal run reached the tour in
+about 32 seconds, admitted 175 mesh references, and peaked at 1,537 MiB
+(High) or 1,602 MiB (Ultra) of native device allocation. The material
+Inspector click-through remained open. The 2.21-second gap is an
+observation from the Ultra trace and has no assigned cause.
+
+Refresh the producer baseline with the following commands for Debug and
+Release. These runs use the working tree with the recorded owner changes.
+
+```sh
+python3 scripts/hazel.py build --config Release --tests --target HazelProject \
+  --target SpriteAssetAudit --target MigrationSceneFoundationSmoke
+python3 scripts/hazel.py test --config Release --suite cpu --only SceneFoundationSmoke
+```
+
+The local Flight Helmet trial uses three fresh destinations and
+`/usr/bin/time -lp` around the Release helper. It includes parse, cook,
+staged publication and validation. Peak RSS is process-wide, including
+loaded code. Cold process runs share the filesystem cache. Retain separate
+measurements for cooked reload, GPU residency and actual presentation.
+
+### Implementation plan and migration
+
+- **Source and validation.** Keep TinyGLTF behind the producer. Validate
+  document declarations, hierarchy and stream layout before canonical
+  conversion. Source URI admission must enforce bounded local resolution
+  and include external dependency bytes in reimport identity and publication.
+  Keep support for explicit scene selection and retain native asset IDs.
+- **Geometry codecs.** Insert a once-per-view meshopt expansion after buffer
+  metadata and before accessor loads. Draco needs a primitive-level adapter
+  that maps decoded attributes back to ordinary Hazel vertices and indices.
+  Compare against equivalent uncompressed sources. This boundary preserves
+  native geometry and material schemas. Reconstructing an intermediate GLB
+  would copy unrelated bytes and duplicate framing.
+- **Texture codecs.** Evaluate Basis Universal and KTX-Software for a single
+  producer-side transcoder and libwebp for WebP. Keep per-use semantics and
+  authored mip chains in an engine-owned representation. Evaluate
+  backend-targeted blocks and a portable fallback before freezing a format.
+  Check transfer, channels, lossy error and actual native residency.
+- **Scene data and draw submission.** Add variants, light and camera semantics
+  to canonical data before prefab construction. Version persistent selection
+  and projection data where the existing representation cannot express it.
+  GPU instancing needs native instance data across passes, signed winding
+  groups, selection and motion history. The transparent path must preserve
+  ordering. Measure grouping and culling against equivalent separate nodes.
+- **Cache and package.** Carry old schemas forward where they retain their
+  meaning. Incompatible representations need explicit versions and safe
+  recooking. Reuse publication and closure checks. Attribute startup costs
+  with phase data before modifying scheduling. No new codec belongs in
+  Nutella unless a chosen packaged representation actually needs it.
+- **Acceptance.** Exercise equivalent controls and malformed inputs, then
+  native Metal/OpenGL, real editor workflows, relocated source-free rendering
+  and frozen Exhibition views. Record costs and visual evidence separately
+  from software checks. Animation and temporal shimmer remain deferred.
