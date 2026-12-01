@@ -1,0 +1,260 @@
+{
+  "baseline": "b72edf6",
+  "native": {
+    "Debug": {
+      "captures": 135,
+      "maximumDepthError": 1.7881393432617188e-07,
+      "idMismatches": 0,
+      "oracles": {
+        "metal": {
+          "textureMaxLinearRGBError": 7.83408e-07,
+          "existingBRDFOracles": [
+            "PASS: weighted dielectric direct FP64 oracle, 72 cases, max RGB error=1.10037e-05, reciprocity error=6.26088e-08",
+            "PASS: weighted dielectric colored global IBL, max RGB error=6.96591e-08",
+            "PASS: weighted dielectric local IBL, max RGB error=6.50385e-08",
+            "PASS: weighted dielectric white furnace, max RGB error=4.51546e-08"
+          ]
+        },
+        "opengl": {
+          "textureMaxLinearRGBError": 8.13211e-07,
+          "existingBRDFOracles": [
+            "PASS: weighted dielectric direct FP64 oracle, 72 cases, max RGB error=1.10335e-05, reciprocity error=5.14586e-08",
+            "PASS: weighted dielectric colored global IBL, max RGB error=6.96591e-08",
+            "PASS: weighted dielectric local IBL, max RGB error=6.50385e-08",
+            "PASS: weighted dielectric white furnace, max RGB error=8.9407e-08"
+          ]
+        }
+      },
+      "cpuStatus": "PASS: native import, material document and closed asset audit",
+      "retirement": {
+        "submitted": 449,
+        "completed": 449,
+        "presented": 0,
+        "completed_presented": 0,
+        "errors": 0,
+        "peak_frame_bytes": 217340708,
+        "peak_attachment_bytes": 123887872,
+        "peak_allocator_bytes": 8449576,
+        "live_attachment_generations": 0,
+        "pending_bytes": 0
+      }
+    },
+    "Release": {
+      "captures": 135,
+      "maximumDepthError": 1.7881393432617188e-07,
+      "idMismatches": 0,
+      "oracles": {
+        "metal": {
+          "textureMaxLinearRGBError": 7.83408e-07,
+          "existingBRDFOracles": [
+            "PASS: weighted dielectric direct FP64 oracle, 72 cases, max RGB error=1.10037e-05, reciprocity error=6.26088e-08",
+            "PASS: weighted dielectric colored global IBL, max RGB error=6.96591e-08",
+            "PASS: weighted dielectric local IBL, max RGB error=6.50385e-08",
+            "PASS: weighted dielectric white furnace, max RGB error=4.51546e-08"
+          ]
+        },
+        "opengl": {
+          "textureMaxLinearRGBError": 8.13211e-07,
+          "existingBRDFOracles": [
+            "PASS: weighted dielectric direct FP64 oracle, 72 cases, max RGB error=1.10335e-05, reciprocity error=5.14586e-08",
+            "PASS: weighted dielectric colored global IBL, max RGB error=6.96591e-08",
+            "PASS: weighted dielectric local IBL, max RGB error=6.50385e-08",
+            "PASS: weighted dielectric white furnace, max RGB error=8.9407e-08"
+          ]
+        }
+      },
+      "cpuStatus": "PASS: native import, material document and closed asset audit",
+      "retirement": {
+        "submitted": 449,
+        "completed": 449,
+        "presented": 0,
+        "completed_presented": 0,
+        "errors": 0,
+        "peak_frame_bytes": 217340708,
+        "peak_attachment_bytes": 123887872,
+        "peak_allocator_bytes": 8449576,
+        "live_attachment_generations": 0,
+        "pending_bytes": 0
+      }
+    }
+  },
+  "legacyRelease": {
+    "metal": {
+      "compared": 135,
+      "byteExact": 135
+    },
+    "opengl": {
+      "compared": 135,
+      "byteExact": 135
+    }
+  },
+  "archive": {
+    "resolution": [
+      1280,
+      720
+    ],
+    "differingPixels": 5,
+    "maxDisplayCodeDifference": 1,
+    "metalSourceFree": true,
+    "checkoutAndSDKDenied": true,
+    "desktopFramesPerBackend": 60
+  },
+  "pavilion": {
+    "metal": {
+      "default": {
+        "windows": {
+          "Arrival": {
+            "medianMs": 40.2035,
+            "p95Ms": 41.0199,
+            "medianDraws": 319.0,
+            "forwardMedianMs": 11.5536
+          },
+          "Exhibit": {
+            "medianMs": 38.669,
+            "p95Ms": 39.0525,
+            "medianDraws": 316.0,
+            "forwardMedianMs": 11.7964
+          },
+          "Helmet": {
+            "medianMs": 45.4575,
+            "p95Ms": 45.8678,
+            "medianDraws": 242.0,
+            "forwardMedianMs": 16.421
+          },
+          "Archive": {
+            "medianMs": 37.0914,
+            "p95Ms": 37.4112,
+            "medianDraws": 253.0,
+            "forwardMedianMs": 8.4387
+          },
+          "Exit": {
+            "medianMs": 31.8259,
+            "p95Ms": 33.2804,
+            "medianDraws": 306.0,
+            "forwardMedianMs": 7.5951
+          }
+        },
+        "retirement": {
+          "submitted": 120,
+          "completed": 120,
+          "presented": 0,
+          "completed_presented": 0,
+          "errors": 0,
+          "peak_frame_bytes": 941657724,
+          "peak_attachment_bytes": 548823552,
+          "peak_allocator_bytes": 14020136,
+          "live_attachment_generations": 0,
+          "pending_bytes": 0
+        }
+      },
+      "enabled": {
+        "windows": {
+          "Arrival": {
+            "medianMs": 39.5549,
+            "p95Ms": 39.6901,
+            "medianDraws": 319.0,
+            "forwardMedianMs": 11.6457
+          },
+          "Exhibit": {
+            "medianMs": 38.7698,
+            "p95Ms": 38.9619,
+            "medianDraws": 316.0,
+            "forwardMedianMs": 11.9163
+          },
+          "Helmet": {
+            "medianMs": 45.633,
+            "p95Ms": 45.7781,
+            "medianDraws": 242.0,
+            "forwardMedianMs": 16.547
+          },
+          "Archive": {
+            "medianMs": 37.2515,
+            "p95Ms": 37.5967,
+            "medianDraws": 253.0,
+            "forwardMedianMs": 8.5351
+          },
+          "Exit": {
+            "medianMs": 31.9564,
+            "p95Ms": 33.5011,
+            "medianDraws": 306.0,
+            "forwardMedianMs": 7.7261
+          }
+        },
+        "retirement": {
+          "submitted": 120,
+          "completed": 120,
+          "presented": 0,
+          "completed_presented": 0,
+          "errors": 0,
+          "peak_frame_bytes": 941658236,
+          "peak_attachment_bytes": 548823552,
+          "peak_allocator_bytes": 14020136,
+          "live_attachment_generations": 0,
+          "pending_bytes": 0
+        }
+      }
+    },
+    "opengl": {
+      "default": {
+        "windows": {
+          "Arrival": {
+            "medianMs": 48.204,
+            "p95Ms": 48.836,
+            "medianDraws": 263.0
+          },
+          "Exhibit": {
+            "medianMs": 49.6225,
+            "p95Ms": 50.0261,
+            "medianDraws": 270.0
+          },
+          "Helmet": {
+            "medianMs": 46.9406,
+            "p95Ms": 47.4034,
+            "medianDraws": 208.0
+          },
+          "Archive": {
+            "medianMs": 45.9081,
+            "p95Ms": 46.5815,
+            "medianDraws": 241.0
+          },
+          "Exit": {
+            "medianMs": 48.1638,
+            "p95Ms": 49.5298,
+            "medianDraws": 269.0
+          }
+        }
+      },
+      "enabled": {
+        "windows": {
+          "Arrival": {
+            "medianMs": 48.5898,
+            "p95Ms": 49.096,
+            "medianDraws": 263.0
+          },
+          "Exhibit": {
+            "medianMs": 50.1421,
+            "p95Ms": 50.7588,
+            "medianDraws": 270.0
+          },
+          "Helmet": {
+            "medianMs": 46.7026,
+            "p95Ms": 47.4266,
+            "medianDraws": 208.0
+          },
+          "Archive": {
+            "medianMs": 46.0953,
+            "p95Ms": 46.906,
+            "medianDraws": 241.0
+          },
+          "Exit": {
+            "medianMs": 48.2508,
+            "p95Ms": 49.6048,
+            "medianDraws": 269.0
+          }
+        }
+      }
+    }
+  },
+  "forwardMetalArtifactSHA256": "9adb61a3410ae129c4a9d506f44706f77f7b912078d4b120dcca763e1cbca76d",
+  "fixtureSHA256": "cf789c68c3ab4b74877da3c5992c612c213f9c901ed4fafbf9be362f434e48d9"
+}

@@ -21,6 +21,8 @@ the container and URI references. The model is under
 `SpecularTest.glb` is the unmodified Khronos model at the same revision.
 Copyright 2021 Analytical Graphics, Inc. Model and textures by Ed Mackey.
 Licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-The factor-only derivative used by qualification removes the three texture
-rows and requires the extension. The original GLB is preserved here.
+Qualification imports this GLB unchanged and tests a required-extension
+derivative that gives a shared weight and color image independent UV sets.
+The factor-only derivative removes the three texture rows and requires the
+extension.
 [Khronos source and credits](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/4995a638c96dbc94376d3d6164e70fee3ac7f7a2/Models/SpecularTest)

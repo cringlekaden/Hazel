@@ -5,6 +5,7 @@
 #include "MetalDevice.h"
 #include "Hazel/Core/Resources.h"
 #include "Hazel/Renderer/Drawing/MeshGeometry.h"
+#include "Hazel/Renderer/Drawing/Renderer3DUniforms.h"
 #include <spirv_cross/spirv_cross.hpp>
 #include <dispatch/dispatch.h>
 #include <map>
@@ -70,32 +71,35 @@ std::string ValidateReflection(MTL::RenderPipelineState* pipeline, const MetalSh
                 Check(member && member->offset() == source.type_struct_member_offset(type, j), "Native/SPIR-V member offset differs");
             }
         }
-        for (const auto& resource : source.get_shader_resources().sampled_images)
-        {
-            if (name == "Renderer2D_Quad-32" && stage == "fragment") continue;
-            const auto index = source.get_decoration(resource.id, spv::DecorationBinding);
-            const auto& type = source.get_type(resource.type_id);
-            bool found = false, samplerFound = false;
-            for (size_t i = 0; i < bindings->count(); ++i)
+        const auto resources = source.get_shader_resources();
+        for (const auto& images : {resources.sampled_images, resources.separate_images})
+            for (const auto& resource : images)
             {
-                auto* binding = bindings->object<MTL::Binding>(i);
-                if (binding->index() != index) continue;
-                if (binding->type() == MTL::BindingTypeSampler) samplerFound = true;
-                if (binding->type() != MTL::BindingTypeTexture) continue;
-                auto* texture = static_cast<MTL::TextureBinding*>(binding);
-                const auto count = type.array.empty() ? 1 : type.array[0];
-                Check(texture->arrayLength() == count, "Native texture array extent differs");
-                Check(texture->textureType() == (type.image.dim == spv::DimCube ? MTL::TextureTypeCube : MTL::TextureType2D), "Native texture dimension differs");
-                Check(texture->textureDataType() == (source.get_type(type.image.type).basetype == spirv_cross::SPIRType::Int ? MTL::DataTypeInt : source.get_type(type.image.type).basetype == spirv_cross::SPIRType::UInt ? MTL::DataTypeUInt : MTL::DataTypeFloat), "Native texture scalar type differs");
-                found = true;
+                if (name == "Renderer2D_Quad-32" && stage == "fragment") continue;
+                const auto index = source.get_decoration(resource.id, spv::DecorationBinding);
+                const auto& type = source.get_type(resource.type_id);
+                bool found = false, samplerFound = false;
+                for (size_t i = 0; i < bindings->count(); ++i)
+                {
+                    auto* binding = bindings->object<MTL::Binding>(i);
+                    if (binding->index() != index) continue;
+                    if (binding->type() == MTL::BindingTypeSampler) samplerFound = true;
+                    if (binding->type() != MTL::BindingTypeTexture) continue;
+                    auto* texture = static_cast<MTL::TextureBinding*>(binding);
+                    const auto count = type.array.empty() ? 1 : type.array[0];
+                    Check(texture->arrayLength() == count, "Native texture array extent differs");
+                    Check(texture->textureType() == (type.image.dim == spv::DimCube ? MTL::TextureTypeCube : MTL::TextureType2D), "Native texture dimension differs");
+                    Check(texture->textureDataType() == (source.get_type(type.image.type).basetype == spirv_cross::SPIRType::Int ? MTL::DataTypeInt : source.get_type(type.image.type).basetype == spirv_cross::SPIRType::UInt ? MTL::DataTypeUInt : MTL::DataTypeFloat), "Native texture scalar type differs");
+                    found = true;
+                }
+                Check(found, "Native texture binding missing");
+                // Integer texelFetch needs no sampler. Float sampled images use a paired sampler.
+                using namespace Renderer3DUniforms::ForwardMetalBindings;
+                if (IsTexelLoad(resource.name, index) || UsesFixedSampler(resource.name))
+                    Check(!samplerFound, "Expected no dynamic sampler for " + resource.name);
+                else if (source.get_type(type.image.type).basetype == spirv_cross::SPIRType::Float)
+                    Check(samplerFound, "Native sampler binding missing");
             }
-            Check(found, "Native texture binding missing");
-            // Integer texelFetch needs no sampler. Float sampled images use a paired sampler.
-            if (resource.name == "u_ProbeCosine0" || resource.name == "u_ProbeCosine1")
-                Check(!samplerFound, "Local cosine cube requires a static sampler");
-            else if (source.get_type(type.image.type).basetype == spirv_cross::SPIRType::Float)
-                Check(samplerFound, "Native sampler binding missing");
-        }
         if (name == "Renderer2D_Quad-32" && stage == "fragment")
         {
             Check(buffers.count(0) != 0, "Tier2 argument buffer missing");
@@ -279,10 +283,13 @@ void MetalShader::Bind() const
 void MetalShader::Unbind() const {}
 void MetalShader::SetInt(const std::string& name, int value)
 {
+    using namespace Renderer3DUniforms::ForwardMetalBindings;
     static const std::map<std::string, int> bindings = {{"u_Base",0},{"u_MetalRough",1},{"u_Normal",2},{"u_Occlusion",3},
-        {"u_ShadowAtlas",10},{"u_SpotShadowAtlas",11},{"u_PointShadowAtlas",12},{"u_Emissive",4},{"u_Irradiance",5},{"u_Specular",6},{"u_BRDF",7},{"u_Sky",5}};
+        {"u_ShadowAtlas",10},{"u_SpotShadowAtlas",11},{"u_PointShadowAtlas",12},{"u_Emissive",4},{"u_Irradiance",5},{"u_Specular",6},{"u_BRDF",7},{"u_Sky",5},
+        {"u_SpecularWeightMap",SpecularWeight},{"u_SpecularColorMap",SpecularColor}};
     auto found = bindings.find(name);
-    if (found == bindings.end() || found->second != value) throw std::invalid_argument("Metal loose uniform unavailable or sampler differs from reflected GLSL binding");
+    if (found == bindings.end() || found->second != value)
+        throw std::invalid_argument("Metal loose uniform unavailable or sampler differs from reflected GLSL binding: " + name);
 }
 void MetalShader::SetIntArray(const std::string&, const int*, uint32_t) { NoDrawing(); }
 void MetalShader::SetFloat(const std::string&, float) { NoDrawing(); }

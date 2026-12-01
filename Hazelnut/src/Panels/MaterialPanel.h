@@ -87,8 +87,8 @@ class MaterialPanel
     };
     Ref<ProjectAssets> m_Assets;
     Scope<MaterialDocument> m_Document;
-    std::array<AssetPickerState, 5> m_Pickers;
-    std::array<ImagePreview, 5> m_Previews;
+    std::array<AssetPickerState, MaterialTextureCount> m_Pickers;
+    std::array<ImagePreview, MaterialTextureCount> m_Previews;
     MaterialDefinition m_CreateValues;
     std::string m_Destination, m_Error;
     uint64_t m_Identity = 0;

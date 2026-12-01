@@ -21,8 +21,8 @@ camera, package and frozen lighting controls are recorded independently.
 
 ## Texture bindings
 
-Existing material textures bind an image and sampler to one of five semantic
-roles. Core import preserves 8-bit encoded channels and alpha at full decoded
+The five core material roles each bind an image and sampler. Core import
+preserves 8-bit encoded channels and alpha at full decoded
 resolution. Base and emission use sRGB RGB sampling with straight linear alpha.
 Normal, metallic/roughness and occlusion use linear channels. GPU mip creation
 belongs to the backend and samples the role-appropriate pixel format. Retain
@@ -387,3 +387,51 @@ additional layer and mip backing within the shared cache budget. The
 standalone 16/4 prototype's conservative RGBA32F estimate is 64,512 bytes
 for the array and 26,112 bytes for the independent sources. Native Windows
 and Linux execution is untested for this change.
+
+## Checkpoint 2.4 — Specular weight and color maps
+
+The native GLB importer now implements both texture bindings in
+`KHR_materials_specular`. The weight map contributes linear alpha and the
+color map contributes sRGB-decoded RGB. Each multiplies its corresponding
+material factor before the common dielectric energy calculation. Each image
+has its own UV selection, transform, addressing, filter and mip chain. A
+shared source image can be bound to both roles with different sampling.
+Version 5 material files encode the new roles, and prior versions retain
+their canonical representation. Hazelnut exposes each binding in the
+Material panel. Coverage shaders still use only the base-color map.
+
+OpenGL uses fragment texture units 9 and 15 for the new material maps.
+Metal uses dynamic samplers 8 and 9. Its two former sampler users were
+integer-coordinate texel loads, so the AO image and light tile data move
+to samplerless texture indices 17 and 18. Native capability and reflection
+checks distinguish the texture table from the dynamic sampler limit. The
+forward block adds 64 bytes for the two coordinate transforms. Shader variants,
+passes and attachments stay the same. Legacy materials skip both map fetches.
+
+| Gate | Result |
+| --- | --- |
+| Khronos fixture and cooked closure | The unchanged SpecularTest imports all 20 qualified factors and the three original texture rows. A required-extension derivative retains both uses of a shared source image and its independent signed UV1 transform. Source-free closure and material document history are covered by the native CPU gate. |
+| Native texture oracle | Point-sampled alpha and sRGB inputs with independent coordinates are compared with an FP64 BRDF. The ignored channels contain unrelated values. Maximum linear RGB error is under 0.000001 on both Apple backends. |
+| Frozen rendering controls | PASS in Debug and Release on Metal 4 and Apple OpenGL 4.1. The 135 Release captures are byte-identical to checkpoint 2.3 on each backend. In both configurations Metal completes all 449 submissions with zero errors and pending bytes. |
+| Relocated package | The signed Nutella product runs at least 60 frames on each backend with the checkout and SDK denied. The Metal offscreen package probe also runs without GLSL and MSL source. Native 1280×720 output differs by one display code in five pixels. |
+| Linux, Windows and Intel GPU | NOT RUN. |
+
+The 1080p Pavilion performance fixture binds both 2×2 maps to all 32 lit
+materials in a scratch project. Across five tour windows, each with six
+warmup frames and 18 measured frames, Metal forward medians increase by
+0.09–0.13 ms. Whole-frame Metal median differences range from −0.65 to
++0.18 ms. OpenGL synchronized elapsed median differences range from −0.24
+to +0.52 ms. The Metal attachment and allocator peaks match between arms.
+Tracked peak frame residency grows by 512 bytes for the two small images.
+That memory measurement is specific to the fixture's small maps.
+
+Reproduce the CPU qualification with `scripts/hazel.py test --config Release
+--suite cpu --only SceneFoundationSmoke` and repeat with Debug. Use
+`scripts/macos/metal_m4.py` with the matching backend resources and the frozen
+reference project used at checkpoint 2.3. Qualification of later layers
+continues independently.
+
+[Khronos SpecularTest rendered in the relocated archive](evidence/MaterialSpecularTextures_v1/khronos-specular-test.jpg)
+[Native numerical, timing and residency results](evidence/MaterialSpecularTextures_v1/qualification.json)
+[Specular extension](https://github.com/KhronosGroup/glTF/blob/main/extensions/2.0/Khronos/KHR_materials_specular/README.md)
+[Test asset and attribution](../../tests/fixtures/gltf/NOTICE.md)

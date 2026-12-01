@@ -39,10 +39,11 @@ void EnsureResources()
     if (shader)
         return;
     const auto &caps = RenderCommand::GetCapabilities();
-    if (caps.MaxTextureSlots < 15 || caps.MaxUniformBindings < 8 ||
+    const unsigned textureUnits = RendererAPI::GetAPI() == RendererAPI::API::Metal ? ForwardMetalBindings::TextureCount : 16u;
+    if (caps.MaxTextureSlots < textureUnits || caps.MaxUniformBindings < 8 ||
         caps.MaxUniformBlockBytes < sizeof(LocalLightData) || caps.MaxVertexAttributes < 6)
-        throw std::runtime_error("PBR/IBL/CSM needs fifteen texture slots, six vertex attributes, eight "
-                                 "uniform bindings and a 15376-byte uniform block");
+        throw std::runtime_error("PBR/IBL/CSM needs " + std::to_string(textureUnits) +
+            " texture slots, six vertex attributes, eight uniform bindings and a 15376-byte uniform block");
     auto candidate = Shader::Create(
         (Hazel::Resources::Get().Root / "shaders/ForwardPBR.glsl").generic_u8string());
     auto c = UniformBuffer::Create(sizeof(ViewData), 2),
@@ -245,16 +246,28 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
         }
         auto activeShader=motionOnly?motionShader:depthOnly?depthShader:shader;
         activeShader->Bind();
-        const char *names[]{"u_Base", "u_MetalRough", "u_Normal", "u_Occlusion", "u_Emissive"};
-        for (int i = 0; i < 5; ++i)
-            if((!depthOnly && !motionOnly) || i==0) activeShader->SetInt(names[i], i);
-        if(!depthOnly && !motionOnly) {
+        const bool fullMaterial = !depthOnly && !motionOnly;
+        const bool metal = RendererAPI::GetAPI() == RendererAPI::API::Metal;
+        const std::array<unsigned, MaterialTextureCount> units{0, 1, 2, 3, 4,
+            metal ? ForwardMetalBindings::SpecularWeight : 9u,
+            metal ? ForwardMetalBindings::SpecularColor : 15u};
+        static constexpr std::array<const char *, MaterialTextureCount> names{
+            "u_Base", "u_MetalRough", "u_Normal", "u_Occlusion", "u_Emissive",
+            "u_SpecularWeightMap", "u_SpecularColorMap"};
+        const unsigned roles = fullMaterial ? MaterialTextureCount : 1u;
+        for (unsigned i = 0; i < roles; ++i)
+            activeShader->SetInt(names[i], int(units[i]));
+        unsigned currentSpecularMaps = 0;
+        if(fullMaterial) {
             shader->SetInt("u_Irradiance", 5);
             shader->SetInt("u_Specular", 6);
             shader->SetInt("u_BRDF", 7);
             shader->SetInt("u_ShadowAtlas", 10);
             shader->SetInt("u_SpotShadowAtlas", 11);
             shader->SetInt("u_PointShadowAtlas", 12);
+            Retain(white);
+            for (unsigned i = CoreMaterialTextureCount; i < MaterialTextureCount; ++i)
+                white->Bind(units[i]);
         }
         for (auto &draw : frame.Meshes)
         {
@@ -278,15 +291,27 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
                                      float(material.Alpha == MaterialAlpha::Mask), 0,
                                      float(material.DoubleSided)},
                                     {material.DielectricReflectance(), 0, 0, 0}};
-                if (!depthOnly && !motionOnly && material.HasSpecularFactors())
+                if (fullMaterial && material.HasSpecularFactors())
                 {
                     values.Dielectric.w = 1;
                     values.Specular = {material.SpecularColorFactor, material.SpecularFactor};
                 }
                 int maps = 0;
-                for (unsigned role = 0; role < ((depthOnly || motionOnly) ? 1u : 5u); ++role)
+                for (unsigned role = 0; role < roles; ++role)
                 {
                     auto &image = material.Textures[role];
+                    if (role >= CoreMaterialTextureCount)
+                    {
+                        const unsigned map = 1u << role;
+                        if (image.Image.empty())
+                        {
+                            if ((currentSpecularMaps & map) != 0)
+                                white->Bind(units[role]);
+                            currentSpecularMaps &= ~map;
+                            continue;
+                        }
+                        currentSpecularMaps |= map;
+                    }
                     auto texture = white;
                     if (!image.Image.empty())
                     {
@@ -311,7 +336,7 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
                         }
                     }
                     Retain(texture);
-                    texture->Bind(role);
+                    texture->Bind(units[role]);
                 }
                 values.Options.z = float(maps);
                 materialBuffer->SetData(&values, sizeof(values));

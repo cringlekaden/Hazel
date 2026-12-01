@@ -11,15 +11,17 @@ namespace Hazel
 {
 const char *MaterialTextureName(MaterialTexture s)
 {
-    static const char *names[]{"BaseColor", "MetallicRoughness", "Normal", "Occlusion", "Emissive"};
-    if (unsigned(s) >= 5)
+    static constexpr std::array<const char *, MaterialTextureCount> names{
+        "BaseColor", "MetallicRoughness", "Normal", "Occlusion", "Emissive", "SpecularWeight", "SpecularColor"};
+    if (unsigned(s) >= names.size())
         throw std::runtime_error("Unknown material texture slot");
     return names[unsigned(s)];
 }
 TextureEncoding MaterialTextureEncoding(MaterialTexture s)
 {
     MaterialTextureName(s);
-    return s == MaterialTexture::BaseColor || s == MaterialTexture::Emissive
+    return s == MaterialTexture::BaseColor || s == MaterialTexture::Emissive ||
+                   s == MaterialTexture::SpecularColor
                ? TextureEncoding::SRGB
                : TextureEncoding::Linear;
 }
@@ -85,11 +87,14 @@ void MaterialDefinition::Validate() const
         s.WrapT = t.T;
         s.Validate(true);
     }
-    if (Model == MaterialModel::Unlit &&
-        (!Textures[1].Image.empty() || !Textures[2].Image.empty() || !Textures[3].Image.empty() ||
-         !Textures[4].Image.empty() || Emissive != glm::vec3(0) || EmissiveStrength != 1 ||
-         IndexOfRefraction != DefaultIOR || HasSpecularFactors()))
-        throw std::runtime_error("Unlit materials support base color and alpha only");
+    if (Model == MaterialModel::Unlit)
+    {
+        const bool litTextures = std::any_of(Textures.begin() + 1, Textures.end(),
+            [](const MaterialImage &texture) { return !texture.Image.empty(); });
+        if (litTextures || Emissive != glm::vec3(0) || EmissiveStrength != 1 ||
+            IndexOfRefraction != DefaultIOR || HasSpecularFactors())
+            throw std::runtime_error("Unlit materials support base color and alpha only");
+    }
 }
 float MaterialDefinition::DielectricReflectance() const
 {
@@ -154,7 +159,7 @@ MaterialDefinition ReadMaterialText(const std::string &bytes)
                           "SpecularColorFactor"},
                          "Material");
     const auto version = n["Version"].as<unsigned>();
-    if (version < 1 || version > 4)
+    if (version < 1 || version > 5)
         throw std::runtime_error("Unsupported Material.Version");
     if (version == 1 && n["IndexOfRefraction"])
         throw std::runtime_error("IndexOfRefraction requires Material.Version 2");
@@ -196,11 +201,19 @@ MaterialDefinition ReadMaterialText(const std::string &bytes)
         throw std::runtime_error("Alpha Blend is unsupported; choose Opaque or Mask");
     auto textures = n["Textures"];
     DocumentSchema::Keys(textures,
-                         {"BaseColor", "MetallicRoughness", "Normal", "Occlusion", "Emissive"},
+                         {"BaseColor", "MetallicRoughness", "Normal", "Occlusion", "Emissive",
+                          "SpecularWeight", "SpecularColor"},
                          "material textures");
-    for (unsigned i = 0; i < 5; ++i)
+    for (unsigned i = 0; i < d.Textures.size(); ++i)
     {
         auto t = textures[MaterialTextureName(MaterialTexture(i))];
+        if (i >= CoreMaterialTextureCount)
+        {
+            if (!t)
+                continue;
+            if (version < 5)
+                throw std::runtime_error("Specular texture bindings require Material.Version 5");
+        }
         DocumentSchema::Keys(t, {"Image", "Min", "Mag", "S", "T", "Coordinates"}, "material texture");
         auto &v = d.Textures[i];
         v.Image = std::filesystem::u8path(t["Image"].as<std::string>());
@@ -238,6 +251,9 @@ std::string WriteMaterialText(const MaterialDefinition &d)
         version = 3;
     if (d.HasSpecularFactors())
         version = 4;
+    if (std::any_of(d.Textures.begin() + CoreMaterialTextureCount, d.Textures.end(),
+                    [](const MaterialImage &texture) { return !(texture == MaterialImage{}); }))
+        version = 5;
     o << YAML::BeginMap << YAML::Key << "Material" << YAML::Value << YAML::BeginMap << YAML::Key
       << "Version" << YAML::Value << version
       << YAML::Key << "Name" << YAML::Value << d.Name << YAML::Key
@@ -263,9 +279,11 @@ std::string WriteMaterialText(const MaterialDefinition &d)
       << "Alpha" << YAML::Value << (d.Alpha == MaterialAlpha::Opaque ? "Opaque" : "Mask")
       << YAML::Key << "AlphaCutoff" << YAML::Value << d.AlphaCutoff << YAML::Key << "DoubleSided"
       << YAML::Value << d.DoubleSided << YAML::Key << "Textures" << YAML::Value << YAML::BeginMap;
-    for (unsigned i = 0; i < 5; ++i)
+    for (unsigned i = 0; i < d.Textures.size(); ++i)
     {
         auto &t = d.Textures[i];
+        if (i >= CoreMaterialTextureCount && t == MaterialImage{})
+            continue;
         o << YAML::Key << MaterialTextureName(MaterialTexture(i)) << YAML::Value << YAML::BeginMap
           << YAML::Key << "Image" << YAML::Value << t.Image.generic_u8string() << YAML::Key << "Min"
           << YAML::Value << TextureFilterName(t.Min) << YAML::Key << "Mag" << YAML::Value

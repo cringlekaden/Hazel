@@ -1,4 +1,5 @@
 """Maintained native CLI fixture checks inside the existing sequential runner."""
+import copy
 import hashlib
 import json
 from pathlib import Path
@@ -128,16 +129,57 @@ def reference_imports(configuration, working, env):
     original = specular.read_bytes()
     if hashlib.sha256(original).hexdigest() != 'cf789c68c3ab4b74877da3c5992c612c213f9c901ed4fafbf9be362f434e48d9':
         raise RuntimeError('Khronos SpecularTest source hash changed')
-    destination = Path('Imported/SpecularFactors')
-    result = run(['import-glb',descriptor,specular,destination])
-    if result.returncode == 0 or 'specular textures are not supported' not in result.stderr:
-        raise RuntimeError('Original SpecularTest must report its unsupported specular textures')
-    if (project/'Assets'/destination).exists():
-        raise RuntimeError('Rejected SpecularTest published partial output')
     json_size = struct.unpack_from('<I',original,12)[0]
     document = json.loads(original[20:20+json_size])
     binary = original[20+json_size:]
     extension = 'KHR_materials_specular'
+    complete_destination = Path('Imported/SpecularTest')
+    result = run(['import-glb',descriptor,specular,complete_destination])
+    if result.returncode:
+        raise RuntimeError('Original Khronos SpecularTest failed: '+result.stdout+result.stderr)
+    full_materials = {m['Name']:m for m in (
+        safe_load(path.read_text(encoding='utf-8'))['Material']
+        for path in (project/'Assets'/complete_destination/'materials').glob('*.hmat'))}
+    texture_count = 0
+    for original_material in document['materials']:
+        values = original_material.get('extensions', {}).get(extension, {})
+        for key, slot in (('specularTexture','SpecularWeight'), ('specularColorTexture','SpecularColor')):
+            if key not in values:
+                continue
+            material = full_materials[original_material['name']]
+            binding = material['Textures'][slot]
+            image = document['textures'][values[key]['index']]['source']
+            expected_image = (complete_destination/'images'/f'{image}.tga').as_posix()
+            if material['Version'] != 5 or binding['Image'] != expected_image:
+                raise RuntimeError('Khronos specular texture lost its typed native binding')
+            texture_count += 1
+    if texture_count != 3:
+        raise RuntimeError('Missing original Khronos SpecularTest maps')
+    print('PASS: original Khronos SpecularTest GLB with all three textured rows',flush=True)
+    # Both bindings can share the source image while retaining their own UVs.
+    shared = copy.deepcopy(document)
+    required = [extension, 'KHR_texture_transform']
+    shared.update(extensionsUsed=required, extensionsRequired=required)
+    shared_material = shared['materials'][6]['extensions'][extension]
+    shared_material['specularColorTexture'] = {
+        'index':shared_material['specularTexture']['index'],
+        'extensions':{'KHR_texture_transform':{'texCoord':1,'offset':[1,0],'scale':[-1,1]}}}
+    for primitive in shared['meshes'][6]['primitives']:
+        primitive['attributes']['TEXCOORD_1'] = primitive['attributes']['TEXCOORD_0']
+    shared_source = working/'SpecularSharedImage.glb'
+    pack_fixture(shared_source,shared,binary)
+    shared_destination = Path('Imported/SpecularSharedImage')
+    result = run(['import-glb',descriptor,shared_source,shared_destination])
+    if result.returncode:
+        raise RuntimeError('Required shared-image specular fixture failed: '+result.stdout+result.stderr)
+    shared_materials = (safe_load(path.read_text(encoding='utf-8'))['Material']
+                        for path in (project/'Assets'/shared_destination/'materials').glob('*.hmat'))
+    shared_binding = next(m['Textures'] for m in shared_materials if m['Name']=='M2_SpecTex')
+    shared_weight, shared_color = shared_binding['SpecularWeight'], shared_binding['SpecularColor']
+    if (shared_weight['Image'] != shared_color['Image'] or 'Coordinates' in shared_weight or
+            shared_color['Coordinates'] != {'Set':1,'Offset':[1,0],'Scale':[-1,1],'Rotation':0}):
+        raise RuntimeError('Required specular bindings lost their independent channel and coordinates')
+    destination = Path('Imported/SpecularFactors')
     dropped = {6,12,18}
     remap = {index: value for value,index in enumerate(index for index in range(24) if index not in dropped)}
     for key in ('meshes','materials'):
@@ -172,7 +214,7 @@ def reference_imports(configuration, working, env):
             raise RuntimeError('Cooked specular factors do not match Khronos source')
     if expected:
         raise RuntimeError('Missing cooked Khronos specular factor materials')
-    print('PASS: all 20 Khronos SpecularTest factor cases, authored white/yellow/HDR and texture rejection',flush=True)
+    print('PASS: all 20 Khronos SpecularTest factor cases, authored white, yellow and HDR',flush=True)
     assets=project/'Assets'
     inventory=working/'native-import-inventory.txt'
     files=sorted(p.relative_to(assets).as_posix() for p in assets.rglob('*') if p.is_file() and 'Intermediates' not in p.relative_to(assets).parts)

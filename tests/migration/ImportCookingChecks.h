@@ -124,7 +124,7 @@ inline void ImportCookingChecks()
           "Required glTF specular factors lost precision, range, defaults or native material version");
     for (const char *fields : {"\"specularFactor\":1.1", "\"specularFactor\":-0.1",
                                "\"specularColorFactor\":[1,2,-1]", "\"specularColorFactor\":[1,1]",
-                               "\"specularTexture\":{\"index\":0}", "\"specularColorTexture\":{\"index\":0}"})
+                               "\"specularTexture\":{\"index\":4096}", "\"specularColorTexture\":{\"index\":-1}"})
         rejects([&] { specular(fields); });
     for (const auto &change : std::vector<std::pair<std::string, std::string>>{
              {"\"translation\":[2,0,0]", "\"translation\":[2,0]"},

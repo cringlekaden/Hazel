@@ -76,6 +76,16 @@ inline void AssetCookingChecks()
               ReadMaterialText(WriteMaterialText(remapped)) == remapped &&
               WriteMaterialText(remapped).find("Version: 3") != std::string::npos,
           "Texture coordinate affine transform or material schema differs");
+    auto texturedSpecular = remapped;
+    auto& specularTint = texturedSpecular.Textures[unsigned(MaterialTexture::SpecularColor)];
+    specularTint.Image = "Colors.tga";
+    specularTint.Coordinates = uv;
+    const auto specularText = WriteMaterialText(texturedSpecular);
+    Check(specularText.find("Version: 5") != std::string::npos &&
+              ReadMaterialText(specularText) == texturedSpecular &&
+              MaterialTextureEncoding(MaterialTexture::SpecularColor) == TextureEncoding::SRGB &&
+              MaterialTextureEncoding(MaterialTexture::SpecularWeight) == TextureEncoding::Linear,
+          "Specular alpha/color texture roles or serialization changed");
     auto colorSpec = MaterialTextureSpecification(MaterialTexture::BaseColor, material.Textures[0]);
     auto dataSpec = MaterialTextureSpecification(MaterialTexture::Normal, material.Textures[2]);
     Check(colorSpec.Format == ImageFormat::RGBA8 && dataSpec.Format == ImageFormat::RGBA8 &&
@@ -83,7 +93,7 @@ inline void AssetCookingChecks()
               dataSpec.Encoding == TextureEncoding::Linear,
           "Material file interpretation does not specify canonical color/data realizations");
     auto future = YAML::Load(WriteMaterialText(material));
-    future["Material"]["Version"] = 5;
+    future["Material"]["Version"] = 6;
     YAML::Emitter out;
     out << future;
     rejects([&] { ReadMaterialText(out.c_str()); });

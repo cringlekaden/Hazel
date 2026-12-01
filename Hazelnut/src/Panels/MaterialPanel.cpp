@@ -156,7 +156,7 @@ void MaterialPanel::Properties()
     PropertyUI::Checkbox("sided", "Double sided", value.DoubleSided);
     ImGui::Separator();
     ImGui::TextUnformatted("Textures");
-    for (unsigned i = 0; i < 5; ++i)
+    for (unsigned i = 0; i < value.Textures.size(); ++i)
     {
         if (value.Model == MaterialModel::Unlit && i)
             continue;
@@ -167,10 +167,14 @@ void MaterialPanel::Properties()
         auto &preview = m_Previews[i];
         if (preview.Source != texture.Image)
             preview = {};
-        auto encoding = MaterialTextureEncoding(MaterialTexture(i));
-        ImGui::TextDisabled("%s", encoding == TextureEncoding::SRGB
-                                      ? "sRGB color; alpha stays linear"
-                                      : "Linear data; channels remain unchanged");
+        const auto slot = MaterialTexture(i);
+        const auto encoding = MaterialTextureEncoding(slot);
+        if (slot == MaterialTexture::SpecularWeight)
+            ImGui::TextDisabled("Linear alpha multiplies specular weight");
+        else
+            ImGui::TextDisabled("%s", encoding == TextureEncoding::SRGB
+                                          ? "sRGB color; alpha stays linear"
+                                          : "Linear data; channels remain unchanged");
         if (ImGui::TreeNode("Sampling and source preview"))
         {
             int min = int(texture.Min), mag = int(texture.Mag), s = int(texture.S),

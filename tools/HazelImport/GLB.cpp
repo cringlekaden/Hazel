@@ -430,8 +430,6 @@ ImportedSceneData ReadGLB(std::string_view bytes, int scene, const Cancel &cance
         v.IndexOfRefraction = materialSemantics[i].IndexOfRefraction;
         v.SpecularFactor = materialSemantics[i].SpecularFactor;
         v.SpecularColorFactor = materialSemantics[i].SpecularColorFactor;
-        for (unsigned slot = 0; slot < v.Textures.size(); ++slot)
-            v.Textures[slot].Coordinates = materialSemantics[i].Coordinates[slot];
         auto &p = in.pbr_metallic_roughness;
         for (int j = 0; j < 4; ++j)
             v.BaseColor[j] = float(p.base_color_factor[j]);
@@ -446,11 +444,12 @@ ImportedSceneData ReadGLB(std::string_view bytes, int scene, const Cancel &cance
         auto alpha = String(in.alpha_mode);
         Require(alpha == "OPAQUE" || alpha == "MASK", "unsupported material alpha mode");
         v.Alpha = alpha == "MASK" ? MaterialAlpha::Mask : MaterialAlpha::Opaque;
-        Texture(m, p.base_color_texture.index, out, 0);
-        Texture(m, p.metallic_roughness_texture.index, out, 1);
-        Texture(m, in.normal_texture.index, out, 2);
-        Texture(m, in.occlusion_texture.index, out, 3);
-        Texture(m, in.emissive_texture.index, out, 4);
+        for (unsigned slot = 0; slot < v.Textures.size(); ++slot)
+        {
+            const auto &texture = materialSemantics[i].Textures[slot];
+            v.Textures[slot].Coordinates = texture.Coordinates;
+            Texture(m, texture.Index, out, slot);
+        }
         if (v.Model == MaterialModel::Unlit)
             Require(out.Images[1] < 0 && out.Images[2] < 0 && out.Images[3] < 0 &&
                         out.Images[4] < 0 && v.Emissive == glm::vec3(0),

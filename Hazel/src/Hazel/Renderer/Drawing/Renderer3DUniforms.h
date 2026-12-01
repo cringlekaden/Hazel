@@ -1,12 +1,37 @@
 #pragma once
 #include <glm/glm.hpp>
+#include "Hazel/Assets/Material.h"
 #include "Hazel/Renderer/Scene/Lighting.h"
 #include "Hazel/Renderer/Scene/ReflectionProbe.h"
 #include <array>
+#include <string_view>
 
 // Shared CPU ABI for the existing GLSL std140 blocks; no backend-specific shading data.
 namespace Hazel::Renderer3DUniforms
 {
+namespace ForwardMetalBindings
+{
+    // Metal texture and sampler indices are separate namespaces. Texel loads and
+    // the fixed-filter cosine endpoints do not consume dynamic sampler indices.
+    inline constexpr unsigned SpecularWeight = 8;
+    inline constexpr unsigned SpecularColor = 9;
+    inline constexpr unsigned ScreenAO = 17;
+    inline constexpr unsigned LightTiles = 18;
+    inline constexpr unsigned TextureCount = LightTiles + 1;
+    inline constexpr unsigned DynamicSamplerCount = 15;
+    inline constexpr unsigned DrawTextures = 17;
+
+    constexpr bool UsesFixedSampler(std::string_view name)
+    {
+        return name == "u_ProbeCosine0" || name == "u_ProbeCosine1";
+    }
+    constexpr bool IsTexelLoad(std::string_view name, unsigned binding)
+    {
+        return (name == "u_ScreenAO" && binding == ScreenAO) ||
+               (name == "u_LightTiles" && binding == LightTiles);
+    }
+}
+
 struct alignas(16) ViewData
 {
     glm::mat4 VP;
@@ -29,10 +54,10 @@ struct alignas(16) MaterialData
 {
     glm::vec4 Base, Emissive, Surface, Options, Dielectric;
     // Two rows per binding. The coverage passes consume only the base-color rows.
-    std::array<glm::vec4, 10> Coordinates{};
+    std::array<glm::vec4, MaterialTextureCount * 2> Coordinates{};
     glm::vec4 Specular{1}; // RGB dielectric color multiplier and scalar weight.
 };
-static_assert(sizeof(ViewData) == 128 && sizeof(ObjectData) == 144 && sizeof(MaterialData) == 256,
+static_assert(sizeof(ViewData) == 128 && sizeof(ObjectData) == 144 && sizeof(MaterialData) == 320,
               "std140 direct forward layout");
 struct alignas(16) EnvironmentData
 {

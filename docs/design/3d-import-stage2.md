@@ -85,10 +85,10 @@ binding formats are compatible with existing imports. Texture slots can select
 `TEXCOORD_0` or `TEXCOORD_1` and admit `KHR_texture_transform`, including a
 required extension with a coordinate-set override. Nondefault coordinates
 are stored in material version 3 and exposed in the texture's sampling panel.
-The `KHR_materials_specular` factor subset keeps the scalar weight in [0, 1]
-and linear color multipliers in [0, 1000000]. Nondefault factors use native
-material version 4. Source materials using either specular texture receive an
-explicit diagnostic before publication.
+`KHR_materials_specular` keeps the scalar weight in [0, 1] and linear color
+multipliers in [0, 1000000]. Nondefault factors use native material version 4.
+Materials using the linear alpha weight map or the sRGB RGB color map use
+version 5. Each map keeps its own sampler, UV set and affine transform.
 [Material fidelity qualification](advanced-materials.md)
 Missing normals become flat corner normals. Missing tangents use Mikk with
 per-corner splitting/reindexing; normal-mapped degenerate UVs and zero-area

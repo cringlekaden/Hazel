@@ -48,7 +48,7 @@ engine feature with no current glTF translation.
 | `KHR_lights_punctual` | Absent | Rejects | Native directional, point and spot lights | Need glTF units/range/intensity mapping | P1 |
 | Embedded cameras | Absent | Rejects | Perspective/orthographic and physical camera | Projection and hierarchy need adapter | P1 |
 | `KHR_materials_ior` | Absent | Admits lit GLBs with IOR 0 or [1, 1000000] | Native per-material dielectric Fresnel in direct, global/local IBL and SSR weighting | Qualified against opaque Khronos grid cases and independent FP64 oracles | Maintained |
-| `KHR_materials_specular` | Absent | Admits scalar weight and linear RGB color factors. Rejects either specular texture | Weighted dielectric Fresnel in direct light, global/local IBL and SSR weighting | All 20 Khronos factor cases are retained. Textured rows remain pending | P2 |
+| `KHR_materials_specular` | Absent | Scalar weight, linear RGB multiplier, linear alpha weight map and sRGB RGB color map, with independent sampler/UV state | Weighted dielectric Fresnel in direct light, global/local IBL and SSR weighting | Original Khronos SpecularTest imports with all three textured rows | Maintained |
 | `KHR_materials_transmission` | Lens in original | Rejects | No BTDF or refractive PBR pass | Intentional opaque substitute. Largest visible source loss | P2 |
 | `KHR_materials_volume` | Absent | Rejects | No thickness/absorption path | No Beer–Lambert attenuated transmission | P2, after thin transmission |
 | `KHR_materials_clearcoat` | Absent | Rejects | No independently rough upper lobe or coat normal | Layering unavailable | P2 |

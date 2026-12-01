@@ -73,11 +73,12 @@ void Reflect(spirv_cross::CompilerMSL& cross, std::ostream& output)
 {
     const auto resources = cross.get_shader_resources();
     Check(resources.storage_buffers.empty() && resources.storage_images.empty() &&
-        resources.push_constant_buffers.empty() && resources.separate_images.empty() &&
+        resources.push_constant_buffers.empty() &&
         resources.separate_samplers.empty() && resources.subpass_inputs.empty() &&
         resources.atomic_counters.empty() && resources.acceleration_structures.empty() &&
         resources.shader_record_buffers.empty(), "Unqualified resource class");
-    std::set<uint32_t> buffers, textures, samplers;
+    std::set<uint32_t> buffers, textures;
+    using namespace Renderer3DUniforms::ForwardMetalBindings;
     // Separate Metal buffer/texture/sampler namespaces. Preserve GLSL bindings;
     // vertex streams reserve buffer 16, outside the qualified UBO range 0..7.
     for (const auto& resource : resources.uniform_buffers)
@@ -107,6 +108,16 @@ void Reflect(spirv_cross::CompilerMSL& cross, std::ostream& output)
             output << '\n';
         }
     }
+    for (const auto& resource : resources.separate_images)
+    {
+        const auto binding = cross.get_decoration(resource.id, spv::DecorationBinding);
+        const auto& type = cross.get_type(resource.type_id);
+        Check(IsTexelLoad(resource.name, binding) && cross.get_decoration(resource.id, spv::DecorationDescriptorSet) == 0 &&
+              !type.image.arrayed && type.image.dim == spv::Dim2D && type.array.empty() &&
+              textures.insert(binding).second, "Unqualified samplerless image");
+        output << "texel_load " << resource.name << " texture=" << binding << " sample_type="
+               << cross.get_type(type.image.type).basetype << '\n';
+    }
     for (const auto& resource : resources.sampled_images)
     {
         const auto binding = cross.get_decoration(resource.id, spv::DecorationBinding);
@@ -121,13 +132,11 @@ void Reflect(spirv_cross::CompilerMSL& cross, std::ostream& output)
             count *= type.array[i];
         }
         Check(cross.get_decoration(resource.id, spv::DecorationDescriptorSet) == 0 &&
-            binding < 32 && count <= 32 - binding, "Texture/sampler table exceeds qualification bounds");
+            binding < 32 && count <= 32 - binding, "Texture table exceeds qualification bounds");
         for (uint32_t i = 0; i < count; ++i)
-            Check(textures.insert(binding + i).second && samplers.insert(binding + i).second,
-                "Colliding texture/sampler binding");
-        const bool cosine = resource.name == "u_ProbeCosine0" || resource.name == "u_ProbeCosine1";
-        output << "sampled_image " << resource.name << " texture=" << binding
-            << " sampler=" << (cosine ? "constexpr-linear-clamp" : std::to_string(binding))
+            Check(textures.insert(binding + i).second, "Colliding texture binding");
+        output << "sampled_image " << resource.name << " texture=" << binding << " sampler="
+            << (UsesFixedSampler(resource.name) ? "constexpr-linear-clamp" : std::to_string(binding))
             << " count=" << count << " dimension=" << type.image.dim
             << " arrayed=" << type.image.arrayed << " sample_type=" << cross.get_type(type.image.type).basetype << '\n';
     }
@@ -222,7 +231,7 @@ MetalShaderArtifact CompileMetalShader(const std::string& name, const std::strin
             if (argumentBuffer) reflection << "tier2_argument_buffer fragment_buffer=0 textures_id=0 count=32 samplers_id=32 count=32\n";
             const auto reflected = cross.get_shader_resources();
             std::set<uint32_t> mapped;
-            for (const auto& list : {reflected.uniform_buffers, reflected.sampled_images})
+            for (const auto& list : {reflected.uniform_buffers, reflected.sampled_images, reflected.separate_images})
                 for (const auto& resource : list)
                 {
                     const auto binding = cross.get_decoration(resource.id, spv::DecorationBinding);
@@ -233,27 +242,32 @@ MetalShaderArtifact CompileMetalShader(const std::string& name, const std::strin
                     mapping.msl_buffer = binding; mapping.msl_texture = binding; mapping.msl_sampler = argumentBuffer ? 32 + binding : binding;
                     cross.add_msl_resource_binding(mapping);
                 }
-            // Both local cosine endpoints are single-mip linear HDR cubes.
-            // Metal exposes sixteen direct sampler slots; these two use the
-            // same filtering as MetalTextureCube with a static sampler.
-            for (const auto &resource : reflected.sampled_images)
-                if (resource.name == "u_ProbeCosine0" || resource.name == "u_ProbeCosine1")
+            using namespace Renderer3DUniforms::ForwardMetalBindings;
+            for (const auto& resource : reflected.sampled_images)
+            {
+                if (!UsesFixedSampler(resource.name))
                 {
-                    spirv_cross::MSLConstexprSampler sampler;
-                    sampler.min_filter = sampler.mag_filter = spirv_cross::MSL_SAMPLER_FILTER_LINEAR;
-                    cross.remap_constexpr_sampler(resource.id, sampler);
+                    const auto binding = cross.get_decoration(resource.id, spv::DecorationBinding);
+                    Check(argumentBuffer || binding < 16, "Metal dynamic sampler binding exceeds native range");
+                    continue;
                 }
+                spirv_cross::MSLConstexprSampler sampler;
+                sampler.min_filter = sampler.mag_filter = spirv_cross::MSL_SAMPLER_FILTER_LINEAR;
+                cross.remap_constexpr_sampler(resource.id, sampler);
+            }
             const auto msl = cross.compile();
             // Cross reports actual assigned indices after compile; fail on a mismatch.
             const auto resources = cross.get_shader_resources();
             for (const auto& resource : resources.uniform_buffers)
                 Check(cross.get_automatic_msl_resource_binding(resource.id) == cross.get_decoration(resource.id, spv::DecorationBinding), "MSL buffer mapping differs");
-            for (const auto& resource : resources.sampled_images)
-            {
-                Check(cross.get_automatic_msl_resource_binding(resource.id) == cross.get_decoration(resource.id, spv::DecorationBinding), "MSL texture mapping differs");
-                if (resource.name == "u_ProbeCosine0" || resource.name == "u_ProbeCosine1") continue;
-                Check(cross.get_automatic_msl_resource_binding_secondary(resource.id) == (argumentBuffer ? 32u : 0u) + cross.get_decoration(resource.id, spv::DecorationBinding), "MSL sampler mapping differs");
-            }
+            for (const auto& list : {resources.sampled_images, resources.separate_images})
+                for (const auto& resource : list)
+                {
+                    const auto binding = cross.get_decoration(resource.id, spv::DecorationBinding);
+                    Check(cross.get_automatic_msl_resource_binding(resource.id) == binding, "MSL texture mapping differs");
+                    if (IsTexelLoad(resource.name, binding) || UsesFixedSampler(resource.name)) continue;
+                    Check(cross.get_automatic_msl_resource_binding_secondary(resource.id) == (argumentBuffer ? 32u : 0u) + binding, "MSL sampler mapping differs");
+                }
             auto& data = artifact.Stages[stage == "vertex" ? 0 : 1];
             data.Source = source; data.Spirv = std::move(words);
             data.MSL = msl; data.Reflection = reflection.str();

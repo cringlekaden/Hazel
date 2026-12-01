@@ -9,6 +9,7 @@
 #include "Hazel/Renderer/Scene/Bloom.h"
 #include "MetalExposureMeter.h"
 #include "Hazel/Renderer/Drawing/Renderer2DQuad.h"
+#include "Hazel/Renderer/Drawing/Renderer3DUniforms.h"
 #include <algorithm>
 #include <chrono>
 #include <cstring>
@@ -511,7 +512,9 @@ void MetalDevice::PrepareRenderer2DFrame(const std::shared_ptr<MetalRenderer2DFr
     quad->Buffers.push_back(AcquireRenderer2DBuffer(indices.size() * sizeof(uint32_t), indices.data()));
     auto args = NS::TransferPtr(MTL4::ArgumentTableDescriptor::alloc()->init());
     args->setInitializeBindings(true); args->setMaxBufferBindCount(17);
-    args->setMaxTextureBindCount(17); args->setMaxSamplerStateBindCount(15);
+    using namespace Renderer3DUniforms::ForwardMetalBindings;
+    args->setMaxTextureBindCount(TextureCount);
+    args->setMaxSamplerStateBindCount(DynamicSamplerCount);
     for (auto &pass:quad->LocalLights) {
         pass->Shadowed=bool(quad->ShadowSource);
         pass->SpotShadowed=bool(quad->SpotShadowSource);
@@ -584,13 +587,13 @@ void MetalDevice::PrepareRenderer2DFrame(const std::shared_ptr<MetalRenderer2DFr
             }
             if (draw.LocalLights) {
                 fragment->setAddress(draw.LocalLights->Buffer->gpuAddress(),7);
-                fragment->setTexture(draw.LocalLights->Tiles->gpuResourceID(),9);
+                fragment->setTexture(draw.LocalLights->Tiles->gpuResourceID(), LightTiles);
             }
             if (draw.MeshVertices) vertex->setAddress(draw.MeshVertices->gpuAddress(), 16);
-            for (size_t binding = 0; binding < 17; ++binding) if (auto texture = draw.Textures[binding]) {
+            for (size_t binding = 0; binding < DrawTextures; ++binding) if (auto texture = draw.Textures[binding]) {
                 Check(texture->Texture->device() == m_Device.get(), "Material texture belongs to another device");
                 fragment->setTexture(texture->Texture->gpuResourceID(), binding);
-                if (binding < 15) fragment->setSamplerState(texture->Sampler->gpuResourceID(), binding);
+                if (binding < DynamicSamplerCount) fragment->setSamplerState(texture->Sampler->gpuResourceID(), binding);
                 if (textures.insert(texture->Texture.get()).second) quad->Residency->addAllocation(texture->Texture.get());
             }
             if(draw.LocalLights && draw.Textures[0]) {
@@ -614,8 +617,7 @@ void MetalDevice::PrepareRenderer2DFrame(const std::shared_ptr<MetalRenderer2DFr
                     const auto debug=quad->AO->DebugView;
                     aoTexture=debug==2?r.Raw:debug==3?r.Edges:debug==4?r.Depth:r.Visibility;
                 }
-                fragment->setTexture(aoTexture->gpuResourceID(),8);
-                fragment->setSamplerState(draw.Textures[0]->Sampler->gpuResourceID(),8);
+                fragment->setTexture(aoTexture->gpuResourceID(), ScreenAO);
             }
             draw.DepthState = GetDepthState(draw.Raster);
             quad->Buffers.push_back(std::move(buffer));

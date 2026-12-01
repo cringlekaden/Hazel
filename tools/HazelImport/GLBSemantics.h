@@ -145,13 +145,19 @@ template <class F> void Each(const JSON &root, const char *name, size_t max, F v
 }
 inline constexpr char TextureTransformExtension[] = "KHR_texture_transform";
 inline constexpr char SpecularExtension[] = "KHR_materials_specular";
-inline MaterialCoordinates TextureInfo(const JSON &n, const std::set<std::string> &used,
-                                       MaterialTexture role)
+struct TextureSemantics
+{
+    int Index = -1;
+    MaterialCoordinates Coordinates;
+};
+inline TextureSemantics TextureInfo(const JSON &n, const std::set<std::string> &used,
+                                    MaterialTexture role)
 {
     Object(n, {"index", "texCoord", "extensions", role == MaterialTexture::Normal ? "scale" : "",
                role == MaterialTexture::Occlusion ? "strength" : ""});
-    Integer(Need(n, "index"));
-    MaterialCoordinates uvCoordinates;
+    TextureSemantics texture;
+    texture.Index = int(Integer(Need(n, "index"), 4095));
+    auto &uvCoordinates = texture.Coordinates;
     if (auto uv = Get(n, "texCoord"))
         uvCoordinates.Set = unsigned(Integer(*uv, 1));
     if (role == MaterialTexture::Normal)
@@ -181,7 +187,7 @@ inline MaterialCoordinates TextureInfo(const JSON &n, const std::set<std::string
                 uvCoordinates.Set = unsigned(Integer(*set, 1));
         }
     }
-    return uvCoordinates;
+    return texture;
 }
 struct MaterialSemantics
 {
@@ -190,7 +196,7 @@ struct MaterialSemantics
     float IndexOfRefraction = MaterialDefinition::DefaultIOR;
     float SpecularFactor = 1;
     glm::vec3 SpecularColorFactor{1};
-    std::array<MaterialCoordinates, unsigned(MaterialTexture::Count)> Coordinates;
+    std::array<TextureSemantics, MaterialTextureCount> Textures;
 };
 inline std::vector<MaterialSemantics> Preflight(const JSON &root)
 {
@@ -298,7 +304,7 @@ inline std::vector<MaterialSemantics> Preflight(const JSON &root)
         MaterialSemantics material;
         const auto textureInfo = [&](const JSON &parent, const char *key, MaterialTexture role) {
             if (auto texture = Get(parent, key))
-                material.Coordinates[unsigned(role)] = TextureInfo(*texture, used, role);
+                material.Textures[unsigned(role)] = TextureInfo(*texture, used, role);
         };
         Object(n, {"name", "pbrMetallicRoughness", "normalTexture", "occlusionTexture",
                    "emissiveTexture", "emissiveFactor", "alphaMode", "alphaCutoff", "doubleSided",
@@ -371,8 +377,8 @@ inline std::vector<MaterialSemantics> Preflight(const JSON &root)
                 Require(!unlit, "KHR_materials_specular cannot be combined with unlit");
                 Object(*specular, {"specularFactor", "specularColorFactor",
                                    "specularTexture", "specularColorTexture"});
-                Require(!Get(*specular, "specularTexture") && !Get(*specular, "specularColorTexture"),
-                        "KHR_materials_specular textures are not supported");
+                textureInfo(*specular, "specularTexture", MaterialTexture::SpecularWeight);
+                textureInfo(*specular, "specularColorTexture", MaterialTexture::SpecularColor);
                 if (auto strength = Get(*specular, "specularFactor"))
                 {
                     const auto factor = Number(*strength);

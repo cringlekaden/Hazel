@@ -55,7 +55,7 @@ std::string MaterialSource(const ImportedMaterialData &in,
     auto material = in.Values;
     material.Name = "Source semantic values";
     std::string evidence;
-    for (unsigned i = 0; i < 5; ++i)
+    for (size_t i = 0; i < in.Images.size(); ++i)
         if (in.Images[i] >= 0)
             evidence += std::to_string(i) + imageHashes.at(size_t(in.Images[i]));
     return AssetHash(WriteMaterialText(material) + evidence);
@@ -521,7 +521,7 @@ Result Publish(const Request &r, ImportedSceneData d, const std::string &sourceB
         for (size_t i = 0; i < d.Materials.size(); ++i)
         {
             auto material = d.Materials[i].Values;
-            for (size_t j = 0; j < 5; ++j)
+            for (size_t j = 0; j < d.Materials[i].Images.size(); ++j)
                 if (d.Materials[i].Images[j] >= 0)
                     material.Textures[j].Image =
                         r.Destination / "images" /

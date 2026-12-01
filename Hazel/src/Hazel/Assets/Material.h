@@ -22,8 +22,12 @@ enum class MaterialTexture : uint8_t
     Normal,
     Occlusion,
     Emissive,
+    SpecularWeight,
+    SpecularColor,
     Count
 };
+inline constexpr unsigned CoreMaterialTextureCount = unsigned(MaterialTexture::SpecularWeight);
+inline constexpr unsigned MaterialTextureCount = unsigned(MaterialTexture::Count);
 const char *MaterialTextureName(MaterialTexture slot);
 TextureEncoding MaterialTextureEncoding(MaterialTexture slot);
 struct MaterialCoordinates
@@ -67,7 +71,7 @@ struct MaterialDefinition
     float Metallic = 0, Roughness = .5f, NormalScale = 1, OcclusionStrength = 1, AlphaCutoff = .5f;
     MaterialAlpha Alpha = MaterialAlpha::Opaque;
     bool DoubleSided = false;
-    std::array<MaterialImage, 5> Textures;
+    std::array<MaterialImage, MaterialTextureCount> Textures;
     void Validate() const;
     float DielectricReflectance() const;
     bool HasSpecularFactors() const;

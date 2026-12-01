@@ -279,6 +279,64 @@ inline void MaterialCoordinateParity(const std::filesystem::path& output,
     if (glm::length(glm::vec3(reflected->Color[pixel]) - expectedReflection) > .0001f)
         throw std::runtime_error("Mirrored normal texture lost its tangent handedness");
     std::cout << "PASS: UV1 affine texels, mirror sampling, linear mips, alpha coverage and tangent frames\n";
+
+    const std::array<uint8_t, 4> alpha{64,192,128,224};
+    const std::array<std::array<uint8_t, 3>, 4> colors{{
+        {32,128,200}, {180,64,48}, {64,160,96}, {96,40,152}}};
+    std::array<uint8_t, 16> strengths{}, encodedColors{};
+    for (unsigned i = 0; i < 4; ++i)
+    {
+        strengths[4*i] = 255; // Only alpha contributes to specular weight.
+        strengths[4*i+3] = alpha[i];
+        encodedColors[4*i] = colors[i][2];
+        encodedColors[4*i+1] = colors[i][1];
+        encodedColors[4*i+2] = colors[i][0];
+        encodedColors[4*i+3] = 17; // Color sampling ignores this alpha.
+    }
+    writeTexture("weight.tga",2,strengths);
+    writeTexture("specular.tga",2,encodedColors);
+    normal = {};
+    auto& weight = material->Textures[unsigned(MaterialTexture::SpecularWeight)];
+    auto& tint = material->Textures[unsigned(MaterialTexture::SpecularColor)];
+    for (auto* input : {&weight, &tint})
+    {
+        input->Min = input->Mag = TextureFilter::Nearest;
+        input->S = input->T = TextureWrap::ClampToEdge;
+    }
+    weight.Image = "weight.tga";
+    tint.Image = "specular.tga";
+    tint.Coordinates = {1, {0,1}, {1,1}, glm::half_pi<float>()};
+    material->BaseColor = {.18f,.29f,.45f,1};
+    material->Roughness = .65f;
+    material->SpecularFactor = .55f;
+    material->SpecularColorFactor = {1,.8f,2};
+    frame.Debug = SurfaceView::Direct;
+    frame.LinearLightingInspection = true;
+    const auto textured = render(false, false);
+    double maxSpecularTextureError = 0;
+    for (unsigned y : {16u,48u}) for (unsigned x : {16u,48u})
+    {
+        const size_t pixel = size_t(y)*spec.Width + x;
+        const unsigned original = (y>32 ? 2u : 0u) + (x>32 ? 1u : 0u);
+        const unsigned transformed = (x>32 ? 2u : 0u) + (y>32 ? 1u : 0u);
+        const double strength = double(material->SpecularFactor) * alpha[original] / 255;
+        glm::dvec3 f0;
+        for (unsigned channel = 0; channel < 3; ++channel)
+        {
+            const double code = colors[transformed][channel] / 255.;
+            const double linear = code <= .04045 ? code / 12.92 : std::pow((code + .055) / 1.055, 2.4);
+            f0[channel] = .04 * linear * double(material->SpecularColorFactor[channel]) * strength;
+        }
+        const auto expected = OracleSpecularMultiscatteringBRDF(glm::dvec3(material->BaseColor),
+            0, material->Roughness, {0,0,1}, {0,0,1}, {0,0,1}, f0, strength);
+        const auto error = glm::abs(glm::dvec3(textured->Color[pixel]) - expected);
+        const double worst = std::max({error.x,error.y,error.z});
+        if (!std::isfinite(worst) || worst > .0001 || textured->Entity[pixel] != draw.Picking)
+            throw std::runtime_error("Native specular alpha, sRGB or independent transformed coordinates differ");
+        maxSpecularTextureError = std::max(maxSpecularTextureError,worst);
+    }
+    std::cout << "PASS: native specular alpha and sRGB textures with independent UVs, max RGB error="
+              << maxSpecularTextureError << '\n';
 }
 
 // Both native backends render the same saved production scenes, accepted asset

@@ -19,7 +19,11 @@ struct ImportedMaterialData
 {
     std::string SourceKey;
     MaterialDefinition Values;
-    std::array<int, 5> Images{{-1, -1, -1, -1, -1}};
+    std::array<int, MaterialTextureCount> Images = [] {
+        std::array<int, MaterialTextureCount> images;
+        images.fill(-1);
+        return images;
+    }();
 };
 struct ImportedPrimitiveData
 {

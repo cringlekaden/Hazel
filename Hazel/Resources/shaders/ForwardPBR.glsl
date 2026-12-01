@@ -17,6 +17,9 @@ layout(location=4) out vec4 v_Color;
 void main(){vec4 world=u_Model*vec4(a_Position,1);v_Position=world.xyz;v_Normal=normalize(mat3(u_NormalMatrix)*a_Normal);vec3 t=mat3(u_Model)*a_Tangent.xyz;v_Tangent=vec4(normalize(t-v_Normal*dot(t,v_Normal)),a_Tangent.w*float(u_Identity.y));v_UV=vec4(a_UV,a_UV1);v_Color=a_Color;gl_Position=u_VP*world;}
 #type fragment
 #version 450 core
+#ifdef HZ_METAL
+#extension GL_EXT_samplerless_texture_functions : require
+#endif
 layout(location=0) in vec3 v_Position;
 layout(location=1) in vec3 v_Normal;
 layout(location=2) in vec4 v_Tangent;
@@ -29,7 +32,7 @@ layout(location=3) out vec4 o_ReflectionWeight;
 layout(location=4) out vec4 o_ReflectionFallback;
 layout(std140,binding=2) uniform View {mat4 u_VP;vec4 u_Eye;vec4 u_ToCamera;vec4 u_Light;vec4 u_Incident;};
 layout(std140,binding=3) uniform Object {mat4 u_Model;mat4 u_NormalMatrix;ivec4 u_Identity;};
-layout(std140,binding=4) uniform ForwardMaterial {vec4 u_BaseFactor;vec4 u_EmissionCutoff;vec4 u_Surface;vec4 u_Options;vec4 u_Dielectric;vec4 u_TextureCoordinates[10];vec4 u_SpecularFactors;};
+layout(std140,binding=4) uniform ForwardMaterial {vec4 u_BaseFactor;vec4 u_EmissionCutoff;vec4 u_Surface;vec4 u_Options;vec4 u_Dielectric;vec4 u_TextureCoordinates[14];vec4 u_SpecularFactors;};
 layout(std140,binding=7) uniform LocalLights {vec4 u_LocalMeta;vec4 u_LocalLights[960];};
 layout(std140,binding=5) uniform DirectionalShadows {
     mat4 u_ShadowVP[4];vec4 u_ShadowSplits;vec4 u_ShadowEye;vec4 u_ShadowForward;
@@ -45,18 +48,25 @@ layout(binding=11) uniform sampler2D u_SpotShadowAtlas;
 layout(std140,binding=0) uniform PointShadows {vec4 u_PointShadowParameters;};
 layout(binding=12) uniform sampler2D u_PointShadowAtlas;
 #ifdef HZ_METAL
-layout(binding=9) uniform usampler2D u_LightTiles;
+layout(binding=18) uniform utexture2D u_LightTiles;
 #endif
 layout(binding=0) uniform sampler2D u_Base;
 layout(binding=1) uniform sampler2D u_MetalRough;
 layout(binding=2) uniform sampler2D u_Normal;
 layout(binding=3) uniform sampler2D u_Occlusion;
 layout(binding=4) uniform sampler2D u_Emissive;
+#ifdef HZ_METAL
+layout(binding=8) uniform sampler2D u_SpecularWeightMap;
+layout(binding=9) uniform sampler2D u_SpecularColorMap;
+#else
+layout(binding=9) uniform sampler2D u_SpecularWeightMap;
+layout(binding=15) uniform sampler2D u_SpecularColorMap;
+#endif
 layout(binding=5) uniform samplerCube u_Irradiance;
 layout(binding=6) uniform samplerCube u_Specular;
 layout(binding=7) uniform sampler2D u_BRDF;
 #ifdef HZ_METAL
-layout(binding=8) uniform sampler2D u_ScreenAO;
+layout(binding=17) uniform texture2D u_ScreenAO;
 #endif
 layout(binding=13) uniform samplerCube u_ProbeSpecular0;
 layout(binding=14) uniform samplerCube u_ProbeSpecular1;
@@ -461,12 +471,18 @@ void main(){
         N=resolveShadingNormal(N,geometricNormal,V);
         horizonProbe.z=dot(N,V);
         float r=max(rough,.045);
-        bool customSpecular=u_Dielectric.w>.5;
+        const int useSpecularWeight=1<<5, useSpecularColor=1<<6;
+        bool customSpecular=u_Dielectric.w>.5||(maps&(useSpecularWeight|useSpecularColor))!=0;
         vec3 dielectricF0=vec3(u_Dielectric.x);
         float f90=1;
         if(customSpecular){
-            dielectricF0=min(dielectricF0*u_SpecularFactors.rgb,vec3(1))*u_SpecularFactors.a;
-            f90=mix(u_SpecularFactors.a,1,metal);
+            vec4 factors=u_SpecularFactors;
+            if((maps&useSpecularWeight)!=0)
+                factors.a*=materialSample(u_SpecularWeightMap,5,uvDx,uvDy).a;
+            if((maps&useSpecularColor)!=0)
+                factors.rgb*=materialSample(u_SpecularColorMap,6,uvDx,uvDy).rgb;
+            dielectricF0=min(dielectricF0*factors.rgb,vec3(1))*factors.a;
+            f90=mix(factors.a,1,metal);
         }
         vec3 f0=mix(dielectricF0,base.rgb,metal);
         SurfaceEnergy directEnergy=surfaceEnergy(f0,f90,customSpecular,sampleBRDF(clamp(dot(directNormal,V),0,1),r));
