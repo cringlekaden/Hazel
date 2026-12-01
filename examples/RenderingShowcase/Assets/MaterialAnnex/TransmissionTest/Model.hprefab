@@ -1,0 +1,378 @@
+PrefabVersion: 3
+PrefabRoot: 3302373931622989319
+SceneVersion: 3
+Scene: Imported model
+Presentation:
+  Mode: DisplayReferred
+  Background: [0.0100228256, 0.0100228256, 0.0100228256, 1]
+Entities:
+  - Entity: 3302373931622989319
+    Relationship:
+      Parent: 0
+      Order: 0
+    TagComponent:
+      Tag: Imported model
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+  - Entity: 9443260959219359149
+    Relationship:
+      Parent: 3302373931622989319
+      Order: 0
+    TagComponent:
+      Tag: render_camera_n3d
+    TransformComponent:
+      Translation: [-0.076755397, 0.33942008, 1.80284607]
+      Rotation: [-0.14085339, 0.0389053375, 9.10049565e-08]
+      Scale: [1, 1.00000012, 0.99999994]
+  - Entity: 6696605838962207573
+    Relationship:
+      Parent: 3302373931622989319
+      Order: 1
+    TagComponent:
+      Tag: Cloth Backdrop 01
+    TransformComponent:
+      Translation: [-0.154701293, -0.401584387, -0.0603687279]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/TransmissionTest/meshes/8c7c135f83fad874.hmesh
+      Materials:
+        []
+  - Entity: 13713221390541704244
+    Relationship:
+      Parent: 3302373931622989319
+      Order: 2
+    TagComponent:
+      Tag: RedTransTexture
+    TransformComponent:
+      Translation: [0.101353794, 0.132671803, 0.016839819]
+      Rotation: [3.1415925, 0.0523599684, 3.1415925]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/TransmissionTest/meshes/2aabacaa3e300e93.hmesh
+      Materials:
+        []
+  - Entity: 6065734782212099877
+    Relationship:
+      Parent: 3302373931622989319
+      Order: 3
+    TagComponent:
+      Tag: YellowTrans
+    TransformComponent:
+      Translation: [-0.367090791, 0.126122102, -0.0105195791]
+      Rotation: [3.1415925, 0.0523599684, 3.1415925]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/TransmissionTest/meshes/4d24d4814caa279f.hmesh
+      Materials:
+        []
+  - Entity: 13905160368392227858
+    Relationship:
+      Parent: 3302373931622989319
+      Order: 4
+    TagComponent:
+      Tag: BlueTransWithMask
+    TransformComponent:
+      Translation: [0.335575968, 0.135946706, 0.0305195302]
+      Rotation: [3.1415925, 0.0523599684, 3.1415925]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/TransmissionTest/meshes/f954610e2c6aedcd.hmesh
+      Materials:
+        []
+  - Entity: 6422478431219221115
+    Relationship:
+      Parent: 3302373931622989319
+      Order: 5
+    TagComponent:
+      Tag: GreenMask
+    TransformComponent:
+      Translation: [-0.132868499, 0.129397005, 0.0031601279]
+      Rotation: [3.1415925, 0.0523599684, 3.1415925]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/TransmissionTest/meshes/55a14465a6f6f330.hmesh
+      Materials:
+        []
+  - Entity: 513091376653414424
+    Relationship:
+      Parent: 3302373931622989319
+      Order: 6
+    TagComponent:
+      Tag: RedTransTextureRough
+    TransformComponent:
+      Translation: [0.101353794, -0.0934502035, 0.016839819]
+      Rotation: [3.1415925, 0.0523599684, 3.1415925]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/TransmissionTest/meshes/e2dbfab4b3604faf.hmesh
+      Materials:
+        []
+  - Entity: 5928984510271763651
+    Relationship:
+      Parent: 3302373931622989319
+      Order: 7
+    TagComponent:
+      Tag: YellowTransRough
+    TransformComponent:
+      Translation: [-0.367090791, -0.099999994, -0.0105195791]
+      Rotation: [3.1415925, 0.0523599684, 3.1415925]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/TransmissionTest/meshes/2491ef89756b4507.hmesh
+      Materials:
+        []
+  - Entity: 12118528037664807339
+    Relationship:
+      Parent: 3302373931622989319
+      Order: 8
+    TagComponent:
+      Tag: BlueTransWithMask
+    TransformComponent:
+      Translation: [0.335575968, -0.0901753008, 0.0305195302]
+      Rotation: [3.1415925, 0.0523599684, 3.1415925]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/TransmissionTest/meshes/10c11d3641b4bc6f.hmesh
+      Materials:
+        []
+  - Entity: 13579251494749760970
+    Relationship:
+      Parent: 3302373931622989319
+      Order: 9
+    TagComponent:
+      Tag: GreenMaskRough
+    TransformComponent:
+      Translation: [-0.132868499, -0.0967250988, 0.0031601279]
+      Rotation: [3.1415925, 0.0523599684, 3.1415925]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/TransmissionTest/meshes/b1df31faa9bb2568.hmesh
+      Materials:
+        []
+  - Entity: 1394963067200660910
+    Relationship:
+      Parent: 3302373931622989319
+      Order: 10
+    TagComponent:
+      Tag: RedTransTextureMetal
+    TransformComponent:
+      Translation: [0.101353794, -0.327465087, 0.016839819]
+      Rotation: [3.1415925, 0.0523599684, 3.1415925]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/TransmissionTest/meshes/bfc866b4cb517425.hmesh
+      Materials:
+        []
+  - Entity: 14104737290948155689
+    Relationship:
+      Parent: 3302373931622989319
+      Order: 11
+    TagComponent:
+      Tag: YellowTransMetal
+    TransformComponent:
+      Translation: [-0.367090791, -0.334014893, -0.0105195791]
+      Rotation: [3.1415925, 0.0523599684, 3.1415925]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/TransmissionTest/meshes/5d488f50bf961ce8.hmesh
+      Materials:
+        []
+  - Entity: 2244810815262187804
+    Relationship:
+      Parent: 3302373931622989319
+      Order: 12
+    TagComponent:
+      Tag: GreenMaskMetal
+    TransformComponent:
+      Translation: [-0.132868499, -0.330740005, 0.0031601279]
+      Rotation: [3.1415925, 0.0523599684, 3.1415925]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/TransmissionTest/meshes/8c231c7912615c44.hmesh
+      Materials:
+        []
+  - Entity: 15125355743485324301
+    Relationship:
+      Parent: 3302373931622989319
+      Order: 13
+    TagComponent:
+      Tag: BlueTransWithMask
+    TransformComponent:
+      Translation: [0.335575968, -0.324190199, 0.0305195302]
+      Rotation: [3.1415925, 0.0523599684, 3.1415925]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/TransmissionTest/meshes/6f9c1753b37b913e.hmesh
+      Materials:
+        []
+  - Entity: 15090145560387821126
+    Relationship:
+      Parent: 3302373931622989319
+      Order: 14
+    TagComponent:
+      Tag: Column Labels
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+  - Entity: 10980786034615099120
+    Relationship:
+      Parent: 15090145560387821126
+      Order: 0
+    TagComponent:
+      Tag: X1_Label_WithOpacity
+    TransformComponent:
+      Translation: [-0.156054392, 0.412721902, -0.0367109291]
+      Rotation: [-0.00018917027, -7.47299964e-08, 7.15370261e-05]
+      Scale: [0.0834858418, 0.155739903, 0.155739903]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/TransmissionTest/meshes/9f5b51d30673f0f5.hmesh
+      Materials:
+        []
+  - Entity: 2468631306889117028
+    Relationship:
+      Parent: 15090145560387821126
+      Order: 1
+    TagComponent:
+      Tag: Y3_Label_TransmissionTexture
+    TransformComponent:
+      Translation: [0.362414688, 0.479615211, -0.0367228501]
+      Rotation: [-0.00018917046, -1.09941872e-07, 7.14625785e-05]
+      Scale: [0.0695494637, 0.155739903, 0.155739903]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/TransmissionTest/meshes/75515f4fba10bde9.hmesh
+      Materials:
+        []
+  - Entity: 15930545289212868040
+    Relationship:
+      Parent: 15090145560387821126
+      Order: 2
+    TagComponent:
+      Tag: X1_Label_WithOpacity
+    TransformComponent:
+      Translation: [0.361648411, 0.412758768, -0.0367109776]
+      Rotation: [-0.00018917027, -8.28313347e-08, 7.15415954e-05]
+      Scale: [0.0798047781, 0.155739903, 0.155739903]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/TransmissionTest/meshes/74a8d4911114ce2c.hmesh
+      Materials:
+        []
+  - Entity: 14652295547235211654
+    Relationship:
+      Parent: 15090145560387821126
+      Order: 3
+    TagComponent:
+      Tag: Y3_Label_TransmissionTexture
+    TransformComponent:
+      Translation: [0.106034495, 0.479615211, -0.0367228501]
+      Rotation: [-0.000189170401, -1.23489613e-07, 7.14641574e-05]
+      Scale: [0.0653504506, 0.155739903, 0.155739903]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/TransmissionTest/meshes/1ca1f02b008db704.hmesh
+      Materials:
+        []
+  - Entity: 15606995375295291251
+    Relationship:
+      Parent: 15090145560387821126
+      Order: 4
+    TagComponent:
+      Tag: X2_Label_Transmission
+    TransformComponent:
+      Translation: [-0.3994385, 0.479615092, -0.0367233492]
+      Rotation: [-0.000189170329, -4.83688076e-08, 7.1558432e-05]
+      Scale: [0.098224543, 0.155739903, 0.155739903]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/TransmissionTest/meshes/8aa9edab943a3224.hmesh
+      Materials:
+        []
+  - Entity: 5242951085055603641
+    Relationship:
+      Parent: 15090145560387821126
+      Order: 5
+    TagComponent:
+      Tag: X2_Label_Transmission
+    TransformComponent:
+      Translation: [-0.161863893, 0.479614973, -0.0367233492]
+      Rotation: [-0.00018917027, -5.14178318e-08, 7.15608257e-05]
+      Scale: [0.096258387, 0.155739903, 0.155739903]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/TransmissionTest/meshes/4efe0f7ec0e72f0e.hmesh
+      Materials:
+        []
+  - Entity: 10891050022800405405
+    Relationship:
+      Parent: 3302373931622989319
+      Order: 15
+    TagComponent:
+      Tag: Row Labels
+    TransformComponent:
+      Translation: [-2.26592088, 1.03771698, -0.0368282869]
+      Rotation: [-0.00018917027, 6.76927359e-09, 7.15683636e-05]
+      Scale: [0.155739903, 0.155739903, 0.155739903]
+  - Entity: 6909725134878539069
+    Relationship:
+      Parent: 10891050022800405405
+      Order: 0
+    TagComponent:
+      Tag: Y0_Label_MetallicTransmission
+    TransformComponent:
+      Translation: [10.0430202, -8.23553753, -7.15255646e-06]
+      Rotation: [-4.31628171e-11, -6.69140903e-08, -7.6894402e-08]
+      Scale: [0.584579229, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/TransmissionTest/meshes/321cc8414a513729.hmesh
+      Materials:
+        []
+  - Entity: 10192335148952943766
+    Relationship:
+      Parent: 10891050022800405405
+      Order: 1
+    TagComponent:
+      Tag: Y5_Label_RoughTransmission
+    TransformComponent:
+      Translation: [10.1377096, -6.66386461, -2.93731682e-06]
+      Rotation: [-2.86068461e-11, -8.31877145e-08, -9.55851931e-08]
+      Scale: [0.53093791, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/TransmissionTest/meshes/746bad618eca586c.hmesh
+      Materials:
+        []
+  - Entity: 2221971106098409491
+    Relationship:
+      Parent: 10891050022800405405
+      Order: 2
+    TagComponent:
+      Tag: X2_Label_Transmission
+    TransformComponent:
+      Translation: [10.3963404, -5.14928532, -5.7220459e-06]
+      Rotation: [-5.7720842e-11, -3.28452039e-08, -3.77297091e-08]
+      Scale: [0.741389811, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: MaterialAnnex/TransmissionTest/meshes/f7e24430237e5b87.hmesh
+      Materials:
+        []

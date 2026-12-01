@@ -17,8 +17,8 @@ namespace Hazel
 namespace
 {
 using namespace Renderer3DUniforms;
-Ref<Shader> shader, skyShader, depthShader, motionShader;
-Ref<UniformBuffer> motionBuffer, shadowBuffer, spotShadowBuffer, pointShadowBuffer;
+Ref<Shader> shader, skyShader, depthShader, motionShader, transmissionShader;
+Ref<UniformBuffer> motionBuffer, shadowBuffer, spotShadowBuffer, pointShadowBuffer, opticalMaterialBuffer;
 Ref<UniformBuffer> environmentBuffer, glLightingBuffer;
 Ref<VertexArray> skyTriangle;
 Ref<EnvironmentResources> emptyEnvironment;
@@ -116,11 +116,20 @@ void Renderer3D::Shutdown()
     motionShader.reset();
     motionBuffer.reset();
     shadowBuffer.reset();
+    transmissionShader.reset();
+    opticalMaterialBuffer.reset();
 }
 void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool depthOnly, bool motionOnly,
-                        const ViewReflectionProbes *probes, bool reflectionSurface)
+                        const ViewReflectionProbes *probes, bool reflectionSurface, MaterialPass materialPass)
 {
     auto raster = RenderCommand::GetRasterState();
+    const bool resolvingTransmission = materialPass == MaterialPass::TransmissionResolve;
+    const bool opticalLighting = materialPass == MaterialPass::Transmission;
+    const bool fullMaterial = !depthOnly && !motionOnly && !resolvingTransmission;
+    if (resolvingTransmission && !transmissionShader) {
+        transmissionShader=Shader::Create((Resources::Get().Root / "shaders/TransmissionResolve.glsl").generic_u8string());
+        opticalMaterialBuffer=UniformBuffer::Create(sizeof(OpticalMaterialData),4);
+    }
     if(depthOnly && !depthShader)
         depthShader=Shader::Create((Resources::Get().Root / "shaders/DepthPBR.glsl").generic_u8string());
     if(motionOnly && !motionShader) {
@@ -130,7 +139,7 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
     Ref<EnvironmentResources> lighting;
     unsigned globalCosineMip = 0;
     if (!frame.Meshes.empty() || frame.Environment) EnsureResources();
-    if (!depthOnly && !motionOnly && (!frame.Meshes.empty() || frame.Environment))
+    if (fullMaterial && (!frame.Meshes.empty() || frame.Environment))
     {
         lighting = frame.Environment ? frame.Assets->RealizeEnvironment(frame.Environment) : emptyEnvironment;
         Retain(lighting);
@@ -139,7 +148,7 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
             {std::cos(instance.Yaw), std::sin(instance.Yaw), frame.Environment ? instance.Gain : 0,
              frame.Environment ? float(frame.Environment->Specular.Mips.size() - 1) : 0},
             {frame.Environment && instance.Lighting ? 1.f : 0.f,
-             !depthOnly && RendererAPI::GetAPI()==RendererAPI::API::Metal && frame.Presentation.AmbientOcclusion.Enabled ? frame.Presentation.AmbientOcclusion.Strength : 0.f,
+             !opticalLighting && RendererAPI::GetAPI()==RendererAPI::API::Metal && frame.Presentation.AmbientOcclusion.Enabled ? frame.Presentation.AmbientOcclusion.Strength : 0.f,
              !depthOnly && frame.Presentation.AmbientOcclusion.Enabled ? float(frame.AmbientOcclusionView) : 0.f, 0}};
         if (!frame.Meshes.empty())
         {
@@ -199,15 +208,15 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
     {
         cameraBuffer->Bind();
         objectBuffer->Bind();
-        materialBuffer->Bind();
+        (resolvingTransmission ? opticalMaterialBuffer : materialBuffer)->Bind();
         ViewData camera{frame.Camera.ViewProjection,
                         glm::vec4(frame.Camera.Position, frame.Camera.Orthographic ? 1 : 0),
                         glm::vec4(frame.Camera.ToCamera, int(frame.Debug) + (frame.LinearLightingInspection ? 16 : 0) +
-                                  (reflectionSurface ? 32 : 0)),
+                                  (reflectionSurface ? 32 : 0) + (opticalLighting ? 128 : 0)),
                         glm::vec4(frame.Light ? frame.Light->ToLight : glm::vec3(0, 0, 1), 0),
                         glm::vec4(frame.Light ? frame.Light->Incident : glm::vec3(0), 0)};
         cameraBuffer->SetData(&camera, sizeof(camera));
-        if (!depthOnly && !motionOnly) {
+        if (fullMaterial) {
             if(!shadowBuffer)shadowBuffer=UniformBuffer::Create(sizeof(DirectionalShadowData),5);
             if (RendererAPI::GetAPI() == RendererAPI::API::OpenGL && frame.Shadows.Range.z < .5f &&
                 !frame.SpotShadows.LightIndices.x && !frame.PointShadows.Parameters.x) white->Bind(10);
@@ -246,31 +255,44 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
             localLightBuffer->Bind();localLightBuffer->SetData(&locals,sizeof(locals));
 #ifdef HZ_PLATFORM_MACOS
             if(RendererAPI::GetAPI()==RendererAPI::API::Metal)
-                static_cast<MetalRendererAPI&>(RenderCommand::Backend()).CaptureLocalLights(frame.LocalMetrics);
+                static_cast<MetalRendererAPI&>(RenderCommand::Backend()).CaptureLocalLights(opticalLighting ? nullptr : frame.LocalMetrics);
 #endif
-            if(frame.LocalMetrics) {
+            if(frame.LocalMetrics && !opticalLighting) {
                 frame.LocalMetrics->CollectionMilliseconds=frame.LightCollectionMilliseconds;
                 frame.LocalMetrics->UploadMilliseconds=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-uploadStart).count();
                 frame.LocalMetrics->Count=unsigned(frame.LocalLights.size());frame.LocalMetrics->LightBytes=sizeof(locals);
             }
         }
-        auto activeShader=motionOnly?motionShader:depthOnly?depthShader:shader;
+        auto activeShader=resolvingTransmission?transmissionShader:motionOnly?motionShader:depthOnly?depthShader:shader;
         activeShader->Bind();
-        const bool fullMaterial = !depthOnly && !motionOnly;
         const bool metal = RendererAPI::GetAPI() == RendererAPI::API::Metal;
-        const std::array<unsigned, MaterialTextureCount> units{0, 1, 2, 3, 4,
+        const std::array<unsigned, ForwardMaterialTextureCount> units{0, 1, 2, 3, 4,
             metal ? ForwardMetalBindings::SpecularWeight : 9u,
             metal ? ForwardMetalBindings::SpecularColor : 15u,
             metal ? ForwardMetalBindings::ClearcoatWeight : 5u,
             metal ? ForwardMetalBindings::ClearcoatRoughness : 11u,
             metal ? ForwardMetalBindings::ClearcoatNormal : 12u};
-        static constexpr std::array<const char *, MaterialTextureCount> names{
+        static constexpr std::array<const char *, ForwardMaterialTextureCount> names{
             "u_Base", "u_MetalRough", "u_Normal", "u_Occlusion", "u_Emissive",
             "u_SpecularWeightMap", "u_SpecularColorMap",
             "u_ClearcoatWeightMap", "u_ClearcoatRoughnessMap", "u_ClearcoatNormalMap"};
-        const unsigned roles = fullMaterial ? MaterialTextureCount : 1u;
-        for (unsigned i = 0; i < roles; ++i)
-            activeShader->SetInt(names[i], int(units[i]));
+        const unsigned roles = fullMaterial ? ForwardMaterialTextureCount : 1u;
+        if (resolvingTransmission) {
+            activeShader->SetInt("u_TransmissionMap", 0);
+            activeShader->SetInt("u_OpticalBaseMap", 8);
+            if (!metal) {
+                activeShader->SetInt("u_OpticalBackground",1);
+                activeShader->SetInt("u_OpticalDepth",2);
+                activeShader->SetInt("u_OpticalSurface",3);
+                activeShader->SetInt("u_OpticalNormalRoughness",4);
+                activeShader->SetInt("u_OpticalDiffuseThroughput",6);
+                activeShader->SetInt("u_OpticalFrontDepth",7);
+                activeShader->SetInt("u_OpticalFrontIdentity",9);
+            }
+        } else {
+            for (unsigned i = 0; i < roles; ++i)
+                activeShader->SetInt(names[i], int(units[i]));
+        }
         unsigned currentOptionalMaps = 0;
         if(fullMaterial) {
             shader->SetInt("u_Specular", 6);
@@ -289,11 +311,17 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
                 glLightingBuffer->SetData(lightingData.data(), sizeof(lightingData));
             }
             Retain(white);
-            for (unsigned i = CoreMaterialTextureCount; i < MaterialTextureCount; ++i)
+            for (unsigned i = CoreMaterialTextureCount; i < ForwardMaterialTextureCount; ++i)
                 white->Bind(units[i]);
         }
+        int opticalPrimitive=0;
         for (auto &draw : frame.Meshes)
         {
+            if (materialPass != MaterialPass::All && std::none_of(draw.Materials.begin(), draw.Materials.end(),
+                [materialPass](const auto& material) {
+                    return (material->TransmissionFactor > 0) == (materialPass != MaterialPass::Opaque);
+                }))
+                continue;
             auto geometry = frame.Assets->RealizeMesh(draw.Geometry);
             Retain(geometry);
             if(motionOnly) {
@@ -305,7 +333,43 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
             for (size_t i = 0; i < draw.Geometry->Geometry.Primitives.size(); ++i)
             {
                 auto &material = *draw.Materials[i];
+                if (materialPass != MaterialPass::All &&
+                    (material.TransmissionFactor > 0) != (materialPass != MaterialPass::Opaque))
+                    continue;
+                if (opticalLighting || resolvingTransmission) {
+                    object.Identity.z=++opticalPrimitive;
+                    objectBuffer->SetData(&object,sizeof(object));
+                }
                 const auto &range = draw.Geometry->Geometry.Primitives[i];
+                auto state = RenderCommand::GetRasterState();
+                state.DepthTest = state.DepthWrite = true;
+                state.Compare = DepthCompare::Less;
+                state.Blend = false;
+                state.Cull = material.DoubleSided ? CullFace::None : CullFace::Back;
+                state.Clockwise = draw.Handedness < 0;
+                if (resolvingTransmission) {
+                    const auto bindMap = [&](MaterialTexture slot, unsigned unit, glm::vec4& x, glm::vec4& y) {
+                        const auto& image = material.Textures[unsigned(slot)];
+                        auto texture = image.Image.empty() ? white :
+                            frame.Assets->Texture(image.Image, MaterialTextureSpecification(slot, image));
+                        Retain(texture);
+                        texture->Bind(unit);
+                        const auto& chart = image.Coordinates;
+                        const auto uv = chart.LinearTransform();
+                        x = {uv[0][0], uv[1][0], chart.Offset.x, float(chart.Set)};
+                        y = {uv[0][1], uv[1][1], chart.Offset.y, 0};
+                    };
+                    OpticalMaterialData optical;
+                    optical.Transmission = {material.TransmissionFactor, material.IndexOfRefraction,
+                        material.Alpha == MaterialAlpha::Mask ? material.AlphaCutoff : -1.f, 0};
+                    optical.Base = material.BaseColor;
+                    bindMap(MaterialTexture::Transmission, 0, optical.CoordinatesX, optical.CoordinatesY);
+                    bindMap(MaterialTexture::BaseColor, 8, optical.BaseCoordinatesX, optical.BaseCoordinatesY);
+                    opticalMaterialBuffer->SetData(&optical, sizeof(optical));
+                    RenderCommand::SetRasterState(state);
+                    RenderCommand::DrawIndexed(geometry->Vertices(), range.IndexCount, range.FirstIndex);
+                    continue;
+                }
                 MaterialData values{material.BaseColor,
                                     glm::vec4(material.Emissive * material.EmissiveStrength, material.AlphaCutoff),
                                     {material.Metallic, material.Roughness, material.NormalScale,
@@ -370,13 +434,6 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
                 }
                 values.Options.z = float(maps);
                 materialBuffer->SetData(&values, sizeof(values));
-                auto state = RenderCommand::GetRasterState();
-                state.DepthTest = true;
-                state.DepthWrite = true;
-                state.Compare = DepthCompare::Less;
-                state.Blend = false;
-                state.Cull = material.DoubleSided ? CullFace::None : CullFace::Back;
-                state.Clockwise = draw.Handedness < 0;
                 RenderCommand::SetRasterState(state);
                 RenderCommand::DrawIndexed(geometry->Vertices(), range.IndexCount,
                                            range.FirstIndex);

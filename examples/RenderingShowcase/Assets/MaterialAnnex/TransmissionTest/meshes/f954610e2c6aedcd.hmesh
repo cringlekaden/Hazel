@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: f954610e2c6aedcd
+  Name: Sphere
+  Import: MaterialAnnex/TransmissionTest/Import.himport
+  Slots:
+    - ID: 69e16ebc402a8e1b
+      Name: Surface 1
+      Material: MaterialAnnex/TransmissionTest/materials/4e4ae806e41e2cb2.hmat

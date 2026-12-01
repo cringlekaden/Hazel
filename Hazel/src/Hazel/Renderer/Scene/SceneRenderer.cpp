@@ -240,7 +240,8 @@ void SceneRenderer::Render(const SceneSubmission &input, SceneRenderView &view,
                     depth.Meshes.back().World = model;
                 }
             }
-            if (!depth.Meshes.empty()) Renderer3D::Render(depth, false, true);
+            if (!depth.Meshes.empty())
+                Renderer3D::Render(depth,false,true,false,nullptr,false,Renderer3D::MaterialPass::Opaque);
         }
     };
     auto renderShadows = [&] {
@@ -656,15 +657,70 @@ void SceneRenderer::Render(const SceneSubmission &input, SceneRenderView &view,
         frame.ShadowView==0 && frame.LocalLightingView==0 && !frame.Meshes.empty();
     if (!reflections)
         view.ReflectionSurface.reset();
-    auto prepareReflectionSurface = [&](FramebufferSpecification size) {
+    auto withSurfaceAttachments = [](FramebufferSpecification size) {
         size.Samples=1;
         size.Attachments.Attachments.insert(size.Attachments.Attachments.end(), {
             FramebufferTextureFormat::RGBA16F, FramebufferTextureFormat::RGBA16F, FramebufferTextureFormat::RGBA32F});
-        if (!view.ReflectionSurface)
-            view.ReflectionSurface=Framebuffer::Create(size);
-        else if (view.ReflectionSurface->GetSpecification().Width!=size.Width ||
-                 view.ReflectionSurface->GetSpecification().Height!=size.Height)
-            view.ReflectionSurface->Resize(size.Width,size.Height);
+        return size;
+    };
+    auto ensureTarget=[](Ref<Framebuffer>& target, const FramebufferSpecification& size) {
+        if(!target)target=Framebuffer::Create(size);
+        else if(target->GetSpecification().Width!=size.Width || target->GetSpecification().Height!=size.Height)
+            target->Resize(size.Width,size.Height);
+    };
+    auto prepareReflectionSurface = [&](const FramebufferSpecification& size) {
+        ensureTarget(view.ReflectionSurface,withSurfaceAttachments(size));
+    };
+    const bool optical = display && frame.Debug==SurfaceView::Shaded &&
+        frame.AmbientOcclusionView==0 && frame.ShadowView==0 && frame.LocalLightingView==0 &&
+        std::any_of(frame.Meshes.begin(),frame.Meshes.end(),[](const auto& mesh) {
+            return std::any_of(mesh.Materials.begin(),mesh.Materials.end(),
+                [](const auto& material) { return material->TransmissionFactor>0; });
+        });
+    const auto opaquePass = optical ? Renderer3D::MaterialPass::Opaque : Renderer3D::MaterialPass::All;
+    if (!optical) {
+        view.TransmissionSnapshot.reset();
+        view.TransmissionLighting.reset();
+    }
+    auto drawTransmission = [&](const Ref<Framebuffer>& target, const SceneSubmission& submission) {
+        if (!optical) return;
+        auto size=target->GetSpecification();
+        ensureTarget(view.TransmissionSnapshot,size);
+        ensureTarget(view.TransmissionLighting,withSurfaceAttachments(size));
+        const auto& surface=view.TransmissionLighting;
+        target->Unbind();
+#ifdef HZ_PLATFORM_MACOS
+        if (RendererAPI::GetAPI()==RendererAPI::API::Metal)
+            std::static_pointer_cast<MetalFramebuffer>(surface)->SetWorldProducer();
+#endif
+        surface->Bind();
+        try {
+#ifdef HZ_PLATFORM_MACOS
+            if (RendererAPI::GetAPI()==RendererAPI::API::Metal) {
+                surface->Clear(glm::vec4(0));
+                std::static_pointer_cast<MetalFramebuffer>(surface)->ShareTransmissionShadows(target);
+            } else
+#endif
+            {
+                auto state=RenderCommand::GetRasterState();
+                state.ClipEnabled=false;
+                state.DepthWrite=true;
+                state.ColorMask=state.PickingMask=glm::bvec4(true);
+                RenderCommand::SetRasterState(state);
+                RenderCommand::SetClearColor(glm::vec4(0));
+                RenderCommand::Clear();
+                surface->ClearAttachment(1,-1);
+                prepareShadowDepth(surface);
+            }
+            Renderer3D::Render(submission,false,false,false,&view.ReflectionProbes,false,
+                               Renderer3D::MaterialPass::Transmission);
+        } catch (...) {
+            surface->Unbind();
+            throw;
+        }
+        surface->Unbind();
+        target->BeginTransmission(view.TransmissionSnapshot,surface);
+        Renderer3D::Render(submission,false,false,false,nullptr,false,Renderer3D::MaterialPass::TransmissionResolve);
     };
     auto reflectionParameters = [&](const SceneCameraView& camera) {
         const auto& settings=frame.Presentation.ScreenReflections;
@@ -712,7 +768,8 @@ void SceneRenderer::Render(const SceneSubmission &input, SceneRenderView &view,
                 else if(view.AmbientDepth->GetSpecification().Width!=size.Width || view.AmbientDepth->GetSpecification().Height!=size.Height)
                     view.AmbientDepth->Resize(size.Width,size.Height);
                 view.AmbientDepth->Bind();view.AmbientDepth->Clear(glm::vec4(0));
-                Renderer3D::Render(temporal?sample:frame,false,true);view.AmbientDepth->Unbind();
+                Renderer3D::Render(temporal?sample:frame,false,true,false,nullptr,false,Renderer3D::MaterialPass::Opaque);
+                view.AmbientDepth->Unbind();
             } else view.AmbientDepth.reset();
             auto prepareLighting=[&](const Ref<Framebuffer>& target) {
 #ifdef HZ_PLATFORM_MACOS
@@ -744,12 +801,13 @@ void SceneRenderer::Render(const SceneSubmission &input, SceneRenderView &view,
                     surface->Bind();
                     surface->Clear(frame.Presentation.Background);
                     prepareLighting(surface);
-                    Renderer3D::Render(submission,true,false,false,&view.ReflectionProbes,reflections);
+                    Renderer3D::Render(submission,true,false,false,&view.ReflectionProbes,reflections,opaquePass);
                     if (reflections) {
                         surface->Unbind();
                         target->Bind();
                         surface->ResolveReflectionsTo(target,reflectionParameters(submission.Camera));
                     }
+                    drawTransmission(target,submission);
                 };
                 if(temporal) {
                     auto ensure=[&](Ref<Framebuffer>& target) {
@@ -792,7 +850,8 @@ void SceneRenderer::Render(const SceneSubmission &input, SceneRenderView &view,
 #endif
                 }
                 prepareLighting(display);
-                Renderer3D::Render(frame,frame.CaptureRadiance,false,false,&view.ReflectionProbes);
+                Renderer3D::Render(frame,frame.CaptureRadiance,false,false,&view.ReflectionProbes,false,opaquePass);
+                if (display) drawTransmission(display,frame);
                 RenderCommand::SetRasterState(raster);
                 world2D();
             }
@@ -812,6 +871,7 @@ void SceneRenderer::Render(const SceneSubmission &input, SceneRenderView &view,
             Renderer2D::CancelScene();
             if(view.Jittered)view.Jittered->Cancel();
             if(view.ReflectionSurface)view.ReflectionSurface->Cancel();
+            if(view.TransmissionLighting)view.TransmissionLighting->Cancel();
             if(view.Motion)view.Motion->Cancel();
             if (view.AmbientDepth) view.AmbientDepth->Cancel();
             if (view.ShadowDepth) view.ShadowDepth->Cancel();
@@ -888,13 +948,14 @@ void SceneRenderer::Render(const SceneSubmission &input, SceneRenderView &view,
     else
         view.Radiance.reset();
     if (anyShadows) prepareShadowDepth(hdr ? worldBinding.Pending : display);
-    Renderer3D::Render(frame,hdr || frame.CaptureRadiance,false,false,&view.ReflectionProbes,reflections);
+    Renderer3D::Render(frame,hdr || frame.CaptureRadiance,false,false,&view.ReflectionProbes,reflections,opaquePass);
     if (reflections) {
         worldBinding.Finish();
         view.Radiance->Bind();
         worldBinding.Pending=view.Radiance;
         view.ReflectionSurface->ResolveReflectionsTo(view.Radiance,reflectionParameters(frame.Camera));
     }
+    if (display) drawTransmission(hdr ? worldBinding.Pending : display,frame);
     raster = RenderCommand::GetRasterState();
     raster.Cull = CullFace::None;
     raster.Clockwise = false;

@@ -37,7 +37,14 @@ namespace ForwardMetalBindings
                (name == "u_LightTiles" && binding == LightTiles) ||
                (name == "u_ShadowAtlas" && binding == DirectionalShadow) ||
                (name == "u_SpotShadowAtlas" && binding == SpotShadow) ||
-               (name == "u_PointShadowAtlas" && binding == PointShadow);
+               (name == "u_PointShadowAtlas" && binding == PointShadow) ||
+               (name == "u_OpticalBackground" && binding == 1) ||
+               (name == "u_OpticalDepth" && binding == 2) ||
+               (name == "u_OpticalSurface" && binding == 3) ||
+               (name == "u_OpticalNormalRoughness" && binding == 4) ||
+               (name == "u_OpticalDiffuseThroughput" && binding == 6) ||
+               (name == "u_OpticalFrontDepth" && binding == 7) ||
+               (name == "u_OpticalFrontIdentity" && binding == 9);
     }
 }
 
@@ -63,12 +70,18 @@ struct alignas(16) MaterialData
 {
     glm::vec4 Base, Emissive, Surface, Options, Dielectric;
     // Two rows per binding. The coverage passes consume only the base-color rows.
-    std::array<glm::vec4, MaterialTextureCount * 2> Coordinates{};
+    std::array<glm::vec4, ForwardMaterialTextureCount * 2> Coordinates{};
     glm::vec4 Specular{1}; // RGB dielectric color multiplier and scalar weight.
     glm::vec4 Clearcoat{}; // Weight, perceptual roughness, normal scale, derivative chart flag.
 };
 static_assert(sizeof(ViewData) == 128 && sizeof(ObjectData) == 144 && sizeof(MaterialData) == 432,
               "std140 direct forward layout");
+struct alignas(16) OpticalMaterialData
+{
+    glm::vec4 Transmission, CoordinatesX, CoordinatesY;
+    glm::vec4 Base, BaseCoordinatesX, BaseCoordinatesY;
+};
+static_assert(sizeof(OpticalMaterialData) == 96, "Transmission std140 ABI");
 struct alignas(16) EnvironmentData
 {
     glm::mat4 InverseVP;

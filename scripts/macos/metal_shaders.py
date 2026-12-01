@@ -18,9 +18,10 @@ def produce(configuration, destination, sources=None, force=False):
     # The narrow preparation path must rasterize the same positions as forward PBR.
     # Keep this concrete source contract explicit until shader includes are supported.
     forward_vertex = (sources / 'ForwardPBR.glsl').read_text().split('#type fragment', 1)[0]
-    depth_vertex = (sources / 'DepthPBR.glsl').read_text().split('#type fragment', 1)[0]
-    if depth_vertex != forward_vertex:
-        raise RuntimeError('DepthPBR vertex stage differs from ForwardPBR; update the shared position contract')
+    for stage in ('DepthPBR', 'TransmissionResolve'):
+        vertex = (sources / f'{stage}.glsl').read_text().split('#type fragment', 1)[0]
+        if vertex != forward_vertex:
+            raise RuntimeError(f'{stage} vertex stage differs from ForwardPBR; update the shared position contract')
     def defocus_reconstruction(name):
         source = (sources / f'{name}.glsl').read_text()
         return source.split('// DEFOCUS RECONSTRUCTION\n', 1)[1].split('// END DEFOCUS RECONSTRUCTION', 1)[0]
@@ -69,8 +70,8 @@ def produce(configuration, destination, sources=None, force=False):
                 # second same-filesystem rename publishes the completed package.
                 (work / (variant + '.hzmetal')).replace(destination / (variant + '.hzmetal'))
             results[variant] = 'REBUILT'
-    if len(results) != 19:
-        raise RuntimeError('Expected eighteen raster shaders (nineteen variant packages)')
+    if len(results) != 20:
+        raise RuntimeError('Expected nineteen raster shaders (twenty variant packages)')
     # Dear ImGui uses its upstream MSL directly; no shader source is compiled at runtime.
     source = hz.ROOT / 'Hazel/Resources/shaders/ImGui.metal'
     identity = hashlib.sha256(source.read_bytes() + producer.encode()).hexdigest()

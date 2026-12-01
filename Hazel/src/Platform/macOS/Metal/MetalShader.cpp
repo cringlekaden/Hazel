@@ -250,6 +250,7 @@ MetalShader::MetalShader(std::shared_ptr<MetalDevice> deviceOwner, const std::st
             MTL::VertexFormatFloat2, MTL::VertexFormatFloat4, MTL::VertexFormatFloat2};
         const std::map<std::string, std::vector<MTL::VertexFormat>> formats = {
             {"DepthPBR", meshFormats}, {"MotionPBR", meshFormats}, {"ForwardPBR", meshFormats},
+            {"TransmissionResolve", meshFormats},
             {"Renderer2D_Line", {MTL::VertexFormatFloat3, MTL::VertexFormatFloat4, MTL::VertexFormatFloat4, MTL::VertexFormatFloat4, MTL::VertexFormatInt, MTL::VertexFormatFloat4}},
             {"Renderer2D_Circle", {MTL::VertexFormatFloat3, MTL::VertexFormatFloat3, MTL::VertexFormatFloat4, MTL::VertexFormatFloat, MTL::VertexFormatFloat, MTL::VertexFormatInt, MTL::VertexFormatFloat4}},
             {"Renderer2D_Quad", {MTL::VertexFormatFloat3, MTL::VertexFormatFloat4, MTL::VertexFormatFloat2, MTL::VertexFormatFloat, MTL::VertexFormatFloat, MTL::VertexFormatInt, MTL::VertexFormatFloat4}},
@@ -276,7 +277,8 @@ MetalShader::MetalShader(std::shared_ptr<MetalDevice> deviceOwner, const std::st
         vertices->layouts()->object(16)->setStride(m_Stride);
         const std::map<std::string, size_t> strides = {
             {"MotionPBR", MeshGeometry::VertexStride}, {"DepthPBR", MeshGeometry::VertexStride},
-            {"ForwardPBR", MeshGeometry::VertexStride}, {"Renderer2D_Line", 80},
+            {"ForwardPBR", MeshGeometry::VertexStride}, {"TransmissionResolve", MeshGeometry::VertexStride},
+            {"Renderer2D_Line", 80},
             {"Renderer2D_Quad-16", 64}, {"Renderer2D_Quad-32", 64}, {"Renderer2D_Circle", 68}, {"Renderer2D_Text", 56}};
         Check(m_Stride == (strides.count(name) ? strides.at(name) : 0), "Reflected CPU vertex stream size differs");
         descriptor->setVertexDescriptor(vertices.get());
@@ -309,7 +311,7 @@ void MetalShader::SetInt(const std::string& name, int value)
         {"u_Emissive",4},{"u_Irradiance",5},{"u_Specular",6},{"u_BRDF",7},{"u_Sky",5},
         {"u_SpecularWeightMap",SpecularWeight},{"u_SpecularColorMap",SpecularColor},
         {"u_ClearcoatWeightMap",ClearcoatWeight},{"u_ClearcoatRoughnessMap",ClearcoatRoughness},
-        {"u_ClearcoatNormalMap",ClearcoatNormal}};
+        {"u_ClearcoatNormalMap",ClearcoatNormal},{"u_TransmissionMap",0},{"u_OpticalBaseMap",8}};
     auto found = bindings.find(name);
     if (found == bindings.end() || found->second != value)
         throw std::invalid_argument("Metal loose uniform unavailable or sampler differs from reflected GLSL binding: " + name);

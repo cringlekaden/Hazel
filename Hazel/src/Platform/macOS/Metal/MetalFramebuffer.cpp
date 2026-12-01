@@ -194,6 +194,49 @@ void MetalFramebuffer::PrepareShadowDepth(const Ref<Framebuffer>& depth, ShadowM
     producer->Readback = false;
     source->m_SubmittedGeneration = true;
 }
+void MetalFramebuffer::ShareTransmissionShadows(const Ref<Framebuffer>& opaque)
+{
+    const auto source=std::dynamic_pointer_cast<MetalFramebuffer>(opaque);
+    Check(source && source.get()!=this && source->m_Device==m_Device && source->m_Frame &&
+        m_Frame && Backend().IsFramebufferBound(m_Frame) && !Backend().IsFramebufferBound(source->m_Frame),
+        "Optical lighting requires a completed opaque draw packet");
+    const auto& shadows=source->m_Frame->Reflections ? source->m_Frame->World : source->m_Frame;
+    const std::shared_ptr<MetalRenderer2DFrame> sources[]{
+        shadows->ShadowSource, shadows->SpotShadowSource, shadows->PointShadowSource};
+    for (size_t i=0; i<std::size(sources); ++i)
+        if (sources[i]) m_Frame->BorrowedShadows[i]=sources[i]->Attachments;
+}
+void MetalFramebuffer::BeginTransmission(const Ref<Framebuffer>& snapshot, const Ref<Framebuffer>& lighting)
+{
+    const auto source=std::dynamic_pointer_cast<MetalFramebuffer>(snapshot);
+    const auto surface=std::dynamic_pointer_cast<MetalFramebuffer>(lighting);
+    const auto matches=[&](const auto& other) {
+        return other && other.get()!=this && other->m_Device==m_Device &&
+            other->m_Attachments->Width==m_Attachments->Width && other->m_Attachments->Height==m_Attachments->Height;
+    };
+    Check(m_Frame && !m_Frame->Result && !m_Frame->OpaqueBeforeTransmission &&
+        !Backend().IsFramebufferBound(m_Frame) && matches(source) && matches(surface) && source!=surface &&
+        !source->m_Frame && source->m_Attachments->Targets[0] && source->m_Attachments->Targets[2] &&
+        surface->m_Frame && !Backend().IsFramebufferBound(surface->m_Frame) && surface->m_Attachments->Targets[5] &&
+        m_Attachments->Targets[2] && !m_Attachments->Targets[3],
+        "Transmission requires an unbound opaque/optical producer and distinct matching scratch storage");
+    auto resolve=std::make_shared<MetalRenderer2DFrame>();
+    resolve->Width=m_Frame->Width;
+    resolve->Height=m_Frame->Height;
+    resolve->Attachments=m_Frame->Attachments;
+    resolve->Readback=m_Frame->Readback;
+    resolve->QueueOrderedProducer=m_Frame->QueueOrderedProducer;
+    Backend().BindFramebuffer(resolve);
+    resolve->OpaqueBeforeTransmission=std::move(m_Frame);
+    resolve->OpaqueBeforeTransmission->Readback=false;
+    resolve->TransmissionLighting=std::move(surface->m_Frame);
+    resolve->TransmissionLighting->Readback=false;
+    resolve->TransmissionSnapshot=source->m_Attachments;
+    resolve->TransmissionSnapshot->Role="transmission_snapshot";
+    resolve->TransmissionLighting->Attachments->Role="transmission_lighting";
+    surface->m_SubmittedGeneration=true;
+    m_Frame=std::move(resolve);
+}
 void MetalFramebuffer::Resume()
 {
     Check(m_Frame && !m_Frame->Result && !Backend().IsFramebufferBound(m_Frame),

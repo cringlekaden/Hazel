@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: 1ca1f02b008db704
+  Name: Y3_Label_BaseNormals
+  Import: MaterialAnnex/TransmissionTest/Import.himport
+  Slots:
+    - ID: 6d1fa4985b6bc398
+      Name: Surface 1
+      Material: MaterialAnnex/TransmissionTest/materials/b477499ee99c55b8.hmat

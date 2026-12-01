@@ -112,12 +112,25 @@ the coat alone. The rows exercise partial coat coverage, roughness stripes,
 and separate or shared normal maps. The single blended comparison control
 uses a mask in this offline project. [Native capture](evidence/material-annex/04-clearcoat-diagnostic.jpg)
 
+Open `RenderingShowcase-TransmissionDiagnostic.hproj` for the Khronos
+transmission grid. Its rows compare polished, rough, and metallic surfaces
+against a patterned backdrop. The columns compare factors and red-channel
+maps, with and without alpha masks. Edit Optical transmission, IOR and
+roughness in the Material panel. The studio environment lights the scene
+and appears in the camera background. [Native capture](evidence/material-annex/06-transmission-diagnostic.jpg)
+
+The Pavilion Ultra and High scenes use the Flight Helmet with its source
+visor and full-resolution maps. The older bronze lens remains available in
+the diagnostic and stress projects for comparisons.
+[Matched Pavilion comparison](evidence/material-annex/05-pavilion-visor-comparison.jpg)
+
 ### Feature-to-scene mapping
 
 | Feature | Where to inspect it |
 | --- | --- |
 | Metallic/roughness PBR, core maps, direct and environment lighting | Annex airfoils, Studio copper sweep, Pavilion helmet paint and courtyard sculpture |
 | Clearcoat factors, maps, and material editing | Annex airfoils and wicker close-up. The Clearcoat Diagnostic shows the weight, roughness and normal maps in independent comparisons. |
+| Thin optical transmission | Pavilion Flight Helmet and the Transmission Diagnostic grid. The nearest optical surface transmits the opaque scene behind it. |
 | Directional, spot and point shadows | Pavilion courtyard, exhibit key lights and passage practicals. The RenderingReference combined-shadow project isolates enablement and motion. |
 | Local reflection probes, SSR and fallback | Pavilion reflection sweep and threshold. The Diagnostic descriptor starts at the reflection camera. |
 | XeGTAO and TAA | Metal 4 Ultra or High. See the thin rails, orbital sculpture and floor seams in motion. |

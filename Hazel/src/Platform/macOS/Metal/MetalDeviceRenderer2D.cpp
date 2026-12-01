@@ -40,6 +40,11 @@ void MetalRenderer2DFrame::CollectAllocations(std::set<const MTL::Allocation*>& 
         if (draw.MeshIndices) allocations.insert(draw.MeshIndices.get());
         for (const auto& texture : draw.Textures) if (texture) allocations.insert(texture->Texture.get());
     }
+    if (OpaqueBeforeTransmission) OpaqueBeforeTransmission->CollectAllocations(allocations);
+    if (TransmissionLighting) TransmissionLighting->CollectAllocations(allocations);
+    if (TransmissionSnapshot)
+        for (const auto& texture : TransmissionSnapshot->Targets)
+            if (texture) allocations.insert(texture.get());
     if (AOSource) AOSource->CollectAllocations(allocations);
     if (ShadowSource) ShadowSource->CollectAllocations(allocations);
     if (SpotShadowSource) SpotShadowSource->CollectAllocations(allocations);
@@ -84,6 +89,8 @@ void MetalRenderer2DFrame::MarkMipmapsSubmitted() const
     if(Temporal)Temporal->Current->Submitted->store(true);
     if (ExposureMeter) ExposureMeter->Submitted->store(true);
     if (ShutterSubmitted) ShutterSubmitted->store(true);
+    if (OpaqueBeforeTransmission) OpaqueBeforeTransmission->MarkMipmapsSubmitted();
+    if (TransmissionLighting) TransmissionLighting->MarkMipmapsSubmitted();
     if(TemporalSource)TemporalSource->MarkMipmapsSubmitted();
     if(MotionSource)MotionSource->MarkMipmapsSubmitted();
     if (ComputeSource) ComputeSource->MarkMipmapsSubmitted();
@@ -176,6 +183,7 @@ void MetalRenderer2DFrame::ResolveAmbientOcclusionTimings()
     if(SpotShadowSource)SpotShadowSource->ResolveAmbientOcclusionTimings();
     if (PointShadowSource) PointShadowSource->ResolveAmbientOcclusionTimings();
     if(Temporal)Temporal->ResolveTimings();
+    if (OpaqueBeforeTransmission) OpaqueBeforeTransmission->ResolveAmbientOcclusionTimings();
     if(TemporalSource)TemporalSource->ResolveAmbientOcclusionTimings();
     if(MotionSource)MotionSource->ResolveAmbientOcclusionTimings();
     if(World)World->ResolveAmbientOcclusionTimings();
@@ -480,6 +488,8 @@ void MetalDevice::EncodeShutter(const std::shared_ptr<MetalRenderer2DFrame>& fra
 
 void MetalDevice::PrepareRenderer2DFrame(const std::shared_ptr<MetalRenderer2DFrame>& quad)
 {
+    if (quad->OpaqueBeforeTransmission) PrepareRenderer2DFrame(quad->OpaqueBeforeTransmission);
+    if (quad->TransmissionLighting) PrepareRenderer2DFrame(quad->TransmissionLighting);
     if(quad->TemporalSource)PrepareRenderer2DFrame(quad->TemporalSource);
     if(quad->MotionSource)PrepareRenderer2DFrame(quad->MotionSource);
     if (quad->AOSource) PrepareRenderer2DFrame(quad->AOSource);
@@ -597,15 +607,15 @@ void MetalDevice::PrepareRenderer2DFrame(const std::shared_ptr<MetalRenderer2DFr
                 if (textures.insert(texture->Texture.get()).second) quad->Residency->addAllocation(texture->Texture.get());
             }
             if(draw.LocalLights && draw.Textures[0]) {
-                auto shadow=quad->ShadowSource?quad->ShadowSource->Attachments->Targets[2]:draw.Textures[0]->Texture;
-                fragment->setTexture(shadow->gpuResourceID(), DirectionalShadow);
-                if(quad->ShadowSource)quad->Residency->addAllocation(shadow.get());
-                auto spots = quad->SpotShadowSource ? quad->SpotShadowSource->Attachments->Targets[2] : draw.Textures[0]->Texture;
-                fragment->setTexture(spots->gpuResourceID(), SpotShadow);
-                if (quad->SpotShadowSource) quad->Residency->addAllocation(spots.get());
-                auto points = quad->PointShadowSource ? quad->PointShadowSource->Attachments->Targets[2] : draw.Textures[0]->Texture;
-                fragment->setTexture(points->gpuResourceID(), PointShadow);
-                if (quad->PointShadowSource) quad->Residency->addAllocation(points.get());
+                const std::shared_ptr<MetalRenderer2DFrame> producers[]{
+                    quad->ShadowSource, quad->SpotShadowSource, quad->PointShadowSource};
+                const unsigned bindings[]{DirectionalShadow, SpotShadow, PointShadow};
+                for (unsigned i=0; i<std::size(bindings); ++i) {
+                    const auto owner=producers[i] ? producers[i]->Attachments : quad->BorrowedShadows[i];
+                    auto texture=owner ? owner->Targets[2] : draw.Textures[0]->Texture;
+                    fragment->setTexture(texture->gpuResourceID(),bindings[i]);
+                    if (owner) quad->Residency->addAllocation(texture.get());
+                }
             }
             if(draw.MeshVertices && draw.Textures[0]) {
                 auto aoTexture=draw.Textures[0]->Texture;
@@ -615,6 +625,19 @@ void MetalDevice::PrepareRenderer2DFrame(const std::shared_ptr<MetalRenderer2DFr
                     aoTexture=debug==2?r.Raw:debug==3?r.Edges:debug==4?r.Depth:r.Visibility;
                 }
                 fragment->setTexture(aoTexture->gpuResourceID(), ScreenAO);
+            }
+            if (draw.Shader->Artifact().Name=="TransmissionResolve") {
+                Check(quad->TransmissionSnapshot && quad->TransmissionLighting, "Optical resolve inputs are missing");
+                const auto& background=quad->TransmissionSnapshot->Targets;
+                const auto& surface=quad->TransmissionLighting->Attachments->Targets;
+                MTL::Texture* inputs[]{background[0].get(), background[2].get(), surface[0].get(),
+                    surface[3].get(), surface[5].get(), surface[2].get(), surface[1].get()};
+                const unsigned slots[]{1,2,3,4,6,7,9};
+                for (unsigned i=0; i<std::size(inputs); ++i) {
+                    auto* texture=inputs[i];
+                    fragment->setTexture(texture->gpuResourceID(),slots[i]);
+                    quad->Residency->addAllocation(texture);
+                }
             }
             draw.DepthState = GetDepthState(draw.Raster);
             quad->Buffers.push_back(std::move(buffer));
@@ -909,6 +932,19 @@ void MetalDevice::EncodeRenderer2DFrame(const std::shared_ptr<MetalRenderer2DFra
         render->endEncoding();
         return;
     }
+    if (quad->OpaqueBeforeTransmission) {
+        m_Commands->useResidencySet(quad->OpaqueBeforeTransmission->Residency.get());
+        EncodeRenderer2DFrame(quad->OpaqueBeforeTransmission);
+        m_Commands->useResidencySet(quad->TransmissionLighting->Residency.get());
+        EncodeRenderer2DFrame(quad->TransmissionLighting);
+        auto* copy=m_Commands->computeCommandEncoder();
+        Check(copy!=nullptr, "Cannot capture immutable opaque transmission input");
+        copy->barrierAfterQueueStages(MTL::StageAll, MTL::StageBlit, MTL4::VisibilityOptionDevice);
+        for (unsigned i : {0u,2u})
+            copy->copyFromTexture(quad->Attachments->Targets[i].get(),quad->TransmissionSnapshot->Targets[i].get());
+        copy->barrierAfterStages(MTL::StageBlit, MTL::StageAll, MTL4::VisibilityOptionDevice);
+        copy->endEncoding();
+    }
     if (quad->World) {
         m_Commands->useResidencySet(quad->World->Residency.get());
         EncodeRenderer2DFrame(quad->World);
@@ -978,17 +1014,17 @@ void MetalDevice::EncodeRenderer2DFrame(const std::shared_ptr<MetalRenderer2DFra
     {
         if(i==2 || !quad->Attachments->Targets[i])continue;
         auto* attachment = pass->colorAttachments()->object(i<2 ? i : i-1);
-        attachment->setTexture(quad->Attachments->Targets[i].get()); attachment->setLoadAction(quad->Temporal?MTL::LoadActionLoad:MTL::LoadActionClear);
+        attachment->setTexture(quad->Attachments->Targets[i].get()); attachment->setLoadAction((quad->Temporal || quad->OpaqueBeforeTransmission) ? MTL::LoadActionLoad : MTL::LoadActionClear);
         attachment->setStoreAction(MTL::StoreActionStore);
         attachment->setClearColor(i == 0 ? MTL::ClearColor{quad->Clear.r, quad->Clear.g, quad->Clear.b, quad->Clear.a} : (i == 1 ? MTL::ClearColor{double(quad->ClearEntity), 0, 0, 0} : MTL::ClearColor{0, 0, 0, 0}));
     }
-    pass->depthAttachment()->setTexture(quad->Attachments->Targets[2].get()); pass->depthAttachment()->setLoadAction(((quad->World && !lensWarp) || quad->Temporal) ? MTL::LoadActionLoad : MTL::LoadActionClear);
+    pass->depthAttachment()->setTexture(quad->Attachments->Targets[2].get()); pass->depthAttachment()->setLoadAction(((quad->World && !lensWarp) || quad->Temporal || quad->OpaqueBeforeTransmission) ? MTL::LoadActionLoad : MTL::LoadActionClear);
     pass->depthAttachment()->setStoreAction(MTL::StoreActionStore); pass->depthAttachment()->setClearDepth(1);
     for(const auto &local:quad->LocalLights)if(local->Counters)m_Commands->writeTimestampIntoHeap(local->Counters.get(),2);
     auto* render = m_Commands->renderCommandEncoder(pass.get());
     if (!render) { m_Commands->endCommandBuffer(); throw std::runtime_error("Cannot create quad encoder"); }
     if(quad->QueueOrderedProducer)render->barrierAfterQueueStages(MTL::StageAll,MTL::StageAll,MTL4::VisibilityOptionDevice);
-    if (!quad->LocalLights.empty() || quad->ShadowSource || quad->SpotShadowSource || quad->PointShadowSource || quad->AO || quad->World || quad->Temporal || !mipmaps.empty()) render->barrierAfterQueueStages(MTL::StageAll, MTL::StageFragment, MTL4::VisibilityOptionDevice);
+    if (!quad->LocalLights.empty() || quad->ShadowSource || quad->SpotShadowSource || quad->PointShadowSource || quad->AO || quad->World || quad->Temporal || quad->OpaqueBeforeTransmission || !mipmaps.empty()) render->barrierAfterQueueStages(MTL::StageAll, MTL::StageFragment, MTL4::VisibilityOptionDevice);
     auto* boundPipeline = quad->World ? quad->PresentationShader->Pipeline() : nullptr;
     if (boundPipeline) render->setRenderPipelineState(boundPipeline);
     // Metal starts each encoder with full-target viewport/scissor, no culling,

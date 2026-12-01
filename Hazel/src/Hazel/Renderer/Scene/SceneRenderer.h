@@ -86,6 +86,7 @@ class SceneRenderView
     std::shared_ptr<TemporalTiming> TemporalMetrics=std::make_shared<TemporalTiming>();
     Ref<Framebuffer> Jittered, Motion;
     Ref<Framebuffer> ReflectionSurface;
+    Ref<Framebuffer> TransmissionSnapshot, TransmissionLighting;
     unsigned AmbientOcclusionView = 0; // Transient, never authored.
     unsigned ShadowView = 0;
     unsigned LocalLightingView = 0;
@@ -118,6 +119,8 @@ class SceneRenderView
         Lens = {};
         ColorGrade = {};
         ReflectionSurface.reset();
+        TransmissionSnapshot.reset();
+        TransmissionLighting.reset();
         ReflectionProbes = {};
         Jittered.reset();Motion.reset();Temporal={};
         TemporalMetrics=std::make_shared<TemporalTiming>();

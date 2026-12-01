@@ -281,7 +281,8 @@ vec3 ggxSingle(vec3 f0,float f90,float a2,vec3 N,vec3 V,vec3 H,float nv,float nl
     vec3 F=f0+(f90-f0)*pow(1-vh,5);
     return D*visibility*F;
 }
-vec3 direct(vec3 base,float metal,float rough,vec3 f0,float f90,vec3 N,vec3 V,vec3 L,SurfaceEnergy energy){
+vec3 direct(vec3 base,float metal,float rough,vec3 f0,float f90,vec3 N,vec3 V,vec3 L,SurfaceEnergy energy,out vec3 diffuseTerm){
+    diffuseTerm=vec3(0);
     float nl=clamp(dot(N,L),0,1),nv=clamp(dot(N,V),0,1);if(nl<=0||nv<=0)return vec3(0);
     vec3 sum=V+L;if(dot(sum,sum)<1e-12)return vec3(0);vec3 H=normalize(sum);
     float a=pow(max(rough,.045),2);
@@ -295,7 +296,9 @@ vec3 direct(vec3 base,float metal,float rough,vec3 f0,float f90,vec3 N,vec3 V,ve
         energy.multipleFresnel*(energy.missingView*missingLight/(PI*energy.missingAverage)):vec3(0);
     float diffuse=energy.diffuseAverage>0?
         energy.diffuseScale*energy.diffuseShape*diffuseLight/(PI*energy.diffuseAverage):0;
-    return ((1-metal)*base*diffuse+single+multiple)*nl;
+    vec3 diffuseBRDF=(1-metal)*base*diffuse;
+    diffuseTerm=diffuseBRDF*nl;
+    return (diffuseBRDF+single+multiple)*nl;
 }
 struct ClearcoatLighting {
     vec3 normal;
@@ -326,7 +329,7 @@ ClearcoatLighting prepareClearcoat(vec3 normal,vec3 view,float weight,float roug
     coat.viewTransmission=1-coat.weight*coatReflectance(coat.table.xy,coat.multipleFresnel);
     return coat;
 }
-vec3 integrateCoatDirect(vec3 base,vec3 lightRadiance,ClearcoatLighting coat,vec3 V,vec3 L)
+vec3 integrateCoatDirect(vec3 base,vec3 lightRadiance,ClearcoatLighting coat,vec3 V,vec3 L,out float baseTransmission)
 {
     float nl=clamp(dot(coat.normal,L),0,1);
     vec2 lightTable=sampleBRDF(nl,coat.roughness).rg;
@@ -344,7 +347,8 @@ vec3 integrateCoatDirect(vec3 base,vec3 lightRadiance,ClearcoatLighting coat,vec
             reflected+=coat.multipleFresnel*(viewMissing*lightMissing/(PI*coat.averageMissing));
         }
     }
-    return base*(coat.viewTransmission*lightTransmission)+lightRadiance*(reflected*(coat.weight*nl));
+    baseTransmission=coat.viewTransmission*lightTransmission;
+    return base*baseTransmission+lightRadiance*(reflected*(coat.weight*nl));
 }
 vec3 globalSpecularRadiance(vec3 worldReflection,float roughness)
 {
@@ -575,11 +579,14 @@ mat3 derivativeFrame(mat3 fallbackFrame,vec3 positionDx,vec3 positionDy,vec2 uvD
 void main(){
     int diagnostic=int(u_ToCamera.w);
     bool reflectionSurface=(diagnostic&32)!=0;
+    bool optical=(diagnostic&128)!=0;
     const int coatWeightSlot=7, coatRoughnessSlot=8, coatNormalSlot=9;
     const int coatWeightMap=1<<coatWeightSlot, coatRoughnessMap=1<<coatRoughnessSlot, coatNormalMap=1<<coatNormalSlot;
     int maps=int(u_Options.z);
     bool hasCoat=hzClearcoat && u_Clearcoat.x>0;
     vec3 reflectionWeight=vec3(0), reflectionFallback=vec3(0);
+    vec3 opticalDiffuse=vec3(0);
+    float opticalThroughput=0;
     // Evaluate geometric derivatives before a potentially nonuniform mask discard.
     vec3 positionDx=dFdx(v_Position),positionDy=dFdy(v_Position);
     vec3 geometricNormal=normalize(cross(positionDx,positionDy));
@@ -619,7 +626,7 @@ void main(){
         const int useSpecularWeight=1<<5, useSpecularColor=1<<6;
         bool customSpecular=u_Dielectric.w>.5||(maps&(useSpecularWeight|useSpecularColor))!=0;
         vec3 dielectricF0=vec3(u_Dielectric.x);
-        float f90=1;
+        float dielectricF90=1;
         if(customSpecular){
             vec4 factors=u_SpecularFactors;
             if((maps&useSpecularWeight)!=0)
@@ -627,8 +634,9 @@ void main(){
             if((maps&useSpecularColor)!=0)
                 factors.rgb*=materialSample(u_SpecularColorMap,6,uvDx,uvDy).rgb;
             dielectricF0=min(dielectricF0*factors.rgb,vec3(1))*factors.a;
-            f90=mix(factors.a,1,metal);
+            dielectricF90=factors.a;
         }
+        float f90=customSpecular?mix(dielectricF90,1,metal):1;
         vec3 f0=mix(dielectricF0,base.rgb,metal);
         SurfaceEnergy directEnergy=surfaceEnergy(f0,f90,customSpecular,sampleBRDF(clamp(dot(directNormal,V),0,1),r));
         ClearcoatLighting directCoat, indirectCoat;
@@ -671,9 +679,14 @@ void main(){
         if(dot(surfaceNormal,V)>0&&dot(surfaceNormal,L)>0)
         {
             vec3 lightRadiance=u_Incident.rgb*directionalVisibility(v_Position,geometricNormal,L);
-            directTerm=direct(base.rgb,metal,rough,f0,f90,directNormal,V,L,directEnergy)*lightRadiance*((maps&4)!=0?surfaceVisibility(surfaceNormal,directNormal,L):1);
+            vec3 diffuse;
+            float visibility=(maps&4)!=0?surfaceVisibility(surfaceNormal,directNormal,L):1;
+            directTerm=direct(base.rgb,metal,rough,f0,f90,directNormal,V,L,directEnergy,diffuse)*lightRadiance*visibility;
+            float layerTransmission=1;
             if(hasCoat)
-                directTerm=integrateCoatDirect(directTerm,lightRadiance,directCoat,V,L);
+                directTerm=integrateCoatDirect(directTerm,lightRadiance,directCoat,V,L,layerTransmission);
+            if(optical)
+                opticalDiffuse=diffuse*lightRadiance*visibility*layerTransmission;
         }
         vec3 directionalTerm=directTerm;
         int localCount=int(u_LocalMeta.x),listCount=localCount;
@@ -718,9 +731,14 @@ void main(){
             }
             if (index + 1 == int(u_PointShadowParameters.x))
                 attenuation *= pointVisibility(-delta, geometricNormal, localL, distanceSquared, positionRange.w);
-            vec3 contribution=direct(base.rgb,metal,rough,f0,f90,directNormal,V,localL,directEnergy)*incidentInner.rgb*attenuation*((maps&4)!=0?surfaceVisibility(surfaceNormal,directNormal,localL):1);
+            vec3 diffuse;
+            float visibility=(maps&4)!=0?surfaceVisibility(surfaceNormal,directNormal,localL):1;
+            vec3 contribution=direct(base.rgb,metal,rough,f0,f90,directNormal,V,localL,directEnergy,diffuse)*incidentInner.rgb*attenuation*visibility;
+            float layerTransmission=1;
             if(hasCoat)
-                contribution=integrateCoatDirect(contribution,incidentInner.rgb*attenuation,directCoat,V,localL);
+                contribution=integrateCoatDirect(contribution,incidentInner.rgb*attenuation,directCoat,V,localL,layerTransmission);
+            if(optical)
+                opticalDiffuse+=diffuse*incidentInner.rgb*attenuation*visibility*layerTransmission;
             directTerm+=contribution;
         }
         localProbe=directTerm-directionalTerm;
@@ -795,6 +813,17 @@ void main(){
                 diffuseTerm*=diffuseAO*globalGain;
             }
         }
+        if(optical && dot(geometricNormal,V)>0)
+        {
+            // Use the same directional integral as the reflected GGX energy.
+            SurfaceEnergy dielectric=surfaceEnergy(dielectricF0,dielectricF90,customSpecular,
+                sampleBRDF(clamp(dot(N,V),0,1),r));
+            vec3 reflected=dielectricF0*dielectric.table.x+dielectricF90*dielectric.table.y+
+                dielectric.multipleFresnel*dielectric.missingView;
+            opticalThroughput=max(1-max(max(reflected.r,reflected.g),reflected.b),0)*(1-metal);
+            if(hasCoat)
+                opticalThroughput*=indirectCoat.viewTransmission*indirectCoat.viewTransmission;
+        }
         vec3 emission=u_EmissionCutoff.rgb*materialSample(u_Emissive,4,uvDx,uvDy).rgb;
         if(hasCoat)
             emission*=emissionTransmission;
@@ -825,7 +854,16 @@ void main(){
     if(u_LocalMeta.y>0)result=localProbe;
     if(u_ShadowRange.w>0)result=shadowInspection(v_Position,geometricNormal,normalize(u_Light.xyz));
     o_Color=vec4(result,1);o_Entity=u_Identity.x;
-    if (reflectionSurface)
+    if(optical)
+    {
+        vec3 replaceable=opticalDiffuse+diffuseTerm;
+        o_Color=vec4(max(result-replaceable,vec3(0)),1);
+        o_Entity=u_Identity.z;
+        o_ReflectionNormals=vec4(N,rough);
+        o_ReflectionWeight=vec4(0);
+        o_ReflectionFallback=vec4(replaceable,opticalThroughput);
+    }
+    else if (reflectionSurface)
     {
         o_ReflectionNormals=vec4(encodeReflectionNormal(N),encodeReflectionNormal(geometricNormal));
         o_ReflectionWeight=vec4(reflectionWeight,max(rough,.045));

@@ -129,6 +129,10 @@ struct MetalRenderer2DFrame
     std::optional<ScreenReflectionResolve> Reflections;
     std::shared_ptr<MetalRenderer2DFrame> AOSource;
     std::shared_ptr<MetalRenderer2DFrame> ShadowSource, SpotShadowSource, PointShadowSource;
+    // Shadow producers are encoded by the opaque packet, before this lighting pass.
+    std::array<std::shared_ptr<const MetalFramebufferAttachments>, 3> BorrowedShadows;
+    std::shared_ptr<MetalRenderer2DFrame> OpaqueBeforeTransmission, TransmissionLighting;
+    std::shared_ptr<const MetalFramebufferAttachments> TransmissionSnapshot;
     std::shared_ptr<MetalAOPass> AO;
     std::shared_ptr<MetalTemporalPass> Temporal;
     std::shared_ptr<MetalRenderer2DFrame> TemporalSource, MotionSource;

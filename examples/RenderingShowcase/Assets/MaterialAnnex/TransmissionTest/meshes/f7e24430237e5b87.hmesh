@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: f7e24430237e5b87
+  Name: X2_Label_CoatingOnly
+  Import: MaterialAnnex/TransmissionTest/Import.himport
+  Slots:
+    - ID: 8d8693a6f5f7c167
+      Name: Surface 1
+      Material: MaterialAnnex/TransmissionTest/materials/b477499ee99c55b8.hmat

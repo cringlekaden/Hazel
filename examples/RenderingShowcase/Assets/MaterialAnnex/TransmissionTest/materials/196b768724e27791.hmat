@@ -1,0 +1,45 @@
+Material:
+  Version: 8
+  Name: YellowTransMetal
+  Model: MetallicRoughness
+  BaseColor: [0.84687382, 0.871366262, 0.0930590332, 1]
+  Emissive: [0, 0, 0]
+  TransmissionFactor: 1
+  Metallic: 1
+  Roughness: 0
+  NormalScale: 1
+  OcclusionStrength: 1
+  Alpha: Opaque
+  AlphaCutoff: 0.5
+  DoubleSided: true
+  Textures:
+    BaseColor:
+      Image: ""
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    MetallicRoughness:
+      Image: MaterialAnnex/TransmissionTest/images/7.tga
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    Normal:
+      Image: ""
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    Occlusion:
+      Image: ""
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    Emissive:
+      Image: ""
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat

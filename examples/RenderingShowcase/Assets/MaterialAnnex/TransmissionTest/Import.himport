@@ -1,0 +1,404 @@
+Import:
+  Version: 1
+  Recipe: StaticMesh_v1
+  Producer: GLB2/TinyGLTF-0d9ce1a9561688c6c6e7471430d15a50a0b15f1a/Mikk-3e895b49d05ea07e4c2133156cfa94369e19e409
+  SourceNotice: 2020 (c) Adobe Inc.
+  ID: 7f268170111b0da7
+  Generation: b2a73c937eaf6e4c
+  PrefabRoot: 2dd4639815e5fe07
+  Source: MaterialAnnex/TransmissionTest/Source.glb
+  SourceHash: c64b8374f614650c8d3b79d98c327f3c8580e2a5e76ba7a64f6653d9cad80681
+  Scene: -1
+  Prefab: MaterialAnnex/TransmissionTest/Model.hprefab
+  PrefabSource: 4adf620b934ca080a0c25c087b8a7da5a7e14a9e68c8f8225e603e71f1443d47
+  PrefabAcceptedHash: 43bc72539995e109441cffa878893bcbbc7674457fc6beafdd1ea40354f196c7
+  Materials:
+    - ID: f363bba5bea4a8cd
+      Source: b9eaeacc2fea7c0f2745da5ad95cb9a0acadcaf00728d5179bb30daa8f5c2710
+      Output: MaterialAnnex/TransmissionTest/materials/f363bba5bea4a8cd.hmat
+      AcceptedHash: be481b46cf87cf55810ab417c93d3d9b17cadd13055f3c795c8478d02a7cbfdf
+      SourceKey: material:0
+    - ID: e020302642cc7d93
+      Source: f8b2f0dced4ad913bbaed780d9dcd5f27e87bbcae5a9b1b404ae0f9ee3c8733b
+      Output: MaterialAnnex/TransmissionTest/materials/e020302642cc7d93.hmat
+      AcceptedHash: 0975d67b3963e976dbd2f96cbe45c289accab1eca75cfde3e6949a9e1992dfc9
+      SourceKey: material:1
+    - ID: bf3362565c7373b6
+      Source: 170cbe1f40c71eef6211f312712136319e348ec62bdb05e46b2aa30190ff6303
+      Output: MaterialAnnex/TransmissionTest/materials/bf3362565c7373b6.hmat
+      AcceptedHash: ac6c8360fc7e6f6e8870a4ce90a286c8c12ec29b914de6bfcb08fb126af652eb
+      SourceKey: material:2
+    - ID: 4e4ae806e41e2cb2
+      Source: 3f0c4dea835934fa46a0827667fa09d6649c83ba45f9afe99d5ca2ceecda5c9d
+      Output: MaterialAnnex/TransmissionTest/materials/4e4ae806e41e2cb2.hmat
+      AcceptedHash: f870360f3bcd16ddfff4c8b5e20d89905ba7566e4262f9196462372dacf372fb
+      SourceKey: material:3
+    - ID: 1b1ef81296f6b799
+      Source: 9ba2a98014f8b913d348efc2f4d0e47f759d2698d2a3e80da2d55359263e7a50
+      Output: MaterialAnnex/TransmissionTest/materials/1b1ef81296f6b799.hmat
+      AcceptedHash: 04560052d593ca75344f07b068fd6a8e109e47389d45f19ae986b0d4d77ca9d4
+      SourceKey: material:4
+    - ID: 79f7344f4029168c
+      Source: 848acfa4b406196f4040d7a5de891bdb67cbe116bd867df2ebc67e18698d4d6a
+      Output: MaterialAnnex/TransmissionTest/materials/79f7344f4029168c.hmat
+      AcceptedHash: 3571e42ea9b3627eb2c6a6f76dc4a8728c6fbf9390391951624813d2948db1bf
+      SourceKey: material:5
+    - ID: a576f623e32dd883
+      Source: eac74f70662b9f336a51365dc37a7839ecb5521031d4e4a4ab5d65cf0b3fd697
+      Output: MaterialAnnex/TransmissionTest/materials/a576f623e32dd883.hmat
+      AcceptedHash: afde6ea0833064765aedd1ee7bf7fa94d47e90b8b403c254ed2b345d75bbb982
+      SourceKey: material:6
+    - ID: 5df9503b35237ef2
+      Source: 4a1740d45c59489c0c98e8d43f855a913122322425cc89e7397ae9ec8e88654d
+      Output: MaterialAnnex/TransmissionTest/materials/5df9503b35237ef2.hmat
+      AcceptedHash: a7abc6d205329b1d0e48ff7d4f22ad6394a0757b6eca1b1ea14d90c13a1a3ac8
+      SourceKey: material:7
+    - ID: b9873225257d262f
+      Source: dcb0db582cc5e3f74390be4ee4c7873731c928ffdce1b1698072b9a41bb9dc62
+      Output: MaterialAnnex/TransmissionTest/materials/b9873225257d262f.hmat
+      AcceptedHash: 822e9186d9fa9726612dbea4d565f9470912ebddefe717c4048b1531b97de840
+      SourceKey: material:8
+    - ID: d6ca3a32b11a43ce
+      Source: f7fc9fb7b6e6038956995f66edc68b5bdefe7913729e32afae508735b95535a0
+      Output: MaterialAnnex/TransmissionTest/materials/d6ca3a32b11a43ce.hmat
+      AcceptedHash: 1b850e02f82dfabd62552c3e23896b368fcaa8a0e75d8694b00d103e25721b01
+      SourceKey: material:9
+    - ID: 196b768724e27791
+      Source: 23127304c323dbf76f44e05ff935492f1463f90d88c9320267b6c6ab08143d9d
+      Output: MaterialAnnex/TransmissionTest/materials/196b768724e27791.hmat
+      AcceptedHash: 81563fb08e956251c88da296de0fa3ff1d37898c0dce2928934bda47b959b6cb
+      SourceKey: material:10
+    - ID: 389e18d355a83137
+      Source: 0e1d92435f04c0f73d3ae937f230c259a46cc0fcb4ade00d1eef661e88007a88
+      Output: MaterialAnnex/TransmissionTest/materials/389e18d355a83137.hmat
+      AcceptedHash: 3669c017cacea566a57f1807b541ab35ca8871f1187cc162208ec5ae17d3eb39
+      SourceKey: material:11
+    - ID: cec88f588cf02653
+      Source: 27703e0f5b96f92e64b78945efaf99521b5fd138ddf18d2d44891415c99082d8
+      Output: MaterialAnnex/TransmissionTest/materials/cec88f588cf02653.hmat
+      AcceptedHash: 0491bd824c545c39b60abbc85b6a7361e79055c1fe339ee988548a6ad8f2e365
+      SourceKey: material:12
+    - ID: b477499ee99c55b8
+      Source: 9d399a46479e0896a513a61f5110e95f939c908c86b3de5fc029fbf33e417232
+      Output: MaterialAnnex/TransmissionTest/materials/b477499ee99c55b8.hmat
+      AcceptedHash: 54d5753402346236e7813e03802b69e7b4fd1355fd2b7762fb5b5d4dbbe1282d
+      SourceKey: material:13
+  Meshes:
+    - ID: 8c7c135f83fad874
+      Source: 96b034738f1932582f616cd6b69bc2056cb057367c765eeecb92e96d8b1ff64e
+      Output: MaterialAnnex/TransmissionTest/meshes/8c7c135f83fad874.hmesh
+      Geometry: MaterialAnnex/TransmissionTest/generations/b2a73c937eaf6e4c/8c7c135f83fad874.hgeom
+      GeometryHash: b4e853c043ecf8ad24a1185e713c385138031f53d204f04788cb167af4c29398
+      SourceKey: mesh:0
+      Slots:
+        - ID: 9ccb8ee4feb93c57
+          Source: d1e31dd9adb212c1355a74030923481c167f9059483572d70ac0af3b1a10db95
+          SourceKey: mesh:0/primitive:0
+          Material: MaterialAnnex/TransmissionTest/materials/f363bba5bea4a8cd.hmat
+    - ID: 2aabacaa3e300e93
+      Source: 1c3fa1e5dd95714f9c3dcc5acde4b159c825ad0ea8bd3ab868b53434fcf9d1b2
+      Output: MaterialAnnex/TransmissionTest/meshes/2aabacaa3e300e93.hmesh
+      Geometry: MaterialAnnex/TransmissionTest/generations/b2a73c937eaf6e4c/2aabacaa3e300e93.hgeom
+      GeometryHash: 93566684838787b0cc1f08045517f942a368634a4f192cc221d00b165660c8e5
+      SourceKey: mesh:1
+      Slots:
+        - ID: 38a125a3f523105a
+          Source: 281fcab95b9ff0482991e19346936ac0604ec42796ddffa780d9087040489368
+          SourceKey: mesh:1/primitive:0
+          Material: MaterialAnnex/TransmissionTest/materials/e020302642cc7d93.hmat
+    - ID: 4d24d4814caa279f
+      Source: 9a0974f869475dec8a30603a1ec872a0bd33e8bbada0a6041c9533387b41d839
+      Output: MaterialAnnex/TransmissionTest/meshes/4d24d4814caa279f.hmesh
+      Geometry: MaterialAnnex/TransmissionTest/generations/b2a73c937eaf6e4c/4d24d4814caa279f.hgeom
+      GeometryHash: 2fa9effe276dbaf1f3c198b882a4a4b8e3313f5c43ef759c22d9bf2f29b5142f
+      SourceKey: mesh:2
+      Slots:
+        - ID: 0f8eef67f2b0656d
+          Source: b593b3cbbd6954c2600b91ccf61507b29dd300f63d21a8cdc47f296658bf2adb
+          SourceKey: mesh:2/primitive:0
+          Material: MaterialAnnex/TransmissionTest/materials/bf3362565c7373b6.hmat
+    - ID: f954610e2c6aedcd
+      Source: d0bb6dc8d087a90d8cea93f72d2d40df93d535a3d68f9a8ef661fb6fb8c8999c
+      Output: MaterialAnnex/TransmissionTest/meshes/f954610e2c6aedcd.hmesh
+      Geometry: MaterialAnnex/TransmissionTest/generations/b2a73c937eaf6e4c/f954610e2c6aedcd.hgeom
+      GeometryHash: bcb5205182e6ce5560ba8efabe98de60716419d734eda54e66fde0b7646f1836
+      SourceKey: mesh:3
+      Slots:
+        - ID: 69e16ebc402a8e1b
+          Source: 08a7e0adb3ef6b190b5c6deebaebab44d882653c227bd6ac0bd3519dd82d38c9
+          SourceKey: mesh:3/primitive:0
+          Material: MaterialAnnex/TransmissionTest/materials/4e4ae806e41e2cb2.hmat
+    - ID: 55a14465a6f6f330
+      Source: cc5343ba749c8613cccbeed26c304769452709a1edd5fe19b4f47a9e47b37180
+      Output: MaterialAnnex/TransmissionTest/meshes/55a14465a6f6f330.hmesh
+      Geometry: MaterialAnnex/TransmissionTest/generations/b2a73c937eaf6e4c/55a14465a6f6f330.hgeom
+      GeometryHash: 10719d04af1ea3f7daea4ced80a61d35e6611d52ae171a9810b10c4fb4619742
+      SourceKey: mesh:4
+      Slots:
+        - ID: 43a3e08afec40602
+          Source: febbcc30dfcc1cc4ed814aa17c31becc54665ca78dcd9cf933196494c0e51805
+          SourceKey: mesh:4/primitive:0
+          Material: MaterialAnnex/TransmissionTest/materials/1b1ef81296f6b799.hmat
+    - ID: e2dbfab4b3604faf
+      Source: 81eab3c8caeedd48f15b79713e0c673d457e8707b7b5ddf07343a43fac3a9203
+      Output: MaterialAnnex/TransmissionTest/meshes/e2dbfab4b3604faf.hmesh
+      Geometry: MaterialAnnex/TransmissionTest/generations/b2a73c937eaf6e4c/e2dbfab4b3604faf.hgeom
+      GeometryHash: a571c592270285dd09156b90c496b7b56f9eb14203cacf02f94d5a046fab7516
+      SourceKey: mesh:5
+      Slots:
+        - ID: 17f701e92560c6bb
+          Source: 74cdd367f3d179166c8577b4506247c59ef3a9dcaf464dd5f9e39a70b6edfed9
+          SourceKey: mesh:5/primitive:0
+          Material: MaterialAnnex/TransmissionTest/materials/79f7344f4029168c.hmat
+    - ID: 2491ef89756b4507
+      Source: 6ee758da1df4ca55f1b9a01bbe9acd3a0133ec4a9ac5c1e88b36f2faee2b6ab3
+      Output: MaterialAnnex/TransmissionTest/meshes/2491ef89756b4507.hmesh
+      Geometry: MaterialAnnex/TransmissionTest/generations/b2a73c937eaf6e4c/2491ef89756b4507.hgeom
+      GeometryHash: 76795c28b4620786efca3cdeb523839d292301c620d9aa7145a48a5adfe250e4
+      SourceKey: mesh:6
+      Slots:
+        - ID: 7156a40f7fc54614
+          Source: 96457cb3c368329802db5dc2b359e4e3cbb1b7e43dec6b2f61c8bbc73441bd46
+          SourceKey: mesh:6/primitive:0
+          Material: MaterialAnnex/TransmissionTest/materials/a576f623e32dd883.hmat
+    - ID: 10c11d3641b4bc6f
+      Source: 2d2d21f42c26e1a8466b39382fc4bdbef36e32f2fb5abaef655a110a82f0a553
+      Output: MaterialAnnex/TransmissionTest/meshes/10c11d3641b4bc6f.hmesh
+      Geometry: MaterialAnnex/TransmissionTest/generations/b2a73c937eaf6e4c/10c11d3641b4bc6f.hgeom
+      GeometryHash: 760d076d0e02b50527dbe9fe83d32ee5e5eeee27d8ebfa9d46d71ed620919aff
+      SourceKey: mesh:7
+      Slots:
+        - ID: 17bac9523eb94081
+          Source: 9d928e65f1c711cecd4a99522f03e46be776192ef634b3fd9bf2ebfa413ba625
+          SourceKey: mesh:7/primitive:0
+          Material: MaterialAnnex/TransmissionTest/materials/5df9503b35237ef2.hmat
+    - ID: b1df31faa9bb2568
+      Source: febd6b0baf2f001fc25fc533ba540b21bc4ddda84e2cea27868ce34f63122d30
+      Output: MaterialAnnex/TransmissionTest/meshes/b1df31faa9bb2568.hmesh
+      Geometry: MaterialAnnex/TransmissionTest/generations/b2a73c937eaf6e4c/b1df31faa9bb2568.hgeom
+      GeometryHash: 1b00d86aff7e6514d2f6b8a9bc3340e56e98d95a44b587e796a444c875755a37
+      SourceKey: mesh:8
+      Slots:
+        - ID: 5b86e251f95346d6
+          Source: 615552e14c77627261276f4cffae8ff246b387554b2d7411e691322fa568d156
+          SourceKey: mesh:8/primitive:0
+          Material: MaterialAnnex/TransmissionTest/materials/b9873225257d262f.hmat
+    - ID: bfc866b4cb517425
+      Source: 7dc88f80d7feb07103985e0b5e9aa2a27e1ee9faf1381bcce61a4f5385d4912b
+      Output: MaterialAnnex/TransmissionTest/meshes/bfc866b4cb517425.hmesh
+      Geometry: MaterialAnnex/TransmissionTest/generations/b2a73c937eaf6e4c/bfc866b4cb517425.hgeom
+      GeometryHash: bcef748c9ae2290fed0ad27fb226cbfff502bcaa797d64434ee71f82805c8b44
+      SourceKey: mesh:9
+      Slots:
+        - ID: 3e5ac6329352d4d8
+          Source: 0f1c9c54009fd84e341843fff47fbad9c89efbdd05932a825a4136b65bd8e2bc
+          SourceKey: mesh:9/primitive:0
+          Material: MaterialAnnex/TransmissionTest/materials/d6ca3a32b11a43ce.hmat
+    - ID: 5d488f50bf961ce8
+      Source: 6a3af3e80ae9b4726e09e212a42ae70250890c5c0d72eb0698c988d8d8ffcf86
+      Output: MaterialAnnex/TransmissionTest/meshes/5d488f50bf961ce8.hmesh
+      Geometry: MaterialAnnex/TransmissionTest/generations/b2a73c937eaf6e4c/5d488f50bf961ce8.hgeom
+      GeometryHash: af7187983a1a6563bde69464f5f69a3d3acaf156ab4b097479207cc9ee3d7f86
+      SourceKey: mesh:10
+      Slots:
+        - ID: 18075b13784a3e64
+          Source: ff395821d440e11e46d506c1bee8a98efa4786963493fbb6580b1b4f6d98d2fa
+          SourceKey: mesh:10/primitive:0
+          Material: MaterialAnnex/TransmissionTest/materials/196b768724e27791.hmat
+    - ID: 8c231c7912615c44
+      Source: 39a25f57060cf795faeba94a7efc4c22851e2939ffb5aad362253718b0555486
+      Output: MaterialAnnex/TransmissionTest/meshes/8c231c7912615c44.hmesh
+      Geometry: MaterialAnnex/TransmissionTest/generations/b2a73c937eaf6e4c/8c231c7912615c44.hgeom
+      GeometryHash: 60fcd00d6819dd13491d0b3bd19c2a121e88e0f65d225eea2ad4ae9223f8b4b1
+      SourceKey: mesh:11
+      Slots:
+        - ID: 06a223164ada2b92
+          Source: 6b25517f4f0a95aa52114efc5cce5a7ce5301b94138e416248c3d76b49685b8b
+          SourceKey: mesh:11/primitive:0
+          Material: MaterialAnnex/TransmissionTest/materials/389e18d355a83137.hmat
+    - ID: 6f9c1753b37b913e
+      Source: e417d818adfc8e3372eaf47f0ea545ebd89c5d048e02d4a653c564a74eda483a
+      Output: MaterialAnnex/TransmissionTest/meshes/6f9c1753b37b913e.hmesh
+      Geometry: MaterialAnnex/TransmissionTest/generations/b2a73c937eaf6e4c/6f9c1753b37b913e.hgeom
+      GeometryHash: 2c5e391286e0655a10f51136c29c7c317781748d5e0295fdc37b5fa1c875afb4
+      SourceKey: mesh:12
+      Slots:
+        - ID: 68c06c7e45da2f19
+          Source: d8b8e829648ee679b74e672e025610d6a8b845aa5554aed2b55b82d243a53c93
+          SourceKey: mesh:12/primitive:0
+          Material: MaterialAnnex/TransmissionTest/materials/cec88f588cf02653.hmat
+    - ID: 9f5b51d30673f0f5
+      Source: 64531ce5bef2f9c3799af4330c7b70462fbaae485e10490a8a94cbb8240694d9
+      Output: MaterialAnnex/TransmissionTest/meshes/9f5b51d30673f0f5.hmesh
+      Geometry: MaterialAnnex/TransmissionTest/generations/b2a73c937eaf6e4c/9f5b51d30673f0f5.hgeom
+      GeometryHash: d61db2ef0d379a4f881432017377e349534d8f359588e2d2ecb4000c0efe6bf3
+      SourceKey: mesh:13
+      Slots:
+        - ID: 7728093d5109ca2d
+          Source: c8f6042449b3b9de7422c16709e936c1300c610423ba838a51045d3fe2acdc35
+          SourceKey: mesh:13/primitive:0
+          Material: MaterialAnnex/TransmissionTest/materials/b477499ee99c55b8.hmat
+    - ID: 75515f4fba10bde9
+      Source: f06ba2235c1c5bbf6d313f5911a398590b20c6c0232b96dd44a30cdd7058665c
+      Output: MaterialAnnex/TransmissionTest/meshes/75515f4fba10bde9.hmesh
+      Geometry: MaterialAnnex/TransmissionTest/generations/b2a73c937eaf6e4c/75515f4fba10bde9.hgeom
+      GeometryHash: 4aa1d01f02b6dbd01a5deba2f3351566da6f742fdafd5aa3939e07ce385a1c93
+      SourceKey: mesh:14
+      Slots:
+        - ID: 92954162abfff83f
+          Source: bdc9ec3a9f3958d28c1cf0dd541f295cc3f9745fda6ae8dc347f116374794c1a
+          SourceKey: mesh:14/primitive:0
+          Material: MaterialAnnex/TransmissionTest/materials/b477499ee99c55b8.hmat
+    - ID: 74a8d4911114ce2c
+      Source: 64531ce5bef2f9c3799af4330c7b70462fbaae485e10490a8a94cbb8240694d9
+      Output: MaterialAnnex/TransmissionTest/meshes/74a8d4911114ce2c.hmesh
+      Geometry: MaterialAnnex/TransmissionTest/generations/b2a73c937eaf6e4c/74a8d4911114ce2c.hgeom
+      GeometryHash: be0be501554669790d1bc7be4829a2034587e60286518cd01401e8403e03ff71
+      SourceKey: mesh:15
+      Slots:
+        - ID: 5f18bb28f0d539ca
+          Source: c8f6042449b3b9de7422c16709e936c1300c610423ba838a51045d3fe2acdc35
+          SourceKey: mesh:15/primitive:0
+          Material: MaterialAnnex/TransmissionTest/materials/b477499ee99c55b8.hmat
+    - ID: 1ca1f02b008db704
+      Source: f06ba2235c1c5bbf6d313f5911a398590b20c6c0232b96dd44a30cdd7058665c
+      Output: MaterialAnnex/TransmissionTest/meshes/1ca1f02b008db704.hmesh
+      Geometry: MaterialAnnex/TransmissionTest/generations/b2a73c937eaf6e4c/1ca1f02b008db704.hgeom
+      GeometryHash: 8d04c7740b669c5d9061415e5e0eac05a5e984f975148a41615f16ce9c79438d
+      SourceKey: mesh:16
+      Slots:
+        - ID: 6d1fa4985b6bc398
+          Source: bdc9ec3a9f3958d28c1cf0dd541f295cc3f9745fda6ae8dc347f116374794c1a
+          SourceKey: mesh:16/primitive:0
+          Material: MaterialAnnex/TransmissionTest/materials/b477499ee99c55b8.hmat
+    - ID: 8aa9edab943a3224
+      Source: fb158e2868afaba8e85b2ae2aed933e5344528ccd37c89bdc6791913541fd2b4
+      Output: MaterialAnnex/TransmissionTest/meshes/8aa9edab943a3224.hmesh
+      Geometry: MaterialAnnex/TransmissionTest/generations/b2a73c937eaf6e4c/8aa9edab943a3224.hgeom
+      GeometryHash: f2d3d0240ba8cf2881ac6c485c5fa962310deeb79910afd5f33954ed4fdadc86
+      SourceKey: mesh:17
+      Slots:
+        - ID: 13667f6f6a8a98f0
+          Source: 23fa11b7c5c4641d4fe385c8821df9a50d5c2f76bcdf84d8d7496b7d84395580
+          SourceKey: mesh:17/primitive:0
+          Material: MaterialAnnex/TransmissionTest/materials/b477499ee99c55b8.hmat
+    - ID: 4efe0f7ec0e72f0e
+      Source: fb158e2868afaba8e85b2ae2aed933e5344528ccd37c89bdc6791913541fd2b4
+      Output: MaterialAnnex/TransmissionTest/meshes/4efe0f7ec0e72f0e.hmesh
+      Geometry: MaterialAnnex/TransmissionTest/generations/b2a73c937eaf6e4c/4efe0f7ec0e72f0e.hgeom
+      GeometryHash: 48e6c85d8a132e54693c15ebca3ce3a9543491f278ec4258fd1d64763149bea9
+      SourceKey: mesh:18
+      Slots:
+        - ID: fd63c20255c8f492
+          Source: 23fa11b7c5c4641d4fe385c8821df9a50d5c2f76bcdf84d8d7496b7d84395580
+          SourceKey: mesh:18/primitive:0
+          Material: MaterialAnnex/TransmissionTest/materials/b477499ee99c55b8.hmat
+    - ID: 321cc8414a513729
+      Source: 162b51d3838f114246210acd0264d645662992b1009d1dda77497e57d3c3bb7b
+      Output: MaterialAnnex/TransmissionTest/meshes/321cc8414a513729.hmesh
+      Geometry: MaterialAnnex/TransmissionTest/generations/b2a73c937eaf6e4c/321cc8414a513729.hgeom
+      GeometryHash: 151bda3004dc859fd8d35060c97c8a8f7b58d16c0fdf28bc5b5e7238ce59c671
+      SourceKey: mesh:19
+      Slots:
+        - ID: 48fa2099933785a8
+          Source: 9917a094580a85046a955d19db796d7391de45d1aa5df781e3311bca57ddcc70
+          SourceKey: mesh:19/primitive:0
+          Material: MaterialAnnex/TransmissionTest/materials/b477499ee99c55b8.hmat
+    - ID: 746bad618eca586c
+      Source: 50d5535973cd2decd5cac37c78af7047a6c16417cae749669ba35063382d3b4a
+      Output: MaterialAnnex/TransmissionTest/meshes/746bad618eca586c.hmesh
+      Geometry: MaterialAnnex/TransmissionTest/generations/b2a73c937eaf6e4c/746bad618eca586c.hgeom
+      GeometryHash: 6f6747684f164e6e4a6b20c87702cf5359376c220c1775bfbb332179783eef5a
+      SourceKey: mesh:20
+      Slots:
+        - ID: 264aa5830eb6ac0c
+          Source: 3bf1914e2aa5bf19845aa212ca18ff1f765b1487ab109368800a654682d8935d
+          SourceKey: mesh:20/primitive:0
+          Material: MaterialAnnex/TransmissionTest/materials/b477499ee99c55b8.hmat
+    - ID: f7e24430237e5b87
+      Source: fb158e2868afaba8e85b2ae2aed933e5344528ccd37c89bdc6791913541fd2b4
+      Output: MaterialAnnex/TransmissionTest/meshes/f7e24430237e5b87.hmesh
+      Geometry: MaterialAnnex/TransmissionTest/generations/b2a73c937eaf6e4c/f7e24430237e5b87.hgeom
+      GeometryHash: 1c5d53513330a0473485f6487eecd390310e99b98ec056304fdcb3442388c23a
+      SourceKey: mesh:21
+      Slots:
+        - ID: 8d8693a6f5f7c167
+          Source: 23fa11b7c5c4641d4fe385c8821df9a50d5c2f76bcdf84d8d7496b7d84395580
+          SourceKey: mesh:21/primitive:0
+          Material: MaterialAnnex/TransmissionTest/materials/b477499ee99c55b8.hmat
+  Nodes:
+    - ID: 830d33cf53959dad
+      Source: 8f5f3e6e1964661e09308e6ea7920a897c9d7aaf83c96001725324d4f47cab55
+      SourceKey: node:0
+    - ID: 5cef1f87c8262b55
+      Source: e4a202b1af8dab4ae5f49a088541e5c1e31826eba0cf4b00535a356c02df3b50
+      SourceKey: node:1
+    - ID: be4f2632ed86cc34
+      Source: 702cfb8a1212aa848cb536c06951145724e8755c4f211e5e835da419d32aaf5a
+      SourceKey: node:2
+    - ID: 542dd1a5937bcf25
+      Source: e5f24f0b3c95cc38bd8afdd29eb3a1d3ba4867980d71e4ed1270f97911f2c37b
+      SourceKey: node:3
+    - ID: c0f90daeaedbcc12
+      Source: 687be10eb06c32b967fa46e50d03006e6eb5d3a47d62e707649d0df873ad869a
+      SourceKey: node:4
+    - ID: 59213a1afe6e027b
+      Source: f2363f03b473c434d58d70d086c75b8c40d185399cb7db2b959c66605d972cf1
+      SourceKey: node:5
+    - ID: 071edde37abe3018
+      Source: a8e9da76f52500e3572e0299a3f9d983e31c3110d9586e3c7755e1ee11082553
+      SourceKey: node:6
+    - ID: 5247fbffbd8ab4c3
+      Source: a9062c8fef8300e32b651799b8762379056301ae4290ac6ecaa3dfc24af458f3
+      SourceKey: node:7
+    - ID: a82da90b259f59ab
+      Source: 4d5d47ccbfbf43151bfc9ef793be6bb11e75fdb42c4422afa2d54da53aefb538
+      SourceKey: node:8
+    - ID: bc733149dc406dca
+      Source: 2284fb40a10e9aa326f750d9af036d55198910c4a05dd9f90f2fe6ac471047ca
+      SourceKey: node:9
+    - ID: 135be784cf48e5ae
+      Source: adf91cf0f18ac6e016a7a9a89cdc60523ac4340725b6409bead9aa579515cb52
+      SourceKey: node:10
+    - ID: c3be17d6052b9929
+      Source: 3560b707fb20eefdb9bd9d83ec7e098cfcf6a35b769ef7cbe3dcccd3c78431d4
+      SourceKey: node:11
+    - ID: 1f272b8affa8611c
+      Source: ae709cd43edf0d3eb2437c0a0f23655787fe3bcdf60a6e66407af29b3f68c8ba
+      SourceKey: node:12
+    - ID: d1e80ee93fdb6c0d
+      Source: 3d6eedd66ec33c254f9e7aa39b519323c77f9a1db5e7d72ca3f68bb783cadfac
+      SourceKey: node:13
+    - ID: d16af76fa7da9e46
+      Source: ab079d4cbd402000209c207cfd74a1c2408de9690ecfc3c4cc6aac2e87d71c40
+      SourceKey: node:14
+    - ID: 986396b843cd9ef0
+      Source: 2893873c62b996c16397a942ba40527aeb20bae315746df55a7e408cbe315778
+      SourceKey: node:15
+    - ID: 224257182088bd64
+      Source: e678e16723557627c1884ab0f217614637056b029948cb82a3236451d8f7c944
+      SourceKey: node:16
+    - ID: dd14aa8971ce35c8
+      Source: b49b633ae24adfe00b8c8d759c110cffa5b8793b7a14a3b4d30d79bd0d9fd36e
+      SourceKey: node:17
+    - ID: cb57692b44fe1986
+      Source: 971bbfed2af0370323f7b26e13e88eb53bcf1fd1c63b149da6719ca99c51c140
+      SourceKey: node:18
+    - ID: d8972f9abba3df73
+      Source: 74a122a9340af74d5090ebc4e553014add46d15c7337e82edbcb3cc68cf1acdc
+      SourceKey: node:19
+    - ID: 48c2b43bc77cf3b9
+      Source: 44f8a007c659c5a22e1ed0eb4956a161fdb8f6ca5bc28c389851dba155c45f76
+      SourceKey: node:20
+    - ID: 9724c84ae007339d
+      Source: 920a5fae08b227c47f11cd5e44727bdbeafcbb52ecb1092376ae12ecd9b9bfe3
+      SourceKey: node:21
+    - ID: 5fe44666a005fd3d
+      Source: 967dbc02bff936ae37d0a79ac61273475f8bc9e70dd1879158188180ce48320b
+      SourceKey: node:22
+    - ID: 8d7272d111117c96
+      Source: 0a94076b79e04e0852b50b0c48ce36db64a4be72cdf09d695486877f78fe90df
+      SourceKey: node:23
+    - ID: 1ed606f2d02d7013
+      Source: d1a4c777f5134b06a38747573ac90df10eb8db7a01c327c34a5beee2317f8017
+      SourceKey: node:24

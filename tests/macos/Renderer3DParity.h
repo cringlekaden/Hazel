@@ -437,6 +437,104 @@ inline void MaterialCoordinateParity(const std::filesystem::path& output,
               << ", reciprocity error=" << reciprocalError << '\n';
 }
 
+inline void OpticalTransmissionParity(const std::filesystem::path& output,
+    const std::function<Hazel::Ref<const Hazel::FramebufferReadback>(const Hazel::Ref<Hazel::Framebuffer>&)>& capture)
+{
+    using namespace Hazel;
+    const auto assetRoot=output/"TransmissionAssets";
+    const std::filesystem::path native="Native/Direct_v1";
+    std::filesystem::create_directories(assetRoot/native.parent_path());
+    std::filesystem::copy(std::filesystem::absolute("examples/RenderingReference/Assets")/native,
+        assetRoot/native,std::filesystem::copy_options::recursive | std::filesystem::copy_options::overwrite_existing);
+    // One RGBA texel, authored red .25, with deliberately different G, B and A.
+    const unsigned char tga[]{0,0,2,0,0,0,0,0,0,0,0,0,1,0,1,0,32,40, 253,192,64,224};
+    std::ofstream texture(assetRoot/"Transmission.tga",std::ios::binary);
+    texture.write(reinterpret_cast<const char*>(tga),sizeof(tga));
+    texture.close();
+    if (!texture) throw std::runtime_error("Cannot write optical reference map");
+    SceneSubmission frame;
+    frame.Assets=CreateRef<ProjectAssets>(assetRoot);
+    frame.CaptureRadiance=true;
+    frame.Presentation.SceneReferred=true;
+    frame.Camera.Orthographic=true;
+    frame.Camera.Position={0,0,3};
+    frame.Camera.View=glm::lookAt(frame.Camera.Position,glm::vec3(0),glm::vec3(0,1,0));
+    frame.Camera.Projection=glm::ortho(-1.f,1.f,-1.f,1.f,.1f,10.f);
+    frame.Camera.ViewProjection=frame.Camera.Projection*frame.Camera.View;
+    auto mesh=frame.Assets->Mesh(native/"UnitCube.hmesh");
+    if (!mesh.Accepted) throw std::runtime_error(mesh.Error);
+    auto field=CreateRef<MaterialDefinition>();
+    field->Model=MaterialModel::Unlit;
+    field->BaseColor={.25f,.5f,.75f,1};
+    auto glass=CreateRef<MaterialDefinition>();
+    glass->BaseColor={.8f,.6f,.4f,.01f};
+    glass->Roughness=0;
+    glass->SpecularFactor=0;
+    auto draw=[&](const Ref<MaterialDefinition>& material, int identity, float z, float extent) {
+        SubmittedMesh item;
+        item.Geometry=mesh.Accepted;
+        item.Materials={material};
+        item.Picking=identity;
+        item.SetWorld(glm::translate(glm::mat4(1),glm::vec3(0,0,z))*
+            glm::scale(glm::mat4(1),glm::vec3(extent,extent,.1f)));
+        return item;
+    };
+    frame.Meshes={draw(field,100,-.5f,1.8f),draw(glass,-123456789,.2f,1)};
+    const bool metal=RendererAPI::GetAPI()==RendererAPI::API::Metal;
+    FramebufferSpecification size;
+    size.Width=65;
+    size.Height=63;
+    size.Attachments={FramebufferTextureFormat::RGBA32F,FramebufferTextureFormat::RED_INTEGER,
+        metal ? FramebufferTextureFormat::DEPTH32F : FramebufferTextureFormat::Depth};
+    auto target=Framebuffer::Create(size);
+    SceneRenderView view;
+    double maximumError=0;
+    auto check=[&](const char* label, glm::dvec3 expected, int id, double depth) {
+        target->Bind();
+        if (metal) target->Clear(glm::vec4(0));
+        else {
+            RenderCommand::SetClearColor(glm::vec4(0));
+            RenderCommand::Clear();
+            target->ClearAttachment(1,-1);
+        }
+        SceneRenderer::Render(frame,view,target,[] {},[] {});
+        const auto result=capture(target);
+        const auto pixel=size_t(result->Height/2)*result->Width+result->Width/2;
+        const double error=glm::length(glm::dvec3(result->Color[pixel])-expected);
+        maximumError=std::max(maximumError,error);
+        if (!result->Completed || !std::isfinite(error) || error>2e-4 ||
+            result->Entity[pixel]!=id || std::abs(result->Depth[pixel]-depth)>1e-6)
+            throw std::runtime_error(std::string("Optical transmission color/depth/ID differed in ")+label+
+                " (RGB error "+std::to_string(error)+", ID "+std::to_string(result->Entity[pixel])+
+                ", depth "+std::to_string(result->Depth[pixel])+")");
+    };
+    const auto lit=glm::dvec3(field->BaseColor);
+    const auto transmitted=lit*glm::dvec3(glass->BaseColor);
+    const double glassDepth=(3-.25-.1)/9.9, fieldDepth=(3+.45-.1)/9.9;
+    glass->TransmissionFactor=1;
+    check("sharp thin interface",transmitted,-123456789,glassDepth);
+    glass->TransmissionFactor=.6f;
+    glass->Textures[unsigned(MaterialTexture::Transmission)].Image="Transmission.tga";
+    check("red map times factor",transmitted*(.6*64/255),-123456789,glassDepth);
+    glass->Metallic=1;
+    check("conductor",glm::dvec3(0),-123456789,glassDepth);
+    glass->Metallic=0;
+    glass->Alpha=MaterialAlpha::Mask;
+    check("alpha mask hole",lit,100,fieldDepth);
+    glass->Alpha=MaterialAlpha::Opaque;
+    glass->TransmissionFactor=1;
+    glass->Textures[unsigned(MaterialTexture::Transmission)]={};
+    auto farther=CreateRef<MaterialDefinition>(*glass);
+    farther->BaseColor={0,0,0,1};
+    frame.Meshes.insert(frame.Meshes.begin(),draw(farther,90,-.15f,1.5f));
+    target->Resize(77,71);
+    check("one nearest interface after resize",transmitted,-123456789,glassDepth);
+    frame.Meshes.push_back(draw(field,200,.5f,.4f));
+    check("opaque foreground",lit,200,(3-.55-.1)/9.9);
+    std::cout<<"PASS thin optical transmission FP64 factor, map, tint, metal, coverage, nearest interface, resize and occlusion; max RGB error="
+             <<maximumError<<'\n';
+}
+
 // Both native backends render the same saved production scenes, accepted asset
 // generations and authored camera. The caller owns only completion/readback.
 inline void Renderer3DParity(const std::filesystem::path& output,
@@ -445,6 +543,11 @@ inline void Renderer3DParity(const std::filesystem::path& output,
     using namespace Hazel;
     using namespace Renderer3DParityReference;
     std::filesystem::create_directories(output);
+    if (!FileSystem::GetEnvironmentPath("HAZEL_OPTICAL_TRANSMISSION_TEST").empty())
+    {
+        OpticalTransmissionParity(output,capture);
+        return;
+    }
     if (const auto project = FileSystem::GetEnvironmentPath("HAZEL_SPHERE_HALO_PROJECT"); !project.empty())
     {
         SphereHaloQualification::Run(output, Project::LoadCandidate(project)->GetAssetRoot(), capture);

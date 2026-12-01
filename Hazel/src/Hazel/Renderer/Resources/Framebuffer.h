@@ -101,6 +101,9 @@ namespace Hazel {
         virtual void ClearEditor(glm::vec4 color);
         // Consume an unbound, depth-only atlas before this view's forward draws.
         virtual void PrepareShadowDepth(const Ref<Framebuffer>& depth, ShadowMapKind kind) = 0;
+        // Continue an unbound HDR raster with its opaque color/depth frozen in
+        // snapshot and with the unbound optical lighting raster as inputs.
+        virtual void BeginTransmission(const Ref<Framebuffer>& snapshot, const Ref<Framebuffer>& lighting) = 0;
         // Captures an unbound producer into an empty, equal-size FP32 destination.
         // IDs/depth are preserved; a later render pass or Submit consumes the result.
         virtual void DispatchColorTo(const Ref<Framebuffer>& destination, const Ref<ComputePipeline>& pipeline, const std::vector<uint8_t>& parameters);

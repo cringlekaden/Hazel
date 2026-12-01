@@ -13,7 +13,7 @@ const char *MaterialTextureName(MaterialTexture s)
 {
     static constexpr std::array<const char *, MaterialTextureCount> names{
         "BaseColor", "MetallicRoughness", "Normal", "Occlusion", "Emissive", "SpecularWeight",
-        "SpecularColor", "ClearcoatWeight", "ClearcoatRoughness", "ClearcoatNormal"};
+        "SpecularColor", "ClearcoatWeight", "ClearcoatRoughness", "ClearcoatNormal", "Transmission"};
     if (unsigned(s) >= names.size())
         throw std::runtime_error("Unknown material texture slot");
     return names[unsigned(s)];
@@ -67,6 +67,7 @@ void MaterialDefinition::Validate() const
         range(SpecularColorFactor[i], 0, MaxSpecularColor);
     range(ClearcoatFactor, 0, 1);
     range(ClearcoatRoughness, 0, 1);
+    range(TransmissionFactor, 0, 1);
     if (!std::isfinite(ClearcoatNormalScale))
         throw std::runtime_error("Clearcoat normal scale must be finite");
     range(Metallic, 0, 1);
@@ -98,7 +99,8 @@ void MaterialDefinition::Validate() const
             [](const MaterialImage &texture) { return !texture.Image.empty(); });
         if (litTextures || Emissive != glm::vec3(0) || EmissiveStrength != 1 ||
             IndexOfRefraction != DefaultIOR || HasSpecularFactors() ||
-            ClearcoatFactor != 0 || ClearcoatRoughness != 0 || ClearcoatNormalScale != 1)
+            ClearcoatFactor != 0 || ClearcoatRoughness != 0 || ClearcoatNormalScale != 1 ||
+            TransmissionFactor != 0)
             throw std::runtime_error("Unlit materials support base color and alpha only");
     }
 }
@@ -129,6 +131,7 @@ bool MaterialDefinition::operator==(const MaterialDefinition &b) const
            same(IndexOfRefraction, b.IndexOfRefraction) && same(SpecularFactor, b.SpecularFactor) &&
            same(ClearcoatFactor, b.ClearcoatFactor) && same(ClearcoatRoughness, b.ClearcoatRoughness) &&
            same(ClearcoatNormalScale, b.ClearcoatNormalScale) &&
+           same(TransmissionFactor, b.TransmissionFactor) &&
            Name == b.Name && Model == b.Model &&
            same(Metallic, b.Metallic) &&
            same(Roughness, b.Roughness) && same(NormalScale, b.NormalScale) &&
@@ -165,10 +168,10 @@ MaterialDefinition ReadMaterialText(const std::string &bytes)
                           "Roughness", "NormalScale", "OcclusionStrength", "Alpha", "AlphaCutoff",
                           "DoubleSided", "Textures", "IndexOfRefraction", "SpecularFactor",
                           "SpecularColorFactor", "ClearcoatFactor", "ClearcoatRoughness",
-                          "ClearcoatNormalScale"},
+                          "ClearcoatNormalScale", "TransmissionFactor"},
                          "Material");
     const auto version = n["Version"].as<unsigned>();
-    if (version < 1 || version > 7)
+    if (version < 1 || version > 8)
         throw std::runtime_error("Unsupported Material.Version");
     if (version == 1 && n["IndexOfRefraction"])
         throw std::runtime_error("IndexOfRefraction requires Material.Version 2");
@@ -180,6 +183,8 @@ MaterialDefinition ReadMaterialText(const std::string &bytes)
         throw std::runtime_error("Clearcoat factors require Material.Version 6");
     if (version < 7 && n["ClearcoatNormalScale"])
         throw std::runtime_error("Clearcoat normal scale requires Material.Version 7");
+    if (version < 8 && n["TransmissionFactor"])
+        throw std::runtime_error("Transmission requires Material.Version 8");
     MaterialDefinition d;
     d.Name = n["Name"].as<std::string>();
     auto model = n["Model"].as<std::string>();
@@ -205,6 +210,8 @@ MaterialDefinition ReadMaterialText(const std::string &bytes)
         d.ClearcoatRoughness = n["ClearcoatRoughness"].as<float>();
     if (n["ClearcoatNormalScale"])
         d.ClearcoatNormalScale = n["ClearcoatNormalScale"].as<float>();
+    if (n["TransmissionFactor"])
+        d.TransmissionFactor = n["TransmissionFactor"].as<float>();
     d.Metallic = n["Metallic"].as<float>();
     d.Roughness = n["Roughness"].as<float>();
     d.NormalScale = n["NormalScale"].as<float>();
@@ -222,7 +229,7 @@ MaterialDefinition ReadMaterialText(const std::string &bytes)
     DocumentSchema::Keys(textures,
                          {"BaseColor", "MetallicRoughness", "Normal", "Occlusion", "Emissive",
                           "SpecularWeight", "SpecularColor", "ClearcoatWeight", "ClearcoatRoughness",
-                          "ClearcoatNormal"},
+                          "ClearcoatNormal", "Transmission"},
                          "material textures");
     for (unsigned i = 0; i < d.Textures.size(); ++i)
     {
@@ -231,6 +238,8 @@ MaterialDefinition ReadMaterialText(const std::string &bytes)
         {
             if (!t)
                 continue;
+            if (i == unsigned(MaterialTexture::Transmission) && version < 8)
+                throw std::runtime_error("Transmission texture bindings require Material.Version 8");
             if (i >= PreClearcoatTextureCount && version < 7)
                 throw std::runtime_error("Clearcoat texture bindings require Material.Version 7");
             if (version < 5)
@@ -280,9 +289,12 @@ std::string WriteMaterialText(const MaterialDefinition &d)
     if (d.ClearcoatFactor != 0 || d.ClearcoatRoughness != 0)
         version = 6;
     if (d.ClearcoatNormalScale != 1 ||
-        std::any_of(d.Textures.begin() + PreClearcoatTextureCount, d.Textures.end(),
+        std::any_of(d.Textures.begin() + PreClearcoatTextureCount,
+                    d.Textures.begin() + ForwardMaterialTextureCount,
                     [](const MaterialImage &texture) { return !(texture == MaterialImage{}); }))
         version = 7;
+    if (d.TransmissionFactor != 0 || !(d.Textures[unsigned(MaterialTexture::Transmission)] == MaterialImage{}))
+        version = 8;
     o << YAML::BeginMap << YAML::Key << "Material" << YAML::Value << YAML::BeginMap << YAML::Key
       << "Version" << YAML::Value << version
       << YAML::Key << "Name" << YAML::Value << d.Name << YAML::Key
@@ -308,6 +320,8 @@ std::string WriteMaterialText(const MaterialDefinition &d)
         o << YAML::Key << "ClearcoatRoughness" << YAML::Value << d.ClearcoatRoughness;
     if (d.ClearcoatNormalScale != 1)
         o << YAML::Key << "ClearcoatNormalScale" << YAML::Value << d.ClearcoatNormalScale;
+    if (d.TransmissionFactor != 0)
+        o << YAML::Key << "TransmissionFactor" << YAML::Value << d.TransmissionFactor;
     o << YAML::Key << "Metallic" << YAML::Value << d.Metallic << YAML::Key << "Roughness"
       << YAML::Value << d.Roughness << YAML::Key << "NormalScale" << YAML::Value << d.NormalScale
       << YAML::Key << "OcclusionStrength" << YAML::Value << d.OcclusionStrength << YAML::Key

@@ -8,7 +8,7 @@ The credits here identify the original authors and distinguish the adaptations.
 
 | Asset and creator | Local destination and changes |
 | --- | --- |
-| [Flight Helmet](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/4995a638c96dbc94376d3d6164e70fee3ac7f7a2/Models/FlightHelmet), Public, Gary Hsu (conversion from Maya) | `Assets/Pavilion/FlightHelmet`. Compacted the source into an embedded GLB, resized maps to at most 1024 px with Lanczos and stored them as quality-94 RGB JPEG without chroma subsampling before Hazel import. Replaced the transmissive lenses with an opaque smoked-bronze metallic/roughness finish. The 12 referenced native TGA maps were losslessly repacked to RGB PNG. The display uses the source geometry at metre scale. |
+| [Flight Helmet](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/4995a638c96dbc94376d3d6164e70fee3ac7f7a2/Models/FlightHelmet), Public, Gary Hsu (conversion from Maya) | Ultra and High use `Assets/Pavilion/FlightHelmetOriginal`, which embeds the original geometry and 15 original PNGs in a GLB and preserves the source materials. The diagnostic and stress projects use the original Hazel preview in `Assets/Pavilion/FlightHelmet`, with 1K textures and opaque bronze lenses. Both use the original geometry at metre scale. |
 | [Dikhololo Sunset](https://polyhaven.com/a/dikhololo_sunset), Greg Zaal | `Assets/Pavilion/Sunset.{hdr,henv}` and the manifest-selected generation under `Assets/Pavilion/Sunset.henv.prepared`. Original 2048×1024 RGBE scanlines, with a unit gamma line and an all-zero Photoshop primaries placeholder removed from the header. The descriptor explicitly declares linear Rec.709/D65. |
 | [Marble 01](https://polyhaven.com/a/marble_01), Rob Tuytel | `Assets/Pavilion/Surfaces/marble_01-*.jpg`. Original 1K color, ARM and +Y normals. The production floor and stress floor use different roughness factors with the same maps. |
 | [Concrete Floor 02](https://polyhaven.com/a/concrete_floor_02), Rob Tuytel | `Assets/Pavilion/Surfaces/concrete_floor_02-*.jpg`. Original 1K color, ARM and +Y normals. Approximately 2 m repeats in the courtyard. |
@@ -47,3 +47,9 @@ mask are original Hazel assets under Apache-2.0.
   textures, samplers and geometry come from the pinned Khronos original.
   [ClearCoatTest source and credits](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/4995a638c96dbc94376d3d6164e70fee3ac7f7a2/Models/ClearCoatTest) ·
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- The Transmission Diagnostic uses Transmission Test by Adobe, © 2020
+  Public under CC0 1.0. The checked-in GLB requires
+  `KHR_materials_transmission` and omits XMP metadata and the authored
+  camera. Its materials, samplers, geometry and BIN payload are preserved.
+  The native scene supplies its own camera and environment.
+  [Transmission Test source and credits](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/4995a638c96dbc94376d3d6164e70fee3ac7f7a2/Models/TransmissionTest)

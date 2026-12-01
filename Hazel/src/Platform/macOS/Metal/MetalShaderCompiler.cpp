@@ -54,6 +54,7 @@ Layout CPUContract(const std::string& name)
     if (name == "SpotShadows") return {sizeof(SpotShadowData), {offsetof(SpotShadowData, VP),
         offsetof(SpotShadowData, Tiles), offsetof(SpotShadowData, LightIndices)}};
     if (name == "LocalLights") return {sizeof(Renderer3DUniforms::LocalLightData), {0, 16}};
+    if (name == "OpticalMaterial") return {sizeof(Renderer3DUniforms::OpticalMaterialData), {0, 16, 32, 48, 64, 80}};
     if (name == "Presentation") return {sizeof(WorldPresentationParameters), {0, 16, 32, 48, 64, 80, 96, 112, 128, 144, 160}};
     if (name == "DefocusPrefilter") return {2 * sizeof(glm::vec4), {0, 16}};
     if (name == "LensFlare") return {sizeof(FlareParameters),

@@ -126,6 +126,20 @@ inline void ImportCookingChecks()
                                "\"specularColorFactor\":[1,2,-1]", "\"specularColorFactor\":[1,1]",
                                "\"specularTexture\":{\"index\":4096}", "\"specularColorTexture\":{\"index\":-1}"})
         rejects([&] { specular(fields); });
+    auto transmission = [&](const std::string& fields) {
+        auto source=json;
+        constexpr auto extension="\"KHR_materials_transmission\"";
+        source.insert(source.rfind(']'),std::string(",")+extension);
+        source.insert(source.find("\"extensionsUsed\""),std::string("\"extensionsRequired\":[")+extension+"],");
+        source.insert(source.find("\"pbrMetallicRoughness\""),std::string("\"extensions\":{")+extension+":{"+fields+"}},");
+        return ReadGLB(ImportGLB(source,bin),-1).Materials.front().Values;
+    };
+    const auto optical=transmission("\"transmissionFactor\":0.375");
+    Check(optical.TransmissionFactor==.375f && ReadMaterialText(WriteMaterialText(optical))==optical &&
+          transmission("").TransmissionFactor==0,"Required thin transmission lost its authored value or default");
+    for (const char* value : {"\"transmissionFactor\":-0.1", "\"transmissionFactor\":1.1",
+                              "\"transmissionTexture\":{\"index\":4096}"})
+        rejects([&] { transmission(value); });
     // Four interleaved quantized vertices, followed by distinct strip and fan
     // index streams. The signed minimum must decode to exactly -1.
     const std::string quantizedJSON = R"({

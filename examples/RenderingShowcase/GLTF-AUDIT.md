@@ -10,6 +10,14 @@ the adapter is [GLB.cpp](../../tools/HazelImport/GLB.cpp), and shading is owned
 by [ForwardPBR.glsl](../../Hazel/Resources/shaders/ForwardPBR.glsl).
 TinyGLTF's ability to decode a field does not confer admission or render support.
 
+Ultra and High now use `Pavilion/FlightHelmetOriginal`. Its GLB contains all
+15 pinned PNG payloads and the original six material objects. Independent RGBA8
+decodes match all cooked textures at source resolution. The lenses retain
+opaque coverage, optical transmission factor 1 and the original base, normal
+and packed occlusion/roughness/metallic inputs. The earlier checks below
+describe the retained bronze comparison generation and its development.
+[Optical transmission qualification](../../docs/design/optical-transmission.md)
+
 ## Asset inventory
 
 | Source | Geometry and hierarchy | Image, sampler and material mapping |

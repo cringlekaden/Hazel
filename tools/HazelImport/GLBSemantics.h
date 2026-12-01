@@ -147,6 +147,7 @@ template <class F> void Each(const JSON &root, const char *name, size_t max, F v
 inline constexpr char TextureTransformExtension[] = "KHR_texture_transform";
 inline constexpr char SpecularExtension[] = "KHR_materials_specular";
 inline constexpr char ClearcoatExtension[] = "KHR_materials_clearcoat";
+inline constexpr char TransmissionExtension[] = "KHR_materials_transmission";
 inline constexpr char MeshQuantizationExtension[] = "KHR_mesh_quantization";
 struct TextureSemantics
 {
@@ -201,6 +202,7 @@ struct MaterialSemantics
     float SpecularFactor = 1;
     glm::vec3 SpecularColorFactor{1};
     float ClearcoatFactor = 0, ClearcoatRoughness = 0, ClearcoatNormalScale = 1;
+    float TransmissionFactor = 0;
     std::array<TextureSemantics, MaterialTextureCount> Textures;
 };
 struct DocumentSemantics
@@ -228,7 +230,8 @@ inline DocumentSemantics Preflight(const JSON &root)
         auto name = Text(e);
         Require(name == "KHR_materials_unlit" || name == "KHR_materials_emissive_strength" ||
                     name == "KHR_materials_ior" || name == TextureTransformExtension ||
-                    name == SpecularExtension || name == ClearcoatExtension || name == MeshQuantizationExtension,
+                    name == SpecularExtension || name == ClearcoatExtension || name == TransmissionExtension ||
+                    name == MeshQuantizationExtension,
                 "unsupported optional/required extension '" + name +
                     "'; material meaning cannot be approximated");
         return name;
@@ -368,7 +371,7 @@ inline DocumentSemantics Preflight(const JSON &root)
         if (auto ex = Get(n, "extensions"))
         {
             Object(*ex, {"KHR_materials_unlit", "KHR_materials_emissive_strength",
-                         "KHR_materials_ior", SpecularExtension, ClearcoatExtension});
+                         "KHR_materials_ior", SpecularExtension, ClearcoatExtension, TransmissionExtension});
             auto unlit = Get(*ex, "KHR_materials_unlit");
             if (unlit)
             {
@@ -451,6 +454,19 @@ inline DocumentSemantics Preflight(const JSON &root)
                 };
                 material.ClearcoatFactor = factor("clearcoatFactor");
                 material.ClearcoatRoughness = factor("clearcoatRoughnessFactor");
+            }
+            if (auto transmission = Get(*ex, TransmissionExtension))
+            {
+                Require(used.count(TransmissionExtension), "undeclared KHR_materials_transmission");
+                Require(!unlit, "KHR_materials_transmission cannot be combined with unlit");
+                Object(*transmission, {"transmissionFactor", "transmissionTexture"});
+                textureInfo(*transmission, "transmissionTexture", MaterialTexture::Transmission);
+                if (const auto field = Get(*transmission, "transmissionFactor"))
+                {
+                    const double value = Number(*field);
+                    Require(value >= 0 && value <= 1, "transmissionFactor requires [0, 1]");
+                    material.TransmissionFactor = float(value);
+                }
             }
         }
         materialSemantics.push_back(material);

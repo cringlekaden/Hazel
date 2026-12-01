@@ -1,0 +1,51 @@
+Material:
+  Version: 8
+  Name: BlueTransWithMask
+  Model: MetallicRoughness
+  BaseColor: [0.0865003616, 0.462077141, 0.84687382, 1]
+  Emissive: [0, 0, 0]
+  TransmissionFactor: 1
+  Metallic: 0
+  Roughness: 0
+  NormalScale: 1
+  OcclusionStrength: 1
+  Alpha: Mask
+  AlphaCutoff: 0.5
+  DoubleSided: true
+  Textures:
+    BaseColor:
+      Image: MaterialAnnex/TransmissionTest/images/2.tga
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    MetallicRoughness:
+      Image: ""
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    Normal:
+      Image: ""
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    Occlusion:
+      Image: ""
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    Emissive:
+      Image: ""
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    Transmission:
+      Image: MaterialAnnex/TransmissionTest/images/1.tga
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat

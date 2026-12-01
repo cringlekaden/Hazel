@@ -107,6 +107,16 @@ inline void AssetCookingChecks()
     auto olderCoat = mappedCoat;
     olderCoat[olderCoat.find("Version: 7") + 9] = '6';
     rejects([&] { ReadMaterialText(olderCoat); });
+    auto optical = clearcoat;
+    optical.TransmissionFactor = .65f;
+    optical.Textures[unsigned(MaterialTexture::Transmission)] = specularTint;
+    const auto opticalText = WriteMaterialText(optical);
+    Check(opticalText.find("Version: 8") != std::string::npos && ReadMaterialText(opticalText) == optical &&
+              MaterialTextureEncoding(MaterialTexture::Transmission) == TextureEncoding::Linear,
+          "Transmission factor or linear red texture binding changed during material round trip");
+    auto olderOptical = opticalText;
+    olderOptical[olderOptical.find("Version: 8") + 9] = '7';
+    rejects([&] { ReadMaterialText(olderOptical); });
     auto colorSpec = MaterialTextureSpecification(MaterialTexture::BaseColor, material.Textures[0]);
     auto dataSpec = MaterialTextureSpecification(MaterialTexture::Normal, material.Textures[2]);
     Check(colorSpec.Format == ImageFormat::RGBA8 && dataSpec.Format == ImageFormat::RGBA8 &&
@@ -114,7 +124,7 @@ inline void AssetCookingChecks()
               dataSpec.Encoding == TextureEncoding::Linear,
           "Material file interpretation does not specify canonical color/data realizations");
     auto future = YAML::Load(WriteMaterialText(material));
-    future["Material"]["Version"] = 8;
+    future["Material"]["Version"] = 9;
     YAML::Emitter out;
     out << future;
     rejects([&] { ReadMaterialText(out.c_str()); });

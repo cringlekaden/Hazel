@@ -1,0 +1,45 @@
+Material:
+  Version: 8
+  Name: GreenMaskRough
+  Model: MetallicRoughness
+  BaseColor: [0.14995949, 0.830770731, 0.191201881, 1]
+  Emissive: [0, 0, 0]
+  TransmissionFactor: 1
+  Metallic: 0
+  Roughness: 0.319999993
+  NormalScale: 1
+  OcclusionStrength: 1
+  Alpha: Mask
+  AlphaCutoff: 0.5
+  DoubleSided: true
+  Textures:
+    BaseColor:
+      Image: MaterialAnnex/TransmissionTest/images/3.tga
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    MetallicRoughness:
+      Image: ""
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    Normal:
+      Image: ""
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    Occlusion:
+      Image: ""
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    Emissive:
+      Image: ""
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat

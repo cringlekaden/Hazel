@@ -1363,7 +1363,7 @@ Entities:
     Scale: [1, 1, 1]
   MeshRendererComponent:
     Version: 1
-    Mesh: Pavilion/FlightHelmet/meshes/cc79f240df72b5f1.hmesh
+    Mesh: Pavilion/FlightHelmetOriginal/meshes/3ec577b26c6c06dc.hmesh
     Materials: []
 - Entity: 62
   Relationship:
@@ -1377,7 +1377,7 @@ Entities:
     Scale: [1, 1, 1]
   MeshRendererComponent:
     Version: 1
-    Mesh: Pavilion/FlightHelmet/meshes/2ad93c7fc139ec86.hmesh
+    Mesh: Pavilion/FlightHelmetOriginal/meshes/a1ff5d1eeb8ddbb3.hmesh
     Materials: []
 - Entity: 63
   Relationship:
@@ -1391,7 +1391,7 @@ Entities:
     Scale: [1, 1, 1]
   MeshRendererComponent:
     Version: 1
-    Mesh: Pavilion/FlightHelmet/meshes/557773c533397782.hmesh
+    Mesh: Pavilion/FlightHelmetOriginal/meshes/1d70c359c3a74b19.hmesh
     Materials: []
 - Entity: 64
   Relationship:
@@ -1405,7 +1405,7 @@ Entities:
     Scale: [1, 1, 1]
   MeshRendererComponent:
     Version: 1
-    Mesh: Pavilion/FlightHelmet/meshes/8ae5b0fb10db431d.hmesh
+    Mesh: Pavilion/FlightHelmetOriginal/meshes/2c57134caaef2f34.hmesh
     Materials: []
 - Entity: 65
   Relationship:
@@ -1419,7 +1419,7 @@ Entities:
     Scale: [1, 1, 1]
   MeshRendererComponent:
     Version: 1
-    Mesh: Pavilion/FlightHelmet/meshes/1beef80d933774d0.hmesh
+    Mesh: Pavilion/FlightHelmetOriginal/meshes/b6a036c7ea30eeab.hmesh
     Materials: []
 - Entity: 66
   Relationship:
@@ -1433,7 +1433,7 @@ Entities:
     Scale: [1, 1, 1]
   MeshRendererComponent:
     Version: 1
-    Mesh: Pavilion/FlightHelmet/meshes/860a697022b0ea4e.hmesh
+    Mesh: Pavilion/FlightHelmetOriginal/meshes/a0c440f6a603a984.hmesh
     Materials: []
 - Entity: 67
   Relationship:

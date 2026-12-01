@@ -852,6 +852,43 @@ void OpenGLFramebuffer::CompositeWorldTo(const Ref<Framebuffer> &destination, fl
     if (shutter) shutter->Submitted->store(true);
 }
 
+void OpenGLFramebuffer::BeginTransmission(const Ref<Framebuffer>& snapshot, const Ref<Framebuffer>& lighting)
+{
+    const auto source = std::dynamic_pointer_cast<OpenGLFramebuffer>(snapshot);
+    const auto surface = std::dynamic_pointer_cast<OpenGLFramebuffer>(lighting);
+    const auto matches = [&](const auto& target) {
+        return target && target.get() != this && m_Specification.Samples == 1 &&
+            target->m_Specification.Samples == 1 && target->m_Specification.Width == m_Specification.Width &&
+            target->m_Specification.Height == m_Specification.Height &&
+            target->m_DepthAttachment && !target->m_ColorAttachments.empty();
+    };
+    if (!matches(source) || !matches(surface) || source==surface || surface->m_ColorAttachments.size()!=5 ||
+        m_ColorAttachments.size()!=2 || !m_DepthAttachment)
+        throw std::logic_error("Transmission requires distinct matching single-sample HDR targets");
+    {
+        RenderCommand::StateScope state;
+        auto raster = RenderCommand::GetRasterState();
+        raster.ClipEnabled = raster.SRGB = false;
+        RenderCommand::SetRasterState(raster);
+        Utils::FramebufferState bindings;
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, m_RendererID);
+        glReadBuffer(GL_COLOR_ATTACHMENT0);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, source->m_RendererID);
+        glDrawBuffer(GL_COLOR_ATTACHMENT0);
+        const auto width=m_Specification.Width, height=m_Specification.Height;
+        glBlitFramebuffer(0,0,width,height,0,0,width,height,
+                          GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT, GL_NEAREST);
+    }
+    Bind();
+    const GLuint inputs[]{source->m_ColorAttachments[0], source->m_DepthAttachment, surface->m_ColorAttachments[0],
+        surface->m_ColorAttachments[2], surface->m_ColorAttachments[4], surface->m_DepthAttachment, surface->m_ColorAttachments[1]};
+    const unsigned slots[]{1,2,3,4,6,7,9};
+    for (unsigned i=0; i<std::size(inputs); ++i) {
+        glActiveTexture(GL_TEXTURE0+slots[i]);
+        glBindTexture(GL_TEXTURE_2D, inputs[i]);
+        glBindSampler(slots[i], 0);
+    }
+}
 void OpenGLFramebuffer::Bind()
 {
     glBindFramebuffer(GL_FRAMEBUFFER,m_RendererID);

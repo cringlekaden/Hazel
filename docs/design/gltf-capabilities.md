@@ -41,7 +41,8 @@ before it publishes a generation.
 | KHR_materials_specular | Supported | Factor, color, A weight map and sRGB RGB color map. Tested simultaneously with mapped clearcoat. |
 | KHR_materials_clearcoat | Supported for opaque/masked materials | R weight, G roughness, RGB tangent normal with scale and independent chart, filters and wraps. Direct, global/local IBL, shadows and probes. SSR replaces the transmitted base contribution. The coat lobe uses IBL and probes. |
 | KHR_materials_anisotropy, KHR_materials_sheen, KHR_materials_iridescence | Unsupported | The base distribution uses isotropic GGX. |
-| KHR_materials_transmission, KHR_materials_volume, KHR_materials_dispersion, KHR_materials_diffuse_transmission | Unsupported | The Pavilion Flight Helmet visor still uses its opaque preview. |
+| KHR_materials_transmission | Supported for opaque and masked materials | Factor and linear red map. Nearest thin optical interface over opaque HDR, including source-authored Pavilion Flight Helmet lenses. Editable in the Material panel. [Architecture and qualification](optical-transmission.md) |
+| KHR_materials_volume, KHR_materials_dispersion, KHR_materials_diffuse_transmission | Unsupported | No native volume refraction, wavelength-dependent transport or diffuse BTDF. |
 | KHR_materials_retroreflection, KHR_materials_scatter, archived KHR_materials_pbrSpecularGlossiness | Unsupported | No native material adapters. |
 | KHR_materials_variants | Unsupported | The engine supports native per-slot material overrides. |
 | KHR_lights_punctual | Unsupported | Native directional, point and spot lights have separate photometric conventions. |

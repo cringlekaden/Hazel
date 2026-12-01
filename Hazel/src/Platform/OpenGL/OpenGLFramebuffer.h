@@ -20,6 +20,7 @@ namespace Hazel {
 		virtual void Bind() override;
 		virtual void Unbind() override;
         void PrepareShadowDepth(const Ref<Framebuffer>& depth, ShadowMapKind kind) override;
+        void BeginTransmission(const Ref<Framebuffer>& snapshot, const Ref<Framebuffer>& lighting) override;
 
 		virtual void EncodeOutput(const Ref<Framebuffer>& destination = {}) override;
         virtual void Resize(uint32_t width, uint32_t height) override;
