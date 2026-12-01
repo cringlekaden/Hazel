@@ -151,6 +151,13 @@ void MaterialPanel::Properties()
         if (PropertyUI::Color("sheen-color", "Sheen color", glm::value_ptr(sheenColor), {}, false))
             value.SheenColor = glm::vec3(sheenColor);
         PropertyUI::SliderFloat("sheen-roughness", "Sheen roughness", value.SheenRoughness, 0, 1);
+        PropertyUI::SliderFloat("iridescence-weight", "Iridescence weight", value.IridescenceFactor, 0, 1);
+        PropertyUI::DragFloat("film-ior", "Thin-film IOR", value.IridescenceIOR, .01f, 1,
+                              std::numeric_limits<float>::max());
+        PropertyUI::DragFloat("film-minimum", "Thin-film thickness at 0 (nm)",
+                              value.IridescenceThicknessMinimum, 1, 0, std::numeric_limits<float>::max());
+        PropertyUI::DragFloat("film-maximum", "Thin-film thickness at 1 (nm)",
+                              value.IridescenceThicknessMaximum, 1, 0, std::numeric_limits<float>::max());
         PropertyUI::SliderFloat("diffuse-transmission-factor", "Diffuse transmission", value.DiffuseTransmissionFactor, 0, 1);
         glm::vec4 diffuseColor(value.DiffuseTransmissionColor, 1);
         if (PropertyUI::Color("diffuse-transmission-color", "Diffuse transmission color",

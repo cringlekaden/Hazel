@@ -14,7 +14,7 @@ const char *MaterialTextureName(MaterialTexture s)
     static constexpr std::array<const char *, MaterialTextureCount> names{
         "BaseColor", "MetallicRoughness", "Normal", "Occlusion", "Emissive", "SpecularWeight",
         "SpecularColor", "ClearcoatWeight", "ClearcoatRoughness", "ClearcoatNormal", "Anisotropy",
-        "DiffuseTransmissionWeight", "DiffuseTransmissionColor", "SheenColor", "SheenRoughness", "Transmission", "Thickness"};
+        "DiffuseTransmissionWeight", "DiffuseTransmissionColor", "SheenColor", "SheenRoughness", "IridescenceWeight", "IridescenceThickness", "Transmission", "Thickness"};
     if (unsigned(s) >= names.size())
         throw std::runtime_error("Unknown material texture slot");
     return names[unsigned(s)];
@@ -76,6 +76,10 @@ void MaterialDefinition::Validate() const
     for (int i = 0; i < 3; ++i)
         range(DiffuseTransmissionColor[i], 0, 1);
     range(SheenRoughness, 0, 1);
+    range(IridescenceFactor, 0, 1);
+    range(IridescenceIOR, 1, std::numeric_limits<float>::max());
+    range(IridescenceThicknessMinimum, 0, std::numeric_limits<float>::max());
+    range(IridescenceThicknessMaximum, 0, std::numeric_limits<float>::max());
     for (int i = 0; i < 3; ++i)
         range(SheenColor[i], 0, 1);
     if (!std::isfinite(AnisotropyRotation))
@@ -121,7 +125,8 @@ void MaterialDefinition::Validate() const
             ClearcoatFactor != 0 || ClearcoatRoughness != 0 || ClearcoatNormalScale != 1 ||
             AnisotropyStrength != 0 || AnisotropyRotation != 0 ||
             TransmissionFactor != 0 || HasVolumeProperties() || Dispersion != 0 ||
-            DiffuseTransmissionFactor != 0 || DiffuseTransmissionColor != glm::vec3(1) || HasSheen() || SheenRoughness != 0)
+            DiffuseTransmissionFactor != 0 || DiffuseTransmissionColor != glm::vec3(1) || HasSheen() || SheenRoughness != 0 ||
+            HasIridescenceProperties())
             throw std::runtime_error("Unlit materials support base color and alpha only");
     }
 }
@@ -161,6 +166,9 @@ bool MaterialDefinition::operator==(const MaterialDefinition &b) const
            same(ClearcoatNormalScale, b.ClearcoatNormalScale) &&
            same(AnisotropyStrength, b.AnisotropyStrength) && same(AnisotropyRotation, b.AnisotropyRotation) &&
            same(DiffuseTransmissionFactor, b.DiffuseTransmissionFactor) && same(SheenRoughness, b.SheenRoughness) &&
+           same(IridescenceFactor, b.IridescenceFactor) && same(IridescenceIOR, b.IridescenceIOR) &&
+           same(IridescenceThicknessMinimum, b.IridescenceThicknessMinimum) &&
+           same(IridescenceThicknessMaximum, b.IridescenceThicknessMaximum) &&
            same(TransmissionFactor, b.TransmissionFactor) &&
            same(ThicknessFactor, b.ThicknessFactor) && same(AttenuationDistance, b.AttenuationDistance) &&
            same(Dispersion, b.Dispersion) &&
@@ -203,10 +211,11 @@ MaterialDefinition ReadMaterialText(const std::string &bytes)
                           "ClearcoatNormalScale", "TransmissionFactor", "ThicknessFactor",
                           "AttenuationDistance", "AttenuationColor", "Dispersion",
                           "AnisotropyStrength", "AnisotropyRotation", "DiffuseTransmissionFactor",
-                          "DiffuseTransmissionColor", "SheenColor", "SheenRoughness"},
+                          "DiffuseTransmissionColor", "SheenColor", "SheenRoughness", "IridescenceFactor", "IridescenceIOR",
+                          "IridescenceThicknessMinimum", "IridescenceThicknessMaximum"},
                          "Material");
     const auto version = n["Version"].as<unsigned>();
-    if (version < 1 || version > 14)
+    if (version < 1 || version > 15)
         throw std::runtime_error("Unsupported Material.Version");
     if (version == 1 && n["IndexOfRefraction"])
         throw std::runtime_error("IndexOfRefraction requires Material.Version 2");
@@ -226,6 +235,9 @@ MaterialDefinition ReadMaterialText(const std::string &bytes)
         throw std::runtime_error("Dispersion requires Material.Version 11");
     if (version < 12 && (n["AnisotropyStrength"] || n["AnisotropyRotation"]))
         throw std::runtime_error("Anisotropy factors require Material.Version 12");
+    if (version < 15 && (n["IridescenceFactor"] || n["IridescenceIOR"] ||
+                         n["IridescenceThicknessMinimum"] || n["IridescenceThicknessMaximum"]))
+        throw std::runtime_error("Iridescence factors require Material.Version 15");
     if (version < 14 && (n["SheenColor"] || n["SheenRoughness"]))
         throw std::runtime_error("Sheen factors require Material.Version 14");
     if (version < 13 && (n["DiffuseTransmissionFactor"] || n["DiffuseTransmissionColor"]))
@@ -259,6 +271,14 @@ MaterialDefinition ReadMaterialText(const std::string &bytes)
         d.AnisotropyStrength = n["AnisotropyStrength"].as<float>();
     if (n["AnisotropyRotation"])
         d.AnisotropyRotation = n["AnisotropyRotation"].as<float>();
+    if (n["IridescenceFactor"])
+        d.IridescenceFactor = n["IridescenceFactor"].as<float>();
+    if (n["IridescenceIOR"])
+        d.IridescenceIOR = n["IridescenceIOR"].as<float>();
+    if (n["IridescenceThicknessMinimum"])
+        d.IridescenceThicknessMinimum = n["IridescenceThicknessMinimum"].as<float>();
+    if (n["IridescenceThicknessMaximum"])
+        d.IridescenceThicknessMaximum = n["IridescenceThicknessMaximum"].as<float>();
     if (n["SheenColor"])
         ReadVector(n["SheenColor"], d.SheenColor);
     if (n["SheenRoughness"])
@@ -297,7 +317,8 @@ MaterialDefinition ReadMaterialText(const std::string &bytes)
                          {"BaseColor", "MetallicRoughness", "Normal", "Occlusion", "Emissive",
                           "SpecularWeight", "SpecularColor", "ClearcoatWeight", "ClearcoatRoughness",
                           "ClearcoatNormal", "Anisotropy", "DiffuseTransmissionWeight",
-                          "DiffuseTransmissionColor", "SheenColor", "SheenRoughness", "Transmission", "Thickness"},
+                          "DiffuseTransmissionColor", "SheenColor", "SheenRoughness", "IridescenceWeight", "IridescenceThickness",
+                          "Transmission", "Thickness"},
                          "material textures");
     for (unsigned i = 0; i < d.Textures.size(); ++i)
     {
@@ -310,8 +331,10 @@ MaterialDefinition ReadMaterialText(const std::string &bytes)
                 throw std::runtime_error("Anisotropy texture bindings require Material.Version 12");
             if (i >= PreDiffuseTransmissionTextureCount && i < PreSheenTextureCount && version < 13)
                 throw std::runtime_error("Diffuse transmission texture bindings require Material.Version 13");
-            if (i >= PreSheenTextureCount && i < ForwardMaterialTextureCount && version < 14)
+            if (i >= PreSheenTextureCount && i < PreIridescenceTextureCount && version < 14)
                 throw std::runtime_error("Sheen texture bindings require Material.Version 14");
+            if (i >= PreIridescenceTextureCount && i < ForwardMaterialTextureCount && version < 15)
+                throw std::runtime_error("Iridescence texture bindings require Material.Version 15");
             if (i == unsigned(MaterialTexture::Transmission) && version < 8)
                 throw std::runtime_error("Transmission texture bindings require Material.Version 8");
             if (i == unsigned(MaterialTexture::Thickness) && version < 9)
@@ -389,6 +412,9 @@ std::string WriteMaterialText(const MaterialDefinition &d)
         !(d.Textures[unsigned(MaterialTexture::SheenColor)] == MaterialImage{}) ||
         !(d.Textures[unsigned(MaterialTexture::SheenRoughness)] == MaterialImage{}))
         version = 14;
+    if (d.HasIridescenceProperties() || !(d.Textures[unsigned(MaterialTexture::IridescenceWeight)] == MaterialImage{}) ||
+        !(d.Textures[unsigned(MaterialTexture::IridescenceThickness)] == MaterialImage{}))
+        version = 15;
     o << YAML::BeginMap << YAML::Key << "Material" << YAML::Value << YAML::BeginMap << YAML::Key
       << "Version" << YAML::Value << version
       << YAML::Key << "Name" << YAML::Value << d.Name << YAML::Key
@@ -418,6 +444,14 @@ std::string WriteMaterialText(const MaterialDefinition &d)
         o << YAML::Key << "AnisotropyStrength" << YAML::Value << d.AnisotropyStrength;
     if (d.AnisotropyRotation != 0)
         o << YAML::Key << "AnisotropyRotation" << YAML::Value << d.AnisotropyRotation;
+    if (d.IridescenceFactor != 0)
+        o << YAML::Key << "IridescenceFactor" << YAML::Value << d.IridescenceFactor;
+    if (d.IridescenceIOR != MaterialDefinition::DefaultFilmIOR)
+        o << YAML::Key << "IridescenceIOR" << YAML::Value << d.IridescenceIOR;
+    if (d.IridescenceThicknessMinimum != MaterialDefinition::DefaultFilmMinimum)
+        o << YAML::Key << "IridescenceThicknessMinimum" << YAML::Value << d.IridescenceThicknessMinimum;
+    if (d.IridescenceThicknessMaximum != MaterialDefinition::DefaultFilmMaximum)
+        o << YAML::Key << "IridescenceThicknessMaximum" << YAML::Value << d.IridescenceThicknessMaximum;
     if (d.HasSheen())
     {
         o << YAML::Key << "SheenColor" << YAML::Value;

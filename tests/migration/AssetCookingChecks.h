@@ -166,6 +166,21 @@ inline void AssetCookingChecks()
     auto olderSheen = sheenText;
     olderSheen.replace(olderSheen.find("Version: 14"), 11, "Version: 13");
     rejects([&] { ReadMaterialText(olderSheen); });
+    auto film = sheen;
+    film.IridescenceFactor = .78f;
+    film.IridescenceIOR = 1.32f;
+    film.IridescenceThicknessMinimum = 365;
+    film.IridescenceThicknessMaximum = 42;
+    film.Textures[unsigned(MaterialTexture::IridescenceWeight)] = remapped.Textures[0];
+    film.Textures[unsigned(MaterialTexture::IridescenceThickness)] = specularTint;
+    const auto filmText = WriteMaterialText(film);
+    Check(filmText.find("Version: 15") != std::string::npos && ReadMaterialText(filmText) == film &&
+              MaterialTextureEncoding(MaterialTexture::IridescenceWeight) == TextureEncoding::Linear &&
+              MaterialTextureEncoding(MaterialTexture::IridescenceThickness) == TextureEncoding::Linear,
+          "Iridescence lost native film values, descending endpoints or data texture bindings");
+    auto olderFilm = filmText;
+    olderFilm.replace(olderFilm.find("Version: 15"), 11, "Version: 14");
+    rejects([&] { ReadMaterialText(olderFilm); });
     volume.AttenuationDistance=0;
     rejects([&] { WriteMaterialText(volume); });
     auto colorSpec = MaterialTextureSpecification(MaterialTexture::BaseColor, material.Textures[0]);
@@ -175,7 +190,7 @@ inline void AssetCookingChecks()
               dataSpec.Encoding == TextureEncoding::Linear,
           "Material file interpretation does not specify canonical color/data realizations");
     auto future = YAML::Load(WriteMaterialText(material));
-    future["Material"]["Version"] = 15;
+    future["Material"]["Version"] = 16;
     YAML::Emitter out;
     out << future;
     rejects([&] { ReadMaterialText(out.c_str()); });

@@ -12,6 +12,7 @@
 #include "AnisotropicMaterialQualification.h"
 #include "DiffuseTransmissionQualification.h"
 #include "SheenQualification.h"
+#include "IridescenceQualification.h"
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/constants.hpp>
 #include <algorithm>
@@ -603,6 +604,11 @@ inline void Renderer3DParity(const std::filesystem::path& output,
     using namespace Hazel;
     using namespace Renderer3DParityReference;
     std::filesystem::create_directories(output);
+    if (!FileSystem::GetEnvironmentPath("HAZEL_IRIDESCENCE_TEST").empty())
+    {
+        IridescenceQualification::Run(output,capture);
+        return;
+    }
     if (!FileSystem::GetEnvironmentPath("HAZEL_SHEEN_TEST").empty())
     {
         SheenQualification::Run(output,capture);

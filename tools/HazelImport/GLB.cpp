@@ -511,6 +511,10 @@ ImportedSceneData ReadGLB(std::string_view bytes, int scene, const Cancel &cance
         v.DiffuseTransmissionColor = materialSemantics[i].DiffuseTransmissionColor;
         v.SheenColor = materialSemantics[i].SheenColor;
         v.SheenRoughness = materialSemantics[i].SheenRoughness;
+        v.IridescenceFactor = materialSemantics[i].IridescenceFactor;
+        v.IridescenceIOR = materialSemantics[i].IridescenceIOR;
+        v.IridescenceThicknessMinimum = materialSemantics[i].IridescenceThicknessMinimum;
+        v.IridescenceThicknessMaximum = materialSemantics[i].IridescenceThicknessMaximum;
         out.Anisotropy = materialSemantics[i].Anisotropy;
         v.TransmissionFactor = materialSemantics[i].TransmissionFactor;
         v.ThicknessFactor = materialSemantics[i].ThicknessFactor;

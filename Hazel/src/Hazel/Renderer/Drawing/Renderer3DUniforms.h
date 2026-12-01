@@ -29,14 +29,17 @@ namespace ForwardMetalBindings
     inline constexpr unsigned DiffuseTransmissionColor = 24;
     inline constexpr unsigned SheenColor = 25;
     inline constexpr unsigned SheenRoughness = 26;
-    inline constexpr unsigned TextureCount = SheenRoughness + 1;
+    inline constexpr unsigned IridescenceWeight = 27;
+    inline constexpr unsigned IridescenceThickness = 28;
+    inline constexpr unsigned TextureCount = IridescenceThickness + 1;
     inline constexpr unsigned DynamicSamplerCount = 16;
     inline constexpr unsigned DrawTextures = TextureCount;
     inline constexpr unsigned MaterialDescriptorSet = 1;
     inline constexpr unsigned MaterialDescriptorBuffer = 8;
     inline constexpr std::array<unsigned, ForwardMaterialTextureCount> MaterialTextureUnits{
         0, 1, 2, 3, 4, SpecularWeight, SpecularColor, ClearcoatWeight, ClearcoatRoughness,
-        ClearcoatNormal, Anisotropy, DiffuseTransmissionWeight, DiffuseTransmissionColor, SheenColor, SheenRoughness};
+        ClearcoatNormal, Anisotropy, DiffuseTransmissionWeight, DiffuseTransmissionColor, SheenColor, SheenRoughness,
+        IridescenceWeight, IridescenceThickness};
 
     constexpr bool UsesFixedSampler(std::string_view name)
     {
@@ -87,8 +90,9 @@ struct alignas(16) MaterialData
     glm::vec4 Clearcoat{}; // Weight, perceptual roughness, normal scale, derivative chart flag.
     glm::vec4 DiffuseTransmission{1, 1, 1, 0}; // Linear transmission color and weight.
     glm::vec4 Sheen{0}; // Linear fiber color and perceptual roughness.
+    glm::vec4 Iridescence{0, 1.3, 100, 400}; // Weight, film IOR, endpoints in nm.
 };
-static_assert(sizeof(ViewData) == 128 && sizeof(ObjectData) == 144 && sizeof(MaterialData) == 640,
+static_assert(sizeof(ViewData) == 128 && sizeof(ObjectData) == 144 && sizeof(MaterialData) == 720,
               "std140 direct forward layout");
 struct alignas(16) OpticalMaterialData
 {

@@ -143,7 +143,7 @@ std::string ValidateReflection(MTL::RenderPipelineState* pipeline, const MetalSh
     return output.str();
 }
 }
-MetalShader::MetalShader(std::shared_ptr<MetalDevice> deviceOwner, const std::string& shaderName, uint32_t slots, bool drawableOutput, const RasterState* raster, bool reflectionSurface, bool clearcoat, bool anisotropy, bool diffuseTransmission, bool sheen)
+MetalShader::MetalShader(std::shared_ptr<MetalDevice> deviceOwner, const std::string& shaderName, uint32_t slots, bool drawableOutput, const RasterState* raster, bool reflectionSurface, bool clearcoat, bool anisotropy, bool diffuseTransmission, bool sheen, bool iridescence)
     : m_Device(std::move(deviceOwner))
 {
     auto pool = NS::TransferPtr(NS::AutoreleasePool::alloc()->init());
@@ -218,7 +218,10 @@ MetalShader::MetalShader(std::shared_ptr<MetalDevice> deviceOwner, const std::st
             constexpr NS::UInteger sheenIndex = 4;
             const bool canSelectSheen = hasConstant(sheenIndex);
             Check(!sheen || canSelectSheen, "Sheen shader constant is unavailable");
-            if (canSelectClearcoat || canSelectAnisotropy || canSelectDiffuseTransmission || canSelectSheen)
+            constexpr NS::UInteger filmIndex = 5;
+            const bool canSelectFilm = hasConstant(filmIndex);
+            Check(!iridescence || canSelectFilm, "Iridescence shader constant is unavailable");
+            if (canSelectClearcoat || canSelectAnisotropy || canSelectDiffuseTransmission || canSelectSheen || canSelectFilm)
             {
                 auto constants = NS::TransferPtr(MTL::FunctionConstantValues::alloc()->init());
                 if (canSelectClearcoat)
@@ -229,6 +232,8 @@ MetalShader::MetalShader(std::shared_ptr<MetalDevice> deviceOwner, const std::st
                     constants->setConstantValue(&diffuseTransmission, MTL::DataTypeBool, diffuseTransmissionIndex);
                 if (canSelectSheen)
                     constants->setConstantValue(&sheen, MTL::DataTypeBool, sheenIndex);
+                if (canSelectFilm)
+                    constants->setConstantValue(&iridescence, MTL::DataTypeBool, filmIndex);
                 auto specialized = NS::TransferPtr(MTL4::SpecializedFunctionDescriptor::alloc()->init());
                 specialized->setFunctionDescriptor(fs.get());
                 specialized->setConstantValues(constants.get());

@@ -149,6 +149,7 @@ inline constexpr char TextureTransformExtension[] = "KHR_texture_transform";
 inline constexpr char SpecularExtension[] = "KHR_materials_specular";
 inline constexpr char ClearcoatExtension[] = "KHR_materials_clearcoat";
 inline constexpr char AnisotropyExtension[] = "KHR_materials_anisotropy";
+inline constexpr char IridescenceExtension[] = "KHR_materials_iridescence";
 inline constexpr char SheenExtension[] = "KHR_materials_sheen";
 inline constexpr char DiffuseTransmissionExtension[] = "KHR_materials_diffuse_transmission";
 inline constexpr char TransmissionExtension[] = "KHR_materials_transmission";
@@ -214,6 +215,10 @@ struct MaterialSemantics
     glm::vec3 DiffuseTransmissionColor{1};
     glm::vec3 SheenColor{0};
     float SheenRoughness = 0;
+    float IridescenceFactor = 0;
+    float IridescenceIOR = MaterialDefinition::DefaultFilmIOR;
+    float IridescenceThicknessMinimum = MaterialDefinition::DefaultFilmMinimum;
+    float IridescenceThicknessMaximum = MaterialDefinition::DefaultFilmMaximum;
     float TransmissionFactor = 0;
     float ThicknessFactor = 0, AttenuationDistance = std::numeric_limits<float>::infinity();
     glm::vec3 AttenuationColor{1};
@@ -247,7 +252,7 @@ inline DocumentSemantics Preflight(const JSON &root)
                     name == "KHR_materials_ior" || name == TextureTransformExtension ||
                     name == SpecularExtension || name == ClearcoatExtension || name == TransmissionExtension ||
                     name == VolumeExtension || name == DispersionExtension || name == AnisotropyExtension ||
-                    name == DiffuseTransmissionExtension || name == SheenExtension ||
+                    name == DiffuseTransmissionExtension || name == SheenExtension || name == IridescenceExtension ||
                     name == MeshQuantizationExtension,
                 "unsupported optional/required extension '" + name +
                     "'; material meaning cannot be approximated");
@@ -388,7 +393,8 @@ inline DocumentSemantics Preflight(const JSON &root)
         {
             Object(*ex, {"KHR_materials_unlit", "KHR_materials_emissive_strength",
                          "KHR_materials_ior", SpecularExtension, ClearcoatExtension, TransmissionExtension,
-                         VolumeExtension, DispersionExtension, AnisotropyExtension, DiffuseTransmissionExtension, SheenExtension});
+                         VolumeExtension, DispersionExtension, AnisotropyExtension, DiffuseTransmissionExtension, SheenExtension,
+                         IridescenceExtension});
             auto unlit = Get(*ex, "KHR_materials_unlit");
             if (unlit)
             {
@@ -542,6 +548,28 @@ inline DocumentSemantics Preflight(const JSON &root)
                         material.SheenColor[channel] = float(value);
                     }
                 }
+            }
+            if (const auto film = Get(*ex, IridescenceExtension))
+            {
+                Require(used.count(IridescenceExtension), "undeclared KHR_materials_iridescence");
+                Require(!unlit, "KHR_materials_iridescence cannot be combined with unlit");
+                Object(*film, {"iridescenceFactor", "iridescenceTexture", "iridescenceIor",
+                               "iridescenceThicknessMinimum", "iridescenceThicknessMaximum", "iridescenceThicknessTexture"});
+                textureInfo(*film, "iridescenceTexture", MaterialTexture::IridescenceWeight);
+                textureInfo(*film, "iridescenceThicknessTexture", MaterialTexture::IridescenceThickness);
+                const auto read = [&](const char* key, float& destination, double minimum, double maximum) {
+                    if (const auto field = Get(*film, key))
+                    {
+                        const auto value = Number(*field);
+                        Require(value >= minimum && value <= maximum, key);
+                        destination = float(value);
+                    }
+                };
+                constexpr double maximum = std::numeric_limits<float>::max();
+                read("iridescenceFactor", material.IridescenceFactor, 0, 1);
+                read("iridescenceIor", material.IridescenceIOR, 1, maximum);
+                read("iridescenceThicknessMinimum", material.IridescenceThicknessMinimum, 0, maximum);
+                read("iridescenceThicknessMaximum", material.IridescenceThicknessMaximum, 0, maximum);
             }
             if (auto transmission = Get(*ex, TransmissionExtension))
             {

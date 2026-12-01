@@ -23,6 +23,7 @@ layout(constant_id=2) const bool hzAnisotropy = true;
 layout(constant_id=1) const bool hzClearcoat = true;
 layout(constant_id=3) const bool hzDiffuseTransmission = true;
 layout(constant_id=4) const bool hzSheen = true;
+layout(constant_id=5) const bool hzIridescence = true;
 #endif
 #ifndef HZ_METAL
 #ifndef HZ_FORWARD_MAPS
@@ -32,6 +33,7 @@ layout(constant_id=4) const bool hzSheen = true;
 #define HZ_FORWARD_ANISOTROPY 1
 #define HZ_FORWARD_DIFFUSE_TRANSMISSION 0
 #define HZ_FORWARD_SHEEN 0
+#define HZ_FORWARD_IRIDESCENCE 0
 #define HZ_BASE_BINDING 0
 #define HZ_METAL_ROUGH_BINDING 1
 #define HZ_NORMAL_BINDING 2
@@ -48,6 +50,7 @@ const bool hzAnisotropy = HZ_FORWARD_ANISOTROPY != 0;
 const bool hzClearcoat = HZ_FORWARD_CLEARCOAT != 0;
 const bool hzDiffuseTransmission = HZ_FORWARD_DIFFUSE_TRANSMISSION != 0;
 const bool hzSheen = HZ_FORWARD_SHEEN != 0;
+const bool hzIridescence = HZ_FORWARD_IRIDESCENCE != 0;
 #endif
 layout(location=0) in vec3 v_Position;
 layout(location=1) in vec3 v_Normal;
@@ -61,7 +64,7 @@ layout(location=3) out vec4 o_ReflectionWeight;
 layout(location=4) out vec4 o_ReflectionFallback;
 layout(std140,binding=2) uniform View {mat4 u_VP;vec4 u_Eye;vec4 u_ToCamera;vec4 u_Light;vec4 u_Incident;};
 layout(std140,binding=3) uniform Object {mat4 u_Model;mat4 u_NormalMatrix;ivec4 u_Identity;};
-layout(std140,binding=4) uniform ForwardMaterial {vec4 u_BaseFactor;vec4 u_EmissionCutoff;vec4 u_Surface;vec4 u_Options;vec4 u_Dielectric;vec4 u_TextureCoordinates[30];vec4 u_SpecularFactors;vec4 u_Anisotropy;vec4 u_Clearcoat;vec4 u_DiffuseTransmission;vec4 u_Sheen;};
+layout(std140,binding=4) uniform ForwardMaterial {vec4 u_BaseFactor;vec4 u_EmissionCutoff;vec4 u_Surface;vec4 u_Options;vec4 u_Dielectric;vec4 u_TextureCoordinates[34];vec4 u_SpecularFactors;vec4 u_Anisotropy;vec4 u_Clearcoat;vec4 u_DiffuseTransmission;vec4 u_Sheen;vec4 u_Iridescence;};
 layout(std140,binding=7) uniform LocalLights {vec4 u_LocalMeta;vec4 u_LocalLights[960];};
 layout(std140,binding=5) uniform DirectionalShadows {
     mat4 u_ShadowVP[4];vec4 u_ShadowSplits;vec4 u_ShadowEye;vec4 u_ShadowForward;
@@ -290,7 +293,83 @@ vec4 baseEnergyTable(vec3 v, float nv, float roughness, AnisotropicLobe lobe)
     return mix(mix(anisotropicEnergyTile(lo,view),anisotropicEnergyTile(ivec2(hi.x,lo.y),view),weight.x),
                mix(anisotropicEnergyTile(ivec2(lo.x,hi.y),view),anisotropicEnergyTile(hi,view),weight.x),weight.y);
 }
-vec3 ellipticalGGX(vec3 f0,float f90,vec3 N,vec3 V,vec3 L,vec3 H,float nv,float nl,AnisotropicLobe lobe)
+
+struct ThinFilm
+{
+    float weight, ior, thickness;
+    vec3 dielectricF0, metalF0;
+};
+vec3 fresnelSchlick(vec3 f0,float f90,float cosine)
+{
+    return f0+(f90-f0)*pow(1-cosine,5);
+}
+vec3 filmSensitivity(float pathNm,vec3 phaseShift)
+{
+    // Gaussian fits to the eye's spectral response (Belcour and Barla).
+    // Frequencies are in inverse meters. Integrate in Fourier space.
+    float phase=2*PI*pathNm*1e-9;
+    vec3 variance=vec3(4.3278e9,9.3046e9,6.6121e9);
+    vec3 amplitude=vec3(5.4856e-13,4.4201e-13,5.2481e-13)*sqrt(2*PI*variance);
+    vec3 xyz=amplitude*cos(phase*vec3(1.6810e6,1.7953e6,2.2084e6)+phaseShift)*
+             exp(-phase*phase*variance);
+    xyz.x+=9.7470e-14*sqrt(2*PI*4.5282e9)*cos(phase*2.2399e6+phaseShift.x)*
+           exp(-4.5282e9*phase*phase);
+    const mat3 toLinearRGB=mat3(3.2404542,-.9692660,.0556434,
+                               -1.5371385,1.8760108,-.2040259,
+                               -.4985314,.0415560,1.0572252);
+    return toLinearRGB*(xyz/1.0685e-7);
+}
+vec3 thinFilmReflectance(ThinFilm film,vec3 substrateF0,float cosine)
+{
+    // Bring the film interface continuously to air for sub-30 nm layers.
+    float eta=mix(1,film.ior,smoothstep(0,30,film.thickness));
+    float etaInv=1/eta;
+    float insideCosine=sqrt(max(1-(1-cosine*cosine)*etaInv*etaInv,0));
+    float ratio=(1-etaInv)/(1+etaInv);
+    float first=eta>1?mix(ratio*ratio,1,pow(1-cosine,5)):0;
+    vec3 root=sqrt(clamp(substrateF0,0,.9999));
+    vec3 substrate=(1+root)/(1-root);
+    vec3 relative=substrate*etaInv;
+    vec3 interfaceF0=(relative-1)/(relative+1);
+    vec3 second=mix(interfaceF0*interfaceF0,vec3(1),pow(1-insideCosine,5));
+    vec3 phaseShift=mix(vec3(PI),vec3(0),lessThan(substrate,vec3(eta)));
+    vec3 product=min(vec3(first)*second,vec3(.9999));
+    float entry=1-first;
+    vec3 internal=entry*entry*second/(1-product);
+    vec3 rgb=first+internal;
+    float pathNm=2*eta*(film.thickness*insideCosine);
+    // The spectral envelope is negligible here. Avoid sending an unbounded
+    // imported optical thickness into the trigonometric argument.
+    if(pathNm<10000 && first>0 && entry>0)
+    {
+        vec3 rootProduct=sqrt(product);
+        vec3 harmonic=(internal-entry)*rootProduct;
+        rgb+=2*harmonic*filmSensitivity(pathNm,phaseShift);
+        rgb+=2*harmonic*rootProduct*filmSensitivity(2*pathNm,2*phaseShift);
+    }
+    return clamp(rgb,0,1);
+}
+vec3 filmFresnel(ThinFilm film,vec3 f0,float f90,float metal,float cosine)
+{
+    vec3 plain=fresnelSchlick(f0,f90,cosine);
+    if(!hzIridescence || film.weight<=0) return plain;
+    vec3 coated;
+    if(metal<=0) coated=thinFilmReflectance(film,film.dielectricF0,cosine);
+    else if(metal>=1) coated=thinFilmReflectance(film,film.metalF0,cosine);
+    else coated=mix(thinFilmReflectance(film,film.dielectricF0,cosine),
+                    thinFilmReflectance(film,film.metalF0,cosine),metal);
+    return mix(plain,coated,film.weight);
+}
+vec3 filmEquivalentF0(ThinFilm film,vec3 f0,float f90,float grazing,float metal,float nv)
+{
+    // The split-sum tables integrate Schlick. Fit a temporary F0 to the
+    // colored Fresnel at the view angle, away from the singular grazing limit.
+    float cosine=max(nv,.1);
+    float g=pow(1-cosine,5);
+    return clamp((filmFresnel(film,f0,f90,metal,cosine)-g*grazing)/(1-g),0,1);
+}
+
+float ellipticalGGX(vec3 N,vec3 V,vec3 L,vec3 H,float nv,float nl,AnisotropicLobe lobe)
 {
     vec3 h = vec3(dot(lobe.tangent,H),dot(lobe.bitangent,H),max(dot(N,H),0));
     vec3 scaledH = vec3(h.xy/lobe.alpha,h.z);
@@ -299,7 +378,7 @@ vec3 ellipticalGGX(vec3 f0,float f90,vec3 N,vec3 V,vec3 L,vec3 H,float nv,float 
     vec3 scaledV = vec3(lobe.alpha*vec2(dot(lobe.tangent,V),dot(lobe.bitangent,V)),nv);
     vec3 scaledL = vec3(lobe.alpha*vec2(dot(lobe.tangent,L),dot(lobe.bitangent,L)),nl);
     float visibility = .5/(nl*length(scaledV)+nv*length(scaledL));
-    return distribution*visibility*(f0+(f90-f0)*pow(1-clamp(dot(V,H),0,1),5));
+    return distribution*visibility;
 }
 struct SurfaceEnergy {
     vec4 table;
@@ -346,22 +425,22 @@ SurfaceEnergy surfaceEnergy(vec3 f0,float f90,bool customSpecular,vec4 table){
     energy.diffuseAverage=table.z+k*energy.missingAverage;
     return energy;
 }
-vec3 ggxSingle(vec3 f0,float f90,float a2,vec3 N,vec3 V,vec3 H,float nv,float nl)
+float ggxGeometry(float a2,vec3 N,vec3 H,float nv,float nl)
 {
-    float nh=clamp(dot(N,H),0,1),vh=clamp(dot(V,H),0,1);
+    float nh=clamp(dot(N,H),0,1);
     // Retain small tangent energy at very narrow polished highlights.
     vec3 tangentH=cross(N,H);float f=dot(tangentH,tangentH)+a2*nh*nh;float D=a2/(PI*f*f);
     float visibility=.5/(nl*sqrt(nv*nv*(1-a2)+a2)+nv*sqrt(nl*nl*(1-a2)+a2));
-    vec3 F=f0+(f90-f0)*pow(1-vh,5);
-    return D*visibility*F;
+    return D*visibility;
 }
-vec3 direct(vec3 base,float metal,float rough,vec3 f0,float f90,vec3 N,vec3 V,vec3 L,SurfaceEnergy energy,AnisotropicLobe lobe,float diffuseTransmission,out vec3 diffuseTerm){
+vec3 direct(vec3 base,float metal,float rough,vec3 f0,float f90,vec3 N,vec3 V,vec3 L,SurfaceEnergy energy,AnisotropicLobe lobe,ThinFilm film,float diffuseTransmission,out vec3 diffuseTerm){
     diffuseTerm=vec3(0);
     float nl=clamp(dot(N,L),0,1),nv=clamp(dot(N,V),0,1);if(nl<=0||nv<=0)return vec3(0);
     vec3 sum=V+L;if(dot(sum,sum)<1e-12)return vec3(0);vec3 H=normalize(sum);
     float a=pow(max(rough,.045),2);
-    vec3 single=hzAnisotropy && lobe.strength>0 ? ellipticalGGX(f0,f90,N,V,L,H,nv,nl,lobe) :
-                                                 ggxSingle(f0,f90,a*a,N,V,H,nv,nl);
+    float geometry=hzAnisotropy && lobe.strength>0 ? ellipticalGGX(N,V,L,H,nv,nl,lobe) :
+                                                     ggxGeometry(a*a,N,H,nv,nl);
+    vec3 single=geometry*filmFresnel(film,f0,f90,metal,clamp(dot(V,H),0,1));
     vec2 lightAB=baseEnergyTable(L,nl,rough,lobe).rg;
     float missingLight=max(1-lightAB.x-lightAB.y,0);
     float diffuseLight=dot(energy.diffuseAB,lightAB)+energy.diffuseK*missingLight;
@@ -472,7 +551,9 @@ vec3 integrateCoatDirect(vec3 base,vec3 lightRadiance,ClearcoatLighting coat,vec
     if(nl>0 && coat.noView>0 && dot(halfway,halfway)>1e-12)
     {
         float alpha=coat.roughness*coat.roughness;
-        reflected=ggxSingle(vec3(.04),1,alpha*alpha,coat.normal,V,normalize(halfway),coat.noView,nl);
+        vec3 H=normalize(halfway);
+        reflected=ggxGeometry(alpha*alpha,coat.normal,H,coat.noView,nl)*
+                  fresnelSchlick(vec3(.04),1,clamp(dot(V,H),0,1));
         if(coat.averageMissing>0)
         {
             float viewMissing=max(1-coat.table.x-coat.table.y,0);
@@ -711,7 +792,7 @@ mat3 derivativeFrame(mat3 fallbackFrame,vec3 positionDx,vec3 positionDy,vec2 uvD
 }
 #ifdef HZ_METAL
 // Constant material-role indices in a native Tier 2 descriptor buffer.
-layout(set=1,binding=0) uniform sampler2D u_MaterialMaps[15];
+layout(set=1,binding=0) uniform sampler2D u_MaterialMaps[17];
 #endif
 #ifdef HZ_METAL
 #define HZ_SAMPLE_BASE texture(u_MaterialMaps[0],materialUV(0))
@@ -836,6 +917,25 @@ layout(binding=HZ_SHEEN_ROUGHNESS_BINDING) uniform sampler2D u_SheenRoughnessMap
 #endif
 #endif
 
+
+#ifdef HZ_METAL
+#define HZ_SAMPLE_FILM_WEIGHT materialSample(u_MaterialMaps[15],15,uvDx,uvDy).r
+#define HZ_SAMPLE_FILM_THICKNESS materialSample(u_MaterialMaps[16],16,uvDx,uvDy).g
+#else
+#ifdef HZ_IRIDESCENCE_WEIGHT_BINDING
+layout(binding=HZ_IRIDESCENCE_WEIGHT_BINDING) uniform sampler2D u_IridescenceWeightMap;
+#define HZ_SAMPLE_FILM_WEIGHT materialSample(u_IridescenceWeightMap,15,uvDx,uvDy).r
+#else
+#define HZ_SAMPLE_FILM_WEIGHT 1.0
+#endif
+#ifdef HZ_IRIDESCENCE_THICKNESS_BINDING
+layout(binding=HZ_IRIDESCENCE_THICKNESS_BINDING) uniform sampler2D u_IridescenceThicknessMap;
+#define HZ_SAMPLE_FILM_THICKNESS materialSample(u_IridescenceThicknessMap,16,uvDx,uvDy).g
+#else
+#define HZ_SAMPLE_FILM_THICKNESS 1.0
+#endif
+#endif
+
 void main(){
     int diagnostic=int(u_ToCamera.w);
     bool reflectionSurface=(diagnostic&32)!=0;
@@ -915,6 +1015,18 @@ void main(){
         }
         float f90=customSpecular?mix(dielectricF90,1,metal):1;
         vec3 f0=mix(dielectricF0,base.rgb,metal);
+        ThinFilm film=ThinFilm(0,1.3,0,dielectricF0,base.rgb);
+        if(hzIridescence)
+        {
+            film.weight=u_Iridescence.x;
+            if((maps&(1<<15))!=0) film.weight*=HZ_SAMPLE_FILM_WEIGHT;
+            film.ior=u_Iridescence.y;
+            film.thickness=(maps&(1<<16))!=0?mix(u_Iridescence.z,u_Iridescence.w,HZ_SAMPLE_FILM_THICKNESS):
+                                             u_Iridescence.w;
+            if(film.thickness<=0 || film.ior<=1) film.weight=0;
+        }
+        bool hasFilm=hzIridescence && film.weight>0;
+        float coatedF90=hasFilm?mix(f90,1,film.weight):f90;
         const AnisotropicLobe inactiveLobe = AnisotropicLobe(vec3(0),vec3(0),vec2(1),0);
         AnisotropicLobe directLobe = inactiveLobe, indirectLobe = inactiveLobe;
         if (strength>0)
@@ -926,7 +1038,8 @@ void main(){
             directLobe = anisotropicFrame(directNormal,axis,axis90,r,strength);
             indirectLobe = anisotropicFrame(N,axis,axis90,r,strength);
         }
-        SurfaceEnergy directEnergy=surfaceEnergy(f0,f90,customSpecular,
+        vec3 normalF0=hasFilm?filmFresnel(film,f0,f90,metal,1):f0;
+        SurfaceEnergy directEnergy=surfaceEnergy(normalF0,coatedF90,customSpecular||hasFilm,
             baseEnergyTable(V,clamp(dot(directNormal,V),0,1),r,directLobe));
         ClearcoatLighting directCoat, indirectCoat;
         vec3 sheenColor=vec3(0);
@@ -993,7 +1106,7 @@ void main(){
             vec3 lightRadiance=u_Incident.rgb*directionalVisibility(v_Position,geometricNormal,L);
             vec3 diffuse;
             float visibility=(maps&4)!=0?surfaceVisibility(surfaceNormal,directNormal,L):1;
-            directTerm=direct(base.rgb,metal,rough,f0,f90,directNormal,V,L,directEnergy,directLobe,diffuseTransmission,diffuse);
+            directTerm=direct(base.rgb,metal,rough,f0,f90,directNormal,V,L,directEnergy,directLobe,film,diffuseTransmission,diffuse);
             if(hasSheen)
                 directTerm=layerSheenDirect(directTerm,diffuse,sheenColor,sheenRoughness,directNormal,V,L);
             directTerm*=lightRadiance*visibility;
@@ -1072,7 +1185,7 @@ void main(){
             }
             vec3 diffuse;
             float visibility=(maps&4)!=0?surfaceVisibility(surfaceNormal,directNormal,localL):1;
-            vec3 contribution=direct(base.rgb,metal,rough,f0,f90,directNormal,V,localL,directEnergy,directLobe,diffuseTransmission,diffuse);
+            vec3 contribution=direct(base.rgb,metal,rough,f0,f90,directNormal,V,localL,directEnergy,directLobe,film,diffuseTransmission,diffuse);
             if(hasSheen)
                 contribution=layerSheenDirect(contribution,diffuse,sheenColor,sheenRoughness,directNormal,V,localL);
             contribution*=incidentInner.rgb*attenuation*visibility;
@@ -1090,7 +1203,8 @@ void main(){
 #endif
         if(u_EnvOptions.x>.5 || u_EnvOptions.w>0 || reflectionSurface){
             float nv=clamp(dot(N,V),0,1);
-            SurfaceEnergy energy=surfaceEnergy(f0,f90,customSpecular,baseEnergyTable(V,nv,r,indirectLobe));
+            vec3 indirectF0=hasFilm?filmEquivalentF0(film,f0,f90,coatedF90,metal,nv):f0;
+            SurfaceEnergy energy=surfaceEnergy(indirectF0,coatedF90,customSpecular||hasFilm,baseEnergyTable(V,nv,r,indirectLobe));
             if(dot(geometricNormal,V)>0){
                 float ao=mix(1,HZ_SAMPLE_OCCLUSION.r,u_Surface.w);
                 bool globalEnabled=u_EnvOptions.x>.5;
@@ -1116,7 +1230,7 @@ void main(){
                 if(hzDiffuseTransmission)
                     diffuseTerm*=1-diffuseTransmission;
                 vec2 ab=energy.table.xy;
-                vec3 singleReflectance=f0*ab.x+f90*ab.y;
+                vec3 singleReflectance=indirectF0*ab.x+coatedF90*ab.y;
                 vec3 prefiltered=vec3(0);
                 if (globalEnabled && localSpecular.w < 1)
                 {
@@ -1225,9 +1339,12 @@ void main(){
         if(optical && dot(geometricNormal,V)>0)
         {
             // Use the same directional integral as the reflected GGX energy.
-            SurfaceEnergy dielectric=surfaceEnergy(dielectricF0,dielectricF90,customSpecular,
-                baseEnergyTable(V,clamp(dot(N,V),0,1),r,indirectLobe));
-            vec3 reflected=dielectricF0*dielectric.table.x+dielectricF90*dielectric.table.y+
+            float nv=clamp(dot(N,V),0,1);
+            float dielectricGrazing=hasFilm?mix(dielectricF90,1,film.weight):dielectricF90;
+            vec3 exitF0=hasFilm?filmEquivalentF0(film,dielectricF0,dielectricF90,dielectricGrazing,0,nv):dielectricF0;
+            SurfaceEnergy dielectric=surfaceEnergy(exitF0,dielectricGrazing,customSpecular||hasFilm,
+                baseEnergyTable(V,nv,r,indirectLobe));
+            vec3 reflected=exitF0*dielectric.table.x+dielectricGrazing*dielectric.table.y+
                 dielectric.multipleFresnel*dielectric.missingView;
             opticalThroughput=max(1-max(max(reflected.r,reflected.g),reflected.b),0)*(1-metal);
             if(hasSheen)

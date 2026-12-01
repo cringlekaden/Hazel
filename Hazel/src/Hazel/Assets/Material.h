@@ -34,6 +34,8 @@ enum class MaterialTexture : uint8_t
     DiffuseTransmissionColor,
     SheenColor,
     SheenRoughness,
+    IridescenceWeight,
+    IridescenceThickness,
     Transmission,
     Thickness,
     Count
@@ -43,6 +45,7 @@ inline constexpr unsigned PreClearcoatTextureCount = unsigned(MaterialTexture::C
 inline constexpr unsigned PreAnisotropyTextureCount = unsigned(MaterialTexture::Anisotropy);
 inline constexpr unsigned PreDiffuseTransmissionTextureCount = unsigned(MaterialTexture::DiffuseTransmissionWeight);
 inline constexpr unsigned PreSheenTextureCount = unsigned(MaterialTexture::SheenColor);
+inline constexpr unsigned PreIridescenceTextureCount = unsigned(MaterialTexture::IridescenceWeight);
 inline constexpr unsigned ForwardMaterialTextureCount = unsigned(MaterialTexture::Transmission);
 inline constexpr unsigned MaterialTextureCount = unsigned(MaterialTexture::Count);
 const char *MaterialTextureName(MaterialTexture slot);
@@ -91,6 +94,13 @@ struct MaterialDefinition
     glm::vec3 DiffuseTransmissionColor{1};
     glm::vec3 SheenColor{0};
     float SheenRoughness = 0;
+    static constexpr float DefaultFilmIOR = 1.3f;
+    static constexpr float DefaultFilmMinimum = 100;
+    static constexpr float DefaultFilmMaximum = 400;
+    float IridescenceFactor = 0;
+    float IridescenceIOR = DefaultFilmIOR;
+    float IridescenceThicknessMinimum = DefaultFilmMinimum;
+    float IridescenceThicknessMaximum = DefaultFilmMaximum;
     float TransmissionFactor = 0;
     float ThicknessFactor = 0; // Mesh-space thickness beneath the boundary.
     float AttenuationDistance = std::numeric_limits<float>::infinity(); // World units.
@@ -102,6 +112,11 @@ struct MaterialDefinition
     std::array<MaterialImage, MaterialTextureCount> Textures;
     void Validate() const;
     float DielectricReflectance() const;
+    bool HasIridescenceProperties() const
+    {
+        return IridescenceFactor != 0 || IridescenceIOR != DefaultFilmIOR ||
+               IridescenceThicknessMinimum != DefaultFilmMinimum || IridescenceThicknessMaximum != DefaultFilmMaximum;
+    }
     bool HasSheen() const { return SheenColor != glm::vec3(0); }
     bool HasSpecularFactors() const;
     bool HasVolumeProperties() const;

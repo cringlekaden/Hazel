@@ -43,6 +43,7 @@ constexpr unsigned ForwardClearcoat = 1u << ForwardMaterialTextureCount;
 constexpr unsigned ForwardAnisotropy = ForwardClearcoat << 1;
 constexpr unsigned ForwardDiffuseTransmission = ForwardAnisotropy << 1;
 constexpr unsigned ForwardSheen = ForwardDiffuseTransmission << 1;
+constexpr unsigned ForwardIridescence = ForwardSheen << 1;
 constexpr unsigned ForwardMapMask = ForwardClearcoat - 1;
 constexpr std::array<unsigned, 5> ForwardGLLightingUnits{6, 7, 8, 10, 13};
 constexpr std::array<std::string_view, ForwardMaterialTextureCount> ForwardGLMapDefines{
@@ -50,7 +51,8 @@ constexpr std::array<std::string_view, ForwardMaterialTextureCount> ForwardGLMap
     "HZ_EMISSIVE_BINDING", "HZ_SPECULAR_WEIGHT_BINDING", "HZ_SPECULAR_COLOR_BINDING",
     "HZ_CLEARCOAT_WEIGHT_BINDING", "HZ_CLEARCOAT_ROUGHNESS_BINDING", "HZ_CLEARCOAT_NORMAL_BINDING",
     "HZ_ANISOTROPY_BINDING", "HZ_DIFFUSE_TRANSMISSION_WEIGHT_BINDING", "HZ_DIFFUSE_TRANSMISSION_COLOR_BINDING",
-    "HZ_SHEEN_COLOR_BINDING", "HZ_SHEEN_ROUGHNESS_BINDING"};
+    "HZ_SHEEN_COLOR_BINDING", "HZ_SHEEN_ROUGHNESS_BINDING",
+    "HZ_IRIDESCENCE_WEIGHT_BINDING", "HZ_IRIDESCENCE_THICKNESS_BINDING"};
 std::unordered_map<unsigned, ForwardGLVariant> forwardGLVariants;
 
 bool ForwardMapEnabled(const MaterialDefinition& material, unsigned role)
@@ -63,7 +65,9 @@ bool ForwardMapEnabled(const MaterialDefinition& material, unsigned role)
         return material.AnisotropyStrength > 0;
     if (role < PreSheenTextureCount)
         return material.DiffuseTransmissionFactor > 0;
-    return material.HasSheen();
+    if (role < PreIridescenceTextureCount)
+        return material.HasSheen();
+    return material.IridescenceFactor > 0;
 }
 
 unsigned ForwardGLKey(const MaterialDefinition& material)
@@ -71,7 +75,8 @@ unsigned ForwardGLKey(const MaterialDefinition& material)
     unsigned key = (material.ClearcoatFactor > 0 ? ForwardClearcoat : 0) |
                    (material.AnisotropyStrength > 0 ? ForwardAnisotropy : 0) |
                    (material.DiffuseTransmissionFactor > 0 ? ForwardDiffuseTransmission : 0) |
-                   (material.HasSheen() ? ForwardSheen : 0);
+                   (material.HasSheen() ? ForwardSheen : 0) |
+                   (material.IridescenceFactor > 0 ? ForwardIridescence : 0);
     for (unsigned role = 0; role < ForwardMaterialTextureCount; ++role)
         if (ForwardMapEnabled(material, role) && !material.Textures[role].Image.empty())
             key |= 1u << role;
@@ -93,10 +98,12 @@ const ForwardGLVariant& GetForwardGLVariant(unsigned key, const MaterialDefiniti
     {
         constexpr unsigned diffuseMaps = ((1u << PreSheenTextureCount) - 1) ^
                                          ((1u << PreDiffuseTransmissionTextureCount) - 1);
-        constexpr unsigned sheenMaps = ForwardMapMask ^ ((1u << PreSheenTextureCount) - 1);
+        constexpr unsigned sheenMaps = ((1u << PreIridescenceTextureCount) - 1) ^
+                                       ((1u << PreSheenTextureCount) - 1);
+        constexpr unsigned filmMaps = ForwardMapMask ^ ((1u << PreIridescenceTextureCount) - 1);
         std::string omitted;
         for (const auto& [group, label] : {std::pair{diffuseMaps, "diffuse transmission"},
-                                           std::pair{sheenMaps, "sheen"}})
+                                           std::pair{sheenMaps, "sheen"}, std::pair{filmMaps, "iridescence"}})
         {
             if (variant.Maps & group)
             {
@@ -126,6 +133,7 @@ const ForwardGLVariant& GetForwardGLVariant(unsigned key, const MaterialDefiniti
     define("HZ_FORWARD_ANISOTROPY", (key & ForwardAnisotropy) != 0);
     define("HZ_FORWARD_DIFFUSE_TRANSMISSION", (key & ForwardDiffuseTransmission) != 0);
     define("HZ_FORWARD_SHEEN", (key & ForwardSheen) != 0);
+    define("HZ_FORWARD_IRIDESCENCE", (key & ForwardIridescence) != 0);
     unsigned nextUnit = 0;
     unsigned required = unsigned(ForwardGLLightingUnits.size());
     for (unsigned role = 0; role < ForwardMaterialTextureCount; ++role)
@@ -568,6 +576,8 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
                 {
                     values.DiffuseTransmission = {material.DiffuseTransmissionColor, material.DiffuseTransmissionFactor};
                     values.Sheen = {material.SheenColor, material.SheenRoughness};
+                    values.Iridescence = {material.IridescenceFactor, material.IridescenceIOR,
+                                          material.IridescenceThicknessMinimum, material.IridescenceThicknessMaximum};
                     const bool anisotropic = material.AnisotropyStrength > 0;
                     if (anisotropic)
                         values.Anisotropy = {material.AnisotropyStrength, std::cos(material.AnisotropyRotation),
