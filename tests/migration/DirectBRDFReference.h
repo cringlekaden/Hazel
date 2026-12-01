@@ -5,7 +5,7 @@
 
 // Independent FP64 reference shared by the existing direct and native parity tests.
 inline glm::dvec3 OracleBRDF(glm::dvec3 base, double metal, double rough, glm::dvec3 n,
-                             glm::dvec3 v, glm::dvec3 l)
+                             glm::dvec3 v, glm::dvec3 l, double dielectricF0 = .04)
 {
     const double pi = std::acos(-1.0);
     double nl = glm::dot(n, l), nv = glm::dot(n, v);
@@ -19,7 +19,7 @@ inline glm::dvec3 OracleBRDF(glm::dvec3 base, double metal, double rough, glm::d
     double lambdaV = std::sqrt(1 + alpha2 * (1 / (nv * nv) - 1)),
            lambdaL = std::sqrt(1 + alpha2 * (1 / (nl * nl) - 1));
     double visibility = 1 / (2 * nl * nv * (lambdaV + lambdaL));
-    auto f0 = glm::mix(glm::dvec3(.04), base, metal);
+    auto f0 = glm::mix(glm::dvec3(dielectricF0), base, metal);
     auto f = f0 + (1.0 - f0) * std::pow(1 - vh, 5);
     return ((1 - metal) * (1.0 - f) * base / pi + d * visibility * f) * nl;
 }

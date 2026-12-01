@@ -197,6 +197,7 @@ inline void ImportPublicationChecks()
     auto beforeMaterial = materialDocument.Draft(), afterMaterial = beforeMaterial;
     afterMaterial.Name = "Edited natively";
     afterMaterial.EmissiveStrength = 16;
+    afterMaterial.IndexOfRefraction = 2.42f;
     materialDocument.Edit(afterMaterial);
     Check(materialDocument.Dirty() && materialDocument.CanUndo(),
           "Material authored edit/history missing");
@@ -205,9 +206,9 @@ inline void ImportPublicationChecks()
     Check(materialDocument.Dirty() && materialDocument.Draft() == beforeMaterial,
           "Material undo after save lost exact dirty state");
     materialDocument.Redo();
-    Check(!materialDocument.Dirty() && materialDocument.Draft().EmissiveStrength == 16 &&
-              ReadMaterial(assets / next.Materials[0].Output).EmissiveStrength == 16,
-          "Material redo/save did not restore authored emissive strength");
+    Check(!materialDocument.Dirty() && materialDocument.Draft() == afterMaterial &&
+              ReadMaterial(assets / next.Materials[0].Output) == afterMaterial,
+          "Material redo/save did not restore authored emissive strength and IOR");
     afterMaterial.Roughness = .6f;
     materialDocument.Begin();
     materialDocument.Preview(afterMaterial);

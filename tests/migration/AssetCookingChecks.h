@@ -67,10 +67,14 @@ inline void AssetCookingChecks()
               dataSpec.Encoding == TextureEncoding::Linear,
           "Material file interpretation does not specify canonical color/data realizations");
     auto future = YAML::Load(WriteMaterialText(material));
-    future["Material"]["Version"] = 2;
+    future["Material"]["Version"] = 3;
     YAML::Emitter out;
     out << future;
     rejects([&] { ReadMaterialText(out.c_str()); });
+    future["Material"]["Version"] = 2;
+    YAML::Emitter missingIOR;
+    missingIOR << future;
+    rejects([&] { ReadMaterialText(missingIOR.c_str()); });
     MeshDefinition mesh{
         17, "Triangle", "Triangle/Import.himport", {{42, "Surface", "Triangle/Surface.hmat"}}};
     Check(WriteMeshText(ReadMeshText(WriteMeshText(mesh))) == WriteMeshText(mesh),

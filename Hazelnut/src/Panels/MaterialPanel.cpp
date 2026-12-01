@@ -131,6 +131,12 @@ void MaterialPanel::Properties()
     {
         PropertyUI::SliderFloat("metallic", "Metallic", value.Metallic, 0, 1);
         PropertyUI::SliderFloat("roughness", "Roughness", value.Roughness, 0, 1);
+        bool constantFresnel = value.IndexOfRefraction == 0;
+        if (PropertyUI::Checkbox("constant-fresnel", "Constant dielectric Fresnel", constantFresnel))
+            value.IndexOfRefraction = constantFresnel ? 0 : MaterialDefinition::DefaultIOR;
+        if (!constantFresnel)
+            PropertyUI::DragFloat("ior", "Index of refraction", value.IndexOfRefraction, .005f,
+                                  1, MaterialDefinition::MaxIOR, "%.3f", &MaterialDefinition::DefaultIOR);
         auto emissive = glm::vec4(value.Emissive, 1);
         if (PropertyUI::Color("emissive", "Emissive", glm::value_ptr(emissive), {}, false))
             value.Emissive = glm::vec3(emissive);

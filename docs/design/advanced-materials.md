@@ -145,7 +145,7 @@ and the `.hmat` schema are compatible with existing assets.
 | Debug and Release producer/editor builds on Apple Silicon | PASS. No new first-party compiler warnings in changed files. |
 | Native source and material document tests | PASS in Debug and Release. The frozen Import_v1 corpus retains its original expectations. Tests cover optional and required emissive strength, absent/zero/fractional values, invalid ranges and standalone material Save/Undo/Redo. |
 | Khronos independent HDR reference | PASS. All five original cubes preserve gains 1, 2, 4, 8 and 16. Metal 4 and Apple OpenGL 4.1 in Debug and Release match FP64 `gain * [0.1, 0.5, 0.9]` within `3.815e-7` per RGB channel. |
-| Cooked archive and native resource retirement | PASS. The relocated product resource layout renders the original emissive fixture on both APIs with checkout and SDK reads denied. The Metal run additionally omits shader sources and retires three gated mesh frames. The live desktop launch of this specific export was blocked by the locked screen. |
+| Cooked archive and native resource retirement | PASS. The relocated product resource layout renders the original emissive fixture on both APIs with checkout and SDK reads denied. The Metal run additionally omits shader sources and retires three gated mesh frames. Both live backends passed 60-frame startup, normal shutdown, native dependency closure and signature verification. |
 | Source fidelity | PASS. All 15 embedded PNGs are the pinned original bytes. The cooked RGBA8 pixels and dimensions match an independent Pillow decode, including lens image alpha. The faithful GLB remains rejected at the transmission gate. |
 | Production scene and absolute visual judgment | The full-resolution texture change was exercised in a scratch Pavilion, with matched Metal/OpenGL captures. The existing showcase still uses its published assets. Full-tour visual review and the transmissive visor remain open. |
 | Windows, Linux and Intel GPU | NOT RUN. |
@@ -179,3 +179,63 @@ to `Imported/EmissiveStrengthTest` in a scratch project and set
 through `MetalRenderer2DQuadSmoke` or `MigrationRenderer2DSmoke`, using the
 respective backend's ordinary resource environment. The unchanged frozen
 lighting runs are invoked without that variable.
+
+## Checkpoint 2.1 — Dielectric index of refraction
+
+The GLB semantic pass admits `KHR_materials_ior` on lit materials, including
+required declarations. The scalar defaults to 1.5. Hazel supports zero for
+the glTF constant-Fresnel compatibility mode and finite IOR in [1, 1000000].
+The native writer preserves version 1 bytes for default materials and writes
+version 2 with `IndexOfRefraction` for nondefault values. Hazelnut exposes the
+scalar and constant-Fresnel mode through the normal material history path.
+
+`Renderer3D` computes the normal-incidence dielectric reflectance from IOR in
+FP64 and uploads the resulting FP32 value. The forward pass evaluates the same
+mixed dielectric/conductor Fresnel for each light, both IBL paths and the
+single-scatter weight used by SSR. Zero maps to unit dielectric Fresnel across
+all angles. The existing Schlick, GGX and Kulla–Conty model supplies the angular
+and multiscatter terms. The checked std140 forward block grows by 16 bytes and
+reuses the existing bindings, render passes and shader variant. The depth and
+motion shaders consume the original prefix.
+The compiled Metal package is generated from the production GLSL.
+
+The source control is Khronos `IORTestGrid.glb` at revision
+`4995a638c96dbc94376d3d6164e70fee3ac7f7a2`, SHA-256
+`863cf24d0e48892ec830a7c712e4eb8bf5c0fd6cc2ae2f34d213b216f0bd6c12`.
+The original grid includes transmission, volume and specular. The qualification
+derivative keeps the five `_Black_R0_M0_T0_S1` materials and their corresponding
+meshes and nodes from the original BIN. It removes the zero-transmission,
+inactive-volume and identity-specular records and requires IOR. Its cooked
+values are 1.0, 1.33, 1.5, 1.76 and 2.42. The importer rejects the original
+multi-extension file before publication.
+[Khronos IOR grid and CC0 credit](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/4995a638c96dbc94376d3d6164e70fee3ac7f7a2/Models/IORTestGrid)
+
+| Gate | Result |
+| --- | --- |
+| Producer, editor and native codecs | PASS in Apple Silicon Debug and Release. The original native files round-trip, future/malformed versions reject, and emissive strength and IOR survive material Save, Undo and Redo. Builds recorded no new first-party warnings in the changed files. |
+| Direct FP64 and reciprocity | PASS on Metal 4 and Apple OpenGL 4.1. The 90 light/view, roughness and metalness cases give maximum RGB error `1.150e-5`. Swapping the view and illumination and removing the incident cosine gives maximum BRDF error `1.129e-7`. |
+| Colored global IBL, local probe and white furnace | PASS on both APIs. Maximum RGB errors are `9.807e-8`, `1.133e-7` and `5.030e-8`, respectively. |
+| Frozen default materials and native parity | PASS in Debug and Release. The 135 reference captures per API and configuration meet the original color, depth and picking limits. Compared with the prior Release runs, 135 Metal and 129 OpenGL files are byte-identical. The largest GL color difference is `0.0001221`, with zero depth and picking changes. |
+| Packaging and native lifetime | PASS on both Apple APIs. Relocated signed Nutella loads the v2 source-free project, renders and shuts down normally from an unrelated working directory with the checkout and SDK denied. Supplemental archive probes render both IOR arms. Metal omits GLSL and MSL sources in those probes. The three-gated-frame test releases immutable mesh, material and attachment generations. |
+| Visual comparison | The archived IOR sample uses the original opaque Khronos spheres under the frozen Photo environment. The pane on the left uses IOR 1.5 for all five spheres. The right pane uses authored IOR 2.42, 1.76, 1.5, 1.33 and 1.0 from top to bottom. The environment is Studio Small 09 by Sergej Majboroda, Poly Haven CC0. |
+| Windows, Linux and Intel GPU | NOT RUN. |
+
+[Matched archived Metal sample](evidence/MaterialIOR_v1/khronos-ior-comparison.jpg)
+
+The five-window default-material Pavilion comparison used 1920×1080, six
+warmups and 18 timed samples per window. Release Metal median differences
+ranged from −0.98 to −0.65 ms and OpenGL synchronized elapsed medians from
++0.25 to +1.24 ms. Draw counts and Metal peak tracked frame and attachment
+bytes matched. These are separate runs on the same M4. The Metal portrait
+is byte-identical and the OpenGL portrait differs by one display code in
+three pixels. The explicit IOR and default IOR paths use the same arithmetic
+and bindings.
+[Numeric, parity and timing results](evidence/MaterialIOR_v1/qualification.json)
+
+Reproduce the frozen native gate with `scripts/macos/metal_m4.py --config
+Release --resources <prepared-resource-root> --output <new-directory>` and
+the same command for Debug. Point `HAZEL_RENDERING_REFERENCE_PROJECT` to the
+immutable reference project used by the camera checkpoint. The IOR cases run
+inside the maintained Renderer3D parity executable with the existing controls.
+The historical CSM stress-parity and `IBLQuality_v2` limitations remain recorded
+with their original gates.

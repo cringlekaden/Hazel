@@ -28,7 +28,7 @@ layout(location=3) out vec4 o_ReflectionWeight;
 layout(location=4) out vec4 o_ReflectionFallback;
 layout(std140,binding=2) uniform View {mat4 u_VP;vec4 u_Eye;vec4 u_ToCamera;vec4 u_Light;vec4 u_Incident;};
 layout(std140,binding=3) uniform Object {mat4 u_Model;mat4 u_NormalMatrix;ivec4 u_Identity;};
-layout(std140,binding=4) uniform Material {vec4 u_BaseFactor;vec4 u_EmissionCutoff;vec4 u_Surface;vec4 u_Options;};
+layout(std140,binding=4) uniform ForwardMaterial {vec4 u_BaseFactor;vec4 u_EmissionCutoff;vec4 u_Surface;vec4 u_Options;vec4 u_Dielectric;};
 layout(std140,binding=7) uniform LocalLights {vec4 u_LocalMeta;vec4 u_LocalLights[960];};
 layout(std140,binding=5) uniform DirectionalShadows {
     mat4 u_ShadowVP[4];vec4 u_ShadowSplits;vec4 u_ShadowEye;vec4 u_ShadowForward;
@@ -181,7 +181,7 @@ SurfaceEnergy surfaceEnergy(vec3 f0,vec4 table){
     energy.diffuseAverage=table.z+k*energy.missingAverage;
     return energy;
 }
-vec3 direct(vec3 base,float metal,float rough,vec3 N,vec3 V,vec3 L,SurfaceEnergy energy){
+vec3 direct(vec3 base,float metal,float rough,vec3 f0,vec3 N,vec3 V,vec3 L,SurfaceEnergy energy){
     float nl=clamp(dot(N,L),0,1),nv=clamp(dot(N,V),0,1);if(nl<=0||nv<=0)return vec3(0);
     vec3 sum=V+L;if(dot(sum,sum)<1e-12)return vec3(0);vec3 H=normalize(sum);
     float nh=clamp(dot(N,H),0,1),vh=clamp(dot(V,H),0,1),a=pow(max(rough,.045),2),a2=a*a;
@@ -189,7 +189,7 @@ vec3 direct(vec3 base,float metal,float rough,vec3 N,vec3 V,vec3 L,SurfaceEnergy
     // instead of cancelling nearly equal FP32 values at polished highlights.
     vec3 tangentH=cross(N,H);float f=dot(tangentH,tangentH)+a2*nh*nh;float D=a2/(PI*f*f);
     float visibility=.5/(nl*sqrt(nv*nv*(1-a2)+a2)+nv*sqrt(nl*nl*(1-a2)+a2));
-    vec3 F0=mix(vec3(.04),base,metal);vec3 F=F0+(1-F0)*pow(1-vh,5);
+    vec3 F=f0+(1-f0)*pow(1-vh,5);
     vec2 lightAB=sampleBRDF(nl,rough).rg;
     float missingLight=max(1-lightAB.x-lightAB.y,0);
     float diffuseLight=lightAB.x+energy.diffuseK*missingLight;
@@ -405,11 +405,11 @@ void main(){
         N=resolveShadingNormal(N,geometricNormal,V);
         horizonProbe.z=dot(N,V);
         float r=max(rough,.045);
-        vec3 f0=mix(vec3(.04),base.rgb,metal);
+        vec3 f0=mix(vec3(u_Dielectric.x),base.rgb,metal);
         SurfaceEnergy directEnergy=surfaceEnergy(f0,sampleBRDF(clamp(dot(directNormal,V),0,1),r));
         vec3 L=normalize(u_Light.xyz);
         if(dot(surfaceNormal,V)>0&&dot(surfaceNormal,L)>0)
-            directTerm=direct(base.rgb,metal,rough,directNormal,V,L,directEnergy)*(u_Incident.rgb*directionalVisibility(v_Position,geometricNormal,L))*((maps&4)!=0?surfaceVisibility(surfaceNormal,directNormal,L):1);
+            directTerm=direct(base.rgb,metal,rough,f0,directNormal,V,L,directEnergy)*(u_Incident.rgb*directionalVisibility(v_Position,geometricNormal,L))*((maps&4)!=0?surfaceVisibility(surfaceNormal,directNormal,L):1);
         vec3 directionalTerm=directTerm;
         int localCount=int(u_LocalMeta.x),listCount=localCount;
 #ifdef HZ_METAL
@@ -453,7 +453,7 @@ void main(){
             }
             if (index + 1 == int(u_PointShadowParameters.x))
                 attenuation *= pointVisibility(-delta, geometricNormal, localL, distanceSquared, positionRange.w);
-            directTerm+=direct(base.rgb,metal,rough,directNormal,V,localL,directEnergy)*incidentInner.rgb*attenuation*((maps&4)!=0?surfaceVisibility(surfaceNormal,directNormal,localL):1);
+            directTerm+=direct(base.rgb,metal,rough,f0,directNormal,V,localL,directEnergy)*incidentInner.rgb*attenuation*((maps&4)!=0?surfaceVisibility(surfaceNormal,directNormal,localL):1);
         }
         localProbe=directTerm-directionalTerm;
 #ifdef HZ_METAL

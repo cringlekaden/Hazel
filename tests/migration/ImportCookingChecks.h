@@ -1,6 +1,8 @@
 #pragma once
 #include "ImportedSceneData.h"
 #include <cstring>
+#include <initializer_list>
+#include <string_view>
 #include "ImportFixture.h"
 inline void ImportCookingChecks()
 {
@@ -73,6 +75,28 @@ inline void ImportCookingChecks()
     }
     for (const char *value : {"-1", "1000.00001", "true", "\"16\"", "null", "1e300"})
         rejects([&] { ReadGLB(emission(std::string("\"emissiveStrength\":") + value), -1); });
+    auto dielectric = [&](std::string_view value) {
+        auto source = json;
+        const std::string decl = "\"KHR_materials_ior\"";
+        source.insert(source.rfind(']'), "," + decl);
+        source.insert(source.find("\"extensionsUsed\""), "\"extensionsRequired\":[" + decl + "],");
+        source.insert(source.find("\"pbrMetallicRoughness\""),
+                      "\"extensions\":{" + decl + ":{\"ior\":" + std::string(value) + "}},");
+        return ReadGLB(ImportGLB(source, bin), -1).Materials.front().Values;
+    };
+    for (const auto &test : std::initializer_list<std::pair<const char *, double>>{
+             {"0", 1}, {"1", 0}, {"1.5", .04}, {"2", 1.0 / 9}, {"3", .25}})
+    {
+        const auto material = dielectric(test.first);
+        const auto native = WriteMaterialText(material);
+        Check(std::abs(material.DielectricReflectance() - test.second) < 2e-8 &&
+                  ReadMaterialText(native) == material &&
+                  native.find(material.IndexOfRefraction == MaterialDefinition::DefaultIOR
+                                  ? "Version: 1" : "Version: 2") != std::string::npos,
+              "GLB dielectric F0 or native material version differs from reference");
+    }
+    for (const char *value : {"-1", "0.9999999999", "1000001", "true", "null"})
+        rejects([&] { dielectric(value); });
     for (const auto &change : std::vector<std::pair<std::string, std::string>>{
              {"\"translation\":[2,0,0]", "\"translation\":[2,0]"},
              {"\"metallicFactor\":0", "\"metallicFactor\":0,\"metallicFactor\":1"},

@@ -87,16 +87,18 @@ inline MultiscatteringEnergy ReferenceMultiscatteringEnergy(glm::dvec3 f0,
     return result;
 }
 inline glm::dvec3 ReferenceMultiscatteringBRDF(glm::dvec3 base, double metal, double rough,
-    glm::dvec3 n, glm::dvec3 v, glm::dvec3 l, glm::dvec2 abv, glm::dvec2 abl, glm::dvec2 av)
+    glm::dvec3 n, glm::dvec3 v, glm::dvec3 l, glm::dvec2 abv, glm::dvec2 abl, glm::dvec2 av,
+    double dielectricF0 = .04)
 {
     const double nv = glm::dot(n, v), nl = glm::dot(n, l), pi = std::acos(-1.);
     if (nv <= 0 || nl <= 0) return {};
-    const auto f0 = glm::mix(glm::dvec3(.04), base, metal);
+    const auto f0 = glm::mix(glm::dvec3(dielectricF0), base, metal);
     const auto ev = ReferenceMultiscatteringEnergy(f0, abv, av);
     const auto el = ReferenceMultiscatteringEnergy(f0, abl, av);
     const auto h = glm::normalize(v + l);
     const auto fresnel = f0 + (1.0 - f0) * std::pow(1 - glm::dot(v, h), 5);
-    auto single = OracleBRDF(base, metal, rough, n, v, l) - (1 - metal) * (1.0 - fresnel) * base * (nl / pi);
+    auto single = OracleBRDF(base, metal, rough, n, v, l, dielectricF0) -
+        (1 - metal) * (1.0 - fresnel) * base * (nl / pi);
     const double missingAverage = std::max(0., 1 - av.x - av.y);
     if (missingAverage > 0)
         single += ev.C * (std::max(0., 1 - abv.x - abv.y) * std::max(0., 1 - abl.x - abl.y) * nl / (pi * missingAverage));
@@ -105,12 +107,12 @@ inline glm::dvec3 ReferenceMultiscatteringBRDF(glm::dvec3 base, double metal, do
     return single;
 }
 inline glm::dvec3 OracleMultiscatteringBRDF(glm::dvec3 base, double metal, double rough,
-    glm::dvec3 n, glm::dvec3 v, glm::dvec3 l)
+    glm::dvec3 n, glm::dvec3 v, glm::dvec3 l, double dielectricF0 = .04)
 {
     if(glm::dot(n,v)<=0 || glm::dot(n,l)<=0)return {};
     return ReferenceMultiscatteringBRDF(base,metal,rough,n,v,l,
         MultiscatteringAlbedo(glm::dot(n,v),rough),MultiscatteringAlbedo(glm::dot(n,l),rough),
-        MultiscatteringAverage(rough));
+        MultiscatteringAverage(rough),dielectricF0);
 }
 // Independent CPU texture sampling plus numerical Gauss integration. This oracle
 // isolates LUT representation error from the quadrature model above.

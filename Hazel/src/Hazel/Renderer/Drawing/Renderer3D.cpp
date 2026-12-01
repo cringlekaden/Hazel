@@ -274,7 +274,8 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
                                      material.OcclusionStrength},
                                     {float(material.Model == MaterialModel::Unlit),
                                      float(material.Alpha == MaterialAlpha::Mask), float(maps),
-                                     float(material.DoubleSided)}};
+                                     float(material.DoubleSided)},
+                                    {material.DielectricReflectance(), 0, 0, 0}};
                 materialBuffer->SetData(&values, sizeof(values));
                 auto state = RenderCommand::GetRasterState();
                 state.DepthTest = true;

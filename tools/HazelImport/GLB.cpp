@@ -428,6 +428,7 @@ ImportedSceneData ReadGLB(std::string_view bytes, int scene, const Cancel &cance
         v.Name = Name(in.name, "Material", i);
         v.Model = materialExtensions[i].Model;
         v.EmissiveStrength = materialExtensions[i].EmissiveStrength;
+        v.IndexOfRefraction = materialExtensions[i].IndexOfRefraction;
         auto &p = in.pbr_metallic_roughness;
         for (int j = 0; j < 4; ++j)
             v.BaseColor[j] = float(p.base_color_factor[j]);

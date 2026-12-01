@@ -49,6 +49,8 @@ void MaterialDefinition::Validate() const
     for (int i = 0; i < 3; ++i)
         range(Emissive[i], 0, 1);
     range(EmissiveStrength, 0, MaxEmissiveStrength);
+    if (IndexOfRefraction != 0)
+        range(IndexOfRefraction, 1, MaxIOR);
     range(Metallic, 0, 1);
     range(Roughness, 0, 1);
     range(NormalScale, -16, 16);
@@ -66,8 +68,17 @@ void MaterialDefinition::Validate() const
     }
     if (Model == MaterialModel::Unlit &&
         (!Textures[1].Image.empty() || !Textures[2].Image.empty() || !Textures[3].Image.empty() ||
-         !Textures[4].Image.empty() || Emissive != glm::vec3(0) || EmissiveStrength != 1))
+         !Textures[4].Image.empty() || Emissive != glm::vec3(0) || EmissiveStrength != 1 ||
+         IndexOfRefraction != DefaultIOR))
         throw std::runtime_error("Unlit materials support base color and alpha only");
+}
+float MaterialDefinition::DielectricReflectance() const
+{
+    if (IndexOfRefraction == 0)
+        return 1;
+    const auto ior = double(IndexOfRefraction);
+    const auto amplitude = (ior - 1) / (ior + 1);
+    return float(amplitude * amplitude);
 }
 bool MaterialDefinition::operator==(const MaterialDefinition &b) const
 {
@@ -77,7 +88,9 @@ bool MaterialDefinition::operator==(const MaterialDefinition &b) const
         values &= same(BaseColor[i], b.BaseColor[i]);
     for (int i = 0; i < 3; ++i)
         values &= same(Emissive[i], b.Emissive[i]);
-    return values && same(EmissiveStrength, b.EmissiveStrength) && Name == b.Name && Model == b.Model && same(Metallic, b.Metallic) &&
+    return values && same(EmissiveStrength, b.EmissiveStrength) &&
+           same(IndexOfRefraction, b.IndexOfRefraction) && Name == b.Name && Model == b.Model &&
+           same(Metallic, b.Metallic) &&
            same(Roughness, b.Roughness) && same(NormalScale, b.NormalScale) &&
            same(OcclusionStrength, b.OcclusionStrength) && same(AlphaCutoff, b.AlphaCutoff) &&
            Alpha == b.Alpha && DoubleSided == b.DoubleSided && Textures == b.Textures;
@@ -110,10 +123,15 @@ MaterialDefinition ReadMaterialText(const std::string &bytes)
     DocumentSchema::Keys(n,
                          {"Version", "Name", "Model", "BaseColor", "Emissive", "EmissiveStrength", "Metallic",
                           "Roughness", "NormalScale", "OcclusionStrength", "Alpha", "AlphaCutoff",
-                          "DoubleSided", "Textures"},
+                          "DoubleSided", "Textures", "IndexOfRefraction"},
                          "Material");
-    if (n["Version"].as<unsigned>() != 1)
+    const auto version = n["Version"].as<unsigned>();
+    if (version != 1 && version != 2)
         throw std::runtime_error("Unsupported Material.Version");
+    if (version == 1 && n["IndexOfRefraction"])
+        throw std::runtime_error("IndexOfRefraction requires Material.Version 2");
+    if (version == 2 && !n["IndexOfRefraction"])
+        throw std::runtime_error("Material.Version 2 requires IndexOfRefraction");
     MaterialDefinition d;
     d.Name = n["Name"].as<std::string>();
     auto model = n["Model"].as<std::string>();
@@ -127,6 +145,8 @@ MaterialDefinition ReadMaterialText(const std::string &bytes)
     ReadVector(n["Emissive"], d.Emissive);
     if (n["EmissiveStrength"])
         d.EmissiveStrength = n["EmissiveStrength"].as<float>();
+    if (n["IndexOfRefraction"])
+        d.IndexOfRefraction = n["IndexOfRefraction"].as<float>();
     d.Metallic = n["Metallic"].as<float>();
     d.Roughness = n["Roughness"].as<float>();
     d.NormalScale = n["NormalScale"].as<float>();
@@ -168,7 +188,8 @@ std::string WriteMaterialText(const MaterialDefinition &d)
     YAML::Emitter o;
     o.SetFloatPrecision(9);
     o << YAML::BeginMap << YAML::Key << "Material" << YAML::Value << YAML::BeginMap << YAML::Key
-      << "Version" << YAML::Value << 1 << YAML::Key << "Name" << YAML::Value << d.Name << YAML::Key
+      << "Version" << YAML::Value << (d.IndexOfRefraction == MaterialDefinition::DefaultIOR ? 1 : 2)
+      << YAML::Key << "Name" << YAML::Value << d.Name << YAML::Key
       << "Model" << YAML::Value << (d.Model == MaterialModel::Unlit ? "Unlit" : "MetallicRoughness")
       << YAML::Key << "BaseColor" << YAML::Value;
     WriteVector(o, d.BaseColor);
@@ -176,6 +197,8 @@ std::string WriteMaterialText(const MaterialDefinition &d)
     WriteVector(o, d.Emissive);
     if (d.EmissiveStrength != 1)
         o << YAML::Key << "EmissiveStrength" << YAML::Value << d.EmissiveStrength;
+    if (d.IndexOfRefraction != MaterialDefinition::DefaultIOR)
+        o << YAML::Key << "IndexOfRefraction" << YAML::Value << d.IndexOfRefraction;
     o << YAML::Key << "Metallic" << YAML::Value << d.Metallic << YAML::Key << "Roughness"
       << YAML::Value << d.Roughness << YAML::Key << "NormalScale" << YAML::Value << d.NormalScale
       << YAML::Key << "OcclusionStrength" << YAML::Value << d.OcclusionStrength << YAML::Key

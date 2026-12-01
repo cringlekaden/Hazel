@@ -1,0 +1,272 @@
+{
+  "baseline": "fe4caca4bf92f812a5903d8c5f0a713d2e5f68a5",
+  "metalArtifactSHA256": "2968633ccf4cceba1ae8dda8f1570b4a441f217a10cadf2b2689ee6fa93b0a77",
+  "legacy": {
+    "metal": {
+      "compared": 135,
+      "byteExact": 135,
+      "pickingDifferences": 0,
+      "maxDepthError": 0,
+      "largestColorError": [
+        [
+          "Direct-OrthographicPBR-linear-10.bin",
+          0.0
+        ],
+        [
+          "Direct-OrthographicPBR-linear-11.bin",
+          0.0
+        ],
+        [
+          "Direct-OrthographicPBR-linear-12.bin",
+          0.0
+        ],
+        [
+          "Direct-OrthographicPBR-linear-13.bin",
+          0.0
+        ],
+        [
+          "Direct-OrthographicPBR-linear-14.bin",
+          0.0
+        ],
+        [
+          "Direct-OrthographicPBR-linear-15.bin",
+          0.0
+        ],
+        [
+          "Direct-OrthographicPBR-linear-6.bin",
+          0.0
+        ],
+        [
+          "Direct-OrthographicPBR-linear-7.bin",
+          0.0
+        ]
+      ]
+    },
+    "opengl": {
+      "compared": 135,
+      "byteExact": 129,
+      "pickingDifferences": 0,
+      "maxDepthError": 0,
+      "largestColorError": [
+        [
+          "Direct-OrthographicPBR.bin",
+          0.0001220703125
+        ],
+        [
+          "Direct-OrthographicPBR-linear-6.bin",
+          9.5367431640625e-07
+        ],
+        [
+          "Direct-PerspectivePBR-linear-6.bin",
+          4.76837158203125e-07
+        ],
+        [
+          "IBL-Combined-linear-6.bin",
+          4.76837158203125e-07
+        ],
+        [
+          "IBL-DirectOnly-linear-6.bin",
+          4.76837158203125e-07
+        ],
+        [
+          "Direct-SurfaceConventions-linear-6.bin",
+          1.1920928955078125e-07
+        ],
+        [
+          "Direct-OrthographicPBR-linear-10.bin",
+          0.0
+        ],
+        [
+          "Direct-OrthographicPBR-linear-11.bin",
+          0.0
+        ]
+      ]
+    }
+  },
+  "native": {
+    "debug": {
+      "captures": 135,
+      "maximumDepthError": 1.7881393432617188e-07,
+      "idMismatches": 0,
+      "oracles": {
+        "metal": [
+          "PASS: native direct dielectric IOR FP64 oracle, 90 cases, max RGB error=1.14622e-05, reciprocity error=1.12849e-07",
+          "PASS: native dielectric IOR colored IBL FP64 oracle, max RGB error=9.80692e-08",
+          "PASS: native dielectric IOR local IBL FP64 oracle, max RGB error=1.13246e-07",
+          "PASS: native dielectric IOR white furnace, max RGB error=5.02914e-08",
+          "METAL_FINAL submitted=330 completed=330 presented=0 completed_presented=0 errors=0 peak_frame_bytes=217309028 peak_attachment_bytes=123887872 peak_allocator_bytes=8433192 live_attachment_generations=0 pending_bytes=0"
+        ],
+        "opengl": [
+          "PASS: native direct dielectric IOR FP64 oracle, 90 cases, max RGB error=1.1492e-05, reciprocity error=6.70664e-08",
+          "PASS: native dielectric IOR colored IBL FP64 oracle, max RGB error=9.80692e-08",
+          "PASS: native dielectric IOR local IBL FP64 oracle, max RGB error=1.13246e-07",
+          "PASS: native dielectric IOR white furnace, max RGB error=5.02914e-08"
+        ]
+      }
+    },
+    "release": {
+      "captures": 135,
+      "maximumDepthError": 1.7881393432617188e-07,
+      "idMismatches": 0,
+      "oracles": {
+        "metal": [
+          "PASS: native direct dielectric IOR FP64 oracle, 90 cases, max RGB error=1.14622e-05, reciprocity error=1.12849e-07",
+          "PASS: native dielectric IOR colored IBL FP64 oracle, max RGB error=9.80692e-08",
+          "PASS: native dielectric IOR local IBL FP64 oracle, max RGB error=1.13246e-07",
+          "PASS: native dielectric IOR white furnace, max RGB error=5.02914e-08",
+          "METAL_FINAL submitted=330 completed=330 presented=0 completed_presented=0 errors=0 peak_frame_bytes=217309028 peak_attachment_bytes=123887872 peak_allocator_bytes=8433192 live_attachment_generations=0 pending_bytes=0"
+        ],
+        "opengl": [
+          "PASS: native direct dielectric IOR FP64 oracle, 90 cases, max RGB error=1.1492e-05, reciprocity error=6.70664e-08",
+          "PASS: native dielectric IOR colored IBL FP64 oracle, max RGB error=9.80692e-08",
+          "PASS: native dielectric IOR local IBL FP64 oracle, max RGB error=1.13246e-07",
+          "PASS: native dielectric IOR white furnace, max RGB error=5.02914e-08"
+        ]
+      }
+    }
+  },
+  "pavilionMeasurement": {
+    "metal": {
+      "control": {
+        "windows": {
+          "Arrival": {
+            "medianMs": 38.715,
+            "p95Ms": 39.31,
+            "draws": 319.0
+          },
+          "Exhibit": {
+            "medianMs": 37.926,
+            "p95Ms": 38.392,
+            "draws": 316.0
+          },
+          "Helmet": {
+            "medianMs": 44.67,
+            "p95Ms": 44.955,
+            "draws": 242.0
+          },
+          "Archive": {
+            "medianMs": 36.682,
+            "p95Ms": 37.19,
+            "draws": 253.0
+          },
+          "Exit": {
+            "medianMs": 31.522,
+            "p95Ms": 33.878,
+            "draws": 306.0
+          }
+        },
+        "completedFrameAccounting": {
+          "submitted": 120,
+          "completed": 120,
+          "presented": 0,
+          "completed_presented": 0,
+          "errors": 0,
+          "peak_frame_bytes": 940807548,
+          "peak_attachment_bytes": 548823552,
+          "peak_allocator_bytes": 13921832,
+          "live_attachment_generations": 0,
+          "pending_bytes": 0
+        }
+      },
+      "ior": {
+        "Arrival": {
+          "medianMs": 37.974,
+          "p95Ms": 38.296,
+          "draws": 319.0
+        },
+        "Exhibit": {
+          "medianMs": 37.246,
+          "p95Ms": 37.742,
+          "draws": 316.0
+        },
+        "Helmet": {
+          "medianMs": 43.692,
+          "p95Ms": 44.756,
+          "draws": 242.0
+        },
+        "Archive": {
+          "medianMs": 36.029,
+          "p95Ms": 36.366,
+          "draws": 253.0
+        },
+        "Exit": {
+          "medianMs": 30.847,
+          "p95Ms": 33.021,
+          "draws": 306.0
+        }
+      },
+      "legacyPavilionPortraitByteExact": true,
+      "completedFrameAccounting": {
+        "submitted": 120,
+        "completed": 120,
+        "presented": 0,
+        "completed_presented": 0,
+        "errors": 0,
+        "peak_frame_bytes": 940807548,
+        "peak_attachment_bytes": 548823552,
+        "peak_allocator_bytes": 13921832,
+        "live_attachment_generations": 0,
+        "pending_bytes": 0
+      }
+    },
+    "opengl": {
+      "control": {
+        "windows": {
+          "Arrival": {
+            "medianMs": 46.399,
+            "p95Ms": 47.294,
+            "draws": 263.0
+          },
+          "Exhibit": {
+            "medianMs": 48.071,
+            "p95Ms": 49.026,
+            "draws": 270.0
+          },
+          "Helmet": {
+            "medianMs": 45.128,
+            "p95Ms": 46.395,
+            "draws": 208.0
+          },
+          "Archive": {
+            "medianMs": 44.592,
+            "p95Ms": 45.945,
+            "draws": 241.0
+          },
+          "Exit": {
+            "medianMs": 45.851,
+            "p95Ms": 47.972,
+            "draws": 269.0
+          }
+        }
+      },
+      "ior": {
+        "Arrival": {
+          "medianMs": 46.91,
+          "p95Ms": 47.987,
+          "draws": 263.0
+        },
+        "Exhibit": {
+          "medianMs": 48.388,
+          "p95Ms": 49.646,
+          "draws": 270.0
+        },
+        "Helmet": {
+          "medianMs": 45.374,
+          "p95Ms": 45.684,
+          "draws": 208.0
+        },
+        "Archive": {
+          "medianMs": 45.053,
+          "p95Ms": 45.703,
+          "draws": 241.0
+        },
+        "Exit": {
+          "medianMs": 47.091,
+          "p95Ms": 48.229,
+          "draws": 269.0
+        }
+      },
+      "legacyPavilionPortraitByteExact": false
+    }
+  }
+}

@@ -27,9 +27,9 @@ struct alignas(16) MotionData {glm::mat4 PreviousMVP;glm::vec4 Valid;};
 static_assert(sizeof(MotionData)==80,"Motion std140 ABI");
 struct alignas(16) MaterialData
 {
-    glm::vec4 Base, Emissive, Surface, Options;
+    glm::vec4 Base, Emissive, Surface, Options, Dielectric;
 };
-static_assert(sizeof(ViewData) == 128 && sizeof(ObjectData) == 144 && sizeof(MaterialData) == 64,
+static_assert(sizeof(ViewData) == 128 && sizeof(ObjectData) == 144 && sizeof(MaterialData) == 80,
               "std140 direct forward layout");
 struct alignas(16) EnvironmentData
 {

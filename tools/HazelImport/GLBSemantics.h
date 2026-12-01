@@ -158,6 +158,7 @@ struct MaterialExtensions
 {
     MaterialModel Model = MaterialModel::MetallicRoughness;
     float EmissiveStrength = 1;
+    float IndexOfRefraction = MaterialDefinition::DefaultIOR;
 };
 inline std::vector<MaterialExtensions> Preflight(const JSON &root)
 {
@@ -177,7 +178,8 @@ inline std::vector<MaterialExtensions> Preflight(const JSON &root)
     std::set<std::string> used, required;
     auto extensionName = [](const JSON &e) {
         auto name = Text(e);
-        Require(name == "KHR_materials_unlit" || name == "KHR_materials_emissive_strength",
+        Require(name == "KHR_materials_unlit" || name == "KHR_materials_emissive_strength" ||
+                    name == "KHR_materials_ior",
                 "unsupported optional/required extension '" + name +
                     "'; material meaning cannot be approximated");
         return name;
@@ -293,7 +295,7 @@ inline std::vector<MaterialExtensions> Preflight(const JSON &root)
         }
         if (auto ex = Get(n, "extensions"))
         {
-            Object(*ex, {"KHR_materials_unlit", "KHR_materials_emissive_strength"});
+            Object(*ex, {"KHR_materials_unlit", "KHR_materials_emissive_strength", "KHR_materials_ior"});
             auto unlit = Get(*ex, "KHR_materials_unlit");
             if (unlit)
             {
@@ -314,6 +316,19 @@ inline std::vector<MaterialExtensions> Preflight(const JSON &root)
                     Require(strength >= 0 && strength <= MaterialDefinition::MaxEmissiveStrength,
                             "KHR_materials_emissive_strength is outside Hazel's supported range [0, 1000]");
                     material.EmissiveStrength = float(strength);
+                }
+            }
+            if (auto dielectric = Get(*ex, "KHR_materials_ior"))
+            {
+                Require(used.count("KHR_materials_ior"), "undeclared KHR_materials_ior");
+                Require(!unlit, "KHR_materials_ior cannot be combined with unlit");
+                Object(*dielectric, {"ior"});
+                if (auto value = Get(*dielectric, "ior"))
+                {
+                    const auto ior = Number(*value);
+                    Require(ior == 0 || (ior >= 1 && ior <= MaterialDefinition::MaxIOR),
+                            "KHR_materials_ior requires zero or a value in [1, 1000000]");
+                    material.IndexOfRefraction = float(ior);
                 }
             }
         }

@@ -75,6 +75,11 @@ widths, strides, multiple primitives and repeated mesh instances are converted.
 required. Its optional, scene-linear scalar defaults to 1 and maps to the native
 material's supported range of [0, 1000]. The importer rejects values outside
 that range and rejects the extension when combined with `KHR_materials_unlit`.
+Lit materials also accept `KHR_materials_ior`, with a default of 1.5 and the
+glTF constant-Fresnel mode at zero. An explicit nondefault IOR is written as
+`IndexOfRefraction` in `.hmat` version 2. Hazelnut exposes it in the material
+editor alongside the metallic and roughness controls. Geometry and texture
+binding formats are compatible with the existing imported assets.
 [Material fidelity qualification](advanced-materials.md)
 Missing normals become flat corner normals. Missing tangents use Mikk with
 per-corner splitting/reindexing; normal-mapped degenerate UVs and zero-area

@@ -17,6 +17,7 @@
 #include <functional>
 #include <iostream>
 #include <string>
+#include <string_view>
 #include <limits>
 #include <stdexcept>
 
@@ -162,6 +163,46 @@ inline void Renderer3DParity(const std::filesystem::path& output,
             if (result->Entity[pixel]!=draw.Picking || std::abs(result->Depth[pixel]-(2.5-.1)/9.9)>1e-6)
                 throw std::runtime_error("Native cube signed ID/analytic depth failed");
         }
+        double maxDirectIORError = 0, maxIORReciprocityError = 0;
+        for (float ior : {0.f, 1.f, 1.33f, 1.76f, 2.42f}) {
+            material->IndexOfRefraction = ior;
+            const double f0 = ior == 0 ? 1 : std::pow((double(ior) - 1) / (double(ior) + 1), 2);
+            for (float metallic : {0.f, .45f, 1.f}) for (float roughness : {.17f, .55f, 1.f}) {
+                material->Metallic = metallic;
+                material->Roughness = roughness;
+                const auto grazing = glm::normalize(glm::vec3(.65f, .73f, .18f));
+                glm::dvec3 forward(0);
+                for (bool swap : {false, true}) {
+                    const auto illumination = swap ? grazing : light;
+                    const auto viewDirection = swap ? light : grazing;
+                    frame.Camera.ToCamera = viewDirection;
+                    frame.Light = SubmittedDirectional{illumination, glm::vec3(2)};
+                    const auto result = render();
+                    const size_t pixel = size_t(spec.Height / 2) * spec.Width + spec.Width / 2;
+                    const auto expected = OracleMultiscatteringBRDF(glm::dvec3(material->BaseColor),
+                        metallic, roughness, {0, 0, 1}, glm::dvec3(viewDirection),
+                        glm::dvec3(illumination), f0) * 2.;
+                    if (result->Entity[pixel] != draw.Picking)
+                        throw std::runtime_error("Dielectric IOR changed picking coverage");
+                    const auto brdf = glm::dvec3(result->Color[pixel]) / double(illumination.z);
+                    if (!swap) forward = brdf;
+                    for (int c = 0; c < 3; ++c) {
+                        const double error = std::abs(result->Color[pixel][c] - expected[c]);
+                        if (!std::isfinite(error) || error > .002)
+                            throw std::runtime_error("Native direct dielectric IOR FP64 oracle failed");
+                        maxDirectIORError = std::max(maxDirectIORError, error);
+                        const double reciprocalError = std::abs(brdf[c] - forward[c]);
+                        if (reciprocalError > .00002 * std::max(1., std::abs(forward[c])))
+                            throw std::runtime_error("Native dielectric IOR reciprocity failed");
+                        maxIORReciprocityError = std::max(maxIORReciprocityError, reciprocalError);
+                    }
+                }
+            }
+        }
+        std::cout << "PASS: native direct dielectric IOR FP64 oracle, 90 cases, max RGB error="
+                  << maxDirectIORError << ", reciprocity error=" << maxIORReciprocityError << '\n';
+        frame.Camera.ToCamera = {0,0,1};
+        material->IndexOfRefraction = MaterialDefinition::DefaultIOR;
         material->Model=MaterialModel::Unlit; frame.Debug=SurfaceView::BaseColor; frame.LinearLightingInspection=false;
         for (const auto scale : {glm::vec3(1),glm::vec3(-1,1,1),glm::vec3(1,.5f,2)}) {
             frame.Meshes[0].SetWorld(glm::scale(glm::mat4(1),scale));
@@ -252,6 +293,78 @@ inline void Renderer3DParity(const std::filesystem::path& output,
         const auto diffuseEnergy=ReferenceRuntimeTableEnergy(runtimeBRDF,glm::dvec3(.04),1,material->Roughness);
         for(unsigned c=0;c<3;++c)if(std::abs(diffuse->Color[pixel][c]-.25*diffuseEnergy.Residual*material->BaseColor[c])>.00001f)
             throw std::runtime_error("Complementary diffuse LUT oracle failed");
+        double maxIBLIORError = 0;
+        for (float ior : {0.f, 1.f, 1.33f, 1.76f, 2.42f}) {
+            material->IndexOfRefraction = ior;
+            const double f0 = ior == 0 ? 1 : std::pow((double(ior) - 1) / (double(ior) + 1), 2);
+            const auto ab = ReferenceSampleRuntimeBRDF(runtimeBRDF, 1, material->Roughness);
+            const auto energy = ReferenceRuntimeTableEnergy(runtimeBRDF, glm::dvec3(f0), 1,
+                                                             material->Roughness);
+            for (auto term : {SurfaceView::SpecularIBL, SurfaceView::DiffuseIBL}) {
+                frame.Debug = term;
+                const auto result = render();
+                for (int c = 0; c < 3; ++c) {
+                    const double radiance = .625 + .03125 * 4 + .00390625 * c;
+                    const double wanted = term == SurfaceView::SpecularIBL
+                        ? radiance * (f0 * ab.x + ab.y) + .25 * energy.C[c] * (1 - ab.x - ab.y)
+                        : .25 * energy.Residual * material->BaseColor[c];
+                    const double error = std::abs(result->Color[pixel][c] - wanted);
+                    if (!std::isfinite(error) || error > .0001)
+                        throw std::runtime_error("Native dielectric IOR colored IBL oracle failed");
+                    maxIBLIORError = std::max(maxIBLIORError, error);
+                }
+            }
+        }
+        std::cout << "PASS: native dielectric IOR colored IBL FP64 oracle, max RGB error="
+                  << maxIBLIORError << '\n';
+        frame.Presentation.Environment.Lighting = false;
+        frame.ReflectionProbes = {{401, glm::vec3(0), glm::vec3(2), glm::vec3(0), glm::vec3(2),
+                                   1, environment}};
+        frame.Debug = SurfaceView::SpecularIBL;
+        double maxProbeIORError = 0;
+        for (float ior : {0.f, 1.f, 1.33f, 1.76f, 2.42f}) {
+            material->IndexOfRefraction = ior;
+            const double f0 = ior == 0 ? 1 : std::pow((double(ior) - 1) / (double(ior) + 1), 2);
+            const auto ab = ReferenceSampleRuntimeBRDF(runtimeBRDF, 1, material->Roughness);
+            const auto result = render();
+            for (int c = 0; c < 3; ++c) {
+                const double wanted = (.625 + .03125 * 4 + .00390625 * c) * (f0 * ab.x + ab.y);
+                const double error = std::abs(result->Color[pixel][c] - wanted);
+                if (!std::isfinite(error) || error > .0001)
+                    throw std::runtime_error("Native dielectric IOR local reflection oracle failed");
+                maxProbeIORError = std::max(maxProbeIORError, error);
+            }
+        }
+        std::cout << "PASS: native dielectric IOR local IBL FP64 oracle, max RGB error="
+                  << maxProbeIORError << '\n';
+        frame.ReflectionProbes.clear();
+        frame.Presentation.Environment.Lighting = true;
+        auto furnace = CreateRef<PreparedEnvironment>(*environment);
+        furnace->Generation = corner->Generation == std::numeric_limits<uint64_t>::max() ? 1 : corner->Generation + 1;
+        for (auto& mip : furnace->Specular.Mips) std::fill(mip.begin(), mip.end(), 1.f);
+        for (auto& mip : furnace->Irradiance.Mips) std::fill(mip.begin(), mip.end(), glm::pi<float>());
+        frame.Environment = furnace;
+        const auto priorBase = material->BaseColor;
+        material->BaseColor = glm::vec4(1);
+        double maxFurnaceIORError = 0;
+        for (float ior : {0.f, 1.f, 1.33f, 1.76f, 2.42f}) {
+            material->IndexOfRefraction = ior;
+            frame.Debug = SurfaceView::SpecularIBL;
+            const auto specular = render();
+            frame.Debug = SurfaceView::DiffuseIBL;
+            const auto diffuse = render();
+            for (int c = 0; c < 3; ++c) {
+                const double error = std::abs(double(specular->Color[pixel][c]) + diffuse->Color[pixel][c] - 1);
+                if (!std::isfinite(error) || error > .0001)
+                    throw std::runtime_error("Native dielectric IOR white furnace failed");
+                maxFurnaceIORError = std::max(maxFurnaceIORError, error);
+            }
+        }
+        std::cout << "PASS: native dielectric IOR white furnace, max RGB error=" << maxFurnaceIORError << '\n';
+        frame.Environment = environment;
+        material->BaseColor = priorBase;
+        material->IndexOfRefraction = MaterialDefinition::DefaultIOR;
+        frame.Debug = SurfaceView::DiffuseIBL;
         material->Metallic=1;auto conductor=render();
         for(unsigned c=0;c<3;++c)if(std::abs(conductor->Color[pixel][c])>.000001f)
             throw std::runtime_error("Conductor diffuse must be zero");
