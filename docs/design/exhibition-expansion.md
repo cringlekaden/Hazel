@@ -126,3 +126,18 @@ seconds through `HAZEL_PAVILION_BENCHMARK_TIMES` with
 `HAZEL_PAVILION_BENCHMARK_TRACK=1`. Supply these to the graphics executable
 when collecting custom measurements, as the study wrapper filters inherited
 Hazel environment variables.
+
+## Package and editor checks
+
+The final 206-second Ultra descriptor passed the signed, relocated Nutella
+smoke test on Metal 4 and Apple OpenGL 4.1. The extracted project had no
+authoring GLB, glTF or HDR files. Both launches denied checkout and developer
+SDK access and verified the bundle signature after shutdown. Metal completed
+64 submissions and 62 presented frames with zero validation errors. OpenGL
+rendered 60 frames and closed normally.
+
+Hazelnut opened the Automotive descriptor and passed the native Metal
+60-frame editor smoke. The project reported that its optional script
+module was unbuilt. The Material document tests covered edit, save,
+undo, redo and reload. The live Inspector interaction checklist remains
+unrun. [Qualification record](evidence/Exhibitions_v1/qualification.json)

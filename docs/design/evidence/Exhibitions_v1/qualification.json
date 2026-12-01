@@ -1,0 +1,57 @@
+{
+  "host": "Apple M4, macOS 27.3",
+  "checkoutIncludedUnrelatedLocalExperiments": true,
+  "diffuseTransmission": {
+    "Debug": {
+      "Metal4": "PASS",
+      "AppleOpenGL41": "PASS",
+      "SceneFoundationSmoke": "PASS"
+    },
+    "Release": {
+      "Metal4": "PASS",
+      "AppleOpenGL41": "PASS",
+      "SceneFoundationSmoke": "PASS"
+    },
+    "maxLinearRGBError": 4.36842e-06,
+    "linkedGLOpaqueMaterialSamplerCount": 5,
+    "linkedGLTexturedDiffuseTransmissionSamplerCount": 7,
+    "mixedStackRequestedGLSamplers": 18,
+    "mixedStackLinkedGLSamplers": 16,
+    "frozenReleaseReadbacksPerBackend": 135
+  },
+  "finalHighTour": {
+    "offscreen": "PASS",
+    "width": 960,
+    "height": 540,
+    "sampleRateHz": 20,
+    "durationSeconds": 206.0,
+    "seamVelocityDelta": 0.00493705,
+    "historyResets": 15,
+    "historySurvivedSeam": true
+  },
+  "finalSignedNutella": {
+    "sha256": "f595b63a0b9fd0f9e9461aa2a5dafdeb7b9dafe05ecf3d81609a38171d68d31a",
+    "sizeBytes": 288574901,
+    "sourceAssetsExcluded": [
+      ".glb",
+      ".gltf",
+      ".hdr"
+    ],
+    "Metal4": "PASS",
+    "AppleOpenGL41": "PASS",
+    "MetalCompletedFrames": 64,
+    "MetalCompletedPresentedFrames": 62,
+    "MetalValidationErrors": 0,
+    "OpenGLSmokeRenderedFrames": 60,
+    "SDKAndCheckoutAccessDenied": true
+  },
+  "HazelnutMetal": {
+    "project": "Automotive",
+    "desktopSmoke": "PASS",
+    "reportedProblem": "Optional project scripts are unbuilt",
+    "materialDocumentEditSaveUndoRedo": "PASS in the CPU authoring fixture",
+    "liveMaterialInspectorTransactions": "NOT RUN"
+  },
+  "ownerVisualApproval": "NOT RUN",
+  "WindowsLinuxAndOtherGPUs": "NOT RUN"
+}
