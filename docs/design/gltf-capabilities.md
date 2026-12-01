@@ -41,13 +41,14 @@ before it publishes a generation.
 | KHR_materials_specular | Supported | Factor, color, A weight map and sRGB RGB color map. Tested simultaneously with mapped clearcoat. |
 | KHR_materials_clearcoat | Supported for opaque/masked materials | R weight, G roughness, RGB tangent normal with scale and independent chart, filters and wraps. Direct, global/local IBL, shadows and probes. SSR replaces the transmitted base contribution. The coat lobe uses IBL and probes. |
 | KHR_materials_anisotropy | Supported | Strength, rotation and a linear RGB map. Elliptical direct GGX, directional energy and approximate global/local IBL. Anisotropic base reflection uses IBL and probes for surfaces that would otherwise use isotropic SSR. [Design and evidence](anisotropic-materials.md) |
-| KHR_materials_sheen | Supported within backend map budget | Imported and editable linear color and roughness, independent sRGB RGB and linear A textures, including UV transforms. Native material v14. Charlie direct lighting and approximate global/local IBL under clearcoat. Qualified on M4 Metal 4 and OpenGL 4.1 in Release. [Model and evidence](sheen-materials.md) |
-| KHR_materials_iridescence | Supported within backend map budget | Imported and editable film weight, IOR and thickness endpoints. Independent linear R and G maps, each with UV transforms. Native material v15. Spectral Fresnel for direct lighting and split-sum global/local IBL. Qualified on M4 Metal 4 and OpenGL 4.1 in Release. [Model and evidence](iridescent-materials.md) |
+| KHR_materials_sheen | Supported within backend map budget | Imported and editable linear color and roughness, independent sRGB RGB and linear A textures, including UV transforms. Native material v14. Charlie direct lighting and approximate global/local IBL under clearcoat. Qualified on M4 Metal 4 and OpenGL 4.1 in Debug and Release. [Model and evidence](sheen-materials.md) |
+| KHR_materials_iridescence | Supported within backend map budget | Imported and editable film weight, IOR and thickness endpoints. Independent linear R and G maps, each with UV transforms. Native material v15. Spectral Fresnel for direct lighting and split-sum global/local IBL. Qualified on M4 Metal 4 and OpenGL 4.1 in Debug and Release. [Model and evidence](iridescent-materials.md) |
 | KHR_materials_transmission | Supported for opaque and masked materials | Factor and linear red map. Nearest thin optical interface over opaque HDR, including source-authored Pavilion Flight Helmet lenses. Editable in the Material panel. [Architecture and qualification](optical-transmission.md) |
 | KHR_materials_volume | Supported with transmission, opaque or mask coverage | Mesh-space thickness, linear green map, world-space attenuation distance and linear RGB attenuation. Front-face projected slab model with one screen-space exit and environment fallback. Native Material panel. [Architecture and qualification](optical-transmission.md#volume-extension-design) |
 | KHR_materials_dispersion | Supported with volume | `20 / Abbe` scalar, editable in the Material panel. Three screen-space slab rays for RGB with per-path absorption. [Dispersion model](optical-transmission.md#rgb-dispersion) |
 | KHR_materials_diffuse_transmission | Supported for thin lit surfaces within the active backend resource budget | Linear A weight texture, sRGB color texture, independent UV/sampling, front/back diffuse partition, direct and global/local IBL. Editable in the Material panel and serialized as native v13. OpenGL uses factor-only diffuse transmission with a diagnostic when the full map stack exceeds its fragment limit. [Model and evidence](diffuse-transmission.md) |
-| KHR_materials_retroreflection, KHR_materials_scatter, archived KHR_materials_pbrSpecularGlossiness | Unsupported | No native material adapters. |
+| KHR_materials_retroreflection | Unsupported | Ratified. Native MRM reflection, independent energy/reference qualification and IBL/SSR integration are pending. |
+| KHR_materials_scatter, archived KHR_materials_pbrSpecularGlossiness | Unsupported | No native material adapters. |
 | KHR_materials_variants | Unsupported | The engine supports native per-slot material overrides. |
 | KHR_lights_punctual | Unsupported | Native directional, point and spot lights have separate photometric conventions. |
 | KHR_mesh_quantization | Supported for static triangles | Bounded interleaved input, signed and unsigned position/UV conversions, normalized signed normals and tangents, and preserved node and texture transforms. Uses the existing cooked vertex format. |
@@ -55,6 +56,10 @@ before it publishes a generation.
 | KHR_texture_basisu, EXT_texture_webp, MSFT_texture_dds | Unsupported | Producer decoding and source mip import are unavailable for these encodings. |
 | EXT_mesh_gpu_instancing | Unsupported | Ordinary nodes can reference shared cooked geometry. |
 | KHR_animation_pointer, KHR_node_visibility and other extensions outside the allowlist | Unsupported | See the official registry and the producer for the admission boundary. |
+
+[Layered Exhibition qualification](layered-exhibition-qualification.md) and
+[next runtime milestones](gltf-runtime-compatibility-next.md) describe the current
+material evidence and the transition to broader asset compatibility.
 
 Implementation ownership, qualification, and performance are recorded in the
 [advanced material design record](advanced-materials.md). See the producer's

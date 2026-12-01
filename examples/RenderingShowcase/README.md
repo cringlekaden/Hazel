@@ -50,6 +50,9 @@ along the Materials Collection aisle on the full and highlights routes.
 [Mango Velvet](evidence/layered-exhibition/mango-velvet.jpg) ·
 [Iridescence Lamp](evidence/layered-exhibition/iridescence-lamp.jpg)
 
+[Layered Exhibition qualification](../../docs/design/layered-exhibition-qualification.md)
+records measured 1080p timing, material controls and packaging results.
+
 | Where to look | What to observe |
 | --- | --- |
 | Aviation hall and optics archive | Directional, point and spot shadows, global and local reflection probes, roughness-dependent SSR, and the original Flight Helmet's transmissive visor. |

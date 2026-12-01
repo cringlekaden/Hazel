@@ -18,12 +18,29 @@ The original Pavilion and the Cornell reference preset remain selectable.
 | Diffuse transmission | Debug and Release PASS on both backends. Textured front/back controls and constant-environment energy. Maximum test RGB error 0.00000437. |
 | Import | Unmodified Khronos CompareSheen, SheenTestGrid and CompareIridescence cooked. Original Khronos EmissiveStrengthTest passed the native asset suite. |
 | Resource lifetime and capacity | Three pending Metal frames retained accepted mesh/material data and retired cleanly. The 22-resource combination matched its folded factor control on Metal and its explicitly downgraded 16-unit layout on OpenGL. The fallback reused the linked program. |
-| Authoring data | Native Material document edit, save, Undo, Redo and fresh reload passed for all three layers together. Hazelnut opened an isolated verification scene. The live Inspector click-through remains incomplete. |
-| Signed Nutella archive | PASS after relocation to a space/Unicode path with source and developer SDK access denied. The cooked scene assets and the sheen table were present. Metal completed 65 submissions with zero errors, zero live attachment generations and zero pending bytes. OpenGL rendered 60 frames and closed normally. |
+| Authoring data | Native Material document edit, save, Undo, Redo and fresh reload passed for all three layers together. Hazelnut opened an isolated verification scene and saved its project descriptor. The clean Release editor also rendered 60 frames in the Automotive Gallery. The live material Inspector click-through remains incomplete. |
+| Signed Nutella archive | PASS after relocation to a space/Unicode path with source and developer SDK access denied. The cooked scene assets and the sheen table were present. The final committed-source archive completed 64 Metal submissions with zero errors, zero live attachment generations and zero pending bytes. OpenGL rendered 60 frames and closed normally. |
 
 [Sheen design](sheen-materials.md) ·
 [Iridescence design](iridescent-materials.md) ·
 [Material resource budgets](material-shader-variants.md)
+
+A committed-source Release and Debug build used the existing Premake workspace
+and a Clang file overlay mapping each locally edited source path to its tracked
+contents. The runtime used tracked shader and resource snapshots. The first
+run exposed the 32-entry mesh limit. The byte-budget fix admitted all 175
+mesh references and passed the full Release startup smoke on both backends
+and Debug startup on Metal. The Debug startup audit took about 210 seconds,
+with sampled CPU time concentrated in hashing and validating cooked geometry
+across the scene's import references. The clean Release build reached the
+tour in approximately 32 seconds.
+
+The final locally signed archive used that clean Release executable and
+tracked shaders. It was unpacked and launched from a separate space/Unicode
+path on both Apple backends. The project audit and package launches used
+cooked scene assets with the original GLB, glTF and HDR sources absent.
+
+[Qualification manifest and artifact digests](evidence/LayeredExhibition_v1/qualification.json)
 
 ## Full tour performance
 
@@ -68,10 +85,19 @@ asset textures alone and the complete presented-tour shader cache count
 remain unmeasured. Targeted shader creation and cache reuse are documented
 in the material audit.
 
+A separate complete 480p Metal offscreen loop created seven forward
+pipelines across all tour poses. The two 1080p fixed-view controls created
+seven pipelines with sheen and iridescence active and five with their
+factors zero. The same shots rendered the same number of draws. Forward
+medians varied by roughly 0.3 ms for the lamp and 1.2 ms for the chair.
+These short instrumented samples were collected while the host was
+building and do not establish a stable full-tour disabled-feature cost.
+
 [High measurements](evidence/LayeredExhibition_v1/m4-high-1080p.json) ·
 [Ultra measurements](evidence/LayeredExhibition_v1/m4-ultra-1080p.json) ·
 [Six fixed views](evidence/LayeredExhibition_v1/m4-ultra-fixed-views.csv) ·
-[Layered material detail views](evidence/LayeredExhibition_v1/m4-ultra-layered-materials.csv)
+[Layered material detail views](evidence/LayeredExhibition_v1/m4-ultra-layered-materials.csv) ·
+[Feature-disabled controls](evidence/LayeredExhibition_v1/m4-feature-disabled-views.json)
 
 ## Presentation evidence and remaining gates
 

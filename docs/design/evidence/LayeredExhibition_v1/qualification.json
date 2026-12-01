@@ -1,0 +1,50 @@
+{
+  "executable_checkpoint": "df5ffd3",
+  "release_executable": "Committed source overlay and tracked shader resources",
+  "clean_build": {
+    "Nutella Release": "PASS",
+    "Nutella Debug": "PASS",
+    "Hazelnut Release": "PASS"
+  },
+  "run": {
+    "Nutella Release Metal 4": "PASS",
+    "Nutella Release OpenGL 4.1": "PASS",
+    "Nutella Debug Metal 4": "PASS",
+    "Hazelnut Release Metal 4 Automotive": "PASS",
+    "relocated signed Release Metal 4": "PASS",
+    "relocated signed Release OpenGL 4.1": "PASS",
+    "live material Inspector": "INCOMPLETE",
+    "visual owner acceptance": "OPEN"
+  },
+  "asset_pressure": {
+    "catalog_mesh_paths": 175,
+    "catalog_material_paths": 93,
+    "held_mesh_versions_in_cpu_fixture": 70,
+    "held_material_versions_in_cpu_fixture": 140
+  },
+  "package": {
+    "name": "HazelLayeredExhibitionCommitted-macos-arm64-Release.zip",
+    "bytes": 298584387,
+    "sha256": "2b98281b5b6933a04f23f9caa30d6317e05168900353b6ffd91477ee73cedc4b"
+  },
+  "footage": {
+    "full": {
+      "name": "Full-Exhibition-206s.mp4",
+      "bytes": 37092977,
+      "sha256": "5dca1f7d6fb75a19d35e92caebf04e659d55561b29ba2ff3a35d1002dde1319b",
+      "seconds": 206,
+      "fps": 20,
+      "resolution": "960x540",
+      "history_resets": 10
+    },
+    "highlights": {
+      "name": "Exhibition-Highlights.mp4",
+      "bytes": 18058639,
+      "sha256": "8d387870d82bc50c2bca87c37616ac8890c9819c91792f1a62dd0e93f2671545",
+      "seconds": 89.8,
+      "fps": 20,
+      "resolution": "960x540",
+      "history_resets": 42
+    }
+  }
+}

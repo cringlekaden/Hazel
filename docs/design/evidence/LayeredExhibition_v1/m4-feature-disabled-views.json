@@ -1,0 +1,40 @@
+{
+  "On": {
+    "iridescence_lamp": {
+      "draws": 810.0,
+      "forward_ms": 18.72745,
+      "ao_ms": 18.984650000000002,
+      "taa_resolve_ms": 5.846394999999999,
+      "cpu_submit_ms": 10.25025,
+      "samples": 18
+    },
+    "mango_velvet": {
+      "draws": 788.5,
+      "forward_ms": 15.356,
+      "ao_ms": 20.3058,
+      "taa_resolve_ms": 6.436165000000001,
+      "cpu_submit_ms": 8.943355,
+      "samples": 18
+    },
+    "pipeline_creations": 7
+  },
+  "Off": {
+    "iridescence_lamp": {
+      "draws": 810.0,
+      "forward_ms": 19.0348,
+      "ao_ms": 19.734299999999998,
+      "taa_resolve_ms": 6.585565000000001,
+      "cpu_submit_ms": 15.430250000000001,
+      "samples": 18
+    },
+    "mango_velvet": {
+      "draws": 788.5,
+      "forward_ms": 14.20215,
+      "ao_ms": 20.1019,
+      "taa_resolve_ms": 5.856915,
+      "cpu_submit_ms": 14.34255,
+      "samples": 18
+    },
+    "pipeline_creations": 5
+  }
+}

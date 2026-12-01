@@ -1,5 +1,10 @@
 # Advanced glTF materials
 
+The implementation status of sheen and thin-film interference is recorded in
+the [Sheen design](sheen-materials.md), [Iridescence design](iridescent-materials.md)
+and [Layered Exhibition qualification](layered-exhibition-qualification.md).
+The design discussion below retains the original material-program context.
+
 The production baseline is the polished Pavilion on `72216a9`. It uses ordinary
 Metal TAA, full-rate XeGTAO and fixed-step SSR. The warmed native presentation,
 camera, package and frozen lighting controls are recorded independently.
