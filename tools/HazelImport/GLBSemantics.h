@@ -159,6 +159,7 @@ inline constexpr char VolumeExtension[] = "KHR_materials_volume";
 inline constexpr char DispersionExtension[] = "KHR_materials_dispersion";
 inline constexpr char MeshQuantizationExtension[] = "KHR_mesh_quantization";
 inline constexpr char WebPExtension[] = "EXT_texture_webp";
+inline constexpr char VariantsExtension[] = "KHR_materials_variants";
 struct TextureSemantics
 {
     int Index = -1;
@@ -279,21 +280,26 @@ struct DocumentSemantics
     bool WebPRequired = false;
     std::vector<std::optional<MeshoptView>> CompressedViews;
     std::vector<std::string> FallbackBuffers;
+    bool HasAnimation = false, UsesDefaultVariants = false;
 };
 inline DocumentSemantics Preflight(const JSON &root)
 {
     size_t remaining = 1000000;
     Walk(root, 0, remaining);
-    for (const auto field : {"animations", "skins"})
-        if (const auto list = Get(root, field))
-        {
-            Array(*list, 10000);
-            Require(!list->u.array.count, std::string(field) +
-                    ": unsupported capability; animation playback and skin deformation are deferred");
-        }
+    bool hasAnimation = false;
+    if (const auto animations = Get(root, "animations"))
+    {
+        Array(*animations, 10000);
+        hasAnimation = animations->u.array.count != 0;
+    }
+    if (const auto skins = Get(root, "skins"))
+    {
+        Array(*skins, 10000);
+        Require(!skins->u.array.count, "skins: unsupported capability; skin deformation is deferred");
+    }
     Object(root, {"asset", "scene", "scenes", "nodes", "meshes", "materials", "textures", "images",
                   "samplers", "accessors", "bufferViews", "buffers", "extensionsUsed",
-                  "extensionsRequired", "animations", "skins"});
+                  "extensionsRequired", "animations", "skins", "extensions"});
     auto &asset = Need(root, "asset");
     Object(asset, {"version", "generator", "copyright", "minVersion"});
     Require(Text(Need(asset, "version")) == "2.0", "only glTF 2.0 is supported");
@@ -325,9 +331,27 @@ inline DocumentSemantics Preflight(const JSON &root)
     });
     Each(root, "extensionsUsed", 256, [&](const auto &e) {
         const auto name = Text(e);
-        Require(supportsExtension(name), "unsupported optional extension '" + name +
+        Require(supportsExtension(name) || name == VariantsExtension, "unsupported optional extension '" + name +
                 "'; this producer cannot certify a faithful core fallback");
     });
+    size_t variantCount = 0;
+    if (const auto extensions = Get(root, "extensions"))
+    {
+        Object(*extensions, {VariantsExtension});
+        if (const auto variants = Get(*extensions, VariantsExtension))
+        {
+            Require(used.count(VariantsExtension), "undeclared KHR_materials_variants");
+            Object(*variants, {"variants"});
+            const auto &list = Need(*variants, "variants");
+            Array(list, 4096);
+            variantCount = list.u.array.count;
+            Require(variantCount > 0, "KHR_materials_variants requires at least one variant");
+            Each(*variants, "variants", 4096, [](const auto &item) {
+                Object(item, {"name"});
+                Text(Need(item, "name"));
+            });
+        }
+    }
     const bool meshQuantization = used.count(MeshQuantizationExtension) != 0;
     Require(!meshQuantization || required.count(MeshQuantizationExtension),
             "KHR_mesh_quantization must be declared in extensionsRequired");
@@ -766,7 +790,7 @@ inline DocumentSemantics Preflight(const JSON &root)
                     "alpha BLEND with active optical transmission is unsupported");
         materialSemantics.push_back(material);
     });
-    Each(root, "meshes", 1024, [](auto &n) {
+    Each(root, "meshes", 1024, [&](auto &n) {
         Object(n, {"name", "primitives"});
         auto &primitives = Need(n, "primitives");
         Array(primitives, 4096);
@@ -776,7 +800,32 @@ inline DocumentSemantics Preflight(const JSON &root)
             auto &p = primitives.u.array.items[i];
             Require(!Get(p, "targets"), "primitives[" + std::to_string(i) +
                     "].targets: unsupported capability; morph target deformation is deferred");
-            Object(p, {"attributes", "indices", "material", "mode"});
+            Object(p, {"attributes", "indices", "material", "mode", "extensions"});
+            if (const auto extensions = Get(p, "extensions"))
+            {
+                Object(*extensions, {VariantsExtension});
+                if (const auto variants = Get(*extensions, VariantsExtension))
+                {
+                    Require(variantCount, "KHR_materials_variants requires root variant declarations");
+                    Object(*variants, {"mappings"});
+                    const auto &mappings = Need(*variants, "mappings");
+                    Array(mappings, 4096);
+                    Require(mappings.u.array.count, "KHR_materials_variants requires primitive mappings");
+                    std::set<size_t> mapped;
+                    Each(*variants, "mappings", 4096, [&](const auto &mapping) {
+                        Object(mapping, {"material", "variants"});
+                        const auto material = Integer(Need(mapping, "material"), 4095);
+                        Require(material < materialSemantics.size(), "variant material index out of range");
+                        const auto &list = Need(mapping, "variants");
+                        Array(list, variantCount);
+                        Require(list.u.array.count, "mapping needs one or more variant indices");
+                        Each(mapping, "variants", variantCount, [&](const auto &index) {
+                            Require(mapped.insert(size_t(Integer(index, variantCount - 1))).second,
+                                    "variant appears in more than one primitive mapping");
+                        });
+                    });
+                }
+            }
             if (auto mode = Get(p, "mode"))
                 Require(Integer(*mode, 6) >= 4,
                         "primitives[" + std::to_string(i) +
@@ -816,6 +865,6 @@ inline DocumentSemantics Preflight(const JSON &root)
             Integer(nodes.u.array.items[i], 9999);
     });
     return {std::move(materialSemantics), meshQuantization, std::move(webPImages), webPRequired,
-            std::move(compressedViews), std::move(fallbackBuffers)};
+            std::move(compressedViews), std::move(fallbackBuffers), hasAnimation, variantCount != 0};
 }
 } // namespace Hazel::Import::GLBPrivate

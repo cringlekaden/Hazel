@@ -9,20 +9,21 @@ frozen exhibition comparisons running as the asset pipeline expands.
    cooking. Carry encoding and compatible texture format choices independently
    from material shader keys. Qualify a fallback for devices without the
    selected native format and verify identical archive dependency closure.
-2. **meshopt and Draco.** Decode at the producer boundary before the existing
-   accessor validation and mesh preparation. Keep deterministic geometry,
-   slot identity, index bounds, quantization and tangent handedness tests.
-   Test malformed compressed input and source-free loading of native cooked
-   geometry with no decoder dependency in Nutella.
+2. **Draco.** Decode per primitive at the producer boundary and map decoded
+   attributes to canonical streams before mesh preparation. EXT and KHR
+   meshopt already expand bounded views into the existing accessor path.
+   Keep deterministic geometry, slot identity, index bounds, quantization
+   and tangent handedness tests. Cook without a decoder dependency in Nutella.
 3. **GPU instancing.** Model instance transforms and identity in the shared
    scene submission. Reuse geometry and material resources, cull instances
    and preserve selection IDs, previous transforms, shadow submission and
    mirrored handedness on Metal and OpenGL.
-4. **Animation, skinning and morphs.** Establish reusable animation channels,
-   interpolation and deterministic time first. Qualify CPU poses, joint
-   weights and inverse bind transforms against portable Khronos samples.
-   Add deformed positions and normals, bounds, motion vectors and picking
-   before optimizing palettes or moving deformation onto the GPU.
+4. **Imported scene properties.** Preserve static camera projections,
+   punctual-light units and per-instance material variant selection. Optional
+   material variants currently use source defaults, with a diagnostic.
+
+WebP now cooks to native uncompressed image assets through the existing
+material path. Animation playback, skins and morph deformation remain deferred.
 
 Khronos emissive strength is already imported, editable and rendered within
 Hazel's native [0, 1000] range. The schema has no maximum. Expanding the

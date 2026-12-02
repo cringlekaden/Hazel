@@ -534,6 +534,10 @@ ImportedSceneData GLBPrivate::ReadDocument(std::string_view bytes, bool binary, 
         semantics = Preflight(root.Value);
     }
     Require(!hz_import_memory_live(), "JSON preflight did not release memory");
+    if (semantics.HasAnimation)
+        OperationProgress::Report("Animation playback is deferred; importing authored static node transforms");
+    if (semantics.UsesDefaultVariants)
+        OperationProgress::Report("KHR_materials_variants: using source default materials; variant switching is unavailable");
     CheckCancelled(cancel);
     struct ModelOwner
     {

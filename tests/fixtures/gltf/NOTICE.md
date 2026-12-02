@@ -48,3 +48,8 @@ generated with libwebp 1.6.0's `WebPEncodeLosslessRGBA`. Its independent RGBA
 pixels are `[1,35,89,255]`, `[123,200,4,192]`, `[246,25,97,128]`,
 `[13,11,9,7]` in row-major order under the repository license.
 SHA-256 `b1883fd69302b41711b2d17e466f5bd268ab992aa5b4cf93d896d852161a4b7f`.
+
+[Meshopt Cube Test](MeshoptCubeTest/PROVENANCE.json) is the unmodified
+CC0-1.0 Khronos KHR meshopt variant by Arseny Kapoulkine. The local license,
+metadata and hashes travel with the fixture. Its rotation clips are
+present so the qualification can verify authored static-pose behavior.

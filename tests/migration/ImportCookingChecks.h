@@ -5,6 +5,7 @@
 #include <string_view>
 #include "ImportFixture.h"
 #include "GLBMeshoptChecks.h"
+#include "Hazel/Core/OperationProgress.h"
 inline void ImportCookingChecks()
 {
     using namespace Hazel;
@@ -104,7 +105,6 @@ inline void ImportCookingChecks()
         }
         Check(false, "Unsupported glTF capability was accepted");
     };
-    diagnostic(R"({"animations":[{}],)" + json.substr(1), "animation playback");
     diagnostic(R"({"skins":[{}],)" + json.substr(1), "skin deformation");
     auto morph = json;
     morph.insert(morph.find(R"("attributes")"), R"("targets":[{"POSITION":0}],)");
@@ -117,6 +117,38 @@ inline void ImportCookingChecks()
     auto optionalExtension = json;
     optionalExtension.insert(optionalExtension.rfind(']'), R"(,"VENDOR_z")");
     diagnostic(optionalExtension, "unsupported optional extension 'VENDOR_z'");
+    auto animated = R"({"animations":[{"samplers":[{"input":3,"output":0}],"channels":[{"sampler":0,"target":{"node":1,"path":"translation"}}]}],)" + json.substr(1);
+    animated.replace(animated.find("\"byteLength\":45"), std::strlen("\"byteLength\":45"), "\"byteLength\":60");
+    animated.insert(animated.find(R"(],"accessors")"), R"(,{"buffer":0,"byteOffset":48,"byteLength":12})");
+    animated.insert(animated.find(R"(],"materials")"), R"(,{"bufferView":3,"componentType":5126,"count":3,"type":"SCALAR","min":[0],"max":[2]})");
+    auto animationBytes = bin;
+    animationBytes.resize(48);
+    for (const auto bits : {0u, 0x3f800000u, 0x40000000u})
+        ImportU32(animationBytes, bits);
+    bool animationReported = false;
+    {
+        OperationProgress::Scope progress([&](const auto &label, size_t, size_t) {
+            animationReported |= label.find("Animation playback is deferred") != std::string::npos;
+        });
+        const auto staticPose = ReadGLB(ImportGLB(animated, animationBytes), -1);
+        Check(staticPose.Nodes[1].Translation == data.Nodes[1].Translation && animationReported,
+              "Import applied an animation to authored transforms or omitted the diagnostic");
+    }
+    auto variants = R"({"extensions":{"KHR_materials_variants":{"variants":[{"name":"Alternate"}]}},)" + json.substr(1);
+    variants.insert(variants.rfind(']'), R"(,"KHR_materials_variants")");
+    variants.insert(variants.find(R"("attributes")"),
+                    R"("extensions":{"KHR_materials_variants":{"mappings":[{"material":1,"variants":[0]}]}},)");
+    bool variantsReported = false;
+    {
+        OperationProgress::Scope progress([&](const auto &label, size_t, size_t) {
+            variantsReported |= label.find("using source default materials") != std::string::npos;
+        });
+        const auto defaults = ReadGLB(ImportGLB(variants, bin), -1);
+        Check(defaults.Meshes[0].Primitives[0].Material == 0 && variantsReported,
+              "An optional variant changed the default material or omitted the diagnostic");
+    }
+    variants.insert(1, R"("extensionsRequired":["KHR_materials_variants"],)");
+    diagnostic(variants, "unsupported required extension 'KHR_materials_variants'");
     std::cout << "PASS: GLB chunk handling, source scene selection, graph and capability admission\n";
     Check(data.Materials[0].Values.EmissiveStrength == 1,
           "Core emissive factor changed its default gain");

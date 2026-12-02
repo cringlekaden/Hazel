@@ -56,8 +56,9 @@ clean-source, application packaging, platform CI and matched measurements.
 M6 is a revision-specific qualification record. The [next default-backend checkpoint](docs/design/metal-default-qualification.md) tracks Automatic selection, renderer cleanup and measured verification/performance work; the accepted checkpoint keeps the remaining Windows full-suite timeout explicitly deferred.
 
 Hazelnut imports static glTF 2.0 meshes as editable native materials, meshes
-and prefabs. Both `.gltf` and `.glb` accept local sidecar resources and
-base64 data URIs. See the [glTF capability matrix](docs/design/gltf-capabilities.md)
+and prefabs. Both `.gltf` and `.glb` accept local sidecars, base64 data URIs,
+WebP images and meshopt-compressed geometry. Nutella export carries the
+cooked resources. See the [glTF capability matrix](docs/design/gltf-capabilities.md)
 for supported source features and renderer limits.
 
 ## Status and support

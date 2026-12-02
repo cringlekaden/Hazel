@@ -308,6 +308,11 @@ The stage retains the accepted sky and reflection generations, mesh geometry,
 texture maps, grade, and project notice. It omits the sampled HDR and cube
 sources and the source GLBs.
 
+Nutella export also excludes the source snapshot and sidecars owned by an
+accepted glTF import. It retains material images, native geometry and the
+manifest needed by the scene. See the [glTF capability matrix](../../docs/design/gltf-capabilities.md)
+for the source formats available when preparing new exhibition assets.
+
 ```sh
 python3 examples/RenderingShowcase/tools/study.py stage --output 'build/Pavilion café'
 python3 scripts/hazel.py package --app Nutella \

@@ -257,3 +257,28 @@ Owner approval and a committed-source visual comparison are separate gates.
 
 Raw logs, archive, native dependency mappings and the exact project
 inventory are retained in `build/static-gltf/`.
+
+## A5 and A8 static corpus checkpoint
+
+Core rigid animation clips are admitted with an explicit static-pose
+diagnostic. Authored node transforms remain the input to the native prefab.
+Skin and morph deformation still reject. Optional
+`KHR_materials_variants` validates the root variant table and per-primitive
+mappings and keeps the default materials. Required variants continue to
+reject. This checkpoint does not add a switching interface, imported cameras,
+punctual lights or an animation system.
+
+The original Khronos MeshoptCubeTest is checked in with source hashes and
+license. The CPU suite uses local files and verifies all 35 meshes, both
+vertex encoding versions and meshes exercising every meshopt filter.
+Its independent uncompressed control uses the original resident fallback
+buffer with the compression extension removed. All vertex components,
+material-slot structure, primitive bounds, and wound triangle multisets
+match exactly. 23 of 35 index arrays match byte for byte. The other 12
+contain the same wound triangles in a different order or with a different
+first corner. The result does not require a lossy tolerance.
+
+The two original DragonAttenuation arms now import with the source default
+materials and an explicit optional-variant diagnostic. The earlier
+zero-area and extension rejections remain in the corpus record. See the
+[qualification and limits](static-gltf-qualification.md).

@@ -27,7 +27,8 @@ before it publishes a generation.
 | UV0, UV1 and tangent frames | Supported | Supported | Per-slot chart and transform. Authored tangent signs survive cooking. MikkTSpace generates missing tangents where applicable. Higher UV sets receive a diagnostic. |
 | Opaque, mask and double-sided coverage | Supported | Supported | Base factor, vertex alpha and texture alpha control masks across forward, depth, picking and motion. |
 | Core alpha blend | Supported | Back-to-front source-over in linear HDR | Uses per-primitive bounds sorting, read-only opaque/optical depth, and nonzero-alpha picking. Editable in the Material panel. [Coverage model](alpha-coverage.md) |
-| Cameras and animation | Unsupported | Partial | Native perspective and orthographic cameras, physical optics and rigid transform motion have separate authoring paths. |
+| Cameras | Unsupported | Native camera authoring | The producer does not import glTF projections. |
+| Core rigid transform clips | Authored static pose import | Playback deferred | The producer reports the static pose. Skins and morph targets still require deformation support. |
 | Skinning and morph targets | Unsupported | Unsupported | No cooked skin, pose or morph representation for imported 3D meshes. |
 
 ## Extensions
@@ -49,7 +50,7 @@ before it publishes a generation.
 | KHR_materials_diffuse_transmission | Supported for thin lit surfaces within the active backend resource budget | Linear A weight texture, sRGB color texture, independent UV/sampling, front/back diffuse partition, direct and global/local IBL. Editable in the Material panel and serialized as native v13. OpenGL uses factor-only diffuse transmission with a diagnostic when the full map stack exceeds its fragment limit. [Model and evidence](diffuse-transmission.md) |
 | KHR_materials_retroreflection | Unsupported | Ratified. Native MRM reflection, independent energy/reference qualification and IBL/SSR integration are pending. |
 | KHR_materials_scatter, archived KHR_materials_pbrSpecularGlossiness | Unsupported | No native material adapters. |
-| KHR_materials_variants | Unsupported | The engine supports native per-slot material overrides. |
+| KHR_materials_variants | Optional default-material fallback | The producer validates mappings and reports that it used the default materials. Variant selection and required variant assets are unsupported. |
 | KHR_lights_punctual | Unsupported | Native directional, point and spot lights have separate photometric conventions. |
 | KHR_mesh_quantization | Supported for static triangles | Bounded interleaved input, signed and unsigned position/UV conversions, normalized signed normals and tangents, and preserved node and texture transforms. Uses the existing cooked vertex format. |
 | EXT_meshopt_compression | Implemented for static mesh input | Decodes v0 attributes, triangles and index sequences to ordinary native geometry. |

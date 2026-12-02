@@ -396,6 +396,19 @@ def reference_imports(configuration, working, env):
         raise RuntimeError('Required embedded WebP import failed: ' + result.stdout + result.stderr)
     verify_pixels('Imported/WebPEmbedded')
     print('PASS: external and embedded WebP pixels and alpha, optional fallback, required truncated rejection', flush=True)
+    meshopt_fixture = hz.ROOT/'tests/fixtures/gltf/MeshoptCubeTest'
+    meshopt_pins = json.loads((meshopt_fixture/'PROVENANCE.json').read_text(encoding='utf-8'))
+    for name, digest in meshopt_pins['files'].items():
+        if hashlib.sha256((meshopt_fixture/name).read_bytes()).hexdigest() != digest:
+            raise RuntimeError('Khronos MeshoptCubeTest fixture hash changed: '+name)
+    result = run(['import-gltf', descriptor, meshopt_fixture/'MeshoptCubeTest.gltf', 'Imported/MeshoptCubeTest'])
+    if result.returncode or 'Animation playback is deferred' not in result.stdout:
+        raise RuntimeError('Khronos MeshoptCubeTest import or animation diagnostic failed: '+
+                           result.stdout+result.stderr)
+    meshopt_manifest = safe_load((project/'Assets/Imported/MeshoptCubeTest/Import.himport').read_text(encoding='utf-8'))['Import']
+    if len(meshopt_manifest['Meshes']) != 35:
+        raise RuntimeError('Khronos MeshoptCubeTest lost static meshes')
+    print('PASS: original Khronos KHR meshopt corpus, 35 meshes, all filters and authored static pose', flush=True)
     assets=project/'Assets'
     inventory=working/'native-import-inventory.txt'
     files=sorted(p.relative_to(assets).as_posix() for p in assets.rglob('*') if p.is_file() and 'Intermediates' not in p.relative_to(assets).parts)

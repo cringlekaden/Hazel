@@ -93,7 +93,7 @@ void AuthoringPanel::ImportAssets()
         if (ImGui::Begin("Import glTF", &m_ShowImport, ImGuiWindowFlags_AlwaysAutoResize))
         {
             ImGui::TextWrapped(
-                "Static triangle meshes, UV0/UV1, and 8-bit PNG/JPEG. Keep external "
+                "Static triangle meshes, UV0/UV1, and PNG, JPEG or WebP. Keep external "
                 "buffers and images beside or below the source file. Unsupported "
                 "content is rejected with diagnostics. Produces native meshes, "
                 "materials and a detached prefab. Lit materials use scene-referred presentation.");
