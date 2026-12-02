@@ -209,17 +209,32 @@ GeometryData CookMesh(const ImportedMeshData &mesh,
         CheckCancelled(cancel);
         OperationProgress::Report("Cooking mesh " + mesh.Name, pi, mesh.Primitives.size());
         const auto &p = mesh.Primitives[pi];
+        Require(p.Indices.size() % 3 == 0, "Triangle list must contain complete triples");
         Require(p.Indices.size() * (sizeof(MeshVertex) + 8) +
                         output.Vertices.size() * sizeof(MeshVertex) + output.Indices.size() * 4 <=
                     192 * 1024 * 1024,
                 "Mesh corner/reindex storage exceeds 192 MiB cooking budget");
         std::vector<MeshVertex> corners;
         corners.reserve(p.Indices.size());
-        for (auto i : p.Indices)
+        size_t zeroArea = 0;
+        for (size_t i = 0; i < p.Indices.size(); i += 3)
         {
-            Require(i < p.Vertices.size(), "Invalid triangle index during cook");
-            corners.push_back(p.Vertices[i]);
+            const auto a = p.Indices[i], b = p.Indices[i + 1], c = p.Indices[i + 2];
+            Require(a < p.Vertices.size() && b < p.Vertices.size() && c < p.Vertices.size(),
+                    "Invalid triangle index during cook");
+            const auto &v0 = p.Vertices[a], &v1 = p.Vertices[b], &v2 = p.Vertices[c];
+            const auto cross = glm::cross(v1.Position - v0.Position, v2.Position - v0.Position);
+            if (cross == glm::vec3(0))
+            {
+                ++zeroArea;
+                continue;
+            }
+            corners.insert(corners.end(), {v0, v1, v2});
         }
+        Require(!corners.empty(), "Primitive contains no nonzero-area triangles");
+        if (zeroArea)
+            OperationProgress::Report("Skipped " + std::to_string(zeroArea) +
+                " zero-area triangles in " + mesh.Name + " primitive " + std::to_string(pi));
         constexpr auto normalSlot = unsigned(MaterialTexture::Normal);
         constexpr auto coatNormalSlot = unsigned(MaterialTexture::ClearcoatNormal);
         const auto *material = p.Material >= 0 ? &materials.at(p.Material) : nullptr;
@@ -240,7 +255,7 @@ GeometryData CookMesh(const ImportedMeshData &mesh,
             auto cross = glm::cross(corners[i + 1].Position - corners[i].Position,
                                     corners[i + 2].Position - corners[i].Position);
             Require(glm::dot(cross, cross) > 1e-20f,
-                    "Degenerate triangle rejected; remove zero-area geometry in the source");
+                    "Triangle area is below the native geometry precision limit");
             auto flat = glm::normalize(cross);
             // Collapsed UVs cannot generate a tangent, but a valid authored
             // frame still defines the normal map orientation at the sampled UV.

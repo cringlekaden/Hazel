@@ -111,6 +111,11 @@ Bundles are locally **ad-hoc signed** only. Developer ID, notarization and fresh
 
 Exports carry the descriptor and eligible project Assets, Resources/fonts/shaders/ScriptCore, bundled Mono profile/config, native dependency closure, `LAUNCH.txt`, `build.json`, file/archive checksums and licenses. Project README/NOTICE/LICENSE files are copied when present. Intermediate script projects, build outputs and debugging symbols are excluded according to the maintained inventory rules; assets are not pruned merely because a scene does not currently reference them.
 
+Nutella export excludes accepted glTF import source snapshots and their
+sidecars. It includes the native prefab, manifest, meshes, materials and
+cooked images. Hazelnut distributions retain the source snapshots for
+reimport. Independently stored project files follow the ordinary asset rules.
+
 Native audit validates scene/prefab ownership, sprites, styles, font families/faces/notices and audio. Python retains package inventory, deployment and managed dependency/class closure checks. Missing/external resources fail export; source SDK paths are not a deployment fallback. [Licensing and provenance](platforms-and-dependencies.md#licensing-and-provenance) lists authoritative notices. Keep project asset notices alongside their assets and verify the relocated package before sharing it.
 
 ## Content-only projects and imported assets

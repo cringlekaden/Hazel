@@ -36,7 +36,7 @@ constexpr const char* Usage =
     "  slice-sheet ASSETS_ROOT SHEET IMAGE TILE_SIZE\n"
     "  add-clip ASSETS_ROOT SHEET NAME DURATION ORDINALS_CSV\n"
     "  set-region ASSETS_ROOT SHEET REGION_ID X Y WIDTH HEIGHT NAME\n"
-    "  measure-scene PROJECT.hproj SCENE_ASSET  (maintainer CPU diagnostic)\n"
+    "  measure-scene PROJECT.hproj SCENE_ASSET [--resolve]  (maintainer CPU diagnostic)\n"
     "Sheet/image/scene arguments are project asset-relative paths.\n";
 }
 int main(int argc, char **argv) {
@@ -95,12 +95,15 @@ int main(int argc, char **argv) {
                          "and direct or prepared image lighting\n";
             return 0;
         }
-        if(args.size()==4 && args[1]=="measure-scene") {
+        if((args.size()==4 || (args.size()==5 && args[4]=="--resolve")) && args[1]=="measure-scene") {
             Hazel::Log::Init();const auto project=Hazel::Project::LoadCandidate(std::filesystem::u8path(args[2]));
             if(!project)throw std::runtime_error("Cannot read project");
             auto scene=Hazel::CreateRef<Hazel::Scene>();Hazel::SceneSerializer serializer(scene,project->GetAssetRoot(),true);
             auto measured=[&](const char* operation,auto work){auto start=std::chrono::steady_clock::now();work();std::cout<<operation<<": "<<std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count()<<" s\n";};
-            measured("Parse/schema/components/hierarchy",[&]{if(!serializer.DeserializeText(Hazel::FileDocument::Read(Hazel::Project::ResolveOwnedAsset(project->GetAssetRoot(),std::filesystem::u8path(args[3]))),false,Hazel::ResourceLoading::MetadataOnly))throw std::runtime_error(serializer.Report().Error);});
+            const auto resources=args.size()==5 ? Hazel::ResourceLoading::Resolve : Hazel::ResourceLoading::MetadataOnly;
+            measured(args.size()==5?"Parse and resolve scene resources":"Parse/schema/components/hierarchy",[&]{if(!serializer.DeserializeText(Hazel::FileDocument::Read(Hazel::Project::ResolveOwnedAsset(project->GetAssetRoot(),std::filesystem::u8path(args[3]))),false,resources))throw std::runtime_error(serializer.Report().Error);});
+            if(args.size()==5 && !serializer.Report().Problems.empty())
+                throw std::runtime_error(serializer.Report().Problems.front().Message);
             measured("10 YAML dirty snapshots",[&]{for(int i=0;i<10;i++)serializer.SerializeAuthoredSnapshot();});
             measured("100 exact authored comparisons",[&]{for(int i=0;i<100;i++)serializer.CaptureAuthoredState();});
             return 0;

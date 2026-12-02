@@ -28,6 +28,11 @@ inline void ImportCookingChecks()
     Check(geometry.Primitives[0].Slot == 61 && geometry.Primitives[1].Slot == 62 &&
               geometry.Vertices[1].Normal.z == 1,
           "Common mesh cook lost stable slots/generated flat normals");
+    auto degenerate = data.Meshes[0];
+    auto &indicesWithBridge = degenerate.Primitives.front().Indices;
+    indicesWithBridge.insert(indicesWithBridge.begin(), {0, 0, 1});
+    Check(EncodeGeometry(CookMesh(degenerate, data.Materials, 51, {61, 62})) == EncodeGeometry(geometry),
+          "Zero-area triangle changed visible geometry or material slots");
     Check(data.Meshes[0].Primitives[0].Vertices[1].UV.x == 1,
           "Normalized unsigned UV accessor was not decoded");
     auto secondSet = json;

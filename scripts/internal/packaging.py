@@ -51,8 +51,8 @@ def resolve_owned(root, reference, exists=True):
     return resolved
 
 
-def validate_project(descriptor, config, assets):
-    files = list(project_files(assets))
+def validate_project(descriptor, config, assets, include_import_sources=True):
+    files = list(project_files(assets, include_import_sources))
     required_scripts = validate_sprites(assets, files, descriptor)
     included = {file.resolve() for file in files}
     module = resolve_owned(assets, config['ScriptModulePath'], exists=False)
@@ -254,22 +254,42 @@ def licenses(package):
     hz.copy_tree(hz.ROOT/'scripts/dependencies/licenses/typography',package/'licenses/typography')
 
 
-def project_files(assets):
+def project_files(assets, include_import_sources=True):
+    candidates = []
     for source in sorted(assets.rglob('*')):
         if not source.is_file(): continue
         relative = source.relative_to(assets)
         if any(part in ('Intermediates', 'bin', 'bin-int') for part in relative.parts): continue
         if source.suffix in ('.pdb', '.mdb', '.sln', '.csproj', '.make', '.user') or source.name == 'Makefile': continue
-        yield source
+        candidates.append(relative)
+    documents, bundles = set(), set()
+    if not include_import_sources:
+        import yaml
+        for manifest in candidates:
+            if manifest.name != 'Import.himport': continue
+            path = assets/manifest
+            if path.stat().st_size > 4 * 1024 * 1024:
+                raise RuntimeError('Import manifest exceeds size limit: '+str(manifest))
+            document = yaml.safe_load(path.read_text(encoding='utf-8'))
+            entry = document.get('Import') if isinstance(document, dict) else None
+            source = entry.get('Source') if isinstance(entry, dict) else None
+            base = manifest.parent
+            if source == (base/'Source.glb').as_posix():
+                documents.add(base/'Source.glb')
+            elif source in ((base/'source/Source.gltf').as_posix(), (base/'source/Source.glb').as_posix()):
+                bundles.add(base/'source')
+    for relative in candidates:
+        if relative not in documents and not any(parent in bundles for parent in relative.parents):
+            yield assets/relative
 
 
-def copy_project(descriptor, assets, destination):
+def copy_project(descriptor, assets, destination, include_import_sources=True):
     hz.copy_changed(descriptor, destination/descriptor.name)
     for notice in descriptor.parent.iterdir():
         if notice.is_file() and (notice.name.lower().startswith(('license', 'copying', 'copyright', 'notice')) or notice.name=='README.md'):
             hz.copy_changed(notice, destination/notice.name)
     relative_root = assets.relative_to(descriptor.parent)
-    for source in project_files(assets):
+    for source in project_files(assets, include_import_sources):
         relative = source.relative_to(assets)
         hz.copy_changed(source, destination/relative_root/relative)
     relocated = destination/relative_root
@@ -285,7 +305,7 @@ def package(app, project, output, archive_name=None):
         from macos.packaging import package as macos_package
         return macos_package(app,project,output,archive_name)
     descriptor, config, assets = load_project(project)
-    validate_project(descriptor, config, assets)
+    validate_project(descriptor, config, assets, include_import_sources=app == 'Hazelnut')
     validate_engine_fonts(hz.ROOT/'Hazel/Resources')
     output = output.resolve(); output.mkdir(parents=True, exist_ok=True)
     prefix = hz.mono_prefix()
@@ -316,7 +336,8 @@ def package(app, project, output, archive_name=None):
             if hz.SYSTEM=='linux':
                 for source in mono_config.parent.rglob('*.config'):
                     hz.copy_changed(source, path/'mono/etc/mono'/source.relative_to(mono_config.parent))
-            copy_project(descriptor, assets, path if name == 'Nutella' else path/'Example')
+            copy_project(descriptor, assets, path if name == 'Nutella' else path/'Example',
+                         include_import_sources=name == 'Hazelnut')
             licenses(path)
             closure = native_closure(executable, path)
             if name == 'Hazelnut':

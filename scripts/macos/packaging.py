@@ -53,7 +53,8 @@ def relocate_executable(executable):
 def package(app, project, destination, archive_name=None):
     from internal.packaging import load_project,validate_project,validate_engine_fonts,copy_project,licenses
     descriptor,config,assets=load_project(project)
-    validate_project(descriptor,config,assets);validate_engine_fonts(hz.ROOT/'Hazel/Resources')
+    validate_project(descriptor,config,assets,include_import_sources=app == 'Hazelnut')
+    validate_engine_fonts(hz.ROOT/'Hazel/Resources')
     destination=destination.resolve();destination.mkdir(parents=True,exist_ok=True)
     sdk=hz.mono_prefix();commit=hz.output(['git','-C',hz.ROOT,'rev-parse','HEAD'])
     provenance=json.loads((sdk.parent/'candidate-manifest.json').read_text())
@@ -103,7 +104,7 @@ def package(app, project, destination, archive_name=None):
                 hz.copy_changed(hz.binaries('Release')/'HazelProject/HazelProject',helper)
                 relocate_executable(helper);native_tools.append(helper)
             relocate_executable(binary)
-            copy_project(descriptor,assets,resources/'Project')
+            copy_project(descriptor,assets,resources/'Project',include_import_sources=name == 'Hazelnut')
             licenses(resources)
             for notice in ('LICENSE','COPYING.LIB'):
                 hz.copy_changed(sdk/notice,resources/'licenses/Mono-candidate'/notice)

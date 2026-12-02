@@ -2,6 +2,7 @@
 #include "Hazel/Text/TextSpanSerialization.h"
 #include "Hazel/UI/UIStyleApplication.h"
 #include "Hazel/Core/OperationProgress.h"
+#include "Hazel/Assets/ImportedAsset.h"
 #include <cmath>
 #include "SceneSerializer.h"
 
@@ -19,7 +20,9 @@
 
 #include <fstream>
 #include <limits>
+#include <map>
 #include <stdexcept>
+#include <utility>
 
 #include <yaml-cpp/yaml.h>
 
@@ -910,10 +913,37 @@ namespace Hazel {
                                                  m_AssetRoot / probe.Environment});
                 }
             }
-        for(auto handle:staged->GetAllEntitiesWith<MeshRendererComponent>()) {
-            Entity entity(handle,staged.get());auto& binding=entity.GetComponent<MeshRendererComponent>();
-            if(resources==ResourceLoading::Resolve)try{AuditMeshBinding(m_AssetRoot,binding);}
-            catch(const std::exception& error){if(!m_Repair)throw;m_Report.Problems.push_back({entity.GetUUID(),"Mesh asset",error.what(),m_AssetRoot/binding.Mesh});}
+        if (resources == ResourceLoading::Resolve)
+        {
+            using BindingKey = std::pair<std::filesystem::path, std::map<uint64_t, std::filesystem::path>>;
+            std::map<BindingKey, std::string> checked;
+            for (auto handle : staged->GetAllEntitiesWith<MeshRendererComponent>())
+            {
+                Entity entity(handle, staged.get());
+                const auto &binding = entity.GetComponent<MeshRendererComponent>();
+                auto [entry, inserted] = checked.try_emplace({binding.Mesh, binding.Materials});
+                if (inserted)
+                {
+                    try
+                    {
+                        binding.Validate();
+                        if (binding.Mesh.empty())
+                            throw std::runtime_error("Mesh renderer is unassigned; select a .hmesh asset");
+                        // Scene loading checks the selected mesh and material slots.
+                        // Packaging separately validates every accepted import output.
+                        const auto mesh = ReadMeshAsset(m_AssetRoot, binding.Mesh);
+                        ValidateMeshAssignment(m_AssetRoot, mesh, binding.Materials);
+                    }
+                    catch (const std::exception &error)
+                    {
+                        if (!m_Repair) throw;
+                        entry->second = error.what();
+                    }
+                }
+                if (!entry->second.empty())
+                    m_Report.Problems.push_back({entity.GetUUID(), "Mesh asset", entry->second,
+                                                 m_AssetRoot / binding.Mesh});
+            }
         }
         for (auto handle : staged->GetAllEntitiesWith<SpriteRendererComponent>())
         {

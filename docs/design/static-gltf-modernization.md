@@ -207,3 +207,53 @@ mesh cooker and failed at the existing zero-area triangle gate. The fixture
 artifacts and checksums are under `build/static-gltf/corpus/`, pinned to
 glTF-Sample-Assets `e124e8d8d7330a5372bc2b4d00d39a4a9d7997ea`. Draco remains
 outside this checkpoint.
+
+## A7 cooked validation and export checkpoint
+
+Scene loading validates each unique mesh binding against its accepted
+geometry and material slots once per load. Previously each binding also
+re-read and revalidated every sibling geometry in its import. Full package
+audits still check the entire accepted import. This keeps missing or corrupt
+bound resources actionable, while eliminating sibling work during scene
+open. The change uses a load-local map. Runtime cache keys, byte budgets and
+GPU ownership are unchanged.
+
+For the 36-mesh compatibility demo, three Release headless scene loads with
+resource resolution took 265.3, 257.0 and 259.4 ms before, and 100.6, 69.6
+and 69.3 ms after. Median 259.4 → 69.6 ms. These are new processes using
+the same assets and OS file cache. This measures CPU parsing and validation.
+Run `HazelProject measure-scene PROJECT.hproj SCENE_ASSET --resolve`
+with a mesh-only scene. Full Exhibition's font resources require an app
+context, so those headless measurements were rejected.
+
+The original 1080p Ultra presentation log locates the 2,211.58 ms gap
+between submissions 1133 and 1135. CPU frame 1135 spent 2,152.46 ms in
+scene work and submitted GPU frame 1134. That GPU work took 47.02 ms and its
+presentation callback reported zero. The next frame used 39.24 ms of GPU
+execution and presented. The queue was without running GPU work for about
+2,126 ms after submission 1133 completed. The preceding 958.17 ms gap
+also coincided with 988.07 ms on the CPU scene path. The trace does not
+resolve individual operations inside scene work. The new scene-load
+optimization concerns initial validation, so its speedup does not establish
+a fix for the later presentation gap.
+
+The common producer now discards zero-area triangles with a mesh/primitive
+diagnostic and retains material slots and visible winding. All-zero
+primitives and drawable triangles below the native geometry precision limit
+remain explicit errors. The static DragonAttenuation derivatives both
+cooked after dropping two zero-area triangles. Their authored variants were
+removed from these derivatives and remain an unsupported source feature.
+
+Nutella export excludes the accepted import's source snapshot and sidecars.
+Hazelnut keeps these files for reimport. Native package auditing checks the
+remaining references. The demo archive carried 36 cooked meshes and their
+images but no glTF, buffers or WebP originals. On Apple M4, the signed
+Release package ran from a Unicode path with source/SDK reads denied and
+fresh private profiles. Metal presented 60 frames and completed 65
+submissions with zero validation errors and zero pending bytes. OpenGL
+completed 60 frames with 2,160 engine draw submissions. The package used
+a working-tree runtime build with the pre-existing owner renderer edits.
+Owner approval and a committed-source visual comparison are separate gates.
+
+Raw logs, archive, native dependency mappings and the exact project
+inventory are retained in `build/static-gltf/`.

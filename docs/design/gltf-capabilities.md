@@ -15,7 +15,7 @@ before it publishes a generation.
 | --- | --- | --- | --- |
 | GLB 2.0 container and standalone .gltf | Supported for the static subset | Native cooked assets | GLB accepts a single BIN chunk and can reference additional local resources. |
 | Local external and data-URI buffers/images | Supported with bounded local resolution | Source bundle used for authoring and reimport | Keep resources beside or below the source document. Portable percent-encoded paths and base64 data URIs are accepted within producer limits. |
-| Static triangle lists, strips and fans | Supported | Supported as triangle lists | Indexed and unindexed. The producer expands strips and fans before mesh cooking and preserves winding and material slots. |
+| Static triangle lists, strips and fans | Supported | Supported as triangle lists | Indexed and unindexed. The producer expands strips and fans, skips zero-area triangles, and preserves visible winding and material slots. A primitive must retain drawable geometry. |
 | Points and lines | Unsupported | Partial | The editor has separate line APIs. |
 | Node hierarchy, TRS and matrices | Partial | Supported for signed TRS | Shared meshes and ordinary hierarchies. Shear and singular elements receive producer diagnostics. |
 | Multiple scenes | Partial | One cooked scene per import | Uses the declared default or an explicit scene index. |
