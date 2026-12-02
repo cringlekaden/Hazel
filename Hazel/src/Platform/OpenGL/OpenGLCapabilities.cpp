@@ -2,6 +2,7 @@
 #include "Platform/OpenGL/OpenGLCapabilities.h"
 #include <glad/glad.h>
 #include <algorithm>
+#include <cstring>
 #include <stdexcept>
 
 namespace Hazel::OpenGLCapabilities {
@@ -10,6 +11,7 @@ namespace {
     RendererResolution s_Resolution;
     int s_Major = 0, s_Minor = 0;
     bool s_Initialized = false;
+    bool s_BC7 = false;
     uint32_t Limit(GLenum name) {
         GLint value = 0; glGetIntegerv(name, &value);
         return static_cast<uint32_t>(std::max(0, value));
@@ -22,6 +24,7 @@ namespace {
 void Reset() {
     s_Capabilities = {}; s_Resolution = {};
     s_Major = s_Minor = 0; s_Initialized = false;
+    s_BC7 = false;
 }
 void Initialize() {
     Reset();
@@ -56,6 +59,12 @@ void Initialize() {
     // the complete shaderc/Cross pipeline and GLSL 410 program loading.
     caps.ShaderBinaries = GLAD_GL_VERSION_4_6 && glShaderBinary && glSpecializeShader;
     caps.DebugOutput = GLAD_GL_VERSION_4_3 && glDebugMessageCallback && glDebugMessageControl;
+    s_BC7 = s_Major > 4 || (s_Major == 4 && s_Minor >= 2);
+    for (uint32_t i = 0, count = Limit(GL_NUM_EXTENSIONS); !s_BC7 && i < count; ++i)
+    {
+        const auto *extension = reinterpret_cast<const char *>(glGetStringi(GL_EXTENSIONS, i));
+        s_BC7 = extension && std::strcmp(extension, "GL_ARB_texture_compression_bptc") == 0;
+    }
     s_Resolution = RendererPolicy::Resolve(RendererSettings{}, caps);
     s_Initialized = true;
 }
@@ -68,4 +77,5 @@ void Configure(const RendererSettings& requested) {
     s_Resolution = std::move(candidate);
 }
 bool UseShaderBinaries() { return Get().ShaderBinaries && GetSettings().PreferShaderBinaries; }
+bool SupportsBC7() { Get(); return s_BC7; }
 }

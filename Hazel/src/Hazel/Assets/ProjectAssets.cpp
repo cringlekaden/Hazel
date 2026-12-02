@@ -132,9 +132,38 @@ Ref<const SpriteSheetDefinition> ProjectAssets::Sheet(const std::filesystem::pat
 }
 Ref<Texture2D> ProjectAssets::Texture(const std::filesystem::path& reference,const TextureSpecification& spec,bool owned) {
     auto path=owned?Project::ResolveOwnedAsset(m_Root,reference):Project::ResolveAssetPath(m_Root,reference);
-    path=std::filesystem::weakly_canonical(path); auto key=TextureKey(path,spec); auto it=m_Textures.find(key);
-    if(it!=m_Textures.end()) return it->second;
-    auto texture=Texture2D::Create(path.generic_u8string(),spec); m_Textures.emplace(key,texture);return texture;
+    path = std::filesystem::weakly_canonical(path);
+    auto key = TextureKey(path, spec);
+    if (path.extension() != ".htex") {
+        if (auto it = m_Textures.find(key); it != m_Textures.end()) return it->second;
+        auto texture = Texture2D::Create(path.generic_u8string(), spec);
+        m_Textures.emplace(key, texture);
+        return texture;
+    }
+    const auto policy = Texture2D::ForceCookedRGBA8() ? "|rgba8" : "|device";
+    key += policy;
+    if (auto it = m_Textures.find(key); it != m_Textures.end()) return it->second;
+    const auto imageKey = path.generic_u8string() + "|cooked-image|" +
+        std::to_string(static_cast<int>(spec.Encoding)) + policy;
+    Ref<Texture2D> texture;
+    if (auto shared = m_Textures.find(imageKey); shared != m_Textures.end()) {
+        const auto& image = *shared->second;
+        spec.Validate(true);
+        if ((spec.Width && spec.Width != image.GetWidth()) ||
+            (spec.Height && spec.Height != image.GetHeight()) ||
+            (spec.Format != ImageFormat::None && spec.Format != ImageFormat::RGBA8))
+            throw std::invalid_argument("Cooked texture differs from the requested RGBA8 dimensions or format");
+        auto sampling = spec;
+        sampling.Width = image.GetWidth();
+        sampling.Height = image.GetHeight();
+        sampling.Format = ImageFormat::RGBA8;
+        texture = image.WithCookedSampler(sampling);
+    } else {
+        texture = Texture2D::Create(path.generic_u8string(), spec);
+        m_Textures.emplace(imageKey, texture);
+    }
+    m_Textures.emplace(key, texture);
+    return texture;
 }
 Ref<const ResolvedSprite> ProjectAssets::Resolve(const SpriteSource& source) {
     auto draw=CreateRef<ResolvedSprite>();

@@ -1,3 +1,4 @@
+#include "CookedTextureChecks.h"
 #include "Hazel/Core/Log.h"
 #include "Renderer2DParity.h"
 #include "Renderer3DParity.h"
@@ -440,6 +441,57 @@ int main(int argc, char** argv)
         const auto root = std::filesystem::absolute(std::filesystem::u8path(argv[1]));
         Hazel::Resources::Configure({root, root, output / "user-data"});
         Hazel::RenderCommand::Configure(Hazel::RendererAPI::API::Metal);
+        if (argc == 5 && std::string(argv[3]) == "--cooked-texture") {
+            Hazel::RenderCommand::Init(Hazel::RendererSettings{});
+            auto& api = static_cast<Hazel::MetalRendererAPI&>(Hazel::RenderCommand::Backend());
+            CookedTextureChecks::Run(std::filesystem::absolute(std::filesystem::u8path(argv[4])),
+                [&](const Hazel::Ref<Hazel::Texture2D>& texture) {
+                auto version = std::static_pointer_cast<Hazel::MetalTexture2D>(texture)->Snapshot();
+                auto* device = api.Device()->NativeDevice();
+                const auto expected = texture->GetCookedStorage()->Format == Hazel::CookedTextureFormat::BC7 ?
+                    (texture->GetSpecification().Encoding == Hazel::TextureEncoding::SRGB ?
+                     MTL::PixelFormatBC7_RGBAUnorm_sRGB : MTL::PixelFormatBC7_RGBAUnorm) :
+                    (texture->GetSpecification().Encoding == Hazel::TextureEncoding::SRGB ?
+                     MTL::PixelFormatRGBA8Unorm_sRGB : MTL::PixelFormatRGBA8Unorm);
+                Check(version->Texture->pixelFormat() == expected && version->Texture->mipmapLevelCount() == 5,
+                      "Unexpected native Metal format or mip count");
+                const char* code = R"(
+                    #include <metal_stdlib>
+                    using namespace metal;
+                    kernel void checkMip(texture2d<float> image [[texture(0)]],
+                                         sampler source [[sampler(0)]],
+                                         device float4* result [[buffer(0)]],
+                                         uint index [[thread_position_in_grid]]) {
+                        result[index] = image.sample(source, float2(.5), level(float(index)));
+                    })";
+                NS::Error* error = nullptr;
+                auto library = NS::TransferPtr(device->newLibrary(NS::String::string(code, NS::UTF8StringEncoding),
+                                                                  nullptr, &error));
+                Check(bool(library), "Cannot build Metal cooked texture probe");
+                auto function = NS::TransferPtr(library->newFunction(NS::String::string("checkMip", NS::UTF8StringEncoding)));
+                auto pipeline = NS::TransferPtr(device->newComputePipelineState(function.get(), &error));
+                auto queue = NS::TransferPtr(device->newCommandQueue());
+                std::array<std::array<float,4>,5> values{};
+                auto buffer = NS::TransferPtr(device->newBuffer(sizeof(values), MTL::ResourceStorageModeShared));
+                Check(pipeline && queue && buffer, "Cannot allocate Metal cooked texture probe");
+                auto* command = queue->commandBuffer();
+                auto* encoder = command->computeCommandEncoder();
+                encoder->setComputePipelineState(pipeline.get());
+                encoder->setTexture(version->Texture.get(), 0);
+                encoder->setSamplerState(version->Sampler.get(), 0);
+                encoder->setBuffer(buffer.get(), 0, 0);
+                encoder->dispatchThreads({5, 1, 1}, {5, 1, 1});
+                encoder->endEncoding();
+                command->commit();
+                version.reset(); // The submitted command retains its native resources.
+                command->waitUntilCompleted();
+                Check(command->status() == MTL::CommandBufferStatusCompleted, "Metal cooked sampling failed");
+                std::memcpy(values.data(), buffer->contents(), sizeof(values));
+                return values;
+            });
+            Hazel::RenderCommand::Shutdown();
+            return 0;
+        }
         const bool offscreenBenchmark = argc == 4 && std::string(argv[3]) == "--xegtao-offscreen-benchmark";
         const bool temporalBenchmark = argc == 4 && std::string(argv[3]) == "--taa-offscreen-benchmark";
         const bool edges = argc == 4 && std::string(argv[3]) == "--taa-edges";

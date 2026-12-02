@@ -1,3 +1,4 @@
+#include "../macos/CookedTextureChecks.h"
 // Pixel/readback regression tests for the actual upstream Renderer2D pipelines.
 #include "Hazel.h"
 #include "../macos/Renderer2DParity.h"
@@ -269,6 +270,62 @@ int main(int argc,char** argv) {
             struct TargetCleanup { ~TargetCleanup() { target.reset(); } } targetCleanup;
             glfwHideWindow(static_cast<GLFWwindow*>(application.GetWindow().GetNativeWindow()));
             std::cout<<"Renderer: "<<glGetString(GL_RENDERER)<<"; Version: "<<glGetString(GL_VERSION)<<'\n';
+            if (argc == 3 && std::string(argv[1]) == "--cooked-texture") {
+                CookedTextureChecks::Run(std::filesystem::absolute(std::filesystem::u8path(argv[2])),
+                    [&](const Ref<Texture2D>& texture) {
+                    const char* vertex = R"(#version 410 core
+                        void main() {
+                            vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
+                            gl_Position = vec4(2.0*p - 1.0, 0, 1);
+                        })";
+                    const char* fragment = R"(#version 410 core
+                        uniform sampler2D image;
+                        out vec4 pixel;
+                        void main() { pixel = textureLod(image, vec2(.5), floor(gl_FragCoord.x)); })";
+                    GLuint program = glCreateProgram();
+                    for (const auto& [type, text] : {std::make_pair(GL_VERTEX_SHADER, vertex),
+                                                     std::make_pair(GL_FRAGMENT_SHADER, fragment)}) {
+                        GLuint shader = glCreateShader(type);
+                        glShaderSource(shader, 1, &text, nullptr);
+                        glCompileShader(shader);
+                        GLint status = GL_FALSE;
+                        glGetShaderiv(shader, GL_COMPILE_STATUS, &status);
+                        Check(status == GL_TRUE, "Cannot compile OpenGL cooked texture probe");
+                        glAttachShader(program, shader);
+                        glDeleteShader(shader);
+                    }
+                    glLinkProgram(program);
+                    GLint linked = GL_FALSE;
+                    glGetProgramiv(program, GL_LINK_STATUS, &linked);
+                    Check(linked == GL_TRUE, "Cannot link OpenGL cooked texture probe");
+                    GLuint vao = 0;
+                    glGenVertexArrays(1, &vao);
+                    FramebufferSpecification pixels;
+                    pixels.Width = 5; pixels.Height = 1;
+                    pixels.Attachments = {FramebufferTextureFormat::RGBA32F};
+                    auto framebuffer = Framebuffer::Create(pixels);
+                    framebuffer->Bind();
+                    glDisable(GL_DEPTH_TEST);
+                    glDisable(GL_BLEND);
+                    glUseProgram(program);
+                    glBindVertexArray(vao);
+                    texture->Bind(0);
+                    GLint compressed = GL_FALSE;
+                    glGetTexLevelParameteriv(GL_TEXTURE_2D, 4, GL_TEXTURE_COMPRESSED, &compressed);
+                    Check(bool(compressed) == (texture->GetCookedStorage()->Format == CookedTextureFormat::BC7),
+                          "Unexpected native OpenGL compressed storage");
+                    glDrawArrays(GL_TRIANGLES, 0, 3);
+                    std::array<std::array<float,4>,5> result{};
+                    glReadPixels(0, 0, 5, 1, GL_RGBA, GL_FLOAT, result.data());
+                    glUseProgram(0);
+                    glBindVertexArray(0);
+                    glDeleteProgram(program);
+                    glDeleteVertexArrays(1, &vao);
+                    Check(glGetError() == GL_NO_ERROR, "OpenGL cooked sampling failed");
+                    return result;
+                });
+                return 0;
+            }
             FramebufferSpecification framebuffer; framebuffer.Width=128; framebuffer.Height=128;
             framebuffer.Attachments={FramebufferTextureFormat::RGBA8,FramebufferTextureFormat::RED_INTEGER,FramebufferTextureFormat::Depth};
             target=Framebuffer::Create(framebuffer);

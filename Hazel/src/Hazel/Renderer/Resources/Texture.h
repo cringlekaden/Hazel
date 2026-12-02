@@ -2,6 +2,7 @@
 #pragma once
 
 #include "Hazel/Core/Base.h"
+#include "Hazel/Assets/CookedTexture.h"
 #include "EditorTexture.h"
 
 #include <string>
@@ -53,6 +54,15 @@ namespace Hazel {
 		std::vector<uint8_t> Pixels;
 	};
 
+    struct CookedTextureStorage
+    {
+        CookedTextureFormat Format = CookedTextureFormat::RGBA8;
+        CookedTextureSource Source = CookedTextureSource::ETC1S;
+        uint32_t Levels = 0;
+        uint64_t PayloadBytes = 0, AllocatedBytes = 0;
+        const char *Selection = "";
+    };
+
 	class Texture
 	{
 	public:
@@ -88,6 +98,9 @@ namespace Hazel {
 		static TextureImage ReadImage(const std::filesystem::path& path, ImageFormat format = ImageFormat::None);
         // CPU import decode; never creates GPU objects. Input and pixel counts are bounded before allocation.
         static TextureImage ReadImageBytes(const uint8_t* bytes, size_t size, ImageFormat format, uint64_t pixelLimit, bool embeddedPNGJPEG = false);
+        virtual const CookedTextureStorage* GetCookedStorage() const { return nullptr; }
+        virtual Ref<Texture2D> WithCookedSampler(const TextureSpecification& specification) const;
+        static bool ForceCookedRGBA8();
 	};
 
 }

@@ -4,6 +4,7 @@
 #include <Metal/Metal.hpp>
 #include <memory>
 #include <mutex>
+#include <optional>
 
 namespace Hazel {
 class MetalDevice;
@@ -36,11 +37,15 @@ public:
     void Bind(uint32_t slot) const override;
     bool IsLoaded() const override;
     bool operator==(const Texture& other) const override { return this == &other; }
+    void UploadCooked(const CookedTextureInfo& info, std::istream& file);
+    const CookedTextureStorage* GetCookedStorage() const override { return m_CookedStorage ? &*m_CookedStorage : nullptr; }
+    Ref<Texture2D> WithCookedSampler(const TextureSpecification& specification) const override;
     std::shared_ptr<const MetalTextureVersion> Snapshot() const;
 private:
     std::shared_ptr<MetalDevice> m_Device;
     TextureSpecification m_Specification;
     std::string m_Path;
+    std::optional<CookedTextureStorage> m_CookedStorage;
     mutable std::mutex m_Mutex;
     std::shared_ptr<const MetalTextureVersion> m_Version;
 };

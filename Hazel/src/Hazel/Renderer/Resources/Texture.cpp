@@ -11,9 +11,12 @@
 #include <limits>
 #include <stdexcept>
 #include <sstream>
+#include <fstream>
+#include <cstdlib>
 
 #ifdef HZ_PLATFORM_MACOS
 #include "Platform/macOS/Metal/MetalRendererAPI.h"
+#include "Platform/macOS/Metal/MetalTexture.h"
 #include "Hazel/Renderer/RenderCommand.h"
 #endif
 namespace Hazel {
@@ -91,6 +94,13 @@ void TextureSpecification::Validate(bool file) const {
 }
 TextureImage Texture2D::ReadImage(const std::filesystem::path& path, ImageFormat format) {
     TextureSpecification spec=TextureSpecification::FileDefaults(); spec.Format=format; spec.Encoding=TextureEncoding::Linear; spec.Validate(true);
+    if (path.extension() == ".htex") {
+        if (format != ImageFormat::None && format != ImageFormat::RGBA8)
+            throw std::invalid_argument("Cooked texture inspection requires RGBA8");
+        std::ifstream file(path, std::ios::binary);
+        const auto info = ReadCookedTextureInfo(file);
+        return {info.Width, info.Height, ImageFormat::RGBA8, ReadCookedTextureLevel(file, info.Levels.front().RGBA8)};
+    }
     ScopedBuffer encoded(FileSystem::ReadFileBinary(path));
     if(!encoded || encoded.Size()>static_cast<uint64_t>(std::numeric_limits<int>::max())) throw std::runtime_error("Cannot read texture: "+path.generic_u8string());
     return ReadImageBytes(encoded.Data(),size_t(encoded.Size()),format,67108864);
@@ -160,8 +170,50 @@ Ref<Texture2D> Texture2D::Create(uint32_t width,uint32_t height) {
     TextureSpecification specification; specification.Width=width; specification.Height=height; return Create(specification);
 }
 Ref<Texture2D> Texture2D::Create(const std::string& path) { return Create(path,TextureSpecification::FileDefaults()); }
+bool Texture2D::ForceCookedRGBA8()
+{
+    const auto* value = std::getenv("HAZEL_FORCE_RGBA8_TEXTURES");
+    return value && value[0] == '1' && value[1] == '\0';
+}
+
+Ref<Texture2D> Texture2D::WithCookedSampler(const TextureSpecification&) const
+{
+    throw std::logic_error("Texture has no shareable cooked image");
+}
+
 Ref<Texture2D> Texture2D::Create(const std::string& path,const TextureSpecification& specification) {
     specification.Validate(true);
+    const auto filePath = std::filesystem::u8path(path);
+    if (filePath.extension() == ".htex") {
+        std::ifstream file(filePath, std::ios::binary);
+        const auto info = ReadCookedTextureInfo(file);
+        if ((specification.Format != ImageFormat::None && specification.Format != ImageFormat::RGBA8) ||
+            (specification.Width && specification.Width != info.Width) ||
+            (specification.Height && specification.Height != info.Height))
+            throw std::invalid_argument("Cooked texture differs from the requested RGBA8 dimensions or format");
+        auto spec = specification;
+        spec.Width = info.Width;
+        spec.Height = info.Height;
+        spec.Format = ImageFormat::RGBA8;
+        Ref<Texture2D> texture;
+        if (Renderer::GetAPI() == RendererAPI::API::OpenGL)
+            texture = CreateRef<OpenGLTexture2D>(path, spec, info, file);
+#ifdef HZ_PLATFORM_MACOS
+        else if (Renderer::GetAPI() == RendererAPI::API::Metal) {
+            auto& backend = static_cast<MetalRendererAPI&>(RenderCommand::Backend());
+            auto metal = CreateRef<MetalTexture2D>(backend.Device(), spec, path);
+            metal->UploadCooked(info, file);
+            texture = std::move(metal);
+        }
+#endif
+        if (!texture) throw std::runtime_error("Cooked texture backend unavailable");
+        const auto& storage = *texture->GetCookedStorage();
+        HZ_CORE_INFO("Cooked texture {} {}x{} {} {} mips, {} payload bytes, {} allocated bytes ({})",
+            filePath.filename().generic_u8string(), info.Width, info.Height,
+            storage.Format == CookedTextureFormat::BC7 ? "BC7" : "RGBA8",
+            storage.Levels, storage.PayloadBytes, storage.AllocatedBytes, storage.Selection);
+        return texture;
+    }
     if(Renderer::GetAPI()==RendererAPI::API::Metal) {
         if (specification.Format != ImageFormat::None && specification.Format != ImageFormat::RGBA8)
             throw std::invalid_argument("Metal file textures require inferred or explicit RGBA8 pixels");

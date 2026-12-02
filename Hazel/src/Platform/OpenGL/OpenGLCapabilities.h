@@ -11,4 +11,5 @@ const RendererSettings& GetSettings();
 const RendererResolution& GetResolution();
 void Configure(const RendererSettings& requested);
 bool UseShaderBinaries();
+bool SupportsBC7();
 }

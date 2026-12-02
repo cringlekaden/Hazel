@@ -17,6 +17,18 @@ void BindVersion(const std::shared_ptr<MetalDevice>& device, uint32_t slot,
     if (!backend || backend->Device() != device) throw std::logic_error("Metal texture binding requires its owning backend");
     backend->BindTexture(slot, version);
 }
+NS::SharedPtr<MTL::SamplerState> CreateSampler(MTL::Device* device, const TextureSpecification& specification)
+{
+    auto sampler = NS::TransferPtr(MTL::SamplerDescriptor::alloc()->init());
+    sampler->setSupportArgumentBuffers(true);
+    sampler->setMinFilter((specification.MinFilter == TextureFilter::Nearest || specification.MinFilter == TextureFilter::NearestMipmapNearest || specification.MinFilter == TextureFilter::NearestMipmapLinear) ? MTL::SamplerMinMagFilterNearest : MTL::SamplerMinMagFilterLinear);
+    sampler->setMagFilter(specification.MagFilter == TextureFilter::Nearest ? MTL::SamplerMinMagFilterNearest : MTL::SamplerMinMagFilterLinear);
+    sampler->setMipFilter(!specification.GenerateMips || unsigned(specification.MinFilter) < 2 ? MTL::SamplerMipFilterNotMipmapped :
+        unsigned(specification.MinFilter) < 4 ? MTL::SamplerMipFilterNearest : MTL::SamplerMipFilterLinear);
+    sampler->setSAddressMode(specification.WrapS == TextureWrap::Repeat ? MTL::SamplerAddressModeRepeat : specification.WrapS == TextureWrap::MirroredRepeat ? MTL::SamplerAddressModeMirrorRepeat : MTL::SamplerAddressModeClampToEdge);
+    sampler->setTAddressMode(specification.WrapT == TextureWrap::Repeat ? MTL::SamplerAddressModeRepeat : specification.WrapT == TextureWrap::MirroredRepeat ? MTL::SamplerAddressModeMirrorRepeat : MTL::SamplerAddressModeClampToEdge);
+    return NS::TransferPtr(device->newSamplerState(sampler.get()));
+}
 }
 MetalTexture2D::MetalTexture2D(std::shared_ptr<MetalDevice> device, const TextureSpecification& specification, std::string path)
     : m_Device(std::move(device)), m_Specification(specification),
@@ -33,6 +45,7 @@ MetalTexture2D::MetalTexture2D(std::shared_ptr<MetalDevice> device, const Textur
 }
 void MetalTexture2D::SetData(const void* data, uint32_t size)
 {
+    if (m_CookedStorage) throw std::logic_error("Cooked textures are immutable");
     const uint32_t pixelBytes = m_Specification.Format == ImageFormat::RGB8 ? 3 : m_Specification.Format == ImageFormat::RGBA8 ? 4 : (m_Specification.Format == ImageFormat::RG32F || m_Specification.Format == ImageFormat::RGBA16F) ? 8 : 16;
     if (!data || uint64_t(size) != uint64_t(GetWidth()) * GetHeight() * pixelBytes)
         throw std::invalid_argument("Metal texture upload requires the complete specified image");
@@ -63,21 +76,69 @@ void MetalTexture2D::SetData(const void* data, uint32_t size)
     }
     descriptor->setStorageMode(MTL::StorageModeShared); descriptor->setUsage(MTL::TextureUsageShaderRead);
     version->Texture = NS::TransferPtr(m_Device->NativeDevice()->newTexture(descriptor.get()));
-    auto sampler = NS::TransferPtr(MTL::SamplerDescriptor::alloc()->init());
-    sampler->setSupportArgumentBuffers(true);
-    sampler->setMinFilter((m_Specification.MinFilter == TextureFilter::Nearest || m_Specification.MinFilter == TextureFilter::NearestMipmapNearest || m_Specification.MinFilter == TextureFilter::NearestMipmapLinear) ? MTL::SamplerMinMagFilterNearest : MTL::SamplerMinMagFilterLinear);
-    sampler->setMagFilter(m_Specification.MagFilter == TextureFilter::Nearest ? MTL::SamplerMinMagFilterNearest : MTL::SamplerMinMagFilterLinear);
-    sampler->setMipFilter(!m_Specification.GenerateMips || unsigned(m_Specification.MinFilter) < 2 ? MTL::SamplerMipFilterNotMipmapped :
-        unsigned(m_Specification.MinFilter) < 4 ? MTL::SamplerMipFilterNearest : MTL::SamplerMipFilterLinear);
-    sampler->setSAddressMode(m_Specification.WrapS == TextureWrap::Repeat ? MTL::SamplerAddressModeRepeat : m_Specification.WrapS == TextureWrap::MirroredRepeat ? MTL::SamplerAddressModeMirrorRepeat : MTL::SamplerAddressModeClampToEdge);
-    sampler->setTAddressMode(m_Specification.WrapT == TextureWrap::Repeat ? MTL::SamplerAddressModeRepeat : m_Specification.WrapT == TextureWrap::MirroredRepeat ? MTL::SamplerAddressModeMirrorRepeat : MTL::SamplerAddressModeClampToEdge);
-    version->Sampler = NS::TransferPtr(m_Device->NativeDevice()->newSamplerState(sampler.get()));
+    version->Sampler = CreateSampler(m_Device->NativeDevice(), m_Specification);
     if (!version->Texture || !version->Sampler) throw std::runtime_error("Cannot allocate Metal texture/sampler version");
     // Top-left source rows are unchanged, matching the existing Texture2D contract.
     version->Texture->replaceRegion(MTL::Region(0, 0, GetWidth(), GetHeight()), 0, data, GetWidth() * (pixelBytes == 3 ? 4 : pixelBytes));
     std::lock_guard<std::mutex> lock(m_Mutex);
     m_Version = std::move(version); // Earlier draws retain their immutable snapshots.
 }
+void MetalTexture2D::UploadCooked(const CookedTextureInfo& info, std::istream& file)
+{
+    auto pool = NS::TransferPtr(NS::AutoreleasePool::alloc()->init());
+    auto* device = m_Device->NativeDevice();
+    const bool forced = ForceCookedRGBA8();
+    const bool compressed = info.HasBC7 && !forced && device->supportsBCTextureCompression();
+    const auto format = compressed ? CookedTextureFormat::BC7 : CookedTextureFormat::RGBA8;
+    const bool srgb = m_Specification.Encoding == TextureEncoding::SRGB;
+    const auto native = compressed ? (srgb ? MTL::PixelFormatBC7_RGBAUnorm_sRGB : MTL::PixelFormatBC7_RGBAUnorm) :
+                                     (srgb ? MTL::PixelFormatRGBA8Unorm_sRGB : MTL::PixelFormatRGBA8Unorm);
+    auto descriptor = NS::TransferPtr(MTL::TextureDescriptor::alloc()->init());
+    descriptor->setTextureType(MTL::TextureType2D);
+    descriptor->setPixelFormat(native);
+    descriptor->setWidth(info.Width);
+    descriptor->setHeight(info.Height);
+    descriptor->setMipmapLevelCount(info.Levels.size());
+    descriptor->setStorageMode(MTL::StorageModeShared);
+    descriptor->setUsage(MTL::TextureUsageShaderRead);
+    auto version = std::make_shared<MetalTextureVersion>();
+    version->Texture = NS::TransferPtr(device->newTexture(descriptor.get()));
+    version->Sampler = CreateSampler(device, m_Specification);
+    if (!version->Texture || !version->Sampler)
+        throw std::runtime_error("Cannot allocate selected cooked Metal texture or sampler");
+    for (size_t i = 0; i < info.Levels.size(); ++i)
+    {
+        const auto& level = info.Levels[i];
+        const auto bytes = ReadCookedTextureLevel(file, compressed ? level.BC7 : level.RGBA8);
+        version->Texture->replaceRegion(MTL::Region(0, 0, level.Width, level.Height),
+                                        i, bytes.data(), TextureRowBytes(format, level.Width));
+    }
+    version->MipsSubmitted = true;
+    m_CookedStorage = CookedTextureStorage{format, info.Source, uint32_t(info.Levels.size()),
+        info.PayloadBytes(format), version->Texture->allocatedSize(),
+        compressed ? "Metal BC supported" : forced ? "forced RGBA8" : info.HasBC7 ? "Metal BC unavailable" : "RGBA8 only"};
+    std::lock_guard<std::mutex> lock(m_Mutex);
+    m_Version = std::move(version);
+}
+
+Ref<Texture2D> MetalTexture2D::WithCookedSampler(const TextureSpecification& specification) const
+{
+    if (!m_CookedStorage || specification.Encoding != m_Specification.Encoding ||
+        specification.Width != GetWidth() || specification.Height != GetHeight() ||
+        specification.Format != ImageFormat::RGBA8)
+        throw std::invalid_argument("Incompatible Metal cooked sampler binding");
+    auto pool = NS::TransferPtr(NS::AutoreleasePool::alloc()->init());
+    auto wrapper = CreateRef<MetalTexture2D>(m_Device, specification, m_Path);
+    auto version = std::make_shared<MetalTextureVersion>();
+    version->Texture = Snapshot()->Texture;
+    version->Sampler = CreateSampler(m_Device->NativeDevice(), specification);
+    if (!version->Sampler) throw std::runtime_error("Cannot allocate cooked Metal sampler");
+    version->MipsSubmitted = true;
+    wrapper->m_Version = std::move(version);
+    wrapper->m_CookedStorage = m_CookedStorage;
+    return wrapper;
+}
+
 std::shared_ptr<const MetalTextureVersion> MetalTexture2D::Snapshot() const
 {
     std::lock_guard<std::mutex> lock(m_Mutex);
