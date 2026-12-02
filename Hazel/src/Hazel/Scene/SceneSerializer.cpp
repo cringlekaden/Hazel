@@ -932,6 +932,8 @@ namespace Hazel {
                         // Scene loading checks the selected mesh and material slots.
                         // Packaging separately validates every accepted import output.
                         const auto mesh = ReadMeshAsset(m_AssetRoot, binding.Mesh);
+                        if (!binding.Materials.empty())
+                            ValidateMeshAssignment(m_AssetRoot, mesh, {});
                         ValidateMeshAssignment(m_AssetRoot, mesh, binding.Materials);
                     }
                     catch (const std::exception &error)
