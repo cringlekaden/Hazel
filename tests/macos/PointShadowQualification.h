@@ -24,7 +24,7 @@ inline void PointProjectionChecks()
         light.ShadowResolution = side;
         frame.LocalLights = {light};
         const auto fit = FitPointShadows(frame);
-        const double near = double(range) / 1024;
+        const double nearDepth = double(range) / 1024;
         auto shifted = frame;
         shifted.LocalLights[0].Position += glm::vec3(900, -24, 2000);
         shifted.Camera.Position = {-400, 800, 800};
@@ -34,16 +34,16 @@ inline void PointProjectionChecks()
             const auto right = horizontal[face];
             const auto up = glm::cross(right, forward);
             const auto vp = glm::dmat4(fit.VP[face]);
-            for (double axial : {near, 4 * near, .5 * range, double(range)}) {
+            for (double axial : {nearDepth, 4 * nearDepth, .5 * range, double(range)}) {
                 for (double x : {-1., -.2, 0., .7, 1.}) for (double y : {-1., 0., 1.}) {
                     const auto clip = vp * glm::dvec4(axial * (forward + x * right + y * up), 1);
-                    const double expected = (1 - near / axial) / (1 - near / range);
+                    const double expected = (1 - nearDepth / axial) / (1 - nearDepth / range);
                     maxDepth = std::max(maxDepth, std::abs((clip.z / clip.w + 1) * .5 - expected));
                     PointCheck(std::abs(clip.x / clip.w - x * (1 - 8. / side)) < .0002 &&
                         std::abs(clip.y / clip.w - y * (1 - 8. / side)) < .0002, "Point tile orientation or guard mismatch");
                 }
             }
-            for (double axial : {near / 2, double(range) * 1.01}) {
+            for (double axial : {nearDepth / 2, double(range) * 1.01}) {
                 const auto clip = vp * glm::dvec4(axial * forward, 1);
                 PointCheck(std::abs(clip.z) > clip.w, "Point face accepted a clipped axial depth");
             }

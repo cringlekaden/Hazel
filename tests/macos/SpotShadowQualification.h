@@ -32,11 +32,11 @@ inline void SpotProjectionChecks()
             frame.LocalLights = {light};
             const auto fit = FitSpotShadows(frame);
             const glm::dmat4 vp(fit.Data.VP[0]);
-            const double near = double(range) / 1024;
+            const double nearDepth = double(range) / 1024;
             const double tangent = std::sqrt(1.0 / (double(light.OuterCos) * light.OuterCos) - 1);
-            for (double z : {near, 4 * near, double(range) * .51, double(range)}) {
+            for (double z : {nearDepth, 4 * nearDepth, double(range) * .51, double(range)}) {
                 const auto axis = vp * glm::dvec4(z * forward, 1);
-                const double expected = (1 - near / z) / (1 - near / range);
+                const double expected = (1 - nearDepth / z) / (1 - nearDepth / range);
                 maximum = std::max(maximum, std::abs((axis.z / axis.w + 1) * .5 - expected));
                 for (const auto& radial : {right, -right, up, -up}) {
                     const auto edge = vp * glm::dvec4(z * (forward + tangent * radial), 1);

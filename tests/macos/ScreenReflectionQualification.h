@@ -159,9 +159,9 @@ inline void ScreenReflectionQualification(const std::filesystem::path& output,
                 const auto p=inverse*glm::dvec4(uv*2.-1.,depth,1);
                 return glm::dvec3(p)/p.w;
             };
-            const auto near=unproject(-1), far=unproject(1);
-            const auto direction=glm::normalize(far-near);
-            const auto point=near-direction*(near.y/direction.y);
+            const auto nearDepth=unproject(-1), farDepth=unproject(1);
+            const auto direction=glm::normalize(farDepth-nearDepth);
+            const auto point=nearDepth-direction*(nearDepth.y/direction.y);
             const auto ray=glm::reflect(direction,normal);
             const double t=(-3-point.z)/ray.z;
             if (t<=0 || t>16 || ray.y<.12 || ray.z>-.15) continue;
