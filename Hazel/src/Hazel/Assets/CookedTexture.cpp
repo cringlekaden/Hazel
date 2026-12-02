@@ -1,3 +1,4 @@
+#include "hzpch.h"
 #include "CookedTexture.h"
 
 #include <algorithm>
@@ -46,6 +47,7 @@ void ValidateInfo(const CookedTextureInfo &texture, uint32_t levels)
     Require(texture.Source == CookedTextureSource::ETC1S || texture.Source == CookedTextureSource::UASTC ||
                 texture.Source == CookedTextureSource::UASTCZstandard, "unknown encoding provenance");
     Require(!texture.SRGB || texture.ChannelMask >= 7, "sRGB requires color channels");
+    Require(!texture.HasBC7 || texture.ChannelMask >= 7, "BC7 requires RGB or RGBA channels");
 }
 
 void ValidateRange(CookedTextureRange range, size_t expected, uint64_t &offset, uint64_t end)
