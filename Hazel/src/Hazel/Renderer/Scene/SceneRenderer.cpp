@@ -74,12 +74,12 @@ bool CameraCut(const SceneSubmission& frame,const SceneCameraView& previous) {
         float radius = 0;
         for (unsigned axis = 0; axis < 3; ++axis)
             radius += std::abs(glm::dot(glm::vec3(draw.World[axis]), forward)) * half[axis];
-        const float far = depth + radius;
-        if (!std::isfinite(far) || far <= 0) continue;
+        const float farDepth = depth + radius;
+        if (!std::isfinite(farDepth) || farDepth <= 0) continue;
         // A batched room may surround the eye. Its bounds centre can cross the
         // eye plane while all visible surfaces remain at ordinary scene depth.
         // Use the midpoint of the positive part of the axial depth interval.
-        const float representative = .5f * std::max(depth - radius, 0.f) + .5f * far;
+        const float representative = .5f * std::max(depth - radius, 0.f) + .5f * farDepth;
         referenceDepth = std::min(referenceDepth, representative);
     }
     if (referenceDepth == std::numeric_limits<float>::max())
