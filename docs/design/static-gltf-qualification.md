@@ -69,22 +69,25 @@ matched footage or owner acceptance claimed.
 glTF Validator 2.0.0-dev.3.10 reported zero errors and warnings on the local
 Khronos originals, their static derivatives, the uncompressed control and the
 WebP demo source. It reported informational unsupported-extension entries on
-the meshopt samples. Validator coverage of codec bitstreams comes from the
-native negative tests and matched decoding controls.
+the meshopt samples. Native negative tests and matched controls exercise
+the codec bitstreams independently.
 
 ## Performance
 
 | Measurement | Baseline | Candidate |
 | --- | ---: | ---: |
-| Flight Helmet Release cold-process import with shared OS file cache | 1.09 s median, 115.13 MiB median peak RSS | Candidate did not repeat the matched Flight Helmet import in this record |
+| Flight Helmet Release cold-process import with shared OS file cache | 1.09 s median, approximately 115 MiB median peak RSS | 1.20 s median, approximately 119 MiB peak RSS, with a concurrent build |
+| Flight Helmet Release unchanged reimport | Unmeasured | 0.52 s median, approximately 112 MiB peak RSS, with a concurrent build |
 | Same 36-mesh demo CPU scene parse and resource resolution | 259.4 ms median | 69.6 ms median |
 | MeshoptCubeTest Release import | 0.29 s original optional KHR arm | 0.30 s required KHR arm |
 | DragonAttenuation Release import | Initial derivative failed at zero-area geometry | 0.90 s each original EXT and KHR arm on this run |
 | Demo geometry and textures | Common native formats | 45,080 bytes vertex/index payload and 1,310,736 bytes base-level pixel payload |
 | Full Exhibition Release startup | Historical committed-source Release about 32 s | 16.5–17.1 s in the working-tree checkout and cooked tests |
 
-The Exhibition timing conditions differ and do not establish a matched
-speedup. The 1080p 180 Hz historical timing study is preserved. Its 2.21 s
+The candidate Flight Helmet timings were collected during compilation. An
+idle-host comparison is needed to attribute the observed difference. The
+Exhibition timing conditions also differ. The 1080p 180 Hz historical
+timing study is preserved. Its 2.21 s
 tail event coincided with a 2.15 s CPU scene phase, an idle GPU interval and
 a zero presentation callback. The measured CPU validation change concerns
 scene load. New full-tour GPU and presentation intervals, texture residency
