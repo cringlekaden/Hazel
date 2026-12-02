@@ -28,6 +28,8 @@ def basis_imports(run, descriptor, assets, gltf_root, document, geometry, pack_f
             if diagnostic not in result.stderr or destination.exists():
                 raise RuntimeError('Invalid Basis input did not fail atomically: '+result.stderr)
             return None
+        if not cooked and ('using core fallback' not in result.stdout or list((destination/'images').glob('*.htex'))):
+            raise RuntimeError('Optional Basis fallback was not selected and diagnosed')
         return next((destination/'images').glob('*.htex' if cooked else '*.tga')).read_bytes()
 
     cases = {}
@@ -58,6 +60,9 @@ def basis_imports(run, descriptor, assets, gltf_root, document, geometry, pack_f
                 raise RuntimeError('Cooked Basis mip storage changed')
             if any(abs(a-expected[i % 4]) > 12 for i, a in enumerate(data[offset:offset+length])):
                 raise RuntimeError('Basis exceeded a 12-byte/channel source tolerance: '+filename)
+    result = run(['reimport-gltf', descriptor, 'Imported/BasisETC1S-RGBA/Import.himport'])
+    if result.returncode or '(unchanged)' not in result.stdout:
+        raise RuntimeError('Unchanged Basis reimport did not preserve its accepted generation')
     encoded = cases['ETC1S-RGBA.ktx2']
     candidate = copy.deepcopy(document)
     candidate['images'][index] = {'uri': 'data:image/ktx2;base64,'+base64.b64encode(encoded).decode()}
@@ -86,6 +91,25 @@ def basis_imports(run, descriptor, assets, gltf_root, document, geometry, pack_f
         struct.pack_into('<I', bad, at, value)
         invalid.write_bytes(bad)
         admit('BasisInvalid'+name, diagnostic='KHR_texture_basisu')
+    candidate = copy.deepcopy(document)
+    for material in candidate['materials']:
+        pbr = material.get('pbrMetallicRoughness', {})
+        if 'baseColorTexture' in pbr:
+            pbr['metallicRoughnessTexture'] = pbr.pop('baseColorTexture')
+    model.write_text(json.dumps(candidate), encoding='utf-8')
+    bad = bytearray(cases['UASTC-Zstandard-RGB.ktx2'])
+    frame = struct.unpack_from('<Q', bad, 80)[0]
+    bad[frame:frame+4] = b'BAD!'
+    invalid.write_bytes(bad)
+    admit('BasisInvalidZstandardFrame', diagnostic='KHR_texture_basisu')
+    invalid.write_bytes(encoded)
+    admit('BasisInvalidTransfer', diagnostic='DFD transfer')
+    bad = bytearray(encoded)
+    dfd = struct.unpack_from('<I', bad, 48)[0]
+    bad[dfd+30] = 0
+    invalid.write_bytes(bad)
+    model.write_text(json.dumps(document), encoding='utf-8')
+    admit('BasisInvalidDFDSample', diagnostic='DFD primary sample')
     document['extensionsRequired'].remove('KHR_texture_basisu')
     document['textures'][0]['source'] = core
     model.write_text(json.dumps(document), encoding='utf-8')

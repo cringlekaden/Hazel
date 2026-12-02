@@ -739,7 +739,7 @@ ImportedSceneData GLBPrivate::ReadDocument(std::string_view bytes, bool binary, 
             {
                 Require(mime.empty() || mime == "image/ktx2", "KHR_texture_basisu MIME must be image/ktx2");
                 imported.Cooked = DecodeBasisTexture(encoded.Data, size_t(encoded.Size),
-                                                      MaxImportedImageBytes - imageBytes);
+                                                      MaxImportedImageBytes - imageBytes, cancel);
                 const auto &info = imported.Cooked->Info;
                 Require(!transfer[i] || transfer[i] == (info.SRGB ? 2u : 1u),
                         "KHR_texture_basisu DFD transfer does not match material usage");

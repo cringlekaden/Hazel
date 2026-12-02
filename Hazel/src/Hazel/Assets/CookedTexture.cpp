@@ -10,7 +10,7 @@ namespace Hazel
 namespace
 {
 constexpr std::string_view Magic = "HZTEX001";
-constexpr uint32_t HeaderBytes = 32, LevelBytes = 40, PolicyVersion = 1;
+constexpr uint32_t HeaderBytes = 32, LevelBytes = 40;
 
 void Require(bool condition, const char *reason)
 {
@@ -109,7 +109,7 @@ CookedTextureInfo ReadCookedTextureInfo(std::istream &stream)
     texture.HasBC7 = (flags & 2) != 0;
     texture.ChannelMask = flags >> 2;
     texture.Source = CookedTextureSource(ReadInteger(stream, 4));
-    Require(ReadInteger(stream, 4) == PolicyVersion, "unknown cooking policy");
+    Require(ReadInteger(stream, 4) == CookedTexturePolicyVersion, "unknown cooking policy");
     ValidateInfo(texture, levels);
 
     uint64_t offset = HeaderBytes + levels * LevelBytes;
@@ -144,7 +144,8 @@ std::vector<uint8_t> ReadCookedTextureLevel(std::istream &stream, CookedTextureR
     return data;
 }
 
-std::string EncodeCookedTexture(const CookedTexture &texture)
+void EncodeCookedTexture(const CookedTexture &texture,
+                         const std::function<void(std::string_view)> &write)
 {
     const auto &info = texture.Info;
     Require(texture.RGBA8.size() <= TextureLevelCount(info.Width, info.Height), "invalid level count");
@@ -157,7 +158,7 @@ std::string EncodeCookedTexture(const CookedTexture &texture)
     WriteInteger(out, levels, 4);
     WriteInteger(out, (info.ChannelMask << 2) | (info.HasBC7 ? 2 : 0) | (info.SRGB ? 1 : 0), 4);
     WriteInteger(out, uint32_t(info.Source), 4);
-    WriteInteger(out, PolicyVersion, 4);
+    WriteInteger(out, CookedTexturePolicyVersion, 4);
     uint64_t offset = HeaderBytes + levels * LevelBytes;
     uint32_t width = info.Width, height = info.Height;
     for (uint32_t i = 0; i < levels; ++i)
@@ -182,17 +183,23 @@ std::string EncodeCookedTexture(const CookedTexture &texture)
         width = std::max(1u, width / 2);
         height = std::max(1u, height / 2);
     }
-    out.reserve(size_t(offset));
+    write(out);
     for (uint32_t i = 0; i < levels; ++i)
     {
         const auto &rgba = texture.RGBA8[i];
-        out.append(reinterpret_cast<const char *>(rgba.data()), rgba.size());
+        write({reinterpret_cast<const char *>(rgba.data()), rgba.size()});
         if (info.HasBC7)
         {
             const auto &bc = texture.BC7[i];
-            out.append(reinterpret_cast<const char *>(bc.data()), bc.size());
+            write({reinterpret_cast<const char *>(bc.data()), bc.size()});
         }
     }
-    return out;
+}
+
+std::string EncodeCookedTexture(const CookedTexture &texture)
+{
+    std::string bytes;
+    EncodeCookedTexture(texture, [&](std::string_view chunk) { bytes.append(chunk); });
+    return bytes;
 }
 }

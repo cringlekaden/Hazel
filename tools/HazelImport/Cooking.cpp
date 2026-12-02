@@ -383,8 +383,7 @@ size_t ImportedImageData::PayloadBytes() const
 
 std::string CookImage(const ImportedImageData &image)
 {
-    if (image.Cooked)
-        return EncodeCookedTexture(*image.Cooked);
+    Require(!image.Cooked, "CookImage expects legacy TGA input");
     auto &pixels = image.Pixels;
     Require(pixels.Width && pixels.Width <= 65535 && pixels.Height && pixels.Height <= 65535 &&
                 pixels.Format == ImageFormat::RGBA8 &&

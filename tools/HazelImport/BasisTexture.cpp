@@ -113,7 +113,7 @@ void ValidateETC1S(const Container &source, uint64_t sgd, uint64_t length, uint3
 }
 }
 
-CookedTexture DecodeBasisTexture(const uint8_t *data, size_t bytes, size_t retainedBudget)
+CookedTexture DecodeBasisTexture(const uint8_t *data, size_t bytes, size_t retainedBudget, const Cancel &cancel)
 {
     Require(data && bytes >= 80 && bytes <= 64 * 1024 * 1024 &&
                 std::memcmp(data, basist::g_ktx2_file_identifier, 12) == 0, "invalid KTX2 signature or size");
@@ -151,6 +151,15 @@ CookedTexture DecodeBasisTexture(const uint8_t *data, size_t bytes, size_t retai
             "expected ETC1S BasisLZ or UASTC LDR with optional Zstandard");
     info.Source = etc1s ? CookedTextureSource::ETC1S :
         scheme == 2 ? CookedTextureSource::UASTCZstandard : CookedTextureSource::UASTC;
+    const auto planes = source.Integer(dfd + 20, 8);
+    // Older KTX2 BasisLZ writers used zero for the supercompressed planes.
+    Require(etc1s ? (!planes || planes == (dfdLength == 60 ? 0x0808u : 8u)) : planes == 16,
+            "invalid DFD plane sizes");
+    Require(!source.Integer(dfd + 28, 2) && source.Integer(dfd + 30, 1) == (etc1s ? 63 : 127) &&
+                !source.Integer(dfd + 32, 4), "invalid DFD primary sample layout");
+    if (dfdLength == 60)
+        Require(etc1s && source.Integer(dfd + 44, 2) == 64 && source.Integer(dfd + 46, 1) == 63 &&
+                    !source.Integer(dfd + 48, 4), "invalid DFD secondary sample layout");
     const auto first = source.Integer(dfd + 31, 1) & 15;
     const bool secondSample = dfdLength == 60;
     const auto second = secondSample ? source.Integer(dfd + 47, 1) & 15 : 0;
@@ -218,6 +227,7 @@ CookedTexture DecodeBasisTexture(const uint8_t *data, size_t bytes, size_t retai
     height = info.Height;
     for (uint32_t i = 0; i < levels; ++i)
     {
+        CheckCancelled(cancel);
         basist::ktx2_image_level_info level{};
         Require(transcoder.get_image_level_info(level, i, 0, 0) &&
                     level.m_orig_width == width && level.m_orig_height == height,

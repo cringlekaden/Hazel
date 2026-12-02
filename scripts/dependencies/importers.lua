@@ -58,12 +58,15 @@ end
 -- qualification link this; Hazel/Nutella retain source/parser-free asset codecs.
 local tinyPin=json.decode(io.readfile(root .. "/Hazel/vendor/tinygltf3/PROVENANCE.json"))
 local mikkPin=json.decode(io.readfile(root .. "/Hazel/vendor/mikktspace/PROVENANCE.json"))
+local basisPin = json.decode(io.readfile(root .. "/Hazel/vendor/basis_universal/PROVENANCE.json"))
 project "HazelImport"
     location (root .. "/build/HazelImport")
     kind "StaticLib"
     language "C++"
     defines {'HZ_IMPORT_TINYGLTF_COMMIT="' .. tinyPin.commit .. '"','HZ_IMPORT_MIKK_COMMIT="' .. mikkPin.commit .. '"'}
-    defines {"BASISD_SUPPORT_KTX2=1", "BASISD_SUPPORT_KTX2_ZSTD=1"}
+    defines {"BASISD_SUPPORT_KTX2=1", "BASISD_SUPPORT_KTX2_ZSTD=1",
+             'HZ_IMPORT_BASIS_COMMIT="' .. basisPin.commit .. '"',
+             'HZ_IMPORT_ZSTD_COMMIT="' .. basisPin.zstandard.commit .. '"'}
     cppdialect "C++17"
     cdialect "C11"
     staticruntime "Off"

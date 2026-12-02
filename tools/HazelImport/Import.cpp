@@ -24,6 +24,29 @@ void Put(const std::filesystem::path &path, const std::string &bytes)
     std::filesystem::create_directories(path.parent_path());
     FileSystem::WriteNewFile(path, bytes);
 }
+std::string PublishCookedImage(const Request &request, const CookedTexture &image,
+                               const std::filesystem::path &path, bool hash)
+{
+    std::string digest = "Hazel texture chunks v1\n";
+    const auto encode = [&](std::ostream *output) {
+        EncodeCookedTexture(image, [&](std::string_view chunk) {
+            CheckCancelled(request.Cancelled);
+            if (hash)
+                digest += AssetHash(chunk);
+            if (output)
+                output->write(chunk.data(), static_cast<std::streamsize>(chunk.size()));
+        });
+    };
+    if (path.empty())
+        encode(nullptr);
+    else
+    {
+        std::filesystem::create_directories(path.parent_path());
+        FileSystem::WriteFileAtomically(path, [&](std::ostream &out) { encode(&out); },
+                                        WriteMode::CreateNew);
+    }
+    return hash ? AssetHash(digest) : std::string{};
+}
 struct OwnedStage
 {
     std::filesystem::path Path;
@@ -241,6 +264,10 @@ static Result PublishBundle(const Request &r, ImportedSceneData d, const std::st
     if (!dependencies.empty() || r.Source.extension() == ".gltf")
         sourceReference = r.Destination / "source" / sourceName;
     const auto sourceHash = SourceHash(sourceBytes, dependencies);
+    auto producer = d.Adapter + "/Mikk-" HZ_IMPORT_MIKK_COMMIT;
+    if (std::any_of(d.Images.begin(), d.Images.end(), [](const auto &image) { return bool(image.Cooked); }))
+        producer += "/HTex-" + std::to_string(CookedTexturePolicyVersion) +
+            "/Basis-" HZ_IMPORT_BASIS_COMMIT "/Zstd-" HZ_IMPORT_ZSTD_COMMIT;
     auto destination = Project::ResolveOwnedAsset(r.Assets, r.Destination);
     auto manifestPath = r.Destination / "Import.himport";
     Require(reimport ? std::filesystem::is_directory(destination)
@@ -270,7 +297,7 @@ static Result PublishBundle(const Request &r, ImportedSceneData d, const std::st
         manifestFile.Open(Project::ResolveOwnedAsset(r.Assets, manifestPath));
         old = ReadImportText(manifestFile.Original());
         CheckMappings(r.Assets, manifestPath, old);
-        Require(old.Producer == d.Adapter + "/Mikk-" HZ_IMPORT_MIKK_COMMIT,
+        Require(old.Producer == producer,
                 "Import producer revision changed; import into a new folder to inspect/reconcile "
                 "the new recipe");
         Require(Project::ResolveOwnedAsset(r.Assets, old.Source) == r.Source && old.Scene == r.Scene,
@@ -320,7 +347,7 @@ static Result PublishBundle(const Request &r, ImportedSceneData d, const std::st
     m.Source = sourceReference;
     m.SourceHash = sourceHash;
     m.SourceNotice = d.SourceNotice;
-    m.Producer = d.Adapter + "/Mikk-" HZ_IMPORT_MIKK_COMMIT;
+    m.Producer = producer;
     m.Scene = r.Scene;
     m.Prefab = r.Destination / "Model.hprefab";
     // Several material slots can reference the same packed image. Hash its canonical
@@ -337,7 +364,10 @@ static Result PublishBundle(const Request &r, ImportedSceneData d, const std::st
         CheckCancelled(r.Cancelled);
         auto &image = d.Images[i];
         imagePaths[i] = r.Destination / "images" / (std::to_string(i) + (image.Cooked ? ".htex" : ".tga"));
-        if (!reimport || usedImages[i])
+        if ((!reimport || usedImages[i]) && image.Cooked)
+            imageHashes[i] = PublishCookedImage(r, *image.Cooked,
+                reimport ? std::filesystem::path{} : stagedRoot / imagePaths[i], usedImages[i]);
+        else if (!reimport || usedImages[i])
         {
             const auto cooked = CookImage(image);
             if (usedImages[i])
