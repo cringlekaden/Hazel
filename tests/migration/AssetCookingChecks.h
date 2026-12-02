@@ -1,5 +1,7 @@
 #pragma once
 #include "Hazel/Assets/ImportedAsset.h"
+#include "Hazel/Assets/CookedTexture.h"
+#include <sstream>
 inline void AssetCookingChecks()
 {
     using namespace Hazel;
@@ -42,6 +44,37 @@ inline void AssetCookingChecks()
         }
         Check(rejected, "Malformed native asset accepted");
     };
+    CookedTexture texture;
+    texture.Info.Width = 8;
+    texture.Info.Height = 4;
+    texture.Info.SRGB = true;
+    texture.Info.HasBC7 = true;
+    texture.Info.ChannelMask = 15;
+    texture.Info.Source = CookedTextureSource::UASTCZstandard;
+    texture.RGBA8 = {std::vector<uint8_t>(128, 11), std::vector<uint8_t>(32, 31)};
+    texture.BC7 = {std::vector<uint8_t>(32, 17), std::vector<uint8_t>(16, 37)};
+    const auto encodedTexture = EncodeCookedTexture(texture);
+    std::istringstream stream(encodedTexture);
+    const auto textureInfo = ReadCookedTextureInfo(stream);
+    Check(textureInfo.SRGB && textureInfo.Levels.size() == 2 &&
+              textureInfo.Levels[1].Width == 4 && textureInfo.Levels[1].Height == 2 &&
+              textureInfo.PayloadBytes(CookedTextureFormat::BC7) == 48 &&
+              ReadCookedTextureLevel(stream, textureInfo.Levels[1].RGBA8) == texture.RGBA8[1] &&
+              ReadCookedTextureLevel(stream, textureInfo.Levels[1].BC7) == texture.BC7[1],
+          "Cooked texture lost authored partial mips or compressed block rounding");
+    for (size_t size = 0; size < encodedTexture.size(); ++size)
+        rejects([&] {
+            std::istringstream truncated(encodedTexture.substr(0, size));
+            ReadCookedTextureInfo(truncated);
+        });
+    for (const size_t index : {0u, 11u, 16u, 28u, 32u, 40u, 48u, 56u})
+        rejects([&] {
+            auto malformed = encodedTexture;
+            malformed[index] = char(255);
+            std::istringstream corruptStream(malformed);
+            ReadCookedTextureInfo(corruptStream);
+        });
+    std::cout << "PASS: portable cooked texture schema, partial mip ranges, block rounding and malformed input\n";
     AssetNotice("Original attribution\nwith lines\tand tabs");
     rejects([&] { AssetNotice(std::string(65537, 'x')); });
     rejects([&] { AssetNotice(std::string("bad\0notice", 10)); });

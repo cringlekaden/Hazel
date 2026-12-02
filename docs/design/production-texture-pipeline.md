@@ -75,3 +75,15 @@ or fixture tool.
 [Khronos KHR_texture_basisu at c995323](https://github.com/KhronosGroup/glTF/blob/c995323e16cccb299298dfa07697b0e39be76517/extensions/2.0/Khronos/KHR_texture_basisu/README.md) ·
 [KTX 2.0.4](https://registry.khronos.org/KTX/specs/2.0/ktxspec.v2.html) ·
 [Khronos GPU format guide](https://github.com/KhronosGroup/3D-Formats-Guidelines/blob/main/KTXDeveloperGuide.md)
+
+Version 1 uses an eight-byte `HZTEX001` signature. Little-endian base
+dimensions, level count, transfer and channel flags, source kind and
+policy version precede fixed mip descriptors. Each descriptor holds its
+dimensions and explicit byte ranges for RGBA8 and optional BC7. Payloads
+are contiguous in level order and tightly packed with top-left rows.
+The RGBA8 row has four bytes per texel. BC7 uses 16 bytes per 4 × 4
+block, including rounded terminal blocks. All levels are authored.
+The reader bounds the file to 256 MiB and validates every range and
+the final file length before reading a selected payload. The initial
+CPU checkpoint passed a non-square partial-chain round trip and all
+truncated prefixes of its test artifact.
