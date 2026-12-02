@@ -1,0 +1,13 @@
+{
+  "repository": "https://github.com/zeux/meshoptimizer",
+  "commit": "6daea4695c48338363b08022d2fb15deaef6ac09",
+  "version": "v0.25",
+  "license": "MIT",
+  "files": [
+    "LICENSE.md",
+    "src/meshoptimizer.h",
+    "src/vertexcodec.cpp",
+    "src/indexcodec.cpp",
+    "src/vertexfilter.cpp"
+  ]
+}

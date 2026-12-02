@@ -69,10 +69,11 @@ project "HazelImport"
     targetdir (root .. "/bin/" .. outputdir .. "/%{prj.name}")
     objdir (root .. "/bin-int/" .. outputdir .. "/%{prj.name}")
     files {root .. "/tools/HazelImport/**.cpp",root .. "/tools/HazelImport/Allocation.c",root .. "/tools/HazelImport/**.h",
-           root .. "/Hazel/vendor/libwebp/src/**.c", root .. "/Hazel/vendor/libwebp/src/**.h"}
+           root .. "/Hazel/vendor/libwebp/src/**.c", root .. "/Hazel/vendor/libwebp/src/**.h",
+           root .. "/Hazel/vendor/meshoptimizer/**.cpp", root .. "/Hazel/vendor/meshoptimizer/**.h"}
     includedirs {root .. "/Hazel/src",root .. "/tools/HazelImport"}
     externalincludedirs {root .. "/Hazel/vendor/spdlog/include",root .. "/Hazel/vendor/yaml-cpp/include",root .. "/Hazel/vendor/entt/include",root .. "/Hazel/vendor/imgui",root .. "/Hazel/vendor/glm",root .. "/Hazel/vendor/tinygltf3",root .. "/Hazel/vendor/mikktspace"}
-    externalincludedirs {root .. "/Hazel/vendor/libwebp"}
+    externalincludedirs {root .. "/Hazel/vendor/libwebp", root .. "/Hazel/vendor/meshoptimizer"}
     filter "system:windows"
         defines {"HZ_PLATFORM_WINDOWS"}
         buildoptions {"/utf-8"}

@@ -52,7 +52,9 @@ before it publishes a generation.
 | KHR_materials_variants | Unsupported | The engine supports native per-slot material overrides. |
 | KHR_lights_punctual | Unsupported | Native directional, point and spot lights have separate photometric conventions. |
 | KHR_mesh_quantization | Supported for static triangles | Bounded interleaved input, signed and unsigned position/UV conversions, normalized signed normals and tangents, and preserved node and texture transforms. Uses the existing cooked vertex format. |
-| KHR_draco_mesh_compression, KHR_meshopt_compression, EXT_meshopt_compression | Unsupported | Producer-side decoding gaps. |
+| EXT_meshopt_compression | Implemented for static mesh input | Decodes v0 attributes, triangles and index sequences to ordinary native geometry. |
+| KHR_meshopt_compression | Implemented for static mesh input against the Khronos release candidate | Also accepts v1 attribute coding and the COLOR filter. Required placeholder and optional resident core buffer paths share the bounded view decoder. |
+| KHR_draco_mesh_compression | Unsupported | Producer-side decoding gap. |
 | EXT_texture_webp | Supported for static 2D images | Local, embedded or base64 WebP. The producer cooks decoded RGBA8 and keeps per-slot transfer and sampler semantics. An optional unusable WebP source may use its core PNG/JPEG fallback with a diagnostic. |
 | KHR_texture_basisu, MSFT_texture_dds | Unsupported | Producer decoding and source mip import are unavailable for these encodings. |
 | EXT_mesh_gpu_instancing | Unsupported | Ordinary nodes can reference shared cooked geometry. |

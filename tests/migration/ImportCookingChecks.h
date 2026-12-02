@@ -4,10 +4,12 @@
 #include <initializer_list>
 #include <string_view>
 #include "ImportFixture.h"
+#include "GLBMeshoptChecks.h"
 inline void ImportCookingChecks()
 {
     using namespace Hazel;
     using namespace Hazel::Import;
+    GLBMeshoptChecks();
     const auto fixture = ImportFixture();
     const auto &json = fixture.first;
     const auto &bin = fixture.second;

@@ -176,3 +176,34 @@ The deterministic CLI test checks exact BGRA bytes against independent
 authored RGBA values, including alpha, and tests external and embedded images,
 optional fallback, and a truncated required source. BasisU/KTX2 and native
 compressed texture residency remain separate A2 gates.
+
+## A3 meshopt checkpoint
+
+Hazel decodes both `EXT_meshopt_compression` and the Khronos release candidate
+in an import-owned buffer-view table. Embedded and local source buffers share
+the same bound checks. Required placeholder buffers reserve a declared
+logical range without allocating uncompressed source data. Each expanded view
+is decoded once, with a 128 MiB aggregate expansion limit and bounded
+temporary index storage. Attributes, triangle lists and index sequences
+converge on existing accessor reads. EXT accepts v0 vertex blocks and the EXT
+filters. KHR also accepts v1 and the COLOR filter. Vendor filter inputs are
+checked before in-place filtering, and narrow indices are checked before
+conversion from the decoder's full width.
+
+The v0.25 meshoptimizer files match their pinned upstream sources byte for
+byte. The MIT license remains with the producer dependency. Native mesh,
+material and prefab formats are unchanged. A malformed optional stream may
+use a resident validated core buffer, with a diagnostic. A malformed
+required stream rejects the source.
+
+Release SceneFoundationSmoke passed byte-identical geometry comparisons for
+both extension families and both index modes, optional fallback, and
+required malformed bitstreams and layouts. Native CLI import of the
+Khronos MeshoptCubeTest KHR fixture also succeeded after removing its
+rotation animation, with its 35 static meshes and compressed views retained.
+The original and the static derivative are recorded separately.
+The initial static DragonAttenuation KHR and EXT attempts reached the common
+mesh cooker and failed at the existing zero-area triangle gate. The fixture
+artifacts and checksums are under `build/static-gltf/corpus/`, pinned to
+glTF-Sample-Assets `e124e8d8d7330a5372bc2b4d00d39a4a9d7997ea`. Draco remains
+outside this checkpoint.

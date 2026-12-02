@@ -49,3 +49,10 @@ guards. The snapshot includes [BSD-3-Clause terms](../../Hazel/vendor/libwebp/CO
 and the [patent grant](../../Hazel/vendor/libwebp/PATENTS).
 Hazel and Nutella use native cooked texture files. The decoder is linked into
 HazelProject and the import qualification target.
+
+## meshoptimizer
+
+Premake links pristine decoder/codec sources from [meshoptimizer v0.25](../../Hazel/vendor/meshoptimizer/PROVENANCE.json)
+at `6daea4695c48338363b08022d2fb15deaef6ac09` into HazelImport.
+The [MIT license](../../Hazel/vendor/meshoptimizer/LICENSE.md) accompanies the
+snapshot. Native geometry uses existing formats in Hazelnut and Nutella.

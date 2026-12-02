@@ -1,11 +1,13 @@
 // Private GLB adapter checks. No symbols/types escape to engine assets or cooking.
 #pragma once
 #include "tinygltf_json_c.h"
+#include "GLBMeshopt.h"
 #include "Hazel/Assets/Material.h"
 #include "Hazel/Utils/UTF8.h"
 #include <set>
 #include <cmath>
 #include <limits>
+#include <optional>
 #include <utility>
 #include <vector>
 namespace Hazel::Import::GLBPrivate
@@ -226,12 +228,57 @@ struct MaterialSemantics
     float Dispersion = 0;
     std::array<TextureSemantics, MaterialTextureCount> Textures;
 };
+inline MeshoptView MeshoptSemantics(const JSON &n, bool khronos,
+                                                 bool required, size_t length, size_t stride)
+{
+    Object(n, {"buffer", "byteOffset", "byteLength", "byteStride", "count", "mode", "filter"});
+    MeshoptView view;
+    view.Khronos = khronos;
+    view.Required = required;
+    view.Buffer = unsigned(Integer(Need(n, "buffer"), 4095));
+    if (const auto offset = Get(n, "byteOffset"))
+        view.Offset = size_t(Integer(*offset, 67108864));
+    view.Length = size_t(Integer(Need(n, "byteLength"), 67108864));
+    view.Stride = size_t(Integer(Need(n, "byteStride"), 256));
+    view.Count = size_t(Integer(Need(n, "count"), 3000000));
+    Require(view.Length && view.Count && view.Stride && length == view.Count * view.Stride &&
+                (khronos || !stride || stride == view.Stride),
+            "invalid meshopt encoded length/count/decoded stride or length");
+
+    const auto mode = Text(Need(n, "mode"));
+    if (mode == "TRIANGLES") view.Mode = MeshoptMode::Triangles;
+    else if (mode == "INDICES") view.Mode = MeshoptMode::Indices;
+    else Require(mode == "ATTRIBUTES", "unknown meshopt compression mode");
+
+    const auto filter = Get(n, "filter");
+    const auto name = filter ? Text(*filter) : "NONE";
+    if (name == "OCTAHEDRAL") view.Filter = MeshoptFilter::Octahedral;
+    else if (name == "QUATERNION") view.Filter = MeshoptFilter::Quaternion;
+    else if (name == "EXPONENTIAL") view.Filter = MeshoptFilter::Exponential;
+    else if (name == "COLOR" && khronos) view.Filter = MeshoptFilter::Color;
+    else Require(name == "NONE", "unknown meshopt filter for this extension");
+
+    if (view.Mode == MeshoptMode::Attributes)
+        Require(view.Stride % 4 == 0, "meshopt ATTRIBUTES stride must be a multiple of four");
+    else
+        Require((view.Stride == 2 || view.Stride == 4) && view.Filter == MeshoptFilter::None &&
+                    (view.Mode != MeshoptMode::Triangles || view.Count % 3 == 0),
+                "invalid meshopt index layout or filter");
+    if (view.Filter == MeshoptFilter::Octahedral || view.Filter == MeshoptFilter::Color)
+        Require(view.Stride == 4 || view.Stride == 8, "meshopt filter requires a four or eight byte stride");
+    if (view.Filter == MeshoptFilter::Quaternion)
+        Require(view.Stride == 8, "meshopt QUATERNION requires an eight byte stride");
+    return view;
+}
+
 struct DocumentSemantics
 {
     std::vector<MaterialSemantics> Materials;
     bool MeshQuantization = false;
     std::vector<int> WebPImages;
     bool WebPRequired = false;
+    std::vector<std::optional<MeshoptView>> CompressedViews;
+    std::vector<std::string> FallbackBuffers;
 };
 inline DocumentSemantics Preflight(const JSON &root)
 {
@@ -262,7 +309,8 @@ inline DocumentSemantics Preflight(const JSON &root)
                     name == SpecularExtension || name == ClearcoatExtension || name == TransmissionExtension ||
                     name == VolumeExtension || name == DispersionExtension || name == AnisotropyExtension ||
                     name == DiffuseTransmissionExtension || name == SheenExtension || name == IridescenceExtension ||
-                    name == MeshQuantizationExtension || name == WebPExtension;
+                    name == MeshQuantizationExtension || name == WebPExtension ||
+                    name == ExtMeshopt || name == KhrMeshopt;
     };
     Each(root, "extensionsUsed", 256, [&](const auto &e) {
         const auto name = Text(e);
@@ -284,20 +332,48 @@ inline DocumentSemantics Preflight(const JSON &root)
     Require(!meshQuantization || required.count(MeshQuantizationExtension),
             "KHR_mesh_quantization must be declared in extensionsRequired");
     IntField(root, "scene", 9999);
-    Each(root, "buffers", 4096, [](auto &n) {
-        Object(n, {"name", "byteLength", "uri"});
+    const auto meshopt = [&](const JSON &extensions) {
+        Object(extensions, {ExtMeshopt, KhrMeshopt});
+        const auto ext = Get(extensions, ExtMeshopt), khr = Get(extensions, KhrMeshopt);
+        Require(!ext || !khr, "buffer or view cannot combine both meshopt extensions");
+        Require((!ext || used.count(ExtMeshopt)) && (!khr || used.count(KhrMeshopt)),
+                "undeclared meshopt extension");
+        return std::make_pair(ext ? ext : khr, khr != nullptr);
+    };
+    std::vector<std::string> fallbackBuffers;
+    Each(root, "buffers", 4096, [&](auto &n) {
+        Object(n, {"name", "byteLength", "uri", "extensions"});
         Require(Integer(Need(n, "byteLength"), 67108864) > 0, "empty buffer is unsupported");
         if (auto uri = Get(n, "uri"))
             Require(!Text(*uri).empty(), "buffer URI is empty");
+        std::string fallback;
+        if (const auto extensions = Get(n, "extensions"))
+        {
+            const auto [value, khr] = meshopt(*extensions);
+            if (value)
+            {
+                Object(*value, {"fallback"});
+                if (const auto field = Get(*value, "fallback"))
+                {
+                    Boolean(*field);
+                    if (field->u.boolean)
+                        fallback = khr ? KhrMeshopt : ExtMeshopt;
+                }
+            }
+        }
+        fallbackBuffers.push_back(std::move(fallback));
     });
-    Each(root, "bufferViews", 65536, [](auto &n) {
-        Object(n, {"name", "buffer", "byteOffset", "byteLength", "byteStride", "target"});
+    std::vector<std::optional<MeshoptView>> compressedViews;
+    Each(root, "bufferViews", 65536, [&](auto &n) {
+        Object(n, {"name", "buffer", "byteOffset", "byteLength", "byteStride", "target", "extensions"});
         Integer(Need(n, "buffer"), 4095);
-        Require(Integer(Need(n, "byteLength"), 67108864) > 0, "empty buffer view");
+        const auto length = Integer(Need(n, "byteLength"), 67108864);
+        Require(length > 0, "empty buffer view");
         IntField(n, "byteOffset", 67108864);
+        size_t stride = 0;
         if (auto s = Get(n, "byteStride"))
         {
-            auto stride = Integer(*s, 252);
+            stride = size_t(Integer(*s, 252));
             Require(stride >= 4 && stride % 4 == 0,
                     "bufferView byteStride requires 4..252, multiple of 4");
         }
@@ -306,6 +382,15 @@ inline DocumentSemantics Preflight(const JSON &root)
             auto target = Integer(*t);
             Require(target == 34962 || target == 34963, "unsupported bufferView target");
         }
+        std::optional<MeshoptView> compressed;
+        if (const auto extensions = Get(n, "extensions"))
+        {
+            const auto [value, khr] = meshopt(*extensions);
+            if (value)
+                compressed = MeshoptSemantics(*value, khr, required.count(khr ? KhrMeshopt : ExtMeshopt),
+                                               size_t(length), stride);
+        }
+        compressedViews.push_back(compressed);
     });
     Each(root, "accessors", 65536, [](auto &n) {
         Object(n, {"name", "bufferView", "byteOffset", "componentType", "normalized", "count",
@@ -730,6 +815,7 @@ inline DocumentSemantics Preflight(const JSON &root)
         for (size_t i = 0; i < nodes.u.array.count; ++i)
             Integer(nodes.u.array.items[i], 9999);
     });
-    return {std::move(materialSemantics), meshQuantization, std::move(webPImages), webPRequired};
+    return {std::move(materialSemantics), meshQuantization, std::move(webPImages), webPRequired,
+            std::move(compressedViews), std::move(fallbackBuffers)};
 }
 } // namespace Hazel::Import::GLBPrivate

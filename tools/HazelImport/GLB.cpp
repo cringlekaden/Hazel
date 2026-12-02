@@ -101,15 +101,84 @@ struct Span
     const uint8_t *Data;
     uint64_t Size;
 };
-Span View(const tg3_model &m, int index)
+class BufferViews
 {
-    auto &v = At(m.buffer_views, m.buffer_views_count, index, "bufferView");
-    auto &b = At(m.buffers, m.buffers_count, v.buffer, "buffer");
-    Require(v.byte_offset <= b.byte_length && v.byte_length <= b.byte_length - v.byte_offset &&
-                b.byte_length <= b.data.count,
-            "bufferView escapes its declared buffer");
-    return {b.data.data + v.byte_offset, v.byte_length};
-}
+public:
+    BufferViews(const tg3_model &model, const DocumentSemantics &semantics, const Cancel &cancel)
+        : Model(model), Decoded(model.buffer_views_count)
+    {
+        Require(semantics.CompressedViews.size() == Model.buffer_views_count &&
+                    semantics.FallbackBuffers.size() == Model.buffers_count,
+                "buffer layout count changed during parsing");
+        std::vector<bool> placeholders(Model.buffers_count);
+        for (uint32_t i = 0; i < Model.buffers_count; ++i)
+        {
+            const auto &buffer = Model.buffers[i];
+            placeholders[i] = !buffer.data.count && !buffer.uri.len;
+            Require(placeholders[i] || buffer.data.count == buffer.byte_length,
+                    "buffers[" + std::to_string(i) + "] does not match the declared byteLength");
+        }
+        constexpr size_t decodedLimit = 128 * 1024 * 1024;
+        size_t decodedBytes = 0;
+        std::vector<bool> placeholderUsed(Model.buffers_count);
+        for (uint32_t i = 0; i < Model.buffer_views_count; ++i)
+        {
+            const auto &layout = Model.buffer_views[i];
+            const auto &buffer = At(Model.buffers, Model.buffers_count, layout.buffer, "buffer");
+            const auto &compressed = semantics.CompressedViews[i];
+            const auto &tag = semantics.FallbackBuffers[layout.buffer];
+            const auto label = "bufferViews[" + std::to_string(i) + "]";
+            Require(tag.empty() || (compressed && tag == compressed->Extension()),
+                    label + " references a fallback buffer without the matching extension");
+            Require(layout.byte_offset <= buffer.byte_length &&
+                        layout.byte_length <= buffer.byte_length - layout.byte_offset,
+                    label + " escapes its declared buffer");
+            const bool placeholder = placeholders[layout.buffer];
+            Require(!placeholder || (compressed && compressed->Required),
+                    label + " requires a resident core buffer or required meshopt data");
+            placeholderUsed[layout.buffer] = true;
+            if (!compressed)
+                continue;
+            CheckCancelled(cancel);
+            const auto &source = At(Model.buffers, Model.buffers_count, int(compressed->Buffer),
+                                    "meshopt compressed buffer");
+            const auto context = label + " " + compressed->Extension();
+            Require(semantics.FallbackBuffers[compressed->Buffer].empty() && source.data.data &&
+                        compressed->Offset <= source.data.count &&
+                        compressed->Length <= source.data.count - compressed->Offset,
+                    context + " has an invalid compressed source range");
+            Require(layout.byte_length <= decodedLimit - decodedBytes,
+                    context + " exceeds the 128 MiB decoded meshopt view budget");
+            try
+            {
+                Decoded[i] = DecodeMeshopt(*compressed, source.data.data + compressed->Offset);
+                decodedBytes += Decoded[i].size();
+            }
+            catch (const std::runtime_error &error)
+            {
+                if (compressed->Required || placeholder)
+                    throw std::runtime_error(context + ": " + error.what());
+                OperationProgress::Report(context + " using core fallback: " + error.what());
+            }
+        }
+        for (uint32_t i = 0; i < Model.buffers_count; ++i)
+            Require(!placeholders[i] || placeholderUsed[i],
+                    "buffers[" + std::to_string(i) + "] has no resource");
+    }
+
+    Span Read(int index) const
+    {
+        const auto &layout = At(Model.buffer_views, Model.buffer_views_count, index, "bufferView");
+        const auto &decoded = Decoded[size_t(index)];
+        if (!decoded.empty())
+            return {decoded.data(), decoded.size()};
+        const auto &buffer = Model.buffers[layout.buffer];
+        return {buffer.data.data + layout.byte_offset, layout.byte_length};
+    }
+private:
+    const tg3_model &Model;
+    std::vector<std::vector<uint8_t>> Decoded;
+};
 unsigned ComponentBytes(int component)
 {
     return component == 5126 || component == 5125 ? 4 :
@@ -181,7 +250,8 @@ struct Accessor
     }
 };
 enum class AccessorUse { Position, Direction, TexCoord, Color, Index };
-Accessor ReadAccessor(const tg3_model &m, int index, int components, AccessorUse use,
+Accessor ReadAccessor(const tg3_model &m, const BufferViews &views,
+                      int index, int components, AccessorUse use,
                       bool quantization = false)
 {
     auto &a = At(m.accessors, m.accessors_count, index, "accessor");
@@ -213,7 +283,7 @@ Accessor ReadAccessor(const tg3_model &m, int index, int components, AccessorUse
     Accessor result{a.count, stride, a.component_type, components, a.normalized != 0};
     if (base)
     {
-        const auto span = View(m, a.buffer_view);
+        const auto span = views.Read(a.buffer_view);
         Require(stride >= element && stride <= 252 && stride % size == 0 &&
                     a.byte_offset % size == 0 && base->byte_offset % size == 0 && a.byte_offset <= span.Size,
                 "invalid accessor stride/alignment/offset");
@@ -234,7 +304,7 @@ Accessor ReadAccessor(const tg3_model &m, int index, int components, AccessorUse
         result.SparseIndexBytes = ComponentBytes(sparse.indices.component_type);
         const auto sparseData = [&](int view, uint64_t offset, unsigned alignment, uint64_t bytes) {
             const auto &layout = At(m.buffer_views, m.buffer_views_count, view, "sparse bufferView");
-            const auto span = View(m, view);
+            const auto span = views.Read(view);
             Require(!layout.byte_stride && !layout.target && layout.byte_offset % alignment == 0 &&
                         offset % alignment == 0 && offset <= span.Size && bytes <= span.Size - offset,
                     "sparse accessor has invalid bufferView layout or range");
@@ -501,12 +571,6 @@ ImportedSceneData GLBPrivate::ReadDocument(std::string_view bytes, bool binary, 
                                                   : ParserReason(code)) +
                 " (code " + std::to_string(unsigned(code)) + ")");
     const auto &m = owner.Model;
-    for (uint32_t i = 0; i < m.buffers_count; ++i)
-    {
-        const auto &buffer = m.buffers[i];
-        Require(buffer.data.count == buffer.byte_length,
-                "buffers[" + std::to_string(i) + "] does not match the declared byteLength");
-    }
     if (!frame.Bin.empty())
     {
         Require(m.buffers_count && !m.buffers[0].uri.len &&
@@ -521,6 +585,7 @@ ImportedSceneData GLBPrivate::ReadDocument(std::string_view bytes, bool binary, 
                 m.scenes_count <= 10000,
             "unsupported model counts/no scene geometry");
     ValidateHierarchy(m);
+    const BufferViews views(m, semantics, cancel);
     const auto &materialSemantics = semantics.Materials;
     Require(materialSemantics.size() == m.materials_count,
             "material order/count did not survive parser conversion");
@@ -578,7 +643,7 @@ ImportedSceneData GLBPrivate::ReadDocument(std::string_view bytes, bool binary, 
             std::string dataURI;
             Span encoded{};
             if (image.buffer_view >= 0)
-                encoded = View(m, image.buffer_view);
+                encoded = views.Read(image.buffer_view);
             else if (uri.substr(0, 5) == "data:")
             {
                 auto inlineImage = DecodeDataImage(uri);
@@ -735,7 +800,7 @@ ImportedSceneData GLBPrivate::ReadDocument(std::string_view bytes, bool binary, 
             ImportedPrimitiveData p;
             p.SourceKey = out.SourceKey + "/primitive:" + std::to_string(j);
             p.Material = primitive.material;
-            auto position = ReadAccessor(m, Attribute(primitive, "POSITION"), 3, AccessorUse::Position,
+            auto position = ReadAccessor(m, views, Attribute(primitive, "POSITION"), 3, AccessorUse::Position,
                                          semantics.MeshQuantization);
             vertexCount += position.Count;
             Require(vertexCount <= 1000000, "source exceeds 1 million vertices");
@@ -763,7 +828,7 @@ ImportedSceneData GLBPrivate::ReadDocument(std::string_view bytes, bool binary, 
                                 : 4;
                 const auto use = normal || tangent ? AccessorUse::Direction :
                     uv0 || uv1 ? AccessorUse::TexCoord : AccessorUse::Color;
-                auto values = ReadAccessor(m, index, shape, use, semantics.MeshQuantization);
+                auto values = ReadAccessor(m, views, index, shape, use, semantics.MeshQuantization);
                 quantizedFrame |= (normal || tangent) && values.Component != 5126;
                 Require(values.Count == position.Count, "attribute counts disagree");
                 p.Normals |= normal;
@@ -801,7 +866,7 @@ ImportedSceneData GLBPrivate::ReadDocument(std::string_view bytes, bool binary, 
                 }
             std::optional<Accessor> indices;
             if (primitive.indices >= 0)
-                indices = ReadAccessor(m, primitive.indices, 1, AccessorUse::Index);
+                indices = ReadAccessor(m, views, primitive.indices, 1, AccessorUse::Index);
             const auto count = indices ? indices->Count : position.Count;
             const auto readIndex = [&](uint64_t index) {
                 const auto value = indices ? indices->Read(index, 0) : double(index);
