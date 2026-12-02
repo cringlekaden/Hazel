@@ -113,7 +113,8 @@ def isolation_command(command,source_sdk=None,metal=False):
     return ['/usr/bin/sandbox-exec','-p',profile,*map(str,command)]
 
 
-def product_acceptance(name,bundle,working,logs,source_sdk,interactive=False,metal=False,automatic=False,default=False):
+def product_acceptance(name,bundle,working,logs,source_sdk,interactive=False,metal=False,automatic=False,default=False,
+                       force_cooked_rgba8=False):
     from internal.package_tests import graphics_environment
     env=graphics_environment('native')
     for key in list(env):
@@ -123,6 +124,9 @@ def product_acceptance(name,bundle,working,logs,source_sdk,interactive=False,met
     mode=('Desktop' if interactive else 'Smoke')+('-Default' if default else '-Automatic' if automatic else '-Metal' if metal else '-OpenGL')
     backend=[] if default else ['--automatic'] if automatic else ['--metal'] if metal else ['--opengl']
     if metal:env.update(HAZEL_METAL_TRACE='1',MTL_DEBUG_LAYER='1',MTL_SHADER_VALIDATION='1')
+    if force_cooked_rgba8:
+        env['HAZEL_FORCE_RGBA8_TEXTURES']='1'
+        mode+='-ForcedRGBA8'
     log=logs/(name+'-'+mode+'.log')
     native_console(logs/(name+'-'+mode+'-console.json'))
     if interactive:

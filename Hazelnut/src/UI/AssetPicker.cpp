@@ -11,7 +11,7 @@ bool Matches(const std::filesystem::path &path, const std::string &kind)
 {
     auto ext = path.extension();
     return kind == "Image" ? (ext == ".png" || ext == ".jpg" || ext == ".jpeg" || ext == ".bmp" ||
-                              ext == ".tga")
+                              ext == ".tga" || ext == ".htex")
                            : ext == kind;
 }
 std::string Name(const std::filesystem::path &root, const std::filesystem::path &path)

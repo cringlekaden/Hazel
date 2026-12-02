@@ -22,7 +22,7 @@ const char *Type(const std::filesystem::path &path)
 {
     const auto extension = Lower(path.extension().u8string());
     if (extension == ".png" || extension == ".jpg" || extension == ".jpeg" || extension == ".bmp" ||
-        extension == ".tga")
+        extension == ".tga" || extension == ".htex")
         return "Texture";
     if (extension == ".henv" || extension == ".hdr")return "Environment";
     if (extension == ".hmat")return "Material";

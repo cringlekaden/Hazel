@@ -260,6 +260,19 @@ void MaterialPanel::Properties()
                                 .generic_u8string(),
                             TextureSpecification::ImGuiFile())};
                     const auto &image = preview.Image;
+                    if (const auto* storage = image->GetCookedStorage())
+                    {
+                        const char* source = storage->Source == CookedTextureSource::ETC1S ? "ETC1S" :
+                            storage->Source == CookedTextureSource::UASTCZstandard ? "UASTC + Zstandard" : "UASTC";
+                        ImGui::TextDisabled("%s source / %s selected / %s", source,
+                            storage->Format == CookedTextureFormat::BC7 ? "BC7" : "RGBA8", storage->Selection);
+                        ImGui::TextDisabled("%u x %u, %u authored mips, %llu payload bytes",
+                            image->GetWidth(), image->GetHeight(), storage->Levels,
+                            static_cast<unsigned long long>(storage->PayloadBytes));
+                        if (storage->AllocatedBytes)
+                            ImGui::TextDisabled("%llu device allocation bytes",
+                                static_cast<unsigned long long>(storage->AllocatedBytes));
+                    }
                     float width = std::min(180.f, ImGui::GetContentRegionAvail().x);
                     ImGui::Image(ImGuiLayer::Texture(image->GetEditorTexture()),
                                  {width, width * image->GetHeight() / image->GetWidth()}, {0, 0},
