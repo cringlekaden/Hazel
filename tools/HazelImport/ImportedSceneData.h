@@ -1,8 +1,10 @@
 #pragma once
 #include "Hazel/Assets/Geometry.h"
 #include "Hazel/Assets/Material.h"
+#include "Hazel/Assets/CookedTexture.h"
 #include <cstddef>
 #include <functional>
+#include <optional>
 namespace Hazel::Import
 {
 // Retained decoded texels are budgeted independently from parser and decoder scratch.
@@ -14,6 +16,8 @@ struct ImportedImageData
 {
     std::string SourceKey, Name;
     TextureImage Pixels;
+    std::optional<CookedTexture> Cooked = std::nullopt;
+    size_t PayloadBytes() const;
 };
 struct ImportedMaterialData
 {
@@ -65,5 +69,5 @@ void ValidateImported(const ImportedSceneData &data);
 GeometryData CookMesh(const ImportedMeshData &mesh,
                       const std::vector<ImportedMaterialData> &materials, uint64_t id,
                       const std::vector<uint64_t> &slots, const Cancel &cancel = {});
-std::string CookImage(const ImportedImageData &image); // canonical unchanged RGBA8 -> top-left TGA
+std::string CookImage(const ImportedImageData &image);
 } // namespace Hazel::Import

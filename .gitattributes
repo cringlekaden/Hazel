@@ -21,10 +21,13 @@ scripts/dependencies/licenses/typography/LICENSE-Unicode.txt -text
 *.hprefab -text
 *.hgeom binary
 *.glb binary
+*.htex binary
+*.ktx2 binary
 tests/fixtures/gltf/MeshoptCubeTest/** -text
 tests/fixtures/gltf/WebPStaticLossless.webp binary
 Hazel/vendor/libwebp/** -text
 Hazel/vendor/meshoptimizer/** -text
+Hazel/vendor/basis_universal/** -text -whitespace
 examples/RenderingReference/Assets/** -text
 examples/RenderingShowcase/Assets/** -text
 

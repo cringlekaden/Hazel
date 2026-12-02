@@ -325,14 +325,29 @@ static Result PublishBundle(const Request &r, ImportedSceneData d, const std::st
     m.Prefab = r.Destination / "Model.hprefab";
     // Several material slots can reference the same packed image. Hash its canonical
     // representation once, keeping the existing material and reimport identities.
-    std::vector<std::string> imageHashes(d.Images.size());
+    std::vector<bool> usedImages(d.Images.size());
     for (const auto &material : d.Materials)
         for (auto index : material.Images)
-            if (index >= 0 && imageHashes[size_t(index)].empty())
-            {
-                CheckCancelled(r.Cancelled);
-                imageHashes[size_t(index)] = AssetHash(CookImage(d.Images[size_t(index)]));
-            }
+            if (index >= 0)
+                usedImages[size_t(index)] = true;
+    std::vector<std::string> imageHashes(d.Images.size());
+    std::vector<std::filesystem::path> imagePaths(d.Images.size());
+    for (size_t i = 0; i < d.Images.size(); ++i)
+    {
+        CheckCancelled(r.Cancelled);
+        auto &image = d.Images[i];
+        imagePaths[i] = r.Destination / "images" / (std::to_string(i) + (image.Cooked ? ".htex" : ".tga"));
+        if (!reimport || usedImages[i])
+        {
+            const auto cooked = CookImage(image);
+            if (usedImages[i])
+                imageHashes[i] = AssetHash(cooked);
+            if (!reimport)
+                Put(stagedRoot / imagePaths[i], cooked);
+        }
+        image.Cooked.reset();
+        image.Pixels = {};
+    }
     std::vector<std::string> materialSources;
     for (auto &material : d.Materials)
         materialSources.push_back(MaterialSource(material, imageHashes));
@@ -547,20 +562,12 @@ static Result PublishBundle(const Request &r, ImportedSceneData d, const std::st
     }
     else
     {
-        for (size_t i = 0; i < d.Images.size(); ++i)
-        {
-            CheckCancelled(r.Cancelled);
-            Put(stagedRoot / r.Destination / "images" / (std::to_string(i) + ".tga"),
-                CookImage(d.Images[i]));
-        }
         for (size_t i = 0; i < d.Materials.size(); ++i)
         {
             auto material = d.Materials[i].Values;
             for (size_t j = 0; j < d.Materials[i].Images.size(); ++j)
                 if (d.Materials[i].Images[j] >= 0)
-                    material.Textures[j].Image =
-                        r.Destination / "images" /
-                        (std::to_string(d.Materials[i].Images[j]) + ".tga");
+                    material.Textures[j].Image = imagePaths[size_t(d.Materials[i].Images[j])];
             auto bytes = WriteMaterialText(material);
             m.Materials[i].AcceptedHash = AssetHash(bytes);
             Put(stagedRoot / m.Materials[i].Output, bytes);

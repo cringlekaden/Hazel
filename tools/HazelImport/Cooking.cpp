@@ -97,12 +97,14 @@ void ValidateImported(const ImportedSceneData &d)
     for (auto &image : d.Images)
     {
         AssetName(image.Name);
-        Require(image.Pixels.Width && image.Pixels.Height && image.Pixels.Width <= 65535 &&
+        Require(image.Cooked || (image.Pixels.Width && image.Pixels.Height && image.Pixels.Width <= 65535 &&
                     image.Pixels.Height <= 65535 && image.Pixels.Format == ImageFormat::RGBA8 &&
                     image.Pixels.Pixels.size() ==
-                        uint64_t(image.Pixels.Width) * image.Pixels.Height * 4,
+                        uint64_t(image.Pixels.Width) * image.Pixels.Height * 4),
                 "Invalid owned imported RGBA8 image");
-        owned += image.Pixels.Pixels.size();
+        const auto payload = image.PayloadBytes();
+        Require(payload <= MaxImportedImageBytes - owned, "Import exceeds 256 MiB decoded image budget");
+        owned += payload;
         Require(owned <= MaxImportedImageBytes, "Import exceeds 256 MiB decoded image budget");
     }
     for (auto &material : d.Materials)
@@ -365,8 +367,24 @@ GeometryData CookMesh(const ImportedMeshData &mesh,
     output.Validate();
     return output;
 }
+size_t ImportedImageData::PayloadBytes() const
+{
+    if (!Cooked)
+        return Pixels.Pixels.size();
+    size_t bytes = 0;
+    for (const auto &representation : {&Cooked->RGBA8, &Cooked->BC7})
+        for (const auto &level : *representation)
+        {
+            Require(level.size() <= MaxImportedImageBytes - bytes, "Cooked image exceeds allocation budget");
+            bytes += level.size();
+        }
+    return bytes;
+}
+
 std::string CookImage(const ImportedImageData &image)
 {
+    if (image.Cooked)
+        return EncodeCookedTexture(*image.Cooked);
     auto &pixels = image.Pixels;
     Require(pixels.Width && pixels.Width <= 65535 && pixels.Height && pixels.Height <= 65535 &&
                 pixels.Format == ImageFormat::RGBA8 &&

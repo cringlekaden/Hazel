@@ -2,6 +2,7 @@
 #include "Allocation.h"
 #include "tiny_gltf_v3.h"
 #include "GLBSemantics.h"
+#include "BasisTexture.h"
 #include "GLTFResources.h"
 #include "Hazel/Core/OperationProgress.h"
 #include "src/webp/decode.h"
@@ -603,26 +604,92 @@ ImportedSceneData GLBPrivate::ReadDocument(std::string_view bytes, bool binary, 
         }
     }
     auto &selected = At(m.scenes, m.scenes_count, scene, "selected scene");
-    Require(semantics.WebPImages.size() == m.textures_count, "texture count changed during parsing");
-    std::vector<bool> webp(m.images_count), hasCoreFallback(m.images_count, !semantics.WebPRequired);
+    Require(semantics.WebPImages.size() == m.textures_count &&
+                semantics.BasisImages.size() == m.textures_count, "texture count changed during parsing");
+    struct ImageSources { int Preferred = -1, Alternate = -1; };
+    std::vector<ImageSources> selections(m.textures_count);
+    std::vector<bool> webp(m.images_count), basis(m.images_count), canSkip(m.images_count, true);
+    std::vector<unsigned> transfer(m.images_count), channels(m.images_count);
+    std::vector<bool> primaryImages(m.images_count);
+    bool usesExtension = false;
     for (uint32_t i = 0; i < m.textures_count; ++i)
     {
-        const int source = semantics.WebPImages[i];
-        if (source < 0)
-            continue;
-        At(m.images, m.images_count, source, "EXT_texture_webp source");
-        webp[source] = true;
-        hasCoreFallback[source] = hasCoreFallback[source] && m.textures[i].source >= 0;
-    }
-    for (uint32_t i = 0; i < m.textures_count; ++i)
-    {
-        const int source = m.textures[i].source;
-        if (source >= 0)
+        const int webpSource = semantics.WebPImages[i], basisSource = semantics.BasisImages[i];
+        const int core = m.textures[i].source;
+        if (webpSource >= 0)
         {
-            At(m.images, m.images_count, source, "core texture source");
-            Require(!webp[source], "core texture source must use PNG or JPEG");
+            At(m.images, m.images_count, webpSource, "EXT_texture_webp source");
+            webp[webpSource] = true;
+        }
+        if (basisSource >= 0)
+        {
+            At(m.images, m.images_count, basisSource, "KHR_texture_basisu source");
+            basis[basisSource] = true;
+        }
+        auto &selection = selections[i];
+        if (webpSource >= 0 && semantics.WebPRequired)
+            selection.Preferred = webpSource;
+        else if (basisSource >= 0)
+        {
+            selection.Preferred = basisSource;
+            if (!semantics.BasisRequired)
+                selection.Alternate = webpSource;
+        }
+        else
+            selection.Preferred = webpSource;
+        if (selection.Preferred >= 0)
+        {
+            usesExtension = true;
+            primaryImages[selection.Preferred] = true;
+            const bool required = (selection.Preferred == basisSource && semantics.BasisRequired) ||
+                                  (selection.Preferred == webpSource && semantics.WebPRequired);
+            canSkip[selection.Preferred] = canSkip[selection.Preferred] && !required &&
+                                           (selection.Alternate >= 0 || core >= 0);
+        }
+        if (selection.Alternate >= 0)
+            canSkip[selection.Alternate] = canSkip[selection.Alternate] && core >= 0;
+    }
+    for (uint32_t i = 0; i < m.images_count; ++i)
+        Require(!webp[i] || !basis[i], "image is referenced as both KTX2 and WebP");
+    for (uint32_t i = 0; i < m.textures_count; ++i)
+    {
+        const int core = m.textures[i].source;
+        if (core >= 0)
+        {
+            At(m.images, m.images_count, core, "core texture source");
+            Require(!webp[core] && !basis[core], "core texture source must use PNG or JPEG");
         }
     }
+    for (const auto &material : materialSemantics)
+        for (unsigned slot = 0; slot < material.Textures.size(); ++slot)
+        {
+            const int texture = material.Textures[slot].Index;
+            if (texture < 0)
+                continue;
+            At(m.textures, m.textures_count, texture, "material texture");
+            const int source = selections[texture].Preferred;
+            if (source < 0 || !basis[source])
+                continue;
+            const auto role = MaterialTexture(slot);
+            transfer[source] |= MaterialTextureEncoding(role) == TextureEncoding::SRGB ? 2u : 1u;
+            switch (role)
+            {
+            case MaterialTexture::Occlusion:
+            case MaterialTexture::ClearcoatWeight:
+            case MaterialTexture::IridescenceWeight:
+            case MaterialTexture::Transmission:
+                channels[source] |= 1; break;
+            case MaterialTexture::ClearcoatRoughness:
+            case MaterialTexture::IridescenceThickness:
+            case MaterialTexture::Thickness:
+                channels[source] |= 2; break;
+            case MaterialTexture::MetallicRoughness:
+                channels[source] |= 6; break;
+            default:
+                // RGB supplies all color/directional channels or implicit opaque alpha.
+                channels[source] |= 7; break;
+            }
+        }
     std::vector<int> imageRemap(m.images_count, -1);
     ImportedSceneData d;
     d.Adapter = binary ? "GLB2/TinyGLTF-" HZ_IMPORT_TINYGLTF_COMMIT :
@@ -636,6 +703,8 @@ ImportedSceneData GLBPrivate::ReadDocument(std::string_view bytes, bool binary, 
                 "source exceeds 320 MiB owned vertex/index/image budget");
     };
     const auto decodeImage = [&](uint32_t i) {
+        if (imageRemap[i] != -1)
+            return;
         CheckCancelled(cancel);
         OperationProgress::Report("Decoding glTF image", i, m.images_count);
         auto &image = m.images[i];
@@ -665,59 +734,79 @@ ImportedSceneData GLBPrivate::ReadDocument(std::string_view bytes, bool binary, 
             const bool jpeg = encoded.Size >= 3 && encoded.Data[0] == 255 &&
                               encoded.Data[1] == 216 && encoded.Data[2] == 255;
             const size_t pixelBudget = (MaxImportedImageBytes - imageBytes) / 4;
-            TextureImage pixels;
-            if (webp[i])
+            ImportedImageData imported{"image:" + std::to_string(i), Name(image.name, "Image", i), {}};
+            if (basis[i])
+            {
+                Require(mime.empty() || mime == "image/ktx2", "KHR_texture_basisu MIME must be image/ktx2");
+                imported.Cooked = DecodeBasisTexture(encoded.Data, size_t(encoded.Size),
+                                                      MaxImportedImageBytes - imageBytes);
+                const auto &info = imported.Cooked->Info;
+                Require(!transfer[i] || transfer[i] == (info.SRGB ? 2u : 1u),
+                        "KHR_texture_basisu DFD transfer does not match material usage");
+                Require((info.ChannelMask & channels[i]) == channels[i],
+                        "KHR_texture_basisu DFD omits material channels");
+            }
+            else if (webp[i])
             {
                 Require(mime.empty() || mime == "image/webp", "EXT_texture_webp source MIME must be image/webp");
-                pixels = DecodeWebP(encoded, pixelBudget);
+                imported.Pixels = DecodeWebP(encoded, pixelBudget);
             }
             else
             {
                 Require((png && (mime.empty() || mime == "image/png")) ||
                             (jpeg && (mime.empty() || mime == "image/jpeg")),
                         "expected PNG/JPEG bytes matching the image MIME");
-                pixels = Texture2D::ReadImageBytes(encoded.Data, size_t(encoded.Size),
+                imported.Pixels = Texture2D::ReadImageBytes(encoded.Data, size_t(encoded.Size),
                                                    ImageFormat::RGBA8, pixelBudget, true);
             }
-            const auto size = pixels.Pixels.size();
-            d.Images.push_back(
-                {"image:" + std::to_string(i), Name(image.name, "Image", i), std::move(pixels)});
+            const auto size = imported.PayloadBytes();
+            d.Images.push_back(std::move(imported));
             imageBytes += size;
             imageRemap[i] = int(d.Images.size()) - 1;
         }
         catch (const std::exception &error)
         {
-            if (webp[i] && hasCoreFallback[i])
+            if ((basis[i] || webp[i]) && canSkip[i])
             {
-                OperationProgress::Report("EXT_texture_webp images[" + std::to_string(i) +
-                                          "] using core fallback: " + error.what());
+                imageRemap[i] = -2;
+                OperationProgress::Report(std::string(basis[i] ? BasisExtension : WebPExtension) +
+                    " images[" + std::to_string(i) + "] using core fallback if needed: " + error.what());
                 return;
             }
             throw std::runtime_error("GLB images[" + std::to_string(i) + "]: " + error.what());
         }
     };
-    bool usesWebP = false;
     for (uint32_t i = 0; i < m.images_count; ++i)
-        if (webp[i])
-        {
-            usesWebP = true;
+        if (primaryImages[i])
             decodeImage(i);
-        }
-    std::vector<bool> needsCoreImage(m.images_count, !usesWebP);
+    std::vector<bool> needsAlternate(m.images_count), needsCoreImage(m.images_count, !usesExtension);
+    for (const auto &selection : selections)
+        if (selection.Alternate >= 0 && imageRemap[selection.Preferred] < 0)
+            needsAlternate[selection.Alternate] = true;
+    for (uint32_t i = 0; i < m.images_count; ++i)
+        if (needsAlternate[i])
+            decodeImage(i);
+    const auto selectedExtension = [&](const ImageSources &sources) {
+        if (sources.Preferred >= 0 && imageRemap[sources.Preferred] >= 0)
+            return sources.Preferred;
+        if (sources.Alternate >= 0 && imageRemap[sources.Alternate] >= 0)
+            return sources.Alternate;
+        return -1;
+    };
     for (uint32_t i = 0; i < m.textures_count; ++i)
     {
-        const auto preferred = semantics.WebPImages[i];
-        const auto fallback = m.textures[i].source;
-        if ((preferred < 0 || imageRemap[preferred] < 0) && fallback >= 0)
-            needsCoreImage[fallback] = true;
-        else if (fallback >= 0 && m.images[fallback].uri.len)
-        {
-            const auto &uri = m.images[fallback].uri;
-            const std::string_view path(uri.data, uri.len);
-            // Keep the source bundle complete without decoding a second image.
-            if (path.substr(0, 5) != "data:")
-                resources.External(path);
-        }
+        const auto &selection = selections[i];
+        const auto core = m.textures[i].source;
+        if (selectedExtension(selection) < 0 && core >= 0)
+            needsCoreImage[core] = true;
+        for (const int fallback : {core, selection.Alternate})
+            if (fallback >= 0 && !needsCoreImage[fallback] && m.images[fallback].uri.len)
+            {
+                const auto &uri = m.images[fallback].uri;
+                const std::string_view path(uri.data, uri.len);
+                if (path.substr(0, 5) != "data:")
+                    resources.External(path);
+            }
     }
     for (uint32_t i = 0; i < m.images_count; ++i)
         if (needsCoreImage[i])
@@ -725,8 +814,9 @@ ImportedSceneData GLBPrivate::ReadDocument(std::string_view bytes, bool binary, 
     std::vector<int> textureImages(m.textures_count);
     for (uint32_t i = 0; i < m.textures_count; ++i)
     {
-        const auto preferred = semantics.WebPImages[i];
-        const auto source = preferred >= 0 && imageRemap[preferred] >= 0 ? preferred : m.textures[i].source;
+        auto source = selectedExtension(selections[i]);
+        if (source < 0)
+            source = m.textures[i].source;
         Require(source >= 0 && imageRemap[source] >= 0, "texture has no decoded source image");
         textureImages[i] = imageRemap[source];
     }

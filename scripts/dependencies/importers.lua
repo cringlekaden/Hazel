@@ -63,6 +63,7 @@ project "HazelImport"
     kind "StaticLib"
     language "C++"
     defines {'HZ_IMPORT_TINYGLTF_COMMIT="' .. tinyPin.commit .. '"','HZ_IMPORT_MIKK_COMMIT="' .. mikkPin.commit .. '"'}
+    defines {"BASISD_SUPPORT_KTX2=1", "BASISD_SUPPORT_KTX2_ZSTD=1"}
     cppdialect "C++17"
     cdialect "C11"
     staticruntime "Off"
@@ -70,10 +71,12 @@ project "HazelImport"
     objdir (root .. "/bin-int/" .. outputdir .. "/%{prj.name}")
     files {root .. "/tools/HazelImport/**.cpp",root .. "/tools/HazelImport/Allocation.c",root .. "/tools/HazelImport/**.h",
            root .. "/Hazel/vendor/libwebp/src/**.c", root .. "/Hazel/vendor/libwebp/src/**.h",
-           root .. "/Hazel/vendor/meshoptimizer/**.cpp", root .. "/Hazel/vendor/meshoptimizer/**.h"}
+           root .. "/Hazel/vendor/meshoptimizer/**.cpp", root .. "/Hazel/vendor/meshoptimizer/**.h",
+           root .. "/Hazel/vendor/basis_universal/transcoder/basisu_transcoder.cpp",
+           root .. "/Hazel/vendor/basis_universal/zstd/zstddeclib.c"}
     includedirs {root .. "/Hazel/src",root .. "/tools/HazelImport"}
     externalincludedirs {root .. "/Hazel/vendor/spdlog/include",root .. "/Hazel/vendor/yaml-cpp/include",root .. "/Hazel/vendor/entt/include",root .. "/Hazel/vendor/imgui",root .. "/Hazel/vendor/glm",root .. "/Hazel/vendor/tinygltf3",root .. "/Hazel/vendor/mikktspace"}
-    externalincludedirs {root .. "/Hazel/vendor/libwebp", root .. "/Hazel/vendor/meshoptimizer"}
+    externalincludedirs {root .. "/Hazel/vendor/libwebp", root .. "/Hazel/vendor/meshoptimizer", root .. "/Hazel/vendor/basis_universal"}
     filter "system:windows"
         defines {"HZ_PLATFORM_WINDOWS"}
         buildoptions {"/utf-8"}

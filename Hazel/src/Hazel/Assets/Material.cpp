@@ -1,6 +1,8 @@
 #include "hzpch.h"
 #include <set>
 #include "Material.h"
+#include "CookedTexture.h"
+#include <fstream>
 #include "Hazel/Core/DocumentSchema.h"
 #include "Hazel/Project/Project.h"
 #include <yaml-cpp/yaml.h>
@@ -520,7 +522,14 @@ std::vector<std::filesystem::path> AuditMaterial(const std::filesystem::path &ro
         if (const auto &t = d.Textures[i]; !t.Image.empty())
         {
             auto spec = MaterialTextureSpecification(MaterialTexture(i), t);
-            Texture2D::ReadImage(Project::ResolveOwnedAsset(root, t.Image), spec.Format);
+            const auto path = Project::ResolveOwnedAsset(root, t.Image);
+            if (path.extension() == ".htex")
+            {
+                std::ifstream file(path, std::ios::binary);
+                ReadCookedTextureInfo(file);
+            }
+            else
+                Texture2D::ReadImage(path, spec.Format);
             deps.insert(t.Image);
         }
     return {deps.begin(), deps.end()};

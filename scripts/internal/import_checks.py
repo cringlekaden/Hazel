@@ -8,6 +8,7 @@ import struct
 import subprocess
 
 import hazel as hz
+from .basis_checks import basis_imports
 
 
 def pack_fixture(path, document, binary):
@@ -355,6 +356,7 @@ def reference_imports(configuration, working, env):
     (gltf_root/'broken.webp').write_bytes(webp[:-6])
     document['buffers'][0]['uri'] = 'mesh%20data.bin'
     document['buffers'][0]['byteLength'] = buffer_length+4
+    basis_document = copy.deepcopy(document)
     webp_source = len(document['images'])
     texture = document['textures'][0]
     texture['extensions'] = {'EXT_texture_webp': {'source': webp_source}}
@@ -396,6 +398,8 @@ def reference_imports(configuration, working, env):
         raise RuntimeError('Required embedded WebP import failed: ' + result.stdout + result.stderr)
     verify_pixels('Imported/WebPEmbedded')
     print('PASS: external and embedded WebP pixels and alpha, optional fallback, required truncated rejection', flush=True)
+    basis_imports(run, descriptor, project/'Assets', gltf_root, basis_document, buffer_bytes,
+                  pack_fixture, hz.ROOT/'tests/fixtures/gltf/BasisTextures')
     meshopt_fixture = hz.ROOT/'tests/fixtures/gltf/MeshoptCubeTest'
     meshopt_pins = json.loads((meshopt_fixture/'PROVENANCE.json').read_text(encoding='utf-8'))
     for name, digest in meshopt_pins['files'].items():
