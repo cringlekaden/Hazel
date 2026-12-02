@@ -87,3 +87,102 @@ The reader bounds the file to 256 MiB and validates every range and
 the final file length before reading a selected payload. The initial
 CPU checkpoint passed a non-square partial-chain round trip and all
 truncated prefixes of its test artifact.
+
+## Producer and runtime contract
+
+The producer validates the extension, KTX2 layout and material use before
+publication. It accepts ETC1S BasisLZ, UASTC LDR and Zstandard-supercompressed
+UASTC LDR. Source resolution uses the same bounded external, embedded and
+data-URI machinery as other glTF images. An unusable optional compressed
+resource can use a valid PNG/JPEG fallback with a diagnostic. An unusable
+required resource rejects the import before publication.
+
+The file stores source encoding, transfer metadata, narrow channel mapping
+and a cooking policy version. Its manifest producer identity includes the
+cooking policy and pinned Basis Universal and Zstandard revisions. Existing
+TGA projects and manifest versions still load. Accepted texture and material
+references retain their existing immutability rules on reimport. A changed
+producer or material recipe requires an explicit new import to reconcile
+with the authored material. The file writer streams validated chunks into
+the import staging directory and drops finished image buffers. The runtime
+validates descriptors before uploading and reads one selected mip payload at
+a time. It retains no source KTX2 or CPU mip chain. RGBA8-only data views are
+used for narrow red and red-green channels. An incomplete pyramid clamps
+minification to its last authored level.
+
+Metal uses the native BC compression device query. OpenGL uses core BPTC or
+`GL_ARB_texture_compression_bptc`, then checks the allocated level format.
+Image reuse keys include path, transfer and representation policy. A second
+sampler can share the same image with independent wrap and filter settings.
+Metal frame snapshots retain the native texture and sampler. Both backends
+keep the existing material shader keys and binding layouts. Set
+`HAZEL_FORCE_RGBA8_TEXTURES=1` to exercise the portable fallback.
+[Producer dependency pins and licenses](import-dependencies.md) ·
+[Demonstration and commands](../../examples/TextureCompression/README.md)
+
+## Native M4 evidence
+
+Six offline textures encode RGB and RGBA in three source encodings. The
+non-square 16 × 8 fixtures have distinct values at each of five authored
+levels. The CPU test compares the fallback bytes with the authored input
+using 12 code values per channel. The native shaders sample explicit LODs
+and compare normalized linear results against the decoded fallback and the
+independent authored input. The fixed limits were 0.045 for native BC7
+relative error, 0.005 for RGBA8 sample conversion, and 0.085 for the source
+encode in linear space. On the M4 the maximum native delta was 0.000123,
+the maximum encode delta was 0.013560, and linear fixtures matched both
+controls exactly. Shader readback exercised each mip, sRGB decoding, alpha
+and packed channel independence. These simple patterns do not establish
+error bounds for every production normal or other material map.
+
+Metal selected sRGB and linear BC7. The 4.1 Apple OpenGL driver reported no
+BPTC, so the same material samples used RGBA8. Metal forced RGBA8 matched
+the fallback readback control. A small complete chain occupied 208 bytes
+of block payload, or 684 bytes of RGBA8. Metal reported 640 and 1,024 bytes
+respectively, demonstrating terminal block and allocation effects.
+The native suite verifies that paired sampler settings share the image.
+
+Relocated Nutella rendered 60 frames on Metal BC7, Apple OpenGL RGBA8 and
+forced Metal RGBA8. The archive checks rejected original glTF, KTX2 and
+image/buffer sidecars and proved matching cooked resources. Each run used
+a fresh private profile and denied checkout, SDK and Homebrew reads.
+Mapped native images and ad-hoc signatures were checked. Production
+frame submission and explicit-LOD probes establish different properties
+and are recorded separately.
+
+## Repeatable stress measurements
+
+Three serial runs on the Apple M4, with fresh processes and shared
+filesystem cache, used a clearcoat workload with 24 separately referenced
+1,024 × 1,024 textures. Repeated slots within a material shared the
+underlying image. The source controls use the Flight Helmet lenses from
+the local preserved GLB and the Khronos KTX2 derivatives. This comparison
+uses the selected representations at their authored resolution.
+[Khronos Flight Helmet sample and license](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/e124e8d8d7330a5372bc2b4d00d39a4a9d7997ea/Models/FlightHelmet)
+
+| Metric | Legacy TGA | Portable RGBA8 forced | Portable BC7 |
+| --- | ---: | ---: | ---: |
+| Texture files on disk | 96.00 MiB | 160.01 MiB | 160.01 MiB |
+| Selected mip payload | 128.00 MiB theoretical | 128.00 MiB | 32.00 MiB |
+| Metal reported texture allocation | Unmeasured | 129.38 MiB | 32.25 MiB |
+| Player ready median | 0.501 s | 0.172 s | 0.168 s |
+| Player median process peak RSS | 249.84 MiB | 279.22 MiB | 177.78 MiB |
+| One three-image material import median | 0.14 s | 0.11 s producer | 0.11 s producer |
+| Import median process peak RSS | 31.63 MiB | 59.03 MiB producer | 59.03 MiB producer |
+
+Metal reported a 75.07% native texture allocation reduction relative to the
+same cooked asset forced to RGBA8. The portable disk payload is larger than
+the base-only TGA files because it carries two full representations.
+Process RSS includes code, Metal/graphics allocations and startup work.
+Ready time is an application startup marker. These timings do not isolate
+upload phase, bandwidth limits, presentation intervals or sustainable FPS.
+
+Three legacy Flight Helmet imports measured 0.90 s median and 115.92 MiB
+median peak RSS in the local integrated candidate. The earlier 1.09 s and
+1.10 s medians provide context across revisions and machine sessions.
+No result here isolates or resolves the historical 2.21 s presentation gap.
+
+The benchmark scripts and raw logs are under `build/texture-pipeline/`
+in `prepare-stress.py`, `measure.py` and `benchmarks/`. Further
+qualification counts, CI and artifacts are in the
+[texture milestone evidence record](production-texture-qualification.md).

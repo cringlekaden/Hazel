@@ -696,3 +696,12 @@ python3 scripts/macos/combined_shadows.py --config Release --resources Hazel/Res
 Repeat with Debug and fresh output directories. The [machine-readable
 evidence](evidence/MaterialClearcoatMaps_v1/qualification.json) records the
 camera groups, archive readbacks, capture differences, and shader identities.
+
+## Compressed material textures
+
+The static producer validates KTX2 transfer metadata against each material
+slot before publishing. BC7 and RGBA8 use the same material bindings and
+channel interpretation. Base color and emissive use sRGB views. Alpha and
+normal, coat normal, anisotropy and packed scalar channels remain linear.
+A shared image and transfer view can have independent sampler bindings.
+See the [cooked texture architecture and evidence](production-texture-pipeline.md).

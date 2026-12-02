@@ -321,3 +321,7 @@ python3 scripts/hazel.py package --app Nutella \
 
 Extract the archive and open `Nutella.app`. The packaged project is selected
 automatically. The app executable also accepts `--metal` or `--opengl`.
+
+The [texture compression example](../TextureCompression/README.md) is a
+separate project for Basis Universal and native compressed texture testing.
+The Exhibition uses its existing authored textures.

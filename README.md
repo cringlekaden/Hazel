@@ -57,8 +57,10 @@ M6 is a revision-specific qualification record. The [next default-backend checkp
 
 Hazelnut imports static glTF 2.0 meshes as editable native materials, meshes
 and prefabs. Both `.gltf` and `.glb` accept local sidecars, base64 data URIs,
-WebP images and meshopt-compressed geometry. Nutella export carries the
-cooked resources. See the [glTF capability matrix](docs/design/gltf-capabilities.md)
+WebP images, KTX2/Basis Universal textures with authored mips, and
+meshopt-compressed geometry. Nutella export carries portable cooked
+textures that select BC7 or RGBA8 on the device.
+See the [texture compression example](examples/TextureCompression/README.md). See the [glTF capability matrix](docs/design/gltf-capabilities.md)
 for supported source features and renderer limits.
 
 ## Status and support

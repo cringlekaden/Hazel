@@ -106,6 +106,8 @@ Sheet/image/scene arguments are asset-relative; use a disposable project for wri
 
 The existing `import-glb` and `reimport-glb` command aliases remain available.
 The [glTF capability matrix](design/gltf-capabilities.md) lists supported assets and encodings.
+The [texture compression example](../examples/TextureCompression/README.md)
+shows how to create, inspect and export an authored-mip project.
 For mesh-only scenes, `measure-scene --resolve` also measures native CPU
 asset validation. Scene resources that need a graphics context require
 an application run.

@@ -57,7 +57,8 @@ before it publishes a generation.
 | KHR_meshopt_compression | Implemented for static mesh input against the Khronos release candidate | Also accepts v1 attribute coding and the COLOR filter. Required placeholder and optional resident core buffer paths share the bounded view decoder. |
 | KHR_draco_mesh_compression | Unsupported | Producer-side decoding gap. |
 | EXT_texture_webp | Supported for static 2D images | Local, embedded or base64 WebP. The producer cooks decoded RGBA8 and keeps per-slot transfer and sampler semantics. An optional unusable WebP source may use its core PNG/JPEG fallback with a diagnostic. |
-| KHR_texture_basisu, MSFT_texture_dds | Unsupported | Producer decoding and source mip import are unavailable for these encodings. |
+| KHR_texture_basisu | Implemented for static 2D LDR textures | ETC1S BasisLZ and UASTC with or without Zstandard. Local, embedded and base64 resources. Portable cooked authored mips select BC7 on capable devices or RGBA8. Optional unusable sources may use a valid core fallback with a diagnostic. |
+| MSFT_texture_dds | Unsupported | DDS producer admission remains outside the supported source formats. |
 | EXT_mesh_gpu_instancing | Unsupported | Ordinary nodes can reference shared cooked geometry. |
 | KHR_animation_pointer, KHR_node_visibility and other extensions outside the allowlist | Unsupported | See the official registry and the producer for the admission boundary. |
 
@@ -139,3 +140,7 @@ formats are unchanged.
   This verifies the cooked path without adding a sparse runtime input.
 
 [Khronos sparse accessor specification](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#sparse-accessors)
+
+[KTX2 and cooked texture architecture](production-texture-pipeline.md) records
+transfer and channel validation, sampler and authored mip behavior, migration,
+hardware coverage and evidence.

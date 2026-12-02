@@ -4,11 +4,10 @@ The material model now has layered sheen, thin-film iridescence and diffuse
 transmission in the static glTF path. Keep those material controls and the
 frozen exhibition comparisons running as the asset pipeline expands.
 
-1. **KTX2 and BasisU.** Add bounded decoder admission and preserve supplied
-   mips, transfer function, alpha and per-slot sampler semantics through
-   cooking. Carry encoding and compatible texture format choices independently
-   from material shader keys. Qualify a fallback for devices without the
-   selected native format and verify identical archive dependency closure.
+1. **Texture qualification.** KTX2/BasisU ingestion, authored mips and
+   capability-selected portable BC7/RGBA8 are implemented. Complete outstanding
+   texture corpus and visual acceptance gates in the
+   [texture pipeline record](production-texture-pipeline.md).
 2. **Draco.** Decode per primitive at the producer boundary and map decoded
    attributes to canonical streams before mesh preparation. EXT and KHR
    meshopt already expand bounded views into the existing accessor path.

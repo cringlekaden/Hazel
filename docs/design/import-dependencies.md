@@ -56,3 +56,15 @@ Premake links pristine decoder/codec sources from [meshoptimizer v0.25](../../Ha
 at `6daea4695c48338363b08022d2fb15deaef6ac09` into HazelImport.
 The [MIT license](../../Hazel/vendor/meshoptimizer/LICENSE.md) accompanies the
 snapshot. Native geometry uses existing formats in Hazelnut and Nutella.
+
+## KTX2/Basis Universal texture producer
+
+HazelImport vendors the Basis Universal v2_1_0 transcoder
+(`45d5f41015eecd9570d5a3f89ab9cc0037a25063`, Apache-2.0 with bundled
+notices) and decoder-only Zstandard v1.5.7
+(`f8745da6ff1ad1e7bab384bd1f9d742439278e99`, BSD-3-Clause).
+Premake compiles both into the producer. The packaged player reads
+the engine's cooked textures directly.
+[Versions and selections](../../Hazel/vendor/basis_universal/PROVENANCE.json) ·
+[Basis license](../../Hazel/vendor/basis_universal/LICENSE) ·
+[Zstandard license](../../Hazel/vendor/basis_universal/zstd/LICENSE)

@@ -137,3 +137,16 @@ Packaged Hazelnut carries its matching native `HazelProject` sibling helper, so
 GLB import and native material authoring require no Python or scripting SDK.
 Script builds/export retain their existing source-SDK requirements. On macOS the
 helper shares the app's audited Frameworks closure and inside-out signing.
+
+## Cooked glTF textures
+
+Nutella export includes `.htex` assets with their authored mip levels and
+portable BC7/RGBA8 alternatives. Original glTF, GLB, KTX2 and import sidecars
+are excluded through the native dependency closure. Hazelnut export retains
+owned import sources for reimport. Devices choose one texture representation
+at load time. For a controlled fallback comparison, start the app with
+`HAZEL_FORCE_RGBA8_TEXTURES=1`.
+
+The [texture demo](../examples/TextureCompression/README.md) includes a
+reproducible Apple relocation check with distinct profiles for Metal BC7,
+Apple OpenGL 4.1 and forced Metal RGBA8.
