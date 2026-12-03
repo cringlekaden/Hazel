@@ -96,7 +96,8 @@ CookedTextureInfo ReadCookedTextureInfo(std::istream &stream)
 {
     stream.seekg(0, std::ios::end);
     const auto length = stream.tellg();
-    Require(length >= HeaderBytes && uint64_t(length) <= CookedTextureByteLimit, "invalid file size");
+    Require(length >= HeaderBytes, "invalid file size");
+    Require(uint64_t(length) <= CookedTextureByteLimit, "file exceeds the 256 MiB cooked texture budget");
     stream.seekg(0);
     char magic[8];
     stream.read(magic, sizeof(magic));

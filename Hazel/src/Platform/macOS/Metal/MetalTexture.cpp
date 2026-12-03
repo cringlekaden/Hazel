@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <cstring>
 #include <algorithm>
+#include <chrono>
 
 namespace Hazel {
 namespace {
@@ -85,6 +86,9 @@ void MetalTexture2D::SetData(const void* data, uint32_t size)
 }
 void MetalTexture2D::UploadCooked(const CookedTextureInfo& info, std::istream& file)
 {
+    using Clock = std::chrono::steady_clock;
+    const bool trace = TraceFileLoads();
+    const auto started = trace ? Clock::now() : Clock::time_point{};
     auto pool = NS::TransferPtr(NS::AutoreleasePool::alloc()->init());
     auto* device = m_Device->NativeDevice();
     const bool forced = ForceCookedRGBA8();
@@ -106,17 +110,35 @@ void MetalTexture2D::UploadCooked(const CookedTextureInfo& info, std::istream& f
     version->Sampler = CreateSampler(device, m_Specification);
     if (!version->Texture || !version->Sampler)
         throw std::runtime_error("Cannot allocate selected cooked Metal texture or sampler");
+    const auto allocated = trace ? Clock::now() : Clock::time_point{};
+    Clock::duration readTime{}, uploadTime{};
+    size_t stagingBytes = 0;
     for (size_t i = 0; i < info.Levels.size(); ++i)
     {
         const auto& level = info.Levels[i];
+        const auto beforeRead = trace ? Clock::now() : Clock::time_point{};
         const auto bytes = ReadCookedTextureLevel(file, compressed ? level.BC7 : level.RGBA8);
+        const auto beforeUpload = trace ? Clock::now() : Clock::time_point{};
         version->Texture->replaceRegion(MTL::Region(0, 0, level.Width, level.Height),
                                         i, bytes.data(), TextureRowBytes(format, level.Width));
+        if (trace)
+        {
+            readTime += beforeUpload - beforeRead;
+            uploadTime += Clock::now() - beforeUpload;
+            stagingBytes = std::max(stagingBytes, bytes.size());
+        }
     }
     version->MipsSubmitted = true;
     m_CookedStorage = CookedTextureStorage{format, info.Source, uint32_t(info.Levels.size()),
         info.PayloadBytes(format), version->Texture->allocatedSize(),
         compressed ? "Metal BC supported" : forced ? "forced RGBA8" : info.HasBC7 ? "Metal BC unavailable" : "RGBA8 only"};
+    if (trace)
+        HZ_CORE_INFO("Texture phase {} Metal cooked allocate_ms={:.3f} mip_read_ms={:.3f} upload_ms={:.3f} "
+                     "staging_payload_bytes={} retained_cpu_pixels_bytes=0",
+                     std::filesystem::u8path(m_Path).filename().generic_u8string(),
+                     std::chrono::duration<double, std::milli>(allocated - started).count(),
+                     std::chrono::duration<double, std::milli>(readTime).count(),
+                     std::chrono::duration<double, std::milli>(uploadTime).count(), stagingBytes);
     std::lock_guard<std::mutex> lock(m_Mutex);
     m_Version = std::move(version);
 }

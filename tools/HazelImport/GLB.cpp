@@ -10,6 +10,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtx/quaternion.hpp>
 #include <cstring>
+#include <chrono>
 #include <algorithm>
 #include <map>
 #include <optional>
@@ -672,23 +673,7 @@ ImportedSceneData GLBPrivate::ReadDocument(std::string_view bytes, bool binary, 
                 continue;
             const auto role = MaterialTexture(slot);
             transfer[source] |= MaterialTextureEncoding(role) == TextureEncoding::SRGB ? 2u : 1u;
-            switch (role)
-            {
-            case MaterialTexture::Occlusion:
-            case MaterialTexture::ClearcoatWeight:
-            case MaterialTexture::IridescenceWeight:
-            case MaterialTexture::Transmission:
-                channels[source] |= 1; break;
-            case MaterialTexture::ClearcoatRoughness:
-            case MaterialTexture::IridescenceThickness:
-            case MaterialTexture::Thickness:
-                channels[source] |= 2; break;
-            case MaterialTexture::MetallicRoughness:
-                channels[source] |= 6; break;
-            default:
-                // RGB supplies all color/directional channels or implicit opaque alpha.
-                channels[source] |= 7; break;
-            }
+            channels[source] |= MaterialTextureChannels(role);
         }
     std::vector<int> imageRemap(m.images_count, -1);
     ImportedSceneData d;
@@ -735,6 +720,9 @@ ImportedSceneData GLBPrivate::ReadDocument(std::string_view bytes, bool binary, 
                               encoded.Data[1] == 216 && encoded.Data[2] == 255;
             const size_t pixelBudget = (MaxImportedImageBytes - imageBytes) / 4;
             ImportedImageData imported{"image:" + std::to_string(i), Name(image.name, "Image", i), {}};
+            using Clock = std::chrono::steady_clock;
+            const bool trace = Texture2D::TraceFileLoads();
+            const auto started = trace ? Clock::now() : Clock::time_point{};
             if (basis[i])
             {
                 Require(mime.empty() || mime == "image/ktx2", "KHR_texture_basisu MIME must be image/ktx2");
@@ -763,6 +751,12 @@ ImportedSceneData GLBPrivate::ReadDocument(std::string_view bytes, bool binary, 
             d.Images.push_back(std::move(imported));
             imageBytes += size;
             imageRemap[i] = int(d.Images.size()) - 1;
+            if (trace)
+                OperationProgress::Report("Texture producer image=" + std::to_string(i) +
+                    " codec=" + (basis[i] ? "Basis" : webp[i] ? "WebP" : png ? "PNG" : "JPEG") +
+                    " decode_transcode_ms=" + std::to_string(std::chrono::duration<double, std::milli>(
+                        Clock::now() - started).count()) + " retained_image_payload_bytes=" +
+                    std::to_string(imageBytes));
         }
         catch (const std::exception &error)
         {

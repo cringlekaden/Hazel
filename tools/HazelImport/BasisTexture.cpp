@@ -1,8 +1,11 @@
 #include "BasisTexture.h"
+#include "Hazel/Core/OperationProgress.h"
+#include "Hazel/Renderer/Resources/Texture.h"
 #include "transcoder/basisu_transcoder.h"
 
 #include <algorithm>
 #include <cstring>
+#include <chrono>
 #include <mutex>
 #include <set>
 #include <stdexcept>
@@ -207,8 +210,10 @@ CookedTexture DecodeBasisTexture(const uint8_t *data, size_t bytes, size_t retai
                     (scheme != 0 || length == blockBytes), "invalid mip ordering or uncompressed length");
         previousLevel = offset;
         payload += TextureLevelBytes(CookedTextureFormat::RGBA8, width, height) + (info.HasBC7 ? blockBytes : 0);
-        Require(payload <= retainedBudget && payload + 32 + 40 * levels <= CookedTextureByteLimit,
-                "transcoded texture exceeds the remaining import budget");
+        Require(payload + 32 + 40 * levels <= CookedTextureByteLimit,
+                "cooked texture exceeds the 256 MiB file budget (RGBA8 and optional BC7 mip chains)");
+        Require(payload <= retainedBudget,
+                "transcoded texture exceeds the remaining 256 MiB import image budget");
         Require(etc1s || blockBytes <= 64 * 1024 * 1024, "UASTC decode scratch exceeds 64 MiB");
         width = std::max(1u, width / 2);
         height = std::max(1u, height / 2);
@@ -217,12 +222,17 @@ CookedTexture DecodeBasisTexture(const uint8_t *data, size_t bytes, size_t retai
     if (etc1s)
         ValidateETC1S(source, sgd, sgdLength, levels, secondSample);
 
+    using Clock = std::chrono::steady_clock;
+    const bool trace = Texture2D::TraceFileLoads();
+    const auto started = trace ? Clock::now() : Clock::time_point{};
+    Clock::duration rgbaTime{}, bc7Time{};
     static std::once_flag init;
     std::call_once(init, basist::basisu_transcoder_init);
     basist::ktx2_transcoder transcoder;
     Require(transcoder.init(data, uint32_t(bytes)) && transcoder.get_levels() == levels &&
                 (etc1s ? transcoder.is_etc1s() : transcoder.is_uastc()) && transcoder.start_transcoding(),
             "transcoder rejected the KTX2 header or shared tables");
+    const auto setupFinished = trace ? Clock::now() : Clock::time_point{};
     width = info.Width;
     height = info.Height;
     for (uint32_t i = 0; i < levels; ++i)
@@ -233,13 +243,19 @@ CookedTexture DecodeBasisTexture(const uint8_t *data, size_t bytes, size_t retai
                     level.m_orig_width == width && level.m_orig_height == height,
                 "transcoder mip dimensions disagree with KTX2");
         auto &rgba = out.RGBA8.emplace_back(TextureLevelBytes(CookedTextureFormat::RGBA8, width, height));
+        const auto beforeRGBA = trace ? Clock::now() : Clock::time_point{};
         Require(transcoder.transcode_image_level(i, 0, 0, rgba.data(), uint32_t(rgba.size() / 4),
                     basist::transcoder_texture_format::cTFRGBA32), "RGBA8 transcode failed");
+        if (trace)
+            rgbaTime += Clock::now() - beforeRGBA;
         if (info.HasBC7)
         {
             auto &bc = out.BC7.emplace_back(TextureLevelBytes(CookedTextureFormat::BC7, width, height));
+            const auto beforeBC7 = trace ? Clock::now() : Clock::time_point{};
             Require(transcoder.transcode_image_level(i, 0, 0, bc.data(), uint32_t(bc.size() / 16),
                         basist::transcoder_texture_format::cTFBC7_RGBA), "BC7 transcode failed");
+            if (trace)
+                bc7Time += Clock::now() - beforeBC7;
         }
         else
             for (size_t p = 0; p < rgba.size(); p += 4)
@@ -252,6 +268,12 @@ CookedTexture DecodeBasisTexture(const uint8_t *data, size_t bytes, size_t retai
         width = std::max(1u, width / 2);
         height = std::max(1u, height / 2);
     }
+    if (trace)
+        OperationProgress::Report("Texture Basis setup_ms=" + std::to_string(
+            std::chrono::duration<double, std::milli>(setupFinished - started).count()) +
+            " rgba8_transcode_ms=" + std::to_string(std::chrono::duration<double, std::milli>(rgbaTime).count()) +
+            " bc7_transcode_ms=" + std::to_string(std::chrono::duration<double, std::milli>(bc7Time).count()) +
+            " payload_bytes=" + std::to_string(payload));
     return out;
 }
 }

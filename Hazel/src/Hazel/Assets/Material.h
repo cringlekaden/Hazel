@@ -50,6 +50,9 @@ inline constexpr unsigned ForwardMaterialTextureCount = unsigned(MaterialTexture
 inline constexpr unsigned MaterialTextureCount = unsigned(MaterialTexture::Count);
 const char *MaterialTextureName(MaterialTexture slot);
 TextureEncoding MaterialTextureEncoding(MaterialTexture slot);
+uint32_t MaterialTextureChannels(MaterialTexture slot);
+void ValidateCookedMaterialTexture(MaterialTexture slot, const std::filesystem::path &path,
+                                   const CookedTextureInfo &info);
 struct MaterialCoordinates
 {
     unsigned Set = 0;

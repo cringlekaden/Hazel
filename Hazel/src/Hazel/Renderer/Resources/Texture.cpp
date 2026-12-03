@@ -13,6 +13,7 @@
 #include <sstream>
 #include <fstream>
 #include <cstdlib>
+#include <chrono>
 
 #ifdef HZ_PLATFORM_MACOS
 #include "Platform/macOS/Metal/MetalRendererAPI.h"
@@ -176,6 +177,12 @@ bool Texture2D::ForceCookedRGBA8()
     return value && value[0] == '1' && value[1] == '\0';
 }
 
+bool Texture2D::TraceFileLoads()
+{
+    const auto* value = std::getenv("HAZEL_TRACE_TEXTURE_LOADS");
+    return value && value[0] == '1' && value[1] == '\0';
+}
+
 Ref<Texture2D> Texture2D::WithCookedSampler(const TextureSpecification&) const
 {
     throw std::logic_error("Texture has no shareable cooked image");
@@ -184,6 +191,9 @@ Ref<Texture2D> Texture2D::WithCookedSampler(const TextureSpecification&) const
 Ref<Texture2D> Texture2D::Create(const std::string& path,const TextureSpecification& specification) {
     specification.Validate(true);
     const auto filePath = std::filesystem::u8path(path);
+    using Clock = std::chrono::steady_clock;
+    const bool trace = TraceFileLoads();
+    const auto started = trace ? Clock::now() : Clock::time_point{};
     if (filePath.extension() == ".htex") {
         std::ifstream file(filePath, std::ios::binary);
         const auto info = ReadCookedTextureInfo(file);
@@ -191,6 +201,9 @@ Ref<Texture2D> Texture2D::Create(const std::string& path,const TextureSpecificat
             (specification.Width && specification.Width != info.Width) ||
             (specification.Height && specification.Height != info.Height))
             throw std::invalid_argument("Cooked texture differs from the requested RGBA8 dimensions or format");
+        if (trace)
+            HZ_CORE_INFO("Texture phase {} descriptor_ms={:.3f}", filePath.filename().generic_u8string(),
+                         std::chrono::duration<double, std::milli>(Clock::now() - started).count());
         auto spec = specification;
         spec.Width = info.Width;
         spec.Height = info.Height;
@@ -217,7 +230,8 @@ Ref<Texture2D> Texture2D::Create(const std::string& path,const TextureSpecificat
     if(Renderer::GetAPI()==RendererAPI::API::Metal) {
         if (specification.Format != ImageFormat::None && specification.Format != ImageFormat::RGBA8)
             throw std::invalid_argument("Metal file textures require inferred or explicit RGBA8 pixels");
-        auto image = ReadImage(std::filesystem::u8path(path), ImageFormat::RGBA8);
+        auto image = ReadImage(filePath, ImageFormat::RGBA8);
+        const auto decoded = trace ? Clock::now() : Clock::time_point{};
         auto spec = specification;
         if ((spec.Width && spec.Width != image.Width) || (spec.Height && spec.Height != image.Height))
             throw std::runtime_error("Texture file dimensions differ from specification");
@@ -228,6 +242,13 @@ Ref<Texture2D> Texture2D::Create(const std::string& path,const TextureSpecificat
         auto texture = Create(spec); // unsupported platforms reject in Create; keep native types behind their guard
 #endif
         texture->SetData(image.Pixels.data(), static_cast<uint32_t>(image.Pixels.size()));
+        if (trace)
+            HZ_CORE_INFO("Texture phase {} Metal legacy read_decode_ms={:.3f} allocate_upload_ms={:.3f} "
+                         "staging_payload_bytes={} retained_cpu_pixels_bytes=0",
+                         filePath.filename().generic_u8string(),
+                         std::chrono::duration<double, std::milli>(decoded - started).count(),
+                         std::chrono::duration<double, std::milli>(Clock::now() - decoded).count(),
+                         image.Pixels.size());
         return texture;
     }
     if(Renderer::GetAPI()!=RendererAPI::API::OpenGL) throw std::runtime_error("Texture backend unavailable");

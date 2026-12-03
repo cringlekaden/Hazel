@@ -101,6 +101,7 @@ namespace Hazel {
         virtual const CookedTextureStorage* GetCookedStorage() const { return nullptr; }
         virtual Ref<Texture2D> WithCookedSampler(const TextureSpecification& specification) const;
         static bool ForceCookedRGBA8();
+        static bool TraceFileLoads();
 	};
 
 }

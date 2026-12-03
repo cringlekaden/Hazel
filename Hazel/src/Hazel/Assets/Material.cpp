@@ -30,6 +30,38 @@ TextureEncoding MaterialTextureEncoding(MaterialTexture s)
                ? TextureEncoding::SRGB
                : TextureEncoding::Linear;
 }
+uint32_t MaterialTextureChannels(MaterialTexture slot)
+{
+    switch (slot)
+    {
+    case MaterialTexture::Occlusion:
+    case MaterialTexture::ClearcoatWeight:
+    case MaterialTexture::IridescenceWeight:
+    case MaterialTexture::Transmission:
+        return 1;
+    case MaterialTexture::ClearcoatRoughness:
+    case MaterialTexture::IridescenceThickness:
+    case MaterialTexture::Thickness:
+        return 2;
+    case MaterialTexture::MetallicRoughness:
+        return 6;
+    default:
+        // Color and direction use RGB. RGB textures supply implicit opaque alpha.
+        return 7;
+    }
+}
+void ValidateCookedMaterialTexture(MaterialTexture slot, const std::filesystem::path &path,
+                                   const CookedTextureInfo &info)
+{
+    const auto wantSRGB = MaterialTextureEncoding(slot) == TextureEncoding::SRGB;
+    const auto channels = MaterialTextureChannels(slot);
+    if (info.SRGB == wantSRGB && (info.ChannelMask & channels) == channels)
+        return;
+    const std::string binding = std::string(MaterialTextureName(slot)) + " texture " + path.generic_u8string();
+    if (info.SRGB != wantSRGB)
+        throw std::runtime_error(binding + (wantSRGB ? " requires sRGB transfer" : " requires linear transfer"));
+    throw std::runtime_error(binding + " omits required material channels");
+}
 glm::mat2 MaterialCoordinates::LinearTransform() const
 {
     const auto c = std::cos(Rotation), s = std::sin(Rotation);
@@ -526,7 +558,7 @@ std::vector<std::filesystem::path> AuditMaterial(const std::filesystem::path &ro
             if (path.extension() == ".htex")
             {
                 std::ifstream file(path, std::ios::binary);
-                ReadCookedTextureInfo(file);
+                ValidateCookedMaterialTexture(MaterialTexture(i), t.Image, ReadCookedTextureInfo(file));
             }
             else
                 Texture2D::ReadImage(path, spec.Format);

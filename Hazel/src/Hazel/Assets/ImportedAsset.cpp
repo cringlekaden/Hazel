@@ -475,29 +475,34 @@ const MaterialDefinition &ImportedAssetAudit::Material(const std::filesystem::pa
         if (m_Stats)
             ++m_Stats->ImageRequests;
         const auto path = Project::ResolveOwnedAsset(m_Root, image.Image);
-        if (m_Images.count(path))
-            continue;
-        if (path.extension() == ".htex")
+        auto validated = m_Images.find(path);
+        if (validated == m_Images.end())
         {
-            std::ifstream file(path, std::ios::binary);
-            const auto info = ReadCookedTextureInfo(file);
-            if (m_Stats)
+            std::optional<CookedTextureInfo> info;
+            if (path.extension() == ".htex")
             {
-                ++m_Stats->CookedReads;
-                m_Stats->CookedDescriptorBytes += info.Levels.front().RGBA8.Offset;
+                std::ifstream file(path, std::ios::binary);
+                info = ReadCookedTextureInfo(file);
+                if (m_Stats)
+                {
+                    ++m_Stats->CookedReads;
+                    m_Stats->CookedDescriptorBytes += info->Levels.front().RGBA8.Offset;
+                }
             }
-        }
-        else
-        {
-            const auto decoded = Texture2D::ReadImage(path, spec.Format);
-            if (m_Stats)
+            else
             {
-                ++m_Stats->LegacyDecodes;
-                m_Stats->LegacyFileBytes += std::filesystem::file_size(path);
-                m_Stats->LegacyDecodedBytes += decoded.Pixels.size();
+                const auto decoded = Texture2D::ReadImage(path, spec.Format);
+                if (m_Stats)
+                {
+                    ++m_Stats->LegacyDecodes;
+                    m_Stats->LegacyFileBytes += std::filesystem::file_size(path);
+                    m_Stats->LegacyDecodedBytes += decoded.Pixels.size();
+                }
             }
+            validated = m_Images.emplace(path, std::move(info)).first;
         }
-        m_Images.insert(path);
+        if (validated->second)
+            ValidateCookedMaterialTexture(MaterialTexture(i), image.Image, *validated->second);
     }
     if (m_Stats)
     {

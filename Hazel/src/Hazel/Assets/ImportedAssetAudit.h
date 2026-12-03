@@ -2,6 +2,7 @@
 
 #include "ImportedAsset.h"
 #include <iosfwd>
+#include <optional>
 #include <set>
 
 namespace Hazel
@@ -52,7 +53,8 @@ private:
     std::map<std::filesystem::path, GeometrySummary> m_Geometry;
     std::map<std::filesystem::path, MeshSummary> m_Meshes;
     std::map<std::filesystem::path, MaterialDefinition> m_Materials;
-    std::set<std::filesystem::path> m_Images, m_Dependencies, m_CompleteGeometry;
+    std::map<std::filesystem::path, std::optional<CookedTextureInfo>> m_Images;
+    std::set<std::filesystem::path> m_Dependencies, m_CompleteGeometry;
 };
 std::vector<std::filesystem::path> AuditSpriteAssets(
     const std::filesystem::path &root, const std::vector<std::filesystem::path> &files,

@@ -74,6 +74,14 @@ inline void AssetCookingChecks()
             std::istringstream corruptStream(malformed);
             ReadCookedTextureInfo(corruptStream);
         });
+    ValidateCookedMaterialTexture(MaterialTexture::BaseColor, "Color.htex", textureInfo);
+    rejects([&] { ValidateCookedMaterialTexture(MaterialTexture::Normal, "Color.htex", textureInfo); });
+    auto twoChannel = textureInfo;
+    twoChannel.SRGB = false;
+    twoChannel.ChannelMask = 3;
+    ValidateCookedMaterialTexture(MaterialTexture::ClearcoatRoughness, "Coat.htex", twoChannel);
+    rejects([&] { ValidateCookedMaterialTexture(MaterialTexture::MetallicRoughness, "Coat.htex", twoChannel); });
+    rejects([&] { ValidateCookedMaterialTexture(MaterialTexture::BaseColor, "Coat.htex", twoChannel); });
     std::cout << "PASS: portable cooked texture schema, partial mip ranges, block rounding and malformed input\n";
     AssetNotice("Original attribution\nwith lines\tand tabs");
     rejects([&] { AssetNotice(std::string(65537, 'x')); });
