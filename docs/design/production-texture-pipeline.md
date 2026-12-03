@@ -120,6 +120,38 @@ keep the existing material shader keys and binding layouts. Set
 [Producer dependency pins and licenses](import-dependencies.md) ·
 [Demonstration and commands](../../examples/TextureCompression/README.md)
 
+## Practical resource limits and texture selection
+
+The 16,384 per-axis schema limit bounds dimensions. The 256 MiB file
+budget also includes the 32-byte header, 40 bytes per mip descriptor
+and every retained representation. A complete 4,096 × 4,096 RGB
+or RGBA dual chain occupies 111,848,684 bytes. The 8,192 × 8,192
+RGBA8 base alone consumes 256 MiB, before descriptors, other levels
+or BC7. The 256 MiB aggregate producer image budget counts the RGBA8
+and BC7 payloads of all retained images. The 320 MiB aggregate
+vertex/index/image limit and separate codec scratch protections still
+apply. The closure qualified one and two independent 4K dual chains
+in an import and rejected a third. Partial chains keep their terminal
+authored level.
+
+Cooked material bindings validate DFD transfer and channel availability
+when accepting an edit, loading a material, and auditing a package. Each
+sampler still has independent filter and wrap settings. Validation uses
+one synchronous package traversal and discards its temporary resource
+metadata when the audit ends.
+
+Use the preserved authored image for a map whose Basis encoding exceeds
+its semantic error budget. For the closure corpus this applies to the
+wicker base normal, wicker packed map and the lamp's anisotropy input.
+The direct Basis RGBA8 fallback and native BC7 share the source encoding
+error. Switching the GPU representation cannot recover information lost
+during encoding. See the [production-map results](production-texture-qualification.md#stabilization-evidence).
+
+Set `HAZEL_TRACE_TEXTURE_LOADS=1` for optional producer codec and
+runtime file-load traces. The logged payload and staging byte counts
+describe engine-owned buffers. Metal-reported allocation and process
+peak RSS are separate measurements.
+
 ## Native M4 evidence
 
 Six offline textures encode RGB and RGBA in three source encodings. The
