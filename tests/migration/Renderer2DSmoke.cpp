@@ -27,6 +27,7 @@
 #include <iostream>
 #include <random>
 #include <stdexcept>
+#include <string_view>
 #include <vector>
 using namespace Hazel;
 static void Check(bool value, const char* message) { if (!value) throw std::runtime_error(message); }
@@ -256,10 +257,18 @@ int main(int argc,char** argv) {
         ApplicationSpecification invalid; invalid.Name="Migration Missing Shader"; invalid.Resources.Root=fixture.Directory/"missing-resources";
         bool rejected=false; try { Application failed(invalid); } catch(const std::exception&) { rejected=true; }
         Check(rejected && std::filesystem::current_path()==cwd,"Failed renderer startup did not recover working directory");
+        const bool defaultOnly = argc == 2 && std::string_view(argv[1]) == "--default-settings";
+        const bool reducedOnly = argc == 2 && std::string_view(argv[1]) == "--reduced-settings";
+        if (defaultOnly || reducedOnly)
+            argc = 1; // Run the full ordinary fixture sequence for the requested settings.
         const bool pointShadows = argc == 3 && std::string(argv[1]) == "--point-shadows";
             const bool reflectionProbes = argc == 3 && std::string(argv[1]) == "--reflection-probes";
         const bool spotShadows = argc == 3 && std::string(argv[1]) == "--spot-shadows";
         for (bool reduced : {false, true}) {
+            if ((defaultOnly && reduced) || (reducedOnly && !reduced))
+                continue;
+            std::cout << "Renderer2D settings: " << (reduced ? "two-slot GLSL" : "default")
+                      << std::endl;
             ApplicationSpecification specification; specification.Name="Migration Renderer2D";
             RuntimeRendererRequests requests;
             if(reflectionProbes || pointShadows || spotShadows || ((argc==3 || argc==4) && (std::string(argv[1])=="--metal-parity" || std::string(argv[1])=="--renderer3d-parity" || (std::string(argv[1])=="--ggx-ms" || (std::string(argv[1])=="--local-lights" || std::string(argv[1])=="--shadows")))))requests.TextureSlots=4;
@@ -428,12 +437,16 @@ int main(int argc,char** argv) {
             if((argc==2 && std::string(argv[1])=="--geometric-edges") || !FileSystem::GetEnvironmentPath("HAZEL_UNLIT_INTERPOLATION_PROBE").empty()){GeometricNormalChecks();std::cout<<"NOT EXECUTED: other graphics regressions (focused geometric-edge mode)\n";return 0;}
             if(argc==2 && std::string(argv[1])=="--profile-overflow"){TextOverflowProfile();return 0;}
             if(argc==2 && std::string(argv[1])=="--profile-typography"){TypographyRenderProfile();return 0;}
+            std::cout << "Renderer2D text compositing" << std::endl;
             TextCompositingChecks(argc>1 && std::string(argv[1])=="--reproduce-d8");
             if(argc>1)return 0;
+            std::cout << "Renderer2D direct PBR and selection outline" << std::endl;
             DirectPBRChecks();SelectionOutlineChecks();
+            std::cout << "Renderer2D IBL and surface controls" << std::endl;
             IBLRenderingChecks();
             GeometricNormalChecks();
             CanonicalColorChecks();
+            std::cout << "Renderer2D primitives, textures, typography and batching" << std::endl;
             Primitives();
             Textures();
             WorldTextChecks();
@@ -448,7 +461,8 @@ int main(int argc,char** argv) {
             target->Unbind(); target.reset(); glEnable(GL_DEPTH_TEST);
         }
         PrintLoadedNativeImages();
-        std::cout<<"PASS: default and two-slot/GLSL settings, actual quad/circle/line/text shaders, color/entity picking, rotation/tiling/tint/sprites, UTF-8/atlas switch, all primitive capacity flushes, generic submit and failed-constructor recovery\n";
+        const char *coverage = defaultOnly ? "default settings" : reducedOnly ? "two-slot/GLSL settings" : "default and two-slot/GLSL settings";
+        std::cout<<"PASS: "<<coverage<<", actual quad/circle/line/text shaders, color/entity picking, rotation/tiling/tint/sprites, UTF-8/atlas switch, all primitive capacity flushes, generic submit and failed-constructor recovery\n";
         return 0;
     } catch(const std::exception& e) { std::cerr<<"FAIL: "<<e.what()<<'\n'; target.reset(); return 1; }
 }

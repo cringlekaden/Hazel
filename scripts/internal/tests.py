@@ -266,18 +266,45 @@ def test(configuration, profile='native', suite='all', only=None):
             env['HAZEL_DATA']=str(working/'data'/name)
             log=logs/f'{hz.SYSTEM}-{configuration}-{profile}-{name}.log'
             print('TEST',name,flush=True)
-            with log.open('w',encoding='utf-8') as out:
-                # Full native structural/presentation authoring is bounded work;
-                # its unoptimized Debug run on Grandpa exceeds the old 240s cap.
-                limit=600 if name=='EditorSmoke' and (configuration=='Debug' or env.get('HAZEL_TEST_METAL_EDITOR')) else 240
-                result=subprocess.run(list(map(str,command)),cwd=working,env=env,stdout=out,stderr=subprocess.STDOUT,timeout=limit)
+            # Each Renderer2D configuration owns its own GL context. Hosted
+            # Windows Debug software runs use the existing deadline per context.
+            split_renderer = (hz.SYSTEM == 'windows' and configuration == 'Debug' and
+                              profile == 'software' and name == 'Renderer2DSmoke')
+            invocations = [(command, '')]
+            if split_renderer:
+                invocations = [([*command, setting], setting)
+                               for setting in ('--default-settings', '--reduced-settings')]
+            # Full native structural/presentation editor authoring has its
+            # existing larger Debug budget.
+            limit = 600 if name == 'EditorSmoke' and (configuration == 'Debug' or env.get('HAZEL_TEST_METAL_EDITOR')) else 240
+            parts = {}
+            with log.open('w', encoding='utf-8') as out:
+                for invocation, setting in invocations:
+                    if setting:
+                        print(name, setting, file=out, flush=True)
+                    part_started = time.monotonic()
+                    try:
+                        result = subprocess.run(list(map(str, invocation)), cwd=working, env=env,
+                                                stdout=out, stderr=subprocess.STDOUT, timeout=limit)
+                    except subprocess.TimeoutExpired as error:
+                        out.flush()
+                        print(log.read_text(errors='replace'), flush=True)
+                        raise RuntimeError(f'{name} {setting} timed out after {limit}s; log: {log}') from error
+                    if setting:
+                        parts[setting] = time.monotonic() - part_started
+                    if result.returncode:
+                        break
             timings['tests'][name] = {'seconds': time.monotonic()-test_started, 'returncode': result.returncode}
+            if parts:
+                timings['tests'][name]['settingsSeconds'] = parts
             timings['wallSeconds'] = time.monotonic()-started
             (logs/f'{hz.SYSTEM}-{configuration}-{profile}-timings.json').write_text(json.dumps(timings, indent=2)+'\n')
             if result.returncode:
                 print(log.read_text(errors='replace'));raise RuntimeError(f'{name} failed ({result.returncode}); log: {log}')
             evidence=log.read_text(errors='replace')
             if 'PASS:' not in evidence:raise RuntimeError('Missing acceptance evidence: '+str(log))
+            if split_renderer and any('PASS: '+setting not in evidence for setting in ('default settings', 'two-slot/GLSL settings')):
+                raise RuntimeError('Missing a Renderer2D settings result: '+str(log))
             if name=='RuntimeSessionSmoke' and 'PASS: Rendering Reference Core_v1' not in evidence:raise RuntimeError('Rendering Reference check did not execute: '+str(log))
             if name=='RuntimeSessionSmoke':
                 # Exercise the real player CLI as well as RuntimeSession. The
