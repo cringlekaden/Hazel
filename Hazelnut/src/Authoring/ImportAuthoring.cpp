@@ -26,7 +26,8 @@ void AuthoringPanel::BeginImport(const std::filesystem::path &folder,
             c = '_';
     if (name.empty())
         name = "Model";
-    m_ImportDestination = (folder / "Imported" / name).generic_u8string();
+    const auto parent = folder == "." ? std::filesystem::path{} : folder;
+    m_ImportDestination = (parent / "Imported" / name).generic_u8string();
     m_ImportScene = -1;
     m_ImportError.clear();
     m_ShowImport = true;
@@ -93,7 +94,7 @@ void AuthoringPanel::ImportAssets()
         if (ImGui::Begin("Import glTF", &m_ShowImport, ImGuiWindowFlags_AlwaysAutoResize))
         {
             ImGui::TextWrapped(
-                "Static triangle meshes, UV0/UV1, and PNG, JPEG or WebP. Keep external "
+                "Static triangle meshes, UV0/UV1, and PNG, JPEG, WebP or KTX2/BasisU images. Keep external "
                 "buffers and images beside or below the source file. Unsupported "
                 "content is rejected with diagnostics. Produces native meshes, "
                 "materials and a detached prefab. Lit materials use scene-referred presentation.");

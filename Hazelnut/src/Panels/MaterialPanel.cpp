@@ -345,8 +345,13 @@ void MaterialPanel::Render(bool editable)
     ImGui::SetNextWindowSize({520, 650}, ImGuiCond_FirstUseEver);
     bool contents = ImGui::Begin(title.c_str(), &visible);
     m_Focused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
-    if (!visible && RequestClose)
-        RequestClose();
+    if (!visible)
+    {
+        ImGui::End();
+        if (RequestClose)
+            RequestClose();
+        return;
+    }
     if (contents)
     {
         ImGui::TextWrapped("Native material document. Inspect on a mesh in the scene viewport; "
