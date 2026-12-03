@@ -266,10 +266,10 @@ def test(configuration, profile='native', suite='all', only=None):
             env['HAZEL_DATA']=str(working/'data'/name)
             log=logs/f'{hz.SYSTEM}-{configuration}-{profile}-{name}.log'
             print('TEST',name,flush=True)
-            # Each Renderer2D configuration owns its own GL context. Hosted
-            # Windows Debug software runs use the existing deadline per context.
-            split_renderer = (hz.SYSTEM == 'windows' and configuration == 'Debug' and
-                              profile == 'software' and name == 'Renderer2DSmoke')
+            # Each Renderer2D configuration owns its own GL context. The
+            # Debug software suite uses the existing deadline per context.
+            split_renderer = (configuration == 'Debug' and profile == 'software' and
+                              name == 'Renderer2DSmoke')
             invocations = [(command, '')]
             if split_renderer:
                 invocations = [([*command, setting], setting)
