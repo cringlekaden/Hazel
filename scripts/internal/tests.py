@@ -274,9 +274,13 @@ def test(configuration, profile='native', suite='all', only=None):
             if split_renderer:
                 invocations = [([*command, setting], setting)
                                for setting in ('--default-settings', '--reduced-settings')]
-            # Full native structural/presentation editor authoring has its
-            # existing larger Debug budget.
-            limit = 600 if name == 'EditorSmoke' and (configuration == 'Debug' or env.get('HAZEL_TEST_METAL_EDITOR')) else 240
+            # The hosted Windows default lane reached the independent IBL
+            # references before 240s elapsed. Keep a bounded budget for
+            # each of its two unoptimized software renderer invocations.
+            slow_windows_renderer = split_renderer and hz.SYSTEM == 'windows'
+            debug_editor = name == 'EditorSmoke' and (configuration == 'Debug' or
+                                                       env.get('HAZEL_TEST_METAL_EDITOR'))
+            limit = 600 if slow_windows_renderer or debug_editor else 240
             parts = {}
             with log.open('w', encoding='utf-8') as out:
                 for invocation, setting in invocations:

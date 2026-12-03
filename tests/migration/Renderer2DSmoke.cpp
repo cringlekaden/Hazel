@@ -260,7 +260,10 @@ int main(int argc,char** argv) {
         const bool defaultOnly = argc == 2 && std::string_view(argv[1]) == "--default-settings";
         const bool reducedOnly = argc == 2 && std::string_view(argv[1]) == "--reduced-settings";
         if (defaultOnly || reducedOnly)
+        {
             argc = 1; // Run the full ordinary fixture sequence for the requested settings.
+            std::cout << std::unitbuf;
+        }
         const bool pointShadows = argc == 3 && std::string(argv[1]) == "--point-shadows";
             const bool reflectionProbes = argc == 3 && std::string(argv[1]) == "--reflection-probes";
         const bool spotShadows = argc == 3 && std::string(argv[1]) == "--spot-shadows";
