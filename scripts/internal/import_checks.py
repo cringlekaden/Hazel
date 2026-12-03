@@ -4,6 +4,7 @@ import copy
 import hashlib
 import json
 from pathlib import Path
+import shutil
 import struct
 import subprocess
 
@@ -418,9 +419,51 @@ def reference_imports(configuration, working, env):
     files=sorted(p.relative_to(assets).as_posix() for p in assets.rglob('*') if p.is_file() and 'Intermediates' not in p.relative_to(assets).parts)
     inventory.write_text('\n'.join(files)+'\n',encoding='utf-8')
     auditor=hz.binaries(configuration)/'SpriteAssetAudit'/('SpriteAssetAudit'+hz.EXECUTABLE_SUFFIX)
-    result=subprocess.run([str(auditor),str(assets),str(inventory),'--project',str(descriptor)],env=env,cwd=working,text=True,encoding='utf-8',capture_output=True,timeout=60)
-    if result.returncode:raise RuntimeError('Native import closure failed: '+result.stdout+result.stderr)
-    for file in assets.rglob('*.glb'):file.unlink()
-    result=subprocess.run([str(auditor),str(assets),str(inventory),'--project',str(descriptor)],env=env,cwd=working,text=True,encoding='utf-8',capture_output=True,timeout=60)
-    if result.returncode:raise RuntimeError('Cooked assets required original source/parser: '+result.stdout+result.stderr)
-    print('PASS: generated native material/mesh/prefab/artifact closure, including source-free native audit; no script compilation',flush=True)
+    command = [str(auditor), str(assets), str(inventory), '--project', str(descriptor), '--stats']
+
+    def audit(label, diagnostic=None):
+        try:
+            result = subprocess.run(command, env=env, cwd=working, text=True, encoding='utf-8',
+                                    errors='replace', capture_output=True, timeout=60)
+        except subprocess.TimeoutExpired as error:
+            progress = (error.stderr or b'').decode('utf-8', errors='replace')
+            raise RuntimeError(f'Native import audit timed out ({label}):\n{progress}') from error
+        if diagnostic is None:
+            if result.returncode:
+                raise RuntimeError(f'Native import audit failed ({label}):\n{result.stdout}{result.stderr}')
+            print(result.stderr, end='', flush=True)
+        elif result.returncode != 1 or diagnostic not in result.stderr:
+            raise RuntimeError(f'Native import audit missed {label}:\n{result.stdout}{result.stderr}')
+        return result.stdout
+
+    original = audit('complete corpus')
+    # Prove the closure survives the absence of the import's authoring sources.
+    for manifest in assets.rglob('*.himport'):
+        source = assets/safe_load(manifest.read_text(encoding='utf-8'))['Import']['Source']
+        if source.parent == manifest.parent/'source':
+            shutil.rmtree(source.parent)
+        else:
+            source.unlink(missing_ok=True)
+    if audit('source-free corpus') != original:
+        raise RuntimeError('Removing authoring sources changed the native dependency inventory')
+
+    texture = next(assets/line.removeprefix('DEPENDENCY ') for line in original.splitlines()
+                   if line.startswith('DEPENDENCY ') and line.endswith('.htex'))
+    moved = texture.with_suffix('.hidden')
+    texture.rename(moved)
+    try:
+        audit('missing cooked texture', 'Cooked texture:')
+        texture.write_bytes(b'HZTEX001')
+        audit('truncated cooked texture', 'Cooked texture: invalid file size')
+    finally:
+        moved.replace(texture)
+
+    geometry = next(assets/line.removeprefix('DEPENDENCY ') for line in original.splitlines()
+                    if line.startswith('DEPENDENCY ') and line.endswith('.hgeom'))
+    authored = geometry.read_bytes()
+    try:
+        geometry.write_bytes(authored[:-1] + bytes([authored[-1] ^ 1]))
+        audit('corrupt accepted geometry', 'geometry digest mismatch')
+    finally:
+        geometry.write_bytes(authored)
+    print('PASS: native dependency closure with and without authoring sources; missing and corrupt texture and corrupt geometry rejected', flush=True)

@@ -1,9 +1,11 @@
 #include "Hazel/Assets/ProjectAssets.h"
+#include "Hazel/Assets/ImportedAssetAudit.h"
 #include "Hazel/Project/Project.h"
 #include "Hazel/Core/Log.h"
 #include "Hazel/Core/Resources.h"
 #include <iostream>
 #include <fstream>
+#include <chrono>
 #ifdef HZ_PLATFORM_WINDOWS
 #include "Platform/Windows/WindowsCommandLine.h"
 #endif
@@ -26,7 +28,11 @@ int main(int argc,char** argv) {
             (void)Hazel::ReadUIStyle(root/"UI/Default.hstyle");
             std::cout<<"PASS: engine family faces, notices and builtin style closure\n";return 0;
         }
-        if(arguments.size()!=3 && arguments.size()!=5)throw std::runtime_error("Usage: SpriteAssetAudit Assets-root inventory.txt [--project descriptor.hproj]");
+        const bool stats = arguments.size() >= 4 && arguments.back() == "--stats";
+        if (stats)
+            arguments.pop_back();
+        const auto started = std::chrono::steady_clock::now();
+        if(arguments.size()!=3 && arguments.size()!=5)throw std::runtime_error("Usage: SpriteAssetAudit Assets-root inventory.txt [--project descriptor.hproj] [--stats]");
         if(arguments.size()==5) {
             if(arguments[3]!="--project")throw std::runtime_error("Expected --project descriptor.hproj");
             Hazel::DocumentLoadReport report;
@@ -45,8 +51,12 @@ int main(int argc,char** argv) {
         std::vector<std::filesystem::path> files;std::string line;
         while(std::getline(input,line)){if(!line.empty()&&line.back()=='\r')line.pop_back();if(!line.empty())files.push_back(std::filesystem::u8path(line));}
         if(input.bad())throw std::runtime_error("Cannot read complete asset inventory");
+        if (stats)
+            std::cerr << "AUDIT setup " << files.size() << " inventory files in "
+                      << std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count()
+                      << " s" << std::endl;
         std::set<std::string> scripts;
-        for(auto& dependency:Hazel::AuditSpriteAssets(root,files,&scripts))std::cout<<"DEPENDENCY "<<dependency.generic_u8string()<<'\n';
+        for(auto& dependency:Hazel::AuditSpriteAssets(root,files,&scripts,stats ? &std::cerr : nullptr))std::cout<<"DEPENDENCY "<<dependency.generic_u8string()<<'\n';
         for(const auto& name:scripts)std::cout<<"SCRIPT_REQUIRED "<<name<<'\n';
         std::cout<<"PASS: native sprite/animation/font-family dependency closure\n";return 0;
     }catch(const std::exception& error){std::cerr<<"Sprite asset audit: "<<error.what()<<'\n';return 1;}

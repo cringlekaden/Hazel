@@ -2,6 +2,8 @@
 #include "Hazel/Text/TextSpanSerialization.h"
 #include "Hazel/Audio/AudioPlayback.h"
 #include "ProjectAssets.h"
+#include "ImportedAssetAudit.h"
+#include <chrono>
 #include "Hazel/Scene/Components.h"
 #include "Hazel/UI/RuntimeUIConfig.h"
 #include "Hazel/Scene/SceneSerializer.h"
@@ -267,7 +269,17 @@ std::vector<SpriteAssetUse> FindSpriteAssetUses(const std::filesystem::path& roo
         }
     } return result;
 }
-std::vector<std::filesystem::path> AuditSpriteAssets(const std::filesystem::path& root,const std::vector<std::filesystem::path>& files,std::set<std::string>* requiredScripts) {
+std::vector<std::filesystem::path> AuditSpriteAssets(const std::filesystem::path& root,const std::vector<std::filesystem::path>& files,std::set<std::string>* requiredScripts, std::ostream* progress) {
+    ImportedAssetAuditStats stats;
+    ImportedAssetAudit imported(root, progress ? &stats : nullptr);
+    auto phase = std::chrono::steady_clock::now();
+    const auto finishPhase = [&](const char* name) {
+        const auto now = std::chrono::steady_clock::now();
+        if (progress)
+            *progress << "AUDIT " << name << ' ' << std::chrono::duration<double>(now - phase).count()
+                      << " s" << std::endl;
+        phase = now;
+    };
     std::map<std::string,SpriteSheetDefinition> sheets;std::set<std::filesystem::path> dependencies;
     std::set<std::filesystem::path> auditedFamilies;
     auto family=[&](const std::filesystem::path& reference) {
@@ -290,17 +302,19 @@ std::vector<std::filesystem::path> AuditSpriteAssets(const std::filesystem::path
     };
     for(auto file:files) {
         if(file.extension()==".henv")for(auto& dep:AuditEnvironment(root,file))dependencies.insert(dep);
-        if(file.extension()==".hmesh")for(auto& dep:AuditMesh(root,file))dependencies.insert(dep);
-        if(file.extension()==".hmat"){dependencies.insert(file);for(auto& dep:AuditMaterial(root,ReadMaterial(Project::ResolveOwnedAsset(root,file))))dependencies.insert(dep);}
-        if(file.extension()==".himport")for(auto& dep:AuditImport(root,file))dependencies.insert(dep);
+        if(file.extension()==".hmesh")imported.VisitMesh(file);
+        if(file.extension()==".hmat")imported.Material(file);
+        if(file.extension()==".himport")imported.Import(file);
         if(file.extension()==".hstyle")style(file);
         if(file.extension()==".hsprites")get(file);
         if(file.extension()==".hfont")family(file);
     }
+    finishPhase("inventory resources");
     for(auto use:FindSpriteAssetUses(root,files,requiredScripts)) {
         try { if(use.Sprite.Region) get(use.Sprite.Sheet).Region(use.Sprite.Region);if(use.Animation.Clip) get(use.Animation.Sheet).Clip(use.Animation.Clip); }
         catch(const std::exception& e) {throw std::runtime_error(use.Location+": "+e.what());}
     }
+    finishPhase("scene and prefab sprite references");
     // Whole texture sources are also validated by the same canonical parser/decoder.
     for(auto file:files) if(file.extension()==".hazel" || file.extension()==".hprefab") {
         auto doc=YAML::Load(FileDocument::Read(Project::ResolveOwnedAsset(root,file)));
@@ -318,7 +332,7 @@ std::vector<std::filesystem::path> AuditSpriteAssets(const std::filesystem::path
                     dependencies.insert(environment.Dependencies.begin(), environment.Dependencies.end());
                 }
             }
-            if(auto n=e["MeshRendererComponent"])for(auto& dep:AuditMeshBinding(root,ReadMeshBinding(n)))dependencies.insert(dep);
+            if(auto n=e["MeshRendererComponent"])imported.Binding(ReadMeshBinding(n));
             // Python consumes this same dependency closure for package inventory
             // exclusions; it does not carry a second prefab-reference schema.
             for(auto field:e["ScriptComponent"]["ScriptFields"]) {
@@ -378,6 +392,25 @@ std::vector<std::filesystem::path> AuditSpriteAssets(const std::filesystem::path
             }
         }
     }
+    dependencies.insert(imported.Dependencies().begin(), imported.Dependencies().end());
+    finishPhase("scene and prefab resource closure");
+    if (progress)
+        *progress << "AUDIT imported resources: meshes " << stats.MeshRequests << '/' << stats.MeshReads
+                  << ", manifests " << stats.ManifestRequests << '/' << stats.ManifestReads
+                  << ", geometry " << stats.GeometryRequests << '/' << stats.GeometryReads
+                  << " (" << stats.GeometryBytes << " bytes hashed and decoded)"
+                  << ", materials " << stats.MaterialRequests << '/' << stats.MaterialReads
+                  << " (" << stats.DocumentBytes << " total document bytes)"
+                  << ", image bindings " << stats.ImageRequests
+                  << ", legacy decodes " << stats.LegacyDecodes << " (" << stats.LegacyFileBytes
+                  << " input bytes, " << stats.LegacyDecodedBytes << " decoded bytes)"
+                  << ", cooked descriptors " << stats.CookedReads << " (" << stats.CookedDescriptorBytes
+                  << " descriptor bytes)" << std::endl;
     return {dependencies.begin(),dependencies.end()};
+}
+std::vector<std::filesystem::path> AuditSpriteAssets(const std::filesystem::path& root,
+    const std::vector<std::filesystem::path>& files, std::set<std::string>* requiredScripts)
+{
+    return AuditSpriteAssets(root, files, requiredScripts, nullptr);
 }
 }

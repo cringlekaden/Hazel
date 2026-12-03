@@ -1,6 +1,8 @@
 #include "hzpch.h"
 #include <set>
-#include "ImportedAsset.h"
+#include "ImportedAssetAudit.h"
+#include "CookedTexture.h"
+#include <fstream>
 #include "Hazel/Core/DocumentSchema.h"
 #include "Hazel/Project/Project.h"
 #include <yaml-cpp/yaml.h>
@@ -345,23 +347,19 @@ void WriteMeshBinding(YAML::Emitter &o, const MeshBinding &b)
     }
     o << YAML::EndSeq << YAML::EndMap;
 }
-std::vector<std::filesystem::path> AuditMeshBinding(const std::filesystem::path &root,
-                                                    const MeshBinding &b)
+namespace
 {
-    b.Validate();
-    Check(!b.Mesh.empty(), "Mesh renderer is unassigned; select a .hmesh asset");
-    auto a = ReadMeshAsset(root, b.Mesh);
-    ValidateMeshAssignment(root, a, b.Materials);
-    auto deps = AuditMesh(root, b.Mesh);
-    std::set<std::filesystem::path> all(deps.begin(), deps.end());
-    for (auto &m : b.Materials)
-    {
-        all.insert(m.second);
-        for (auto &d :
-             AuditMaterial(root, ReadMaterial(Project::ResolveOwnedAsset(root, m.second))))
-            all.insert(d);
-    }
-    return {all.begin(), all.end()};
+void ValidateGeometrySlots(const MeshDefinition &definition, uint64_t mesh,
+                           const std::vector<MeshPrimitive> &primitives)
+{
+    Check(mesh == definition.ID && primitives.size() == definition.Slots.size(),
+          "Mesh geometry identity/slot count mismatch");
+    std::set<uint64_t> ids;
+    for (const auto &slot : definition.Slots)
+        ids.insert(slot.ID);
+    for (const auto &primitive : primitives)
+        Check(ids.count(primitive.Slot), "Mesh slot is missing from geometry");
+}
 }
 MeshAsset ReadMeshAsset(const std::filesystem::path &root, const std::filesystem::path &reference)
 {
@@ -378,14 +376,7 @@ MeshAsset ReadMeshAsset(const std::filesystem::path &root, const std::filesystem
         ReadAssetBytes(Project::ResolveOwnedAsset(root, found->Geometry), GeometryByteLimit);
     Check(AssetHash(bytes) == found->GeometryHash, "Accepted geometry digest mismatch");
     a.Geometry = DecodeGeometry(bytes);
-    Check(a.Geometry.Mesh == a.Definition.ID &&
-              a.Geometry.Primitives.size() == a.Definition.Slots.size(),
-          "Mesh geometry identity/slot count mismatch");
-    std::set<uint64_t> ids;
-    for (auto &s : a.Definition.Slots)
-        ids.insert(s.ID);
-    for (auto &p : a.Geometry.Primitives)
-        Check(ids.count(p.Slot), "Mesh slot is missing from geometry");
+    ValidateGeometrySlots(a.Definition, a.Geometry.Mesh, a.Geometry.Primitives);
     return a;
 }
 void ValidateMeshAssignment(const std::filesystem::path &root, const MeshAsset &a,
@@ -416,61 +407,203 @@ void ValidateMaterialCoordinates(const MaterialDefinition &material, const MeshP
               texture.Coordinates.Set == 0 ? "Textured material requires missing TEXCOORD_0" :
                                              "Textured material requires missing TEXCOORD_1");
 }
+ImportedAssetAudit::ImportedAssetAudit(const std::filesystem::path &root, ImportedAssetAuditStats *stats)
+    : m_Root(root), m_Stats(stats)
+{
+}
+
+const ImportManifest &ImportedAssetAudit::Manifest(const std::filesystem::path &reference)
+{
+    AssetPath(reference, ".himport");
+    if (m_Stats)
+        ++m_Stats->ManifestRequests;
+    auto existing = m_Manifests.find(reference);
+    if (existing != m_Manifests.end())
+        return existing->second;
+    const auto bytes = ReadAssetBytes(Project::ResolveOwnedAsset(m_Root, reference), 4 * 1024 * 1024);
+    auto manifest = ReadImportText(bytes);
+    if (m_Stats)
+    {
+        ++m_Stats->ManifestReads;
+        m_Stats->DocumentBytes += bytes.size();
+    }
+    return m_Manifests.emplace(reference, std::move(manifest)).first->second;
+}
+
+const ImportedAssetAudit::GeometrySummary &ImportedAssetAudit::Geometry(const ImportMesh &item)
+{
+    if (m_Stats)
+        ++m_Stats->GeometryRequests;
+    auto found = m_Geometry.find(item.Geometry);
+    if (found == m_Geometry.end())
+    {
+        const auto bytes = ReadAssetBytes(Project::ResolveOwnedAsset(m_Root, item.Geometry), GeometryByteLimit);
+        auto digest = AssetHash(bytes);
+        Check(digest == item.GeometryHash, "Accepted geometry digest mismatch");
+        auto data = DecodeGeometry(bytes);
+        if (m_Stats)
+        {
+            ++m_Stats->GeometryReads;
+            m_Stats->GeometryBytes += bytes.size();
+        }
+        found = m_Geometry.emplace(item.Geometry, GeometrySummary{data.Mesh, std::move(digest),
+                                                                 std::move(data.Primitives)}).first;
+    }
+    Check(found->second.Digest == item.GeometryHash, "Accepted geometry digest mismatch");
+    Check(found->second.ID == item.ID, "Import geometry identity mismatch");
+    m_Dependencies.insert(item.Geometry);
+    return found->second;
+}
+
+const MaterialDefinition &ImportedAssetAudit::Material(const std::filesystem::path &reference)
+{
+    if (m_Stats)
+        ++m_Stats->MaterialRequests;
+    m_Dependencies.insert(reference);
+    auto found = m_Materials.find(reference);
+    if (found != m_Materials.end())
+        return found->second;
+    const auto bytes = ReadAssetBytes(Project::ResolveOwnedAsset(m_Root, reference), 65536);
+    auto material = ReadMaterialText(bytes);
+    for (unsigned i = 0; i < material.Textures.size(); ++i)
+    {
+        const auto &image = material.Textures[i];
+        if (image.Image.empty())
+            continue;
+        const auto spec = MaterialTextureSpecification(MaterialTexture(i), image);
+        m_Dependencies.insert(image.Image);
+        if (m_Stats)
+            ++m_Stats->ImageRequests;
+        const auto path = Project::ResolveOwnedAsset(m_Root, image.Image);
+        if (m_Images.count(path))
+            continue;
+        if (path.extension() == ".htex")
+        {
+            std::ifstream file(path, std::ios::binary);
+            const auto info = ReadCookedTextureInfo(file);
+            if (m_Stats)
+            {
+                ++m_Stats->CookedReads;
+                m_Stats->CookedDescriptorBytes += info.Levels.front().RGBA8.Offset;
+            }
+        }
+        else
+        {
+            const auto decoded = Texture2D::ReadImage(path, spec.Format);
+            if (m_Stats)
+            {
+                ++m_Stats->LegacyDecodes;
+                m_Stats->LegacyFileBytes += std::filesystem::file_size(path);
+                m_Stats->LegacyDecodedBytes += decoded.Pixels.size();
+            }
+        }
+        m_Images.insert(path);
+    }
+    if (m_Stats)
+    {
+        ++m_Stats->MaterialReads;
+        m_Stats->DocumentBytes += bytes.size();
+    }
+    return m_Materials.emplace(reference, std::move(material)).first->second;
+}
+
+const ImportedAssetAudit::MeshSummary &ImportedAssetAudit::Mesh(const std::filesystem::path &reference)
+{
+    AssetPath(reference, ".hmesh");
+    if (m_Stats)
+        ++m_Stats->MeshRequests;
+    auto found = m_Meshes.find(reference);
+    if (found != m_Meshes.end())
+        return found->second;
+    const auto bytes = ReadAssetBytes(Project::ResolveOwnedAsset(m_Root, reference), 4 * 1024 * 1024);
+    auto definition = ReadMeshText(bytes);
+    const auto &manifest = Manifest(definition.Import);
+    const auto accepted = std::find_if(manifest.Meshes.begin(), manifest.Meshes.end(), [&](const auto &item) {
+        return item.ID == definition.ID && item.Output == reference;
+    });
+    Check(accepted != manifest.Meshes.end(), "Mesh is absent from accepted import generation");
+    const auto &geometry = Geometry(*accepted);
+    ValidateGeometrySlots(definition, geometry.ID, geometry.Primitives);
+    for (const auto &slot : definition.Slots)
+        Material(slot.Material);
+    for (const auto &primitive : geometry.Primitives)
+    {
+        const auto slot = std::find_if(definition.Slots.begin(), definition.Slots.end(),
+                                       [&](const auto &candidate) { return candidate.ID == primitive.Slot; });
+        ValidateMaterialCoordinates(m_Materials.at(slot->Material), primitive);
+    }
+    // A standalone mesh depends on every geometry in its accepted manifest.
+    if (!m_CompleteGeometry.count(definition.Import))
+    {
+        for (const auto &item : manifest.Meshes)
+            Geometry(item);
+        m_CompleteGeometry.insert(definition.Import);
+    }
+    m_Dependencies.insert(reference);
+    m_Dependencies.insert(definition.Import);
+    if (m_Stats)
+    {
+        ++m_Stats->MeshReads;
+        m_Stats->DocumentBytes += bytes.size();
+    }
+    return m_Meshes.emplace(reference, MeshSummary{std::move(definition), &geometry}).first->second;
+}
+
+void ImportedAssetAudit::Binding(const MeshBinding &binding)
+{
+    binding.Validate();
+    Check(!binding.Mesh.empty(), "Mesh renderer is unassigned; select a .hmesh asset");
+    const auto &mesh = Mesh(binding.Mesh);
+    for (const auto &override : binding.Materials)
+    {
+        const auto &primitives = mesh.Geometry->Primitives;
+        const auto primitive = std::find_if(primitives.begin(), primitives.end(),
+                                            [&](const auto &candidate) { return candidate.Slot == override.first; });
+        Check(primitive != primitives.end(), "Material override refers to an unknown stable mesh slot");
+        ValidateMaterialCoordinates(Material(override.second), *primitive);
+    }
+}
+
+void ImportedAssetAudit::Import(const std::filesystem::path &reference)
+{
+    const auto &manifest = Manifest(reference);
+    for (const auto &item : manifest.Meshes)
+    {
+        const auto &mesh = Mesh(item.Output);
+        Check(mesh.Definition.Import == reference && mesh.Definition.ID == item.ID,
+              "Import/mesh ownership mismatch");
+    }
+    for (const auto &item : manifest.Materials)
+        Material(item.Output);
+    // Source is authoring provenance, deliberately absent from runtime closure.
+    const auto bytes = ReadAssetBytes(Project::ResolveOwnedAsset(m_Root, manifest.Prefab), 64 * 1024 * 1024);
+    m_Dependencies.insert(reference);
+    m_Dependencies.insert(manifest.Prefab);
+    if (m_Stats)
+        m_Stats->DocumentBytes += bytes.size();
+}
+
+std::vector<std::filesystem::path> AuditMeshBinding(const std::filesystem::path &root,
+                                                    const MeshBinding &binding)
+{
+    ImportedAssetAudit audit(root);
+    audit.Binding(binding);
+    return {audit.Dependencies().begin(), audit.Dependencies().end()};
+}
+
 std::vector<std::filesystem::path> AuditImport(const std::filesystem::path &root,
                                                const std::filesystem::path &reference)
 {
-    AssetPath(reference, ".himport");
-    auto m = ReadImport(Project::ResolveOwnedAsset(root, reference));
-    std::set<std::filesystem::path> deps{reference, m.Prefab};
-    for (auto &item : m.Meshes)
-    {
-        auto a = ReadMeshAsset(root, item.Output);
-        Check(a.Definition.Import == reference && a.Definition.ID == item.ID,
-              "Import/mesh ownership mismatch");
-        ValidateMeshAssignment(root, a, {});
-        deps.insert(item.Output);
-        deps.insert(item.Geometry);
-        for (auto &slot : a.Definition.Slots)
-        {
-            deps.insert(slot.Material);
-            for (auto &dep :
-                 AuditMaterial(root, ReadMaterial(Project::ResolveOwnedAsset(root, slot.Material))))
-                deps.insert(dep);
-        }
-    }
-    for (auto &item : m.Materials)
-    {
-        deps.insert(item.Output);
-        for (auto &dep :
-             AuditMaterial(root, ReadMaterial(Project::ResolveOwnedAsset(root, item.Output))))
-            deps.insert(dep);
-    }
-    // Source is authoring provenance, deliberately absent from runtime closure.
-    ReadAssetBytes(Project::ResolveOwnedAsset(root, m.Prefab), 64 * 1024 * 1024);
-    return {deps.begin(), deps.end()};
+    ImportedAssetAudit audit(root);
+    audit.Import(reference);
+    return {audit.Dependencies().begin(), audit.Dependencies().end()};
 }
+
 std::vector<std::filesystem::path> AuditMesh(const std::filesystem::path &root,
                                              const std::filesystem::path &reference)
 {
-    auto a = ReadMeshAsset(root, reference);
-    ValidateMeshAssignment(root, a, {});
-    std::set<std::filesystem::path> deps{reference, a.Definition.Import};
-    auto manifest = ReadImport(Project::ResolveOwnedAsset(root, a.Definition.Import));
-    for (auto &m : manifest.Meshes)
-    {
-        auto bytes =
-            ReadAssetBytes(Project::ResolveOwnedAsset(root, m.Geometry), GeometryByteLimit);
-        Check(AssetHash(bytes) == m.GeometryHash, "Import geometry digest mismatch");
-        Check(DecodeGeometry(bytes).Mesh == m.ID, "Import geometry identity mismatch");
-        deps.insert(m.Geometry);
-    }
-    for (auto &s : a.Definition.Slots)
-    {
-        deps.insert(s.Material);
-        for (auto &d :
-             AuditMaterial(root, ReadMaterial(Project::ResolveOwnedAsset(root, s.Material))))
-            deps.insert(d);
-    }
-    return {deps.begin(), deps.end()};
+    ImportedAssetAudit audit(root);
+    audit.VisitMesh(reference);
+    return {audit.Dependencies().begin(), audit.Dependencies().end()};
 }
 } // namespace Hazel
