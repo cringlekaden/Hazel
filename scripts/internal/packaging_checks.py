@@ -21,6 +21,14 @@ def content_only_contracts(profile):
         assets=descriptor.parent/'Assets'
         module=assets/'Scripts/Binaries/RenderingReference.dll'
         assert not module.exists(), 'Content-only fixture unexpectedly has a compiled stub'
+        # Keep the authored lighting scene and its assets in the full audit.
+        # Only the disposable content-only copy omits its animated light script.
+        lights=assets/'Scenes/LocalLights_v1.hazel'
+        light_scene=yaml.safe_load(lights.read_text(encoding='utf-8'))
+        for entity in light_scene['Entities']:
+            if entity.get('ScriptComponent',{}).get('ClassName')=='RenderingReference.LocalLightMotion':
+                del entity['ScriptComponent']
+        lights.write_text(yaml.safe_dump(light_scene,sort_keys=False,allow_unicode=True),encoding='utf-8')
         output=working/'packages'
         package('Nutella',descriptor,output,'ContentOnly')
         archive=next(output.glob('ContentOnly-*'+('.zip' if hz.SYSTEM in ('windows','macos') else '.tar.gz')))
