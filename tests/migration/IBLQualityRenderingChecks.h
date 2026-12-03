@@ -8,8 +8,15 @@ static void IBLQualityRenderingChecks()
     auto project=Project::LoadCandidate(selected);const auto root=project->GetAssetRoot();
     const auto metadata=YAML::Load(FileDocument::Read(root/"Reference/IBLQuality_v2/conditions.yaml"));
     Check(metadata["Version"].as<unsigned>()==2 && metadata["PreparationRecipe"].as<std::string>()==EnvironmentPreparationRecipe,"IBL quality conditions changed");
-    for(auto entry:metadata["Files"])
-        Check(AssetHash(ReadAssetBytes(root/std::filesystem::u8path(entry.first.as<std::string>()),LightingArtifactByteLimit))==entry.second.as<std::string>(),"Frozen IBLQuality_v2 bytes changed");
+    for (const auto &entry : metadata["Files"])
+    {
+        const auto name = entry.first.as<std::string>();
+        const auto expected = entry.second.as<std::string>();
+        const auto actual = AssetHash(ReadAssetBytes(root / std::filesystem::u8path(name), LightingArtifactByteLimit));
+        if (actual != expected)
+            throw std::runtime_error("Frozen IBLQuality_v2 bytes changed: " + name +
+                                     " expected " + expected + ", got " + actual);
+    }
     auto requireGL=[](const std::string &where){auto error=glGetError();if(error!=GL_NO_ERROR)throw std::runtime_error(where+": GL error "+std::to_string(error));};
     requireGL("Before IBL quality checks");
     RenderCommand::StateScope stateScope;
@@ -53,19 +60,36 @@ static void IBLQualityRenderingChecks()
         }
         frame.Meshes=controlled;
         auto current=frame.Environment;
-        // CPU decoded artifact -> all actual uploaded GPU faces and mip levels.
-        auto resources=frame.Assets->RealizeEnvironment(current);
-        auto verifyGPUData=[&] {
-        RenderCommand::StateScope uploadState;
-        for(auto pair:{std::make_pair(&current->Irradiance,resources->Irradiance),std::make_pair(&current->Specular,resources->Specular)})
-        {
-            pair.second->Bind(6);unsigned side=pair.first->Side;
-            for(unsigned level=0;level<pair.first->Mips.size();++level,side=std::max(1u,side/2))for(unsigned face=0;face<6;++face)
+        // Match the OpenGL draw path: diffuse irradiance is cube zero in
+        // the lighting array. Specular still uses a standalone cube.
+        auto resources = frame.Assets->RealizeEnvironment(current);
+        auto irradiance = frame.Assets->RealizeLightingCubes(LightingImageKind::Irradiance,
+                                                             {current, nullptr, nullptr});
+        auto verifyGPUData = [&] {
+            RenderCommand::StateScope uploadState;
+            irradiance->Texture->Bind(8);
+            Check(irradiance->Texels.CubeCount == 1 && irradiance->Texels.Mips[0] == 0,
+                  "Unexpected OpenGL global irradiance cube array layout");
+            for (unsigned level = 0; level < current->Irradiance.Mips.size(); ++level)
             {
-                std::vector<float> pixels(size_t(side)*side*3);glGetTexImage(GL_TEXTURE_CUBE_MAP_POSITIVE_X+face,level,GL_RGB,GL_FLOAT,pixels.data());
-                Check(std::equal(pixels.begin(),pixels.end(),pair.first->Mips[level].begin()+size_t(face)*side*side*3),"Prepared IBL data changed during actual GPU face/mip upload");
+                const auto &expected = current->Irradiance.Mips[level];
+                std::vector<float> pixels(expected.size());
+                glGetTexImage(GL_TEXTURE_CUBE_MAP_ARRAY, level, GL_RGB, GL_FLOAT, pixels.data());
+                Check(pixels == expected, "Prepared irradiance changed during GPU cube array upload");
             }
-        }
+            resources->Specular->Bind(6);
+            unsigned side = current->Specular.Side;
+            for (unsigned level = 0; level < current->Specular.Mips.size(); ++level, side = std::max(1u, side / 2))
+            {
+                std::vector<float> pixels(size_t(side) * side * 3);
+                for (unsigned face = 0; face < 6; ++face)
+                {
+                    glGetTexImage(GL_TEXTURE_CUBE_MAP_POSITIVE_X + face, level, GL_RGB, GL_FLOAT, pixels.data());
+                    Check(std::equal(pixels.begin(), pixels.end(),
+                                     current->Specular.Mips[level].begin() + size_t(face) * pixels.size()),
+                          "Prepared specular changed during GPU cube upload");
+                }
+            }
         };
         verifyGPUData();
         requireGL(std::string(name)+" explicit cube readback");
