@@ -75,7 +75,10 @@ def validate_project(descriptor, config, assets, include_import_sources=True):
     core = hz.binaries('Release') / 'Hazel-ScriptCore/Hazel-ScriptCore.dll'
     assembly_files = [file for file in files if file.suffix.lower()=='.dll']
     auditor = hz.binaries('Release') / 'PackageAudit/PackageAudit.exe'
-    runtime = hz.ROOT/'Hazelnut/mono/lib/mono' if hz.SYSTEM=='windows' else hz.mono_prefix()/'lib/mono'
+    if hz.SYSTEM == 'windows':
+        runtime = hz.ROOT/('Runtime' if hz.INSTALLED else 'Hazelnut')/'mono/lib/mono'
+    else:
+        runtime = hz.mono_prefix()/'lib/mono'
     # Audit exactly the assemblies being shipped, not SDK/intermediate outputs
     # under an author's asset directory. Copying uses the same file inventory.
     with tempfile.TemporaryDirectory(prefix='hazel-assembly-audit-') as temporary:

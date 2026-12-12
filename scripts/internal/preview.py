@@ -96,10 +96,19 @@ def publish(smoke, report):
             if archive.name.startswith('HazelSDK-'):
                 check_sdk(root)
             if archive.name.startswith('HazelAuthoringTools-'):
+                tools = root/'HazelAuthoringTools'
+                if any(p.suffix.lower() in ('.pdb', '.mdb') for p in tools.rglob('*')):
+                    raise RuntimeError('Debug symbols in Release authoring tools')
+                project = snapshot('VesperPost', work/'Source', 'VesperPost.hproj')
+                cli = [sys.executable, tools/'scripts/hazel.py', '--authoring-cache', work/'cache']
                 with unavailable_sources():
-                    subprocess.run([sys.executable, root/'HazelAuthoringTools/scripts/hazel.py',
-                                    '--authoring-cache', work/'cache', 'authoring-preflight',
-                                    '--config','Release','--operation','export'], cwd=work, check=True)
+                    subprocess.run([*cli, 'authoring-preflight', '--config', 'Release',
+                                    '--operation', 'export'], cwd=work, check=True, timeout=90)
+                    subprocess.run([*cli, 'editor-export', project, '--name', 'Relocated',
+                                    '--output', work/'Export'], cwd=work, check=True, timeout=300)
+                    exported = extract_verified(work/'Export'/('Relocated'+tag+suffix), work)
+                    if not (exported/'Assets/Scripts/Binaries/VesperPost.dll').is_file():
+                        raise RuntimeError('Relocated script build missing from export')
             if archive.name.startswith('NightFlight-'):
                 from internal.tests import software_driver
                 if hz.SYSTEM == 'windows':

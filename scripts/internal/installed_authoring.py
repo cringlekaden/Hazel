@@ -66,9 +66,8 @@ def package_tools(output):
         for source in python_tools.rglob('*'):
             if source.is_file() and '__pycache__' not in source.parts:
                 hz.copy_changed(source, root/source.relative_to(hz.ROOT))
-        if hz.SYSTEM == 'windows':
-            hz.copy_tree(hz.ROOT/'Hazelnut/mono/lib/mono', root/'Hazelnut/mono/lib/mono')
-        else:
+        # Windows uses host MSBuild and audits the assemblies in Runtime.
+        if hz.SYSTEM != 'windows':
             prefix = hz.mono_prefix()
             hz.copy_changed(prefix/'bin/mono', root/'Mono/bin/mono')
             if hz.SYSTEM == 'macos':
