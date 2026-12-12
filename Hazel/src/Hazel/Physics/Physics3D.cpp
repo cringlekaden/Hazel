@@ -587,8 +587,8 @@ namespace Hazel {
                 if (error != JPH::EPhysicsUpdateError::None)
                     throw std::runtime_error("Jolt rigid update exceeded scene capacity");
                 RecordTrajectories(end, bodies);
-                ++Work.RigidUpdates;
-                Work.RigidCollisionSteps += steps;
+                ++this->Work.RigidUpdates;
+                this->Work.RigidCollisionSteps += steps;
                 elapsed = end;
             };
             // Jolt's speculative contact range covers hits within this much

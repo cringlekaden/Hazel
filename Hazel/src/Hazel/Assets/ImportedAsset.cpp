@@ -1,5 +1,5 @@
-#include "Hazel/Animation/SkeletalGraph.h"
 #include "hzpch.h"
+#include "Hazel/Animation/SkeletalGraph.h"
 #include <set>
 #include "ImportedAssetAudit.h"
 #include "RelocateImport.h"

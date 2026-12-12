@@ -42,10 +42,9 @@
 #include "Platform/macOS/Metal/MetalRendererAPI.h"
 #endif
 #include <GLFW/glfw3.h>
-#ifdef HZ_PLATFORM_MACOS
-// Test only. Drive the same GLFW key state and callbacks as the Cocoa backend.
+// Test only. The shared character course drives the pinned GLFW input.c
+// key state and callbacks on every desktop backend.
 extern "C" void _glfwInputKey(GLFWwindow*, int key, int scancode, int action, int mods);
-#endif
 
 #ifdef HZ_PLATFORM_WINDOWS
 #define GLFW_EXPOSE_NATIVE_WIN32

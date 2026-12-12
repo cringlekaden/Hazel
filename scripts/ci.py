@@ -65,11 +65,22 @@ def apple(config):
     from internal.game_tests import model_tests
     from internal.testing.projects import snapshot
     model_tests(config)
+    # Both product parsers run even on a VM without accelerated drawables.
+    with tempfile.TemporaryDirectory() as tmp:
+        for app in ('Hazelnut', 'Nutella'):
+            binary = hz.binaries(config)/app/app
+            result = subprocess.run([binary, '--opengl', '--metal'], cwd=tmp, text=True,
+                                    capture_output=True, timeout=30,
+                                    env={**os.environ, 'HAZEL_DATA': tmp, 'HAZEL_SAVE_ROOT': tmp})
+            message = result.stdout + result.stderr
+            if result.returncode != 1 or 'backend' not in message or 'Creating window' in message:
+                raise RuntimeError(f'{app} conflicting backend check failed: {message}')
+            report(f'- {app} rejected conflicting backend requests before window creation')
     capabilities = subprocess.check_output(['swift', '-Xcc', '-DGL_SILENCE_DEPRECATION', 'scripts/macos/ci_graphics.swift'], text=True)
     report(capabilities + '\nMetalFX execution, visual quality and timing are unqualified.')
     for backend in ('opengl', 'metal'):
         if backend not in capabilities.splitlines():
-            report(f'::warning::{backend} unavailable. No drawable or product coverage for this backend.')
+            report(f'::warning::{backend} accelerated context unavailable. No drawable or rendered product coverage for this backend.')
             continue
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

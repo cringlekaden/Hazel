@@ -66,7 +66,7 @@ python3 scripts/ci.py test Release
 python3 scripts/ci.py package Release
 ```
 
-Windows Server 2022 and Ubuntu 24.04 run the CPU suite, game models and workflows, software graphics and GL 4.1 graphics including tutorial authoring. Extracted package checks exercise both profiles. On the Apple Silicon Xcode 27 runner, CPU, service and managed tests run independently of graphics. The job reports Metal 4, MetalFX temporal support and Apple OpenGL context availability. Each available backend must launch both products explicitly. An unavailable backend leaves that gate open. Hosted results cannot qualify hardware performance or visual quality.
+Windows Server 2022 and Ubuntu 24.04 run the CPU suite, game models and workflows, software graphics and GL 4.1 graphics including tutorial authoring. Extracted package checks exercise both profiles. On the Apple Silicon Xcode 27 runner, CPU, service and managed tests run independently of graphics. Both product launchers must reject conflicting backend requests. The job probes basic Metal queue submission, Metal 4 support, MetalFX temporal support, OpenGL shader compilation and the accelerated pixel format required by GLFW separately. The Apple paravirtual GPU can expose a basic context without a usable accelerated drawable. Each available backend must launch both products explicitly. An unavailable backend leaves that gate open. Hosted results cannot qualify hardware performance or visual quality.
 
 Jobs share pinned SDK and generator caches and use Premake's existing bounded parallel builds. Compiler objects remain local to each job. Only trusted successful Release validation reaches preview upload. Check the summary for the command that failed.
 
