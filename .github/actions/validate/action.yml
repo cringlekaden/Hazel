@@ -16,13 +16,14 @@ runs:
         sudo apt-get update
         sudo apt-get install -y build-essential git pkg-config mono-devel uuid-dev libgtk-3-dev libx11-dev libxext-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev libegl1-mesa-dev libxtst6 xvfb xauth mesa-utils
         xvfb-run -a glxinfo -B
+    # Cache the pinned Mono bottle. Setup creates the SDK and sibling manifest together.
     - id: dependencies
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
           build/dependencies/install
           build/tools/premake-core
-          build/dependencies/mono/macos-arm64/sdk
+          build/downloads/homebrew/downloads/*--mono--*.tar.gz
         key: hazel-2-${{ runner.os }}-${{ runner.arch }}-${{ inputs.configuration }}-${{ hashFiles('scripts/dependencies/**', 'scripts/internal/toolchain.json', 'scripts/macos/prepare-mono-sdk.py', 'scripts/hazel.py') }}
     - name: Configure and compile
       shell: bash
@@ -38,7 +39,7 @@ runs:
         path: |
           build/dependencies/install
           build/tools/premake-core
-          build/dependencies/mono/macos-arm64/sdk
+          build/downloads/homebrew/downloads/*--mono--*.tar.gz
     - name: Engine, scripting and graphics
       shell: bash
       run: python -u scripts/ci.py test "${{ inputs.configuration }}"
