@@ -84,8 +84,8 @@ static void SkeletalLocomotionChecks(int argc, char **argv)
         writePose(3, .125, pose);
         if (!file) throw std::runtime_error("Could not write pose trace");
     }
-    constexpr unsigned samples = 2400;
     auto measure = [](auto action) {
+        constexpr unsigned samples = 2400;
         const auto start = std::chrono::steady_clock::now();
         for (unsigned i = 0; i < samples; ++i) action(i);
         return std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - start).count() / samples;

@@ -724,7 +724,7 @@ void SpriteGraphPanel::Preview(const std::optional<RunningSample>& running)
     ImGui::EndDisabled();
 }
 
-void SpriteGraphPanel::CreateDialog(bool editable)
+void SpriteGraphPanel::DrawCreationDialog(bool editable)
 {
     if (m_CreateRequested)
     {
@@ -756,7 +756,7 @@ void SpriteGraphPanel::CreateDialog(bool editable)
 void SpriteGraphPanel::Render(bool editable, bool canSave, const std::string& target,
                              const std::optional<RunningSample>& running)
 {
-    CreateDialog(editable);
+    DrawCreationDialog(editable);
     m_Focused = false;
     if (!m_Visible) return;
     const std::string title = m_Reference.stem().u8string() + " · Sprite Graph###Sprite Graph";

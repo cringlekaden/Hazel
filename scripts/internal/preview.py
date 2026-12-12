@@ -40,7 +40,8 @@ def sdk(root):
 
     lib = root/'lib'
     lib.mkdir()
-    for name in ('Hazel', 'ImGui', 'GLFW', 'Glad', 'Box2D', 'yaml-cpp', 'HarfBuzz',
+    shutil.copy2(vendor/'GLFW/bin'/base.name/'GLFW/GLFW.lib', lib)
+    for name in ('Hazel', 'ImGui', 'Glad', 'Box2D', 'yaml-cpp', 'HarfBuzz',
                  'UniBreak', 'SheenBidi', 'msdf-atlas-gen', 'msdfgen', 'freetype'):
         shutil.copy2(base/name/(name+'.lib'), lib)
     shutil.copy2(vendor/'mono/lib/Release/libmono-static-sgen.lib', lib)

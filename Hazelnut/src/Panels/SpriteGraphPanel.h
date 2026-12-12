@@ -80,7 +80,7 @@ private:
     void Palette(bool editable, float height);
     void Inspector(bool editable);
     void Preview(const std::optional<RunningSample>& running);
-    void CreateDialog(bool editable);
+    void DrawCreationDialog(bool editable);
     void FrameSelection(glm::vec2 canvasSize);
     void FitGraph();
     std::vector<SpriteGraphIssue> Diagnostics();

@@ -174,8 +174,8 @@ inline void ScreenReflectionQualification(const std::filesystem::path& output,
                     const auto p=inverse*glm::dvec4(uv*2.-1.,depth,1);
                     return glm::dvec3(p)/p.w;
                 };
-                const auto near=unproject(-1), direction=glm::normalize(unproject(1)-near);
-                const auto receiver=near-direction*(near.y/direction.y);
+                const auto nearPoint=unproject(-1), direction=glm::normalize(unproject(1)-nearPoint);
+                const auto receiver=nearPoint-direction*(nearPoint.y/direction.y);
                 const auto ray=glm::reflect(direction,glm::dvec3(0,1,0));
                 const double t=(-3-receiver.z)/ray.z;
                 if (t<=0 || t>=13 || ray.y<.12 || ray.z>-.15) continue;

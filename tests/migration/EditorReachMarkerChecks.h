@@ -177,8 +177,8 @@ void CheckReachMarkerPlay()
         {
             const auto& original = first->InspectReach().Original;
             const float length = glm::distance(original[0], original[1]) + glm::distance(original[1], original[2]);
-            const auto near = original[0] + glm::normalize(glm::vec3(.32f, .02f, .35f)) * length * .996f;
-            position = glm::vec3(scene->GetWorldTransform(rig) * glm::vec4(near, 1));
+            const auto reachTarget = original[0] + glm::normalize(glm::vec3(.32f, .02f, .35f)) * length * .996f;
+            position = glm::vec3(scene->GetWorldTransform(rig) * glm::vec4(reachTarget, 1));
         }
         Check(scene->SetAnimationGraphFloat(rig, "ReachWeight", phase == 2 ? 0.f : 1.f), "Cannot set reach weight");
         const bool capture = recording && tick % 2 == 0;
