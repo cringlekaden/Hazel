@@ -8,6 +8,8 @@
 
 namespace Hazel {
 
+    void SetBorderlessFramebufferWindow(GLFWwindow* window);
+
     class MacOSWindow : public Window
     {
     public:

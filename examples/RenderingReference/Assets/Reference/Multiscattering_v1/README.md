@@ -23,7 +23,7 @@ are authoritative; PNG component previews clamp to SDR. Shaded previews use the
 production Neutral presentation at exposure zero. Sphere columns follow the material
 order above; rows progress from polished to rough, top to bottom.
 
-Acceptance and retained measured evidence: [design record](../../../../../../docs/design/ggx-multiscattering.md).
+Acceptance and retained measured evidence: design record.
 The intrinsic direct-energy gate currently FAILS with the preserved LUT. This
 family is uncommitted WIP, not a qualified production reference. Owner visual
 acceptance remains distinct from numerical correctness.

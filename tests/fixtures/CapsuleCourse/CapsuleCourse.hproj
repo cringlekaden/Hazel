@@ -1,0 +1,7 @@
+Project:
+  Version: 1
+  Name: Capsule Course
+  ScriptProject: CapsuleCourse
+  ScriptModulePath: Scripts/CapsuleCourse.dll
+  StartScene: CapsuleCourse.hazel
+  AssetDirectory: Assets

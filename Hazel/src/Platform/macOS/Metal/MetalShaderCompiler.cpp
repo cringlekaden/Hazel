@@ -60,7 +60,7 @@ Layout CPUContract(const std::string& name)
     if (name == "LocalLights") return {sizeof(Renderer3DUniforms::LocalLightData), {0, 16}};
     if (name == "OpticalMaterial") return {sizeof(Renderer3DUniforms::OpticalMaterialData), {0, 16, 32, 48, 64, 80, 96, 112, 128, 144}};
     if (name == "VolumeView") return {sizeof(Renderer3DUniforms::VolumeViewData), {0, 16}};
-    if (name == "Presentation") return {sizeof(WorldPresentationParameters), {0, 16, 32, 48, 64, 80, 96, 112, 128, 144, 160}};
+    if (name == "Presentation") return {sizeof(WorldPresentationParameters), {0, 16, 32, 48, 64, 80, 96, 112, 128, 144, 160, 176}};
     if (name == "DefocusPrefilter") return {2 * sizeof(glm::vec4), {0, 16}};
     if (name == "LensFlare") return {sizeof(FlareParameters),
         {offsetof(FlareParameters, Ghost), offsetof(FlareParameters, Shape), offsetof(FlareParameters, Lens)}};
@@ -74,8 +74,11 @@ Layout CPUContract(const std::string& name)
     if (name == "Reflections") return {sizeof(ScreenReflectionResolve), {
         offsetof(ScreenReflectionResolve,Projection), offsetof(ScreenReflectionResolve,InverseProjection),
         offsetof(ScreenReflectionResolve,View), offsetof(ScreenReflectionResolve,Trace),
-        offsetof(ScreenReflectionResolve,Camera)}};
-    if (name == "Outline") return {32, {0, 4, 8, 16}}; // Explicit declaration-only legacy adaptation.
+        offsetof(ScreenReflectionResolve,Camera), offsetof(ScreenReflectionResolve,ViewToPlanar),
+        offsetof(ScreenReflectionResolve,FloorBounds), offsetof(ScreenReflectionResolve,Floor),
+        offsetof(ScreenReflectionResolve,Options)}};
+    if (name == "SpatialOutput") return {16, {0}};
+    if (name == "Outline") return {48, {0, 4, 8, 16, 32}}; // Explicit declaration-only legacy adaptation.
     throw std::runtime_error("Unqualified CPU block: " + name);
 }
 void Reflect(spirv_cross::CompilerMSL& cross, std::ostream& output)
@@ -213,8 +216,8 @@ MetalShaderArtifact CompileMetalShader(const std::string& name, const std::strin
                 if (stage == "fragment")
                 {
                     Replace(source, "uniform isampler2D u_Entities;", "layout(binding=0) uniform isampler2D u_Entities;");
-                    Replace(source, "uniform int u_Selected;\nuniform int u_Radius;\nuniform int u_FlipY;\nuniform vec4 u_EncodedColor;",
-                        "layout(std140,binding=7) uniform Outline { int u_Selected; int u_Radius; int u_FlipY; vec4 u_EncodedColor; };");
+                    Replace(source, "uniform int u_Selected;\nuniform int u_Radius;\nuniform int u_FlipY;\nuniform vec4 u_EncodedColor;\nuniform vec4 u_OutputRect;",
+                        "layout(std140,binding=7) uniform Outline { int u_Selected; int u_Radius; int u_FlipY; vec4 u_EncodedColor; vec4 u_OutputRect; };");
                 }
             }
             shaderc::CompileOptions options;

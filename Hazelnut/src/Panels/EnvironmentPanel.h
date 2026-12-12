@@ -17,7 +17,8 @@ class EnvironmentPanel
     bool Create(const std::filesystem::path &reference, const EnvironmentDefinition &value);
     bool Open(const std::filesystem::path &file);
     void BeginCreate(const std::filesystem::path &folder, bool duplicate = false,
-                     const std::filesystem::path &image = {});
+                     const std::filesystem::path &image = {}, bool importing = false);
+    void BeginExternalImport(const std::filesystem::path& folder,const std::filesystem::path& source);
     bool Save();
     void Close();
     void Render(bool editable);
@@ -90,6 +91,11 @@ class EnvironmentPanel
 
   public:
     std::function<void(const std::filesystem::path &)> Prepare;
+    std::function<bool(const std::filesystem::path&,bool,bool)> Apply;
+    std::function<std::string()> OperationStatus;
+    std::function<void()> OpenOperation;
+    std::string LastPreparation;
+    uint64_t PreparationOperation=0;
     std::function<bool()> Busy;
     std::function<void()> Cancel;
 
@@ -97,6 +103,8 @@ class EnvironmentPanel
     EnvironmentDefinition m_CreateValues;
     std::string m_Destination, m_Error;
     uint64_t m_Identity = 0;
+    bool m_Importing = false;
+    bool m_UseSky = true, m_UseLighting = true;
     bool m_Open = false, m_Focused = false, m_Create = false;
 };
 } // namespace Hazel

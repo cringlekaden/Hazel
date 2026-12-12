@@ -1,5 +1,6 @@
 #include "DirectRenderingReference.h"
 #include "Hazel/Assets/NativeStarter.h"
+#include "Hazel/Assets/ProjectAssets.h"
 #include "Hazel/Assets/SpriteSheet.h"
 #include "Hazel/Core/FileDocument.h"
 #include "Hazel/Core/FileSystem.h"
@@ -29,7 +30,9 @@ constexpr const char* Usage =
     "  create --name NAME --identifier ID --destination FOLDER --templates FOLDER\n"
     "  create-rendering-reference FOLDER TEMPLATES  (maintainer Core_v1 recipe)\n"
     "  import-gltf PROJECT.hproj SOURCE.gltf|SOURCE.glb ASSET_FOLDER [--scene INDEX] [--cancel-file ABSOLUTE]\n"
-    "  reimport-gltf PROJECT.hproj ASSET_FOLDER/Import.himport [--cancel-file ABSOLUTE]\n"
+    "  import-clips PROJECT.hproj SOURCE.glb|SOURCE.gltf DEST.hclips RIG.hmesh [--scene INDEX] [--cancel-file ABSOLUTE]\n"
+    "  reimport-gltf PROJECT.hproj ASSET_FOLDER/Import.himport [--source project | --locate-source ASSET_PATH] [--cancel-file ABSOLUTE]\n"
+    "  import-image PROJECT.hproj SOURCE DESTINATION [--replace-hash HASH]\n"
     "  prepare-environment PROJECT.hproj ASSET.henv [--cancel-file ABSOLUTE]\n"
     "  prepare-runtime-brdf OUTPUT.hlight SIDE  (maintainer RuntimeBRDF_v2 recipe)\n"
     "  validate PROJECT.hproj\n"
@@ -38,6 +41,21 @@ constexpr const char* Usage =
     "  set-region ASSETS_ROOT SHEET REGION_ID X Y WIDTH HEIGHT NAME\n"
     "  measure-scene PROJECT.hproj SCENE_ASSET [--resolve]  (maintainer CPU diagnostic)\n"
     "Sheet/image/scene arguments are project asset-relative paths.\n";
+int ImportSceneIndex(const std::string& text)
+{
+    size_t used = 0;
+    const int index = std::stoi(text, &used);
+    if (used != text.size() || index < -1 || index >= 10000)
+        throw std::runtime_error("Scene index must be -1 (default) or 0..9999");
+    return index;
+}
+std::filesystem::path CancellationMarker(const std::string& text)
+{
+    auto path = std::filesystem::u8path(text);
+    if (!path.is_absolute())
+        throw std::runtime_error("Cancellation marker requires an absolute owned path");
+    return path;
+}
 }
 int main(int argc, char **argv) {
     try {
@@ -65,6 +83,25 @@ int main(int argc, char **argv) {
         }
         if(args.size()==2 && args[1]=="--environment-contract"){std::cout<<"HAZEL_ENVIRONMENT_PREPARE_CONTRACT="<<Hazel::EnvironmentProducerContract<<"\n";return 0;}
         if(args.size()==2 && args[1]=="--import-contract"){std::cout<<"HAZEL_ASSET_IMPORT_CONTRACT=1\n";return 0;}
+        if ((args.size()==5 || args.size()==7) && args[1]=="import-image")
+        {
+            if (args.size()==7 && (args[5]!="--replace-hash" || args[6].size()!=64))
+                throw std::runtime_error(Usage);
+            Hazel::Log::Init();
+            auto project=Hazel::Project::LoadCandidate(std::filesystem::u8path(args[2]));
+            if (!project) throw std::runtime_error("Cannot read project descriptor");
+            const auto source=std::filesystem::u8path(args[3]), destination=std::filesystem::u8path(args[4]);
+            Hazel::AssetPath(destination);
+            const std::set<std::filesystem::path> formats={".png",".jpeg",".jpg",".tga",".bmp"};
+            if (!formats.count(source.extension())) throw std::runtime_error("Unsupported source image type");
+            if (source.extension()!=destination.extension())
+                throw std::runtime_error("Use the source image extension for the project destination");
+            Hazel::OperationProgress::Scope progress([](const std::string& label,size_t,size_t){
+                std::cout<<"[import] "<<label<<std::endl;
+            });
+            project->GetAssets()->ImportTexture(source,destination,args.size()==7 ? args[6] : "");
+            return 0;
+        }
         if ((args.size()==4 || args.size()==6) && args[1]=="prepare-environment") {
             std::filesystem::path cancel;
             if(args.size()==6){if(args[4]!="--cancel-file")throw std::runtime_error(Usage);cancel=std::filesystem::u8path(args[5]);if(!cancel.is_absolute())throw std::runtime_error("Cancellation marker requires an absolute owned path");}
@@ -75,17 +112,58 @@ int main(int argc, char **argv) {
             Hazel::OperationProgress::Scope progress([&](const std::string &label,size_t done,size_t total){auto bucket=total?done*20/total:0;if(label!=previous||bucket!=last){std::cout<<"[prepare] "<<label<<' '<<done<<'/'<<total<<std::endl;previous=label;last=bucket;}});
             Hazel::EnvironmentBake::PrepareImage(project->GetAssetRoot(),std::filesystem::u8path(args[3]),[&]{return !cancel.empty()&&std::filesystem::exists(cancel);});return 0;
         }
+        if (args.size() >= 6 && args[1] == "import-clips")
+        {
+            int scene = -1;
+            std::filesystem::path cancelFile;
+            std::set<std::string> options;
+            for (size_t i = 6; i < args.size(); i += 2)
+            {
+                if (i + 1 == args.size() || !options.insert(args[i]).second)
+                    throw std::runtime_error(Usage);
+                if (args[i] == "--scene")
+                    scene = ImportSceneIndex(args[i+1]);
+                else if (args[i] == "--cancel-file")
+                    cancelFile = CancellationMarker(args[i+1]);
+                else
+                    throw std::runtime_error(Usage);
+            }
+            Hazel::Log::Init();
+            Hazel::Resources::Configure(Hazel::Resources::Defaults("HazelProject"));
+            const auto project = Hazel::Project::LoadCandidate(std::filesystem::u8path(args[2]));
+            if (!project) throw std::runtime_error("Cannot read project descriptor");
+            Hazel::Import::ImportSkeletalClips({project->GetAssetRoot(),
+                std::filesystem::absolute(std::filesystem::u8path(args[3])),
+                std::filesystem::u8path(args[4]), scene, [&] { return !cancelFile.empty() && std::filesystem::exists(cancelFile); }},
+                std::filesystem::u8path(args[5]));
+            std::cout << "IMPORTED " << args[4] << '\n';
+            return 0;
+        }
         if(args.size()>=4 && (args[1]=="import-gltf"||args[1]=="reimport-gltf"||
                               args[1]=="import-glb"||args[1]=="reimport-glb")) {
             const bool reimport=args[1]=="reimport-gltf"||args[1]=="reimport-glb";const size_t required=reimport?4:5;
             if(args.size()<required||(args.size()-required)%2)throw std::runtime_error(Usage);
-            int scene=-1;std::filesystem::path cancelFile;
+            int scene=-1;bool projectSource=false;std::filesystem::path cancelFile, locatedSource;
             std::set<std::string> options;
-            for(size_t i=required;i<args.size();i+=2){if(!options.insert(args[i]).second)throw std::runtime_error("Duplicate import option");if(args[i]=="--scene"&&!reimport){size_t used=0;scene=std::stoi(args[i+1],&used);if(used!=args[i+1].size()||scene< -1||scene>=10000)throw std::runtime_error("Scene index must be -1 (default) or 0..9999");}else if(args[i]=="--cancel-file"){cancelFile=std::filesystem::u8path(args[i+1]);if(!cancelFile.is_absolute())throw std::runtime_error("Cancellation marker requires an absolute owned path");}else throw std::runtime_error("Unknown import option: "+args[i]);}
+            for (size_t i = required; i < args.size(); i += 2)
+            {
+                if (!options.insert(args[i]).second)
+                    throw std::runtime_error("Duplicate import option");
+                if (args[i] == "--scene" && !reimport)
+                    scene = ImportSceneIndex(args[i+1]);
+                else if (reimport && args[i] == "--source" && args[i+1] == "project")
+                    projectSource = true;
+                else if (reimport && args[i] == "--locate-source" && !args[i+1].empty())
+                    locatedSource = std::filesystem::u8path(args[i+1]);
+                else if (args[i] == "--cancel-file")
+                    cancelFile = CancellationMarker(args[i+1]);
+                else
+                    throw std::runtime_error("Unknown import option: " + args[i]);
+            }
             Hazel::Log::Init();Hazel::Resources::Configure(Hazel::Resources::Defaults("HazelProject"));auto project=Hazel::Project::LoadCandidate(std::filesystem::u8path(args[2]));if(!project)throw std::runtime_error("Cannot read project descriptor");
             Hazel::OperationProgress::Scope progress([](const std::string& label,size_t done,size_t total){std::cout<<"[import] "<<label;if(total)std::cout<<" "<<done<<"/"<<total;std::cout<<std::endl;});
             Hazel::Import::Cancel cancelled=[&]{return !cancelFile.empty()&&std::filesystem::exists(cancelFile);};Hazel::Import::Result result;
-            if(reimport)result=Hazel::Import::ReimportGLB(project->GetAssetRoot(),std::filesystem::u8path(args[3]),cancelled);
+            if(reimport)result=Hazel::Import::ReimportGLB(project->GetAssetRoot(),std::filesystem::u8path(args[3]),cancelled,projectSource,locatedSource);
             else result=Hazel::Import::ImportGLB({project->GetAssetRoot(),std::filesystem::absolute(std::filesystem::u8path(args[3])),std::filesystem::u8path(args[4]),scene,cancelled});
             std::cout << "IMPORTED " << result.Manifest.generic_u8string() << "\nPREFAB "
                       << result.Prefab.generic_u8string() << "\nGeneration "

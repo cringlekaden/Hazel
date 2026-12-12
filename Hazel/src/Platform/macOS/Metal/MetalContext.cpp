@@ -27,6 +27,7 @@ void MetalContext::Init() {
 void MetalContext::SetVSync(bool enabled) { m_Surface->Layer->setDisplaySyncEnabled(enabled); }
 void MetalContext::SwapBuffers() {
     auto size=UpdateMetalLayer(m_Window,m_Surface->Layer.get());
-    m_Device->Present(m_Surface->Layer.get(),size.Width,size.Height,size.LogicalWidth,size.LogicalHeight,size.Scale,size.Visible);
+    m_Device->Present(m_Surface->Layer.get(),size.Width,size.Height,size.LogicalWidth,size.LogicalHeight,size.Scale,size.Visible,
+        RenderCommand::GetSettings().LimitPresentationTo30FPS);
 }
 }

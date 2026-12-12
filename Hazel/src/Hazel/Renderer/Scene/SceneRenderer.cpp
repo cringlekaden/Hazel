@@ -1,6 +1,7 @@
 #include "hzpch.h"
 #include "SceneRenderer.h"
 #include "Hazel/Project/Project.h"
+#include "Hazel/Scene/Scene.h"
 #include "Hazel/Renderer/Drawing/Renderer3D.h"
 #include "Hazel/Assets/ProjectAssets.h"
 #include "Hazel/Renderer/Drawing/Renderer2D.h"
@@ -8,6 +9,7 @@
 #include <map>
 #include <cmath>
 #include <limits>
+#include <glm/gtc/matrix_transform.hpp>
 #ifdef HZ_PLATFORM_MACOS
 #include "Platform/macOS/Metal/MetalFramebuffer.h"
 #include "Platform/macOS/Metal/MetalRendererAPI.h"
@@ -59,7 +61,7 @@ bool ValidCamera(const glm::mat4& matrix) {
 }
 bool CameraCut(const SceneSubmission& frame,const SceneCameraView& previous) {
     const auto& current=frame.Camera;
-    if(current.Identity!=previous.Identity || current.Orthographic!=previous.Orthographic)return true;
+    if(current.Identity!=previous.Identity || current.Orthographic!=previous.Orthographic || current.Projection!=previous.Projection)return true;
     // Near-plane displacement exaggerates ordinary camera motion, especially
     // with a small near clip or a long orthographic depth range. Compare rays
     // at submitted mesh depth instead; disocclusion remains a per-pixel test.
@@ -67,7 +69,7 @@ bool CameraCut(const SceneSubmission& frame,const SceneCameraView& previous) {
     float referenceDepth = std::numeric_limits<float>::max();
     for (const auto& draw : frame.Meshes) {
         if (!draw.Geometry) continue;
-        const auto& bounds = draw.Geometry->Geometry.Bounds;
+        const auto& bounds = draw.GeometryForDraw().Bounds;
         const auto centre = glm::vec3(draw.World * glm::vec4(bounds.Min*.5f + bounds.Max*.5f, 1));
         const auto half = bounds.Max*.5f - bounds.Min*.5f;
         const float depth = glm::dot(centre - current.Position, forward);
@@ -111,15 +113,19 @@ void MatchMotion(SceneSubmission& motion, const SceneSubmission& previousFrame, 
     for (auto& draw : motion.Meshes) {
         auto found = previous.find({draw.Identity, draw.Picking});
         draw.PreviousValid = found != previous.end() && draw.Geometry == found->second->Geometry &&
-            draw.Materials == found->second->Materials;
-        if (draw.PreviousValid) draw.PreviousWorld = found->second->World;
+            draw.Materials == found->second->Materials && draw.PoseDiscontinuity == found->second->PoseDiscontinuity;
+        if (draw.PreviousValid)
+        {
+            draw.PreviousWorld = found->second->World;
+            draw.PreviousPose = found->second->Posed;
+        }
     }
 }
 }
 
 void SceneRenderer::Render(const SceneSubmission &input, SceneRenderView &view,
                            const Ref<Framebuffer> &display, const std::function<void()> &world2D,
-                           const std::function<void()> &screenUI)
+                           const std::function<void()> &screenUI, const ViewResolution* resolution, Scene* planarScene)
 {
 #ifdef HZ_PLATFORM_MACOS
     if(RendererAPI::GetAPI()==RendererAPI::API::Metal) {
@@ -127,6 +133,126 @@ void SceneRenderer::Render(const SceneSubmission &input, SceneRenderView &view,
         if(view.NativeDevice.lock()!=device){view.Reset();view.NativeDevice=device;}
     } else if(!view.NativeDevice.expired()){view.Reset();view.NativeDevice.reset();}
 #endif
+    static const bool timePresentation=std::getenv("HAZEL_PRESENTATION_TIMING")!=nullptr;
+    if (timePresentation && !view.BloomMetrics) {
+        view.BloomMetrics=std::make_shared<BloomTiming>();
+        view.DefocusTiming=std::make_shared<DepthOfFieldTiming>();
+        view.ShutterTiming=std::make_shared<CameraMotionTiming>();
+        view.ExposureTiming=std::make_shared<ExposureMeterTiming>();
+        view.LensTiming=std::make_shared<LensEffectsTiming>();
+    }
+    if (display)
+    {
+        if (display->m_UseSceneReconstruction) display->m_Reconstruction = input.Presentation.Reconstruction;
+        const auto& spec = display->GetSpecification();
+        const auto target = ViewSurface::Full({spec.Width, spec.Height});
+        const auto geometry = resolution ? *resolution : display->PresentationResolution();
+        // Raster and effect passes currently fill the scene allocation. Output
+        // placement belongs to the downstream presenter.
+        if (!geometry.Valid() || !(geometry.Scene == target))
+            throw std::invalid_argument("Unsupported scene target or active aspect ratio");
+        if (view.m_Resolution && !(*view.m_Resolution == geometry)) view.ResetViewHistory();
+        view.m_Resolution = geometry;
+    }
+    else
+    {
+        if (resolution) throw std::invalid_argument("Explicit resolution requires a scene target");
+        view.Suspend();
+    }
+    // The transient diagnostic is scoped to one receiver in an ordinary view.
+    Ref<Framebuffer> planarSource;
+    glm::mat4 planarVP(1);
+    int planarReceiver = -1;
+    if (view.PlanarDiagnostic && planarScene && display && !input.CaptureRadiance &&
+        input.Presentation.SceneReferred && input.Debug == SurfaceView::Shaded) {
+        const auto& diagnostic = *view.PlanarDiagnostic;
+        const auto receiver = std::find_if(input.Meshes.begin(), input.Meshes.end(),
+            [&](const SubmittedMesh& mesh) { return mesh.Identity == diagnostic.Receiver; });
+        if (!std::isfinite(diagnostic.Height) || !(diagnostic.Bounds.x < diagnostic.Bounds.z) ||
+            !(diagnostic.Bounds.y < diagnostic.Bounds.w))
+            throw std::runtime_error("Invalid planar receiver bounds");
+        if (receiver != input.Meshes.end() && input.Camera.Position.y > diagnostic.Height + .001f) {
+            auto camera = input.Camera;
+            camera.Position.y = 2 * diagnostic.Height - camera.Position.y;
+            camera.ToCamera.y = -camera.ToCamera.y;
+            if (diagnostic.Reference) {
+                // Independent right-handed camera basis. Projection retains its
+                // own horizontal orientation when sampled by the receiver.
+                const auto up = glm::dvec3(glm::inverse(glm::dmat4(input.Camera.View))[1]);
+                camera.View = glm::mat4(glm::translate(glm::lookAt(glm::dvec3(0),
+                    -glm::dvec3(camera.ToCamera), glm::dvec3(up.x, -up.y, up.z)),
+                    -glm::dvec3(camera.Position)));
+            } else {
+                glm::mat4 mirror(1);
+                mirror[1][1] = -1;
+                mirror[3][1] = 2 * diagnostic.Height;
+                camera.View = input.Camera.View * mirror;
+            }
+            camera.ViewProjection = camera.Projection * camera.View;
+            planarVP = camera.ViewProjection;
+            planarReceiver = receiver->Picking;
+
+            auto size = display->GetSpecification();
+            if (!diagnostic.Reference) {
+                size.Width = (size.Width + 1) / 2;
+                size.Height = (size.Height + 1) / 2;
+            }
+            const bool metal = RendererAPI::GetAPI() == RendererAPI::API::Metal;
+            size.Samples = 1;
+            size.Attachments = {FramebufferTextureFormat::RGBA32F, FramebufferTextureFormat::RED_INTEGER,
+                metal ? FramebufferTextureFormat::DEPTH32F : FramebufferTextureFormat::Depth};
+            if (!view.PlanarTarget) view.PlanarTarget = Framebuffer::Create(size);
+            else if (view.PlanarTarget->GetSpecification().Width != size.Width ||
+                     view.PlanarTarget->GetSpecification().Height != size.Height)
+                view.PlanarTarget->Resize(size.Width, size.Height);
+            if (!view.PlanarView) view.PlanarView = std::make_unique<SceneRenderView>();
+
+            // The primary editor view already reports invalid bindings for this scene.
+            std::string reflectedErrors;
+            auto reflected = Collect(*planarScene, camera, {size.Width, size.Height}, false,
+                planarScene->RenderError().empty() ? nullptr : &reflectedErrors);
+            reflected.CaptureRadiance = true;
+            reflected.PlanarClipHeight = diagnostic.Height + .001f;
+            reflected.MirroredWinding = !diagnostic.Reference;
+            reflected.Presentation.Background.a = 0;
+            reflected.Presentation.AmbientOcclusion.Enabled = false;
+            reflected.Presentation.TemporalAA = false;
+            reflected.Presentation.ScreenReflections.Enabled = false;
+            reflected.Presentation.Bloom.Enabled = false;
+
+            RenderCommand::StateScope state;
+            display->Unbind();
+            planarSource = view.PlanarTarget;
+            planarSource->Bind();
+            try {
+                if (metal) planarSource->Clear(reflected.Presentation.Background);
+                else {
+                    auto raster = RenderCommand::GetRasterState();
+                    raster.SRGB = raster.ClipEnabled = false;
+                    raster.DepthWrite = true;
+                    raster.ColorMask = raster.PickingMask = glm::bvec4(true);
+                    RenderCommand::SetRasterState(raster);
+                    RenderCommand::SetClearColor(reflected.Presentation.Background);
+                    RenderCommand::Clear();
+                }
+                planarSource->ClearAttachment(1, -1);
+                Render(reflected, *view.PlanarView, planarSource, [] {}, [] {});
+                planarSource->Unbind();
+            } catch (...) {
+                if (metal) planarSource->Cancel();
+                else planarSource->Unbind();
+                throw;
+            }
+#ifdef HZ_PLATFORM_MACOS
+            if (metal) static_cast<MetalFramebuffer&>(*display).Resume();
+            else
+#endif
+                display->Bind();
+        }
+    } else {
+        view.PlanarTarget.reset();
+        view.PlanarView.reset();
+    }
     if(input.ShadowView>10)throw std::runtime_error("Unsupported directional shadow inspection");
     const bool shadows = input.Presentation.Shadows.Enabled && input.Light.has_value();
     SpotShadowLayout spotLayout;
@@ -136,8 +262,8 @@ void SceneRenderer::Render(const SceneSubmission &input, SceneRenderView &view,
         if (input.CaptureRadiance &&
             (!display || !input.Presentation.SceneReferred || input.Presentation.TemporalAA ||
              input.Presentation.AmbientOcclusion.Enabled || input.Presentation.ScreenReflections.Enabled ||
-             !input.ReflectionProbes.empty() ||
-             (input.Environment && input.Environment->SceneCapture) || input.Debug != SurfaceView::Shaded ||
+             (!input.PlanarClipHeight && (!input.ReflectionProbes.empty() ||
+              (input.Environment && input.Environment->SceneCapture))) || input.Debug != SurfaceView::Shaded ||
              display->GetSpecification().Samples != 1 || display->GetSpecification().Attachments.Attachments.empty() ||
              display->GetSpecification().Attachments.Attachments[0].TextureFormat != FramebufferTextureFormat::RGBA32F))
             throw std::runtime_error("Probe capture requires a private single-sample FP32 radiance view");
@@ -232,7 +358,7 @@ void SceneRenderer::Render(const SceneSubmission &input, SceneRenderView &view,
             }
             depth.Meshes.clear();
             for (const auto& draw : frame.ShadowCasters) {
-                const auto& bounds = draw.Geometry->Geometry.Bounds;
+                const auto& bounds = draw.GeometryForDraw().Bounds;
                 auto model = draw.World;
                 if (localAtlas) model[3] -= glm::vec4(origin, 0);
                 if (ShadowCasterVisible(bounds.Min, bounds.Max, depth.Camera.ViewProjection * model)) {
@@ -295,9 +421,55 @@ void SceneRenderer::Render(const SceneSubmission &input, SceneRenderView &view,
         if (spotShadows) target->PrepareShadowDepth(view.SpotShadowDepth, ShadowMapKind::Spot);
         if (pointShadows) target->PrepareShadowDepth(view.PointShadowDepth, ShadowMapKind::Point);
     };
-    const bool temporal=frame.Presentation.TemporalAA && RendererAPI::GetAPI()==RendererAPI::API::Metal &&
+    const bool traceView = view.ReflectionDebug != ReflectionResolveView::Shaded;
+    const bool temporalEligible=!traceView && !frame.CaptureRadiance && RendererAPI::GetAPI()==RendererAPI::API::Metal &&
         frame.Presentation.SceneReferred && frame.Debug==SurfaceView::Shaded && frame.AmbientOcclusionView==0 && frame.LocalLightingView==0 && frame.ShadowView==0;
-    if(!temporal) {if(view.Temporal.Submitted)view.Radiance.reset();view.Temporal={};view.Jittered.reset();view.Motion.reset();view.TemporalMetrics->Valid=false;}
+    if (display && display->RequestedReconstruction() != ReconstructionMode::MetalFXTemporal)
+        display->m_ReconstructedPresentation.reset();
+    auto presentationTarget = display;
+    bool useMetalFX = false;
+#ifdef HZ_PLATFORM_MACOS
+    std::shared_ptr<MetalFXTemporal> scaler;
+    if (display && RendererAPI::GetAPI() == RendererAPI::API::Metal) {
+        scaler = std::static_pointer_cast<MetalFramebuffer>(display)->SelectTemporal(*view.Resolution(),
+            temporalEligible && !view.SpatialReconstruction && !frame.CaptureRadiance && view.TemporalDebug == 0, view.m_TemporalScaler, view.m_ScalerExtent);
+        useMetalFX = bool(scaler);
+        if (useMetalFX && view.Resolution()->Scene.Extent != view.Resolution()->Output.Extent) {
+            const auto output = view.Resolution()->Output;
+            auto spec = display->GetSpecification();
+            spec.Width = output.Extent.x;
+            spec.Height = output.Extent.y;
+            auto& target = display->m_ReconstructedPresentation;
+            if (!target) target = view.ReconstructedOutput;
+            if (!target) target = Framebuffer::Create(spec);
+            else target->Resize(spec.Width,spec.Height);
+            target->SetOutputSize(output.Allocation);
+            view.ReconstructedOutput = target;
+            presentationTarget = target;
+        } else {
+            display->m_ReconstructedPresentation.reset();
+            view.ReconstructedOutput.reset();
+        }
+    }
+#endif
+    if (!useMetalFX) view.StableMotion.reset();
+    const bool spatial = temporalEligible && view.SpatialReconstruction;
+    const bool temporal = temporalEligible && (frame.Presentation.TemporalAA || useMetalFX) && !spatial;
+    const unsigned coverageEighths = temporal && !useMetalFX ? view.TemporalCoverageEighths : 0;
+    const bool layeredCoverage = coverageEighths && view.TemporalLayeredCoverage;
+    if (coverageEighths && coverageEighths != 7 && coverageEighths != 8)
+        throw std::runtime_error("Temporal coverage study needs a 7/8 or full-rate input");
+    const bool geometryCoverage = !useMetalFX && temporal && !coverageEighths && view.TemporalGeometryCoverage &&
+        view.TemporalDebug == 0;
+    if (!geometryCoverage) view.CoverageRaster.reset();
+    const bool reconstruct = temporal || spatial;
+    if (!reconstruct) {
+        if (view.Temporal.Submitted) view.Radiance.reset();
+        view.Temporal = {};
+        view.Jittered.reset();
+        view.Motion.reset();
+        view.TemporalMetrics->Valid = false;
+    }
     if(frame.Presentation.TemporalAA && RendererAPI::GetAPI()!=RendererAPI::API::Metal && !view.WarnedUnsupportedTAA) {
         HZ_CORE_WARN("TAA request inactive: full-resolution temporal resolve requires Metal 4");view.WarnedUnsupportedTAA=true;
     }
@@ -305,13 +477,14 @@ void SceneRenderer::Render(const SceneSubmission &input, SceneRenderView &view,
     glm::vec2 jitter(0);
     bool historyValid=false;
     std::shared_ptr<std::atomic<bool>> submitted;
-    if(temporal) {
+    if(reconstruct) {
         sample=frame;motion=frame;
         if(!display || !ValidCamera(frame.Camera.ViewProjection) ||
             !std::isfinite(glm::dot(frame.Camera.Position,frame.Camera.Position)) ||
             !std::isfinite(glm::dot(frame.Camera.ToCamera,frame.Camera.ToCamera)) || glm::length(frame.Camera.ToCamera)<.5f) {view.Temporal={};throw std::runtime_error("TAA requires a finite invertible camera and explicit view target");}
         const auto& extent=display->GetSpecification();auto& state=view.Temporal;
-        historyValid=state.Submitted && state.Submitted->load() && state.Width==extent.Width && state.Height==extent.Height &&
+        historyValid=state.MetalFX == useMetalFX && state.Submitted && state.Submitted->load() && state.Width==extent.Width && state.Height==extent.Height &&
+            state.Spatial==spatial && state.CoverageEighths==coverageEighths && state.LayeredCoverage==layeredCoverage &&
             state.Previous.SceneIdentity==frame.SceneIdentity && state.Previous.Assets==frame.Assets &&
             state.Previous.Presentation.SameTemporalInputs(frame.Presentation) &&
             state.Previous.ReflectionProbes==frame.ReflectionProbes && !frame.CameraDiscontinuity && !CameraCut(frame,state.Previous.Camera);
@@ -335,12 +508,24 @@ void SceneRenderer::Render(const SceneSubmission &input, SceneRenderView &view,
                 frame.LocalLights[unsigned(current.x) - 1].Identity ==
                     state.Previous.LocalLights[unsigned(previous.x) - 1].Identity);
         }
+        state.ResetHistory = !historyValid;
         if(!historyValid)state.Phase=0;
-        jitter={Halton(state.Phase%64+1,2)-.5f,Halton(state.Phase%64+1,3)-.5f};
-        glm::mat4 offset(1);offset[3][0]=2*jitter.x/float(extent.Width);offset[3][1]=2*jitter.y/float(extent.Height);
-        sample.Camera.ViewProjection=offset*frame.Camera.ViewProjection;
-        sample.TemporalPhase=state.Phase%64+1;
+        if (temporal) {
+            jitter={Halton(state.Phase%(useMetalFX ? 32u : 64u)+1,2)-.5f,Halton(state.Phase%(useMetalFX ? 32u : 64u)+1,3)-.5f};
+            const auto rasterExtent = [coverageEighths](unsigned pixels) {
+                return coverageEighths ? std::max(1u, (pixels * coverageEighths + 4) / 8) : pixels;
+            };
+            glm::mat4 offset(1);
+            offset[3][0]=2*jitter.x/float(rasterExtent(extent.Width));
+            offset[3][1]=2*jitter.y/float(rasterExtent(extent.Height));
+            sample.Camera.ViewProjection=offset*frame.Camera.ViewProjection;
+            sample.TemporalPhase=state.Phase%(useMetalFX ? 32u : 64u)+1;
+        }
         MatchMotion(motion, state.Previous, historyValid);
+        if (useMetalFX) {
+            motion.Camera.ViewProjection = sample.Camera.ViewProjection;
+            motion.ReconstructionMotionJitterUV = jitter / glm::vec2(extent.Width, extent.Height);
+        }
         submitted=std::make_shared<std::atomic<bool>>(false);
     }
     if(frame.LocalLightingView>3)throw std::runtime_error("Unsupported local-light inspection");
@@ -348,9 +533,10 @@ void SceneRenderer::Render(const SceneSubmission &input, SceneRenderView &view,
         throw std::runtime_error("Tile inspection requires Metal 4; OpenGL evaluates the complete light loop");
     if(frame.AmbientOcclusionView>4)throw std::runtime_error("Unsupported ambient-occlusion inspection");
     if(!frame.Presentation.AmbientOcclusion.Enabled || frame.Meshes.empty())view.AmbientTiming->Valid=false;
-    if (unsigned(frame.Debug) > unsigned(SurfaceView::NormalHorizon))
+    if (unsigned(frame.Debug) > unsigned(SurfaceView::NormalHorizon) && frame.Debug != SurfaceView::DirectGGX)
         throw std::runtime_error("Unsupported surface inspection");
-    if (frame.LinearLightingInspection && (frame.Debug < SurfaceView::Direct || frame.Debug > SurfaceView::NormalHorizon))
+    if (frame.LinearLightingInspection && frame.Debug != SurfaceView::DirectGGX &&
+        (frame.Debug < SurfaceView::Direct || frame.Debug > SurfaceView::NormalHorizon))
         throw std::runtime_error("Linear lighting inspection requires a lighting-term view and a float target");
     if (frame.LinearLightingInspection && (!display || display->GetSpecification().Attachments.Attachments.empty() ||
         display->GetSpecification().Attachments.Attachments[0].TextureFormat != FramebufferTextureFormat::RGBA32F))
@@ -385,7 +571,7 @@ void SceneRenderer::Render(const SceneSubmission &input, SceneRenderView &view,
     auto prepareShutter = [&] {
         if (!shutter) return;
         const auto& spec = view.Radiance->GetSpecification();
-        const glm::uvec2 extent(spec.Width, spec.Height);
+        const glm::uvec2 extent = useMetalFX ? view.Resolution()->Scene.Extent : glm::uvec2(spec.Width,spec.Height);
         const auto& settings = frame.Camera.MotionBlur;
         settings.Validate();
         auto& state = view.Shutter;
@@ -393,7 +579,7 @@ void SceneRenderer::Render(const SceneSubmission &input, SceneRenderView &view,
         const auto optics = frame.Camera.Physical.value_or(PhysicalCamera{});
         optics.Validate();
         const double fraction = settings.Fraction(optics, frame.FrameSeconds >= 1e-6f ? frame.FrameSeconds : 0.0);
-        const bool continuous = temporal ? historyValid :
+        const bool continuous = reconstruct ? historyValid :
             pass.Submitted && pass.Submitted->load() && extent == state.Extent &&
             state.Previous.SceneIdentity == frame.SceneIdentity && state.Previous.Assets == frame.Assets &&
             !frame.CameraDiscontinuity && !CameraCut(frame, state.Previous.Camera);
@@ -411,16 +597,16 @@ void SceneRenderer::Render(const SceneSubmission &input, SceneRenderView &view,
         auto& moving = pass.Parameters.MovingIDMask;
         moving = glm::uvec4(0);
         auto requiresVector = [&](const SubmittedMesh& draw) {
-            const bool needed = !draw.PreviousValid || draw.PreviousWorld != draw.World;
+            const bool needed = !draw.PreviousValid || draw.PreviousWorld != draw.World || draw.Posed != draw.PreviousPose;
             if (needed && draw.Picking >= 0) {
                 const auto bit = (uint32_t(draw.Picking) * 0x9e3779b9u) >> 26;
                 moving[bit / 32] |= 1u << (bit % 32);
             }
             return needed;
         };
-        if (temporal) {
+        if (reconstruct) {
             state.SpatialVectors.reset();
-            pass.Vectors = view.Motion;
+            pass.Vectors = useMetalFX ? view.StableMotion : view.Motion;
             for (const auto& draw : motion.Meshes) requiresVector(draw);
         } else {
             motion = frame;
@@ -479,11 +665,12 @@ void SceneRenderer::Render(const SceneSubmission &input, SceneRenderView &view,
         const float gain = automatic ? exposure.CompensationStops : lens.Log2ExposureGain(exposure.CompensationStops);
         const auto& spec = view.Radiance->GetSpecification();
         const glm::uvec2 extent(spec.Width, spec.Height);
+        const auto opticalExtent = useMetalFX ? view.Resolution()->Scene.Extent : extent;
         const float seconds = std::isfinite(frame.FrameSeconds) ? std::max(frame.FrameSeconds, 0.f) : 0.f;
         if (useBloom || flare) {
             bloom.Validate();
             view.Bloom.Timing = useBloom ? view.BloomMetrics : nullptr;
-            view.Bloom.Prepare(extent.x, extent.y, useBloom ? bloom.Intensity : 0.f, bloom.Radius, useBloom);
+            view.Bloom.Prepare(opticalExtent.x, opticalExtent.y, useBloom ? bloom.Intensity : 0.f, bloom.Radius, useBloom);
         }
         if (lensEffects) {
             optics.Validate();
@@ -568,10 +755,10 @@ void SceneRenderer::Render(const SceneSubmission &input, SceneRenderView &view,
             lens.FocusDistance = float(1.0 / inverse);
             if (lens.FocusDistance <= lens.FocalLengthMM / 1000.0)
                 lens.FocusDistance = requestedDistance;
-            const auto circle = CameraDefocus::FromPerspective(lens, frame.Camera.Projection, extent.y);
+            const auto circle = CameraDefocus::FromPerspective(lens, frame.Camera.Projection, opticalExtent.y);
             const bool cinematic = settings.Quality == DepthOfFieldQuality::Cinematic;
-            const float radius = cinematic ? std::min(48.f, extent.y * .0175f) : std::min(32.f, extent.y * .01f);
-            focus.Pass.Prepare(extent);
+            const float radius = cinematic ? std::min(48.f, opticalExtent.y * .0175f) : std::min(32.f, opticalExtent.y * .01f);
+            focus.Pass.Prepare(opticalExtent);
             focus.Pass.Timing = view.DefocusTiming;
             focus.Pass.Parameters.Lens = {float(circle.FocusWindowDepth), float(circle.RadiusPixelsPerDepth), radius, 1};
             focus.Pass.Parameters.SetPupil(settings.ApertureBlades, settings.ApertureRotation, cinematic ? 32u : 12u);
@@ -617,10 +804,10 @@ void SceneRenderer::Render(const SceneSubmission &input, SceneRenderView &view,
         const auto* lensPass = lensEffects ? &view.Lens.Pass : nullptr;
         if (shutter) {
             view.Shutter.Previous = frame;
-            view.Shutter.Extent = extent;
+            view.Shutter.Extent = opticalExtent;
         }
         if (!automatic) {
-            view.Radiance->CompositeWorldTo(display, gain, bloomPass, nullptr, defocusPass, shutterPass, lensPass, colorPass);
+            view.Radiance->CompositeWorldTo(presentationTarget, gain, bloomPass, nullptr, defocusPass, shutterPass, lensPass, colorPass);
             return;
         }
 
@@ -645,14 +832,15 @@ void SceneRenderer::Render(const SceneSubmission &input, SceneRenderView &view,
              {exposure.SpotCenter, exposure.SpotRadius, float(exposure.Metering)},
              {step(exposure.BrighteningRate), step(exposure.DarkeningRate), valid ? 1.f : 0.f, exposure.IncludeSky ? 1.f : 0.f}},
             std::make_shared<std::atomic<bool>>(false), view.ExposureTiming};
-        view.Radiance->CompositeWorldTo(display, gain, bloomPass, &meter, defocusPass, shutterPass, lensPass, colorPass);
+        view.Radiance->CompositeWorldTo(presentationTarget, gain, bloomPass, &meter, defocusPass, shutterPass, lensPass, colorPass);
         state.Latest = 1 - state.Latest;
         state.Submitted = std::move(meter.Submitted);
         state.Camera = frame.Camera;
         state.Extent = extent;
         state.Scene = frame.SceneIdentity;
     };
-    const bool reflections = frame.Presentation.ScreenReflections.Enabled && frame.Presentation.SceneReferred &&
+    const bool reflections = (frame.Presentation.ScreenReflections.Enabled || planarSource || traceView) &&
+        frame.Presentation.SceneReferred &&
         !frame.CaptureRadiance && frame.Debug==SurfaceView::Shaded && frame.AmbientOcclusionView==0 &&
         frame.ShadowView==0 && frame.LocalLightingView==0 && !frame.Meshes.empty();
     if (!reflections)
@@ -671,14 +859,14 @@ void SceneRenderer::Render(const SceneSubmission &input, SceneRenderView &view,
     auto prepareReflectionSurface = [&](const FramebufferSpecification& size) {
         ensureTarget(view.ReflectionSurface,withSurfaceAttachments(size));
     };
-    const bool optical = display && frame.Debug==SurfaceView::Shaded &&
+    const bool optical = !traceView && display && frame.Debug==SurfaceView::Shaded &&
         frame.AmbientOcclusionView==0 && frame.ShadowView==0 && frame.LocalLightingView==0 &&
         std::any_of(frame.Meshes.begin(),frame.Meshes.end(),[](const auto& mesh) {
             return std::any_of(mesh.Materials.begin(),mesh.Materials.end(),
                 [](const auto& material) { return material->TransmissionFactor>0; });
         });
     const auto opaquePass = optical ? Renderer3D::MaterialPass::Opaque : Renderer3D::MaterialPass::All;
-    const bool alphaBlend = display && frame.AmbientOcclusionView==0 &&
+    const bool alphaBlend = !traceView && display && frame.AmbientOcclusionView==0 &&
         frame.ShadowView==0 && frame.LocalLightingView==0 &&
         std::any_of(frame.Meshes.begin(),frame.Meshes.end(),[](const auto& mesh) {
             return std::any_of(mesh.Materials.begin(),mesh.Materials.end(),
@@ -758,9 +946,17 @@ void SceneRenderer::Render(const SceneSubmission &input, SceneRenderView &view,
         if (!std::isfinite(nearPlane) || (!camera.Orthographic && nearPlane<=0))
             throw std::runtime_error("SSR requires a finite camera near plane");
         const float stride[]{6,4,2};
-        return ScreenReflectionResolve{projection,inverse,glm::inverse(rigidWorld),
+        ScreenReflectionResolve parameters{projection,inverse,glm::inverse(rigidWorld),
             {settings.Distance,settings.Thickness,float(settings.Steps),stride[settings.Quality]},
             {nearPlane,camera.Orthographic?1.f:0.f,0,0}};
+        parameters.Options = {int(view.ReflectionDebug), planarReceiver, settings.Enabled ? 1 : 0, 0};
+        if (planarSource) {
+            parameters.ViewToPlanar = planarVP * rigidWorld;
+            parameters.FloorBounds = view.PlanarDiagnostic->Bounds;
+            parameters.Floor = {view.PlanarDiagnostic->Height, 1, .003f, .995f};
+            parameters.Camera.z = rigidWorld[3].y;
+        }
+        return parameters;
     };
     if (RendererAPI::GetAPI() == RendererAPI::API::Metal)
     {
@@ -775,11 +971,23 @@ void SceneRenderer::Render(const SceneSubmission &input, SceneRenderView &view,
         RenderCommand::SetRasterState(raster);
         try
         {
+            auto opaqueSize = display->GetSpecification();
+            if (coverageEighths) {
+                opaqueSize.Width = std::max(1u, (opaqueSize.Width * coverageEighths + 4) / 8);
+                opaqueSize.Height = std::max(1u, (opaqueSize.Height * coverageEighths + 4) / 8);
+            }
+            if (spatial) {
+                if (opaqueSize.Width > 2048 || opaqueSize.Height > 2048 ||
+                    uint64_t(opaqueSize.Width) * opaqueSize.Height > 2097152 || opaqueSize.Samples != 1)
+                    throw std::runtime_error("Spatial study requires a single-sample display up to 2048 per axis and 2M pixels");
+                opaqueSize.Width *= 2;
+                opaqueSize.Height *= 2;
+            }
             const bool ao=frame.Presentation.AmbientOcclusion.Enabled && !frame.Meshes.empty();
             if(anyShadows || ao)display->Unbind();
             renderShadows();
             if(ao) {
-                auto size=display->GetSpecification();
+                auto size=opaqueSize;
                 size.Attachments={FramebufferTextureFormat::DEPTH32F};
                 if(!view.AmbientDepth)view.AmbientDepth=Framebuffer::Create(size);
                 else if(view.AmbientDepth->GetSpecification().Width!=size.Width || view.AmbientDepth->GetSpecification().Height!=size.Height)
@@ -791,7 +999,9 @@ void SceneRenderer::Render(const SceneSubmission &input, SceneRenderView &view,
             auto prepareLighting=[&](const Ref<Framebuffer>& target) {
 #ifdef HZ_PLATFORM_MACOS
                 prepareShadowDepth(target);
-                if(ao) std::static_pointer_cast<MetalFramebuffer>(target)->PrepareAmbientOcclusion(view.AmbientDepth,temporal?sample.Camera:frame.Camera,frame.Presentation.AmbientOcclusion,frame.AmbientOcclusionView,view.AmbientTiming,sample.TemporalPhase);
+                if(ao) std::static_pointer_cast<MetalFramebuffer>(target)->PrepareAmbientOcclusion(view.AmbientDepth,temporal?sample.Camera:frame.Camera,frame.Presentation.AmbientOcclusion,frame.AmbientOcclusionView,view.AmbientTiming,temporal ? sample.TemporalPhase : frame.TemporalPhase,(spatial && view.HalfResolutionSpatialAO) ||
+                    (view.ProfileHalfRateAO && frame.AmbientOcclusionView <= 1 &&
+                     target->GetSpecification().Width % 2 == 0 && target->GetSpecification().Height % 2 == 0));
 #else
                 (void)target;
 #endif
@@ -799,17 +1009,19 @@ void SceneRenderer::Render(const SceneSubmission &input, SceneRenderView &view,
             if (!frame.CaptureRadiance && frame.Presentation.SceneReferred && frame.Debug == SurfaceView::Shaded && (!ao || frame.AmbientOcclusionView==0))
             {
                 auto size = display->GetSpecification();
-                if (!view.Radiance) view.Radiance = Framebuffer::Create(size);
-                else if (view.Radiance->GetSpecification().Width != size.Width || view.Radiance->GetSpecification().Height != size.Height)
-                    view.Radiance->Resize(size.Width, size.Height);
+                const auto presentationSize = presentationTarget->GetSpecification();
+                if (!view.Radiance) view.Radiance = Framebuffer::Create(presentationSize);
+                else if (view.Radiance->GetSpecification().Width != presentationSize.Width || view.Radiance->GetSpecification().Height != presentationSize.Height)
+                    view.Radiance->Resize(presentationSize.Width, presentationSize.Height);
 #ifdef HZ_PLATFORM_MACOS
                 std::static_pointer_cast<MetalFramebuffer>(view.Radiance)->SetWorldProducer();
+                std::static_pointer_cast<MetalFramebuffer>(view.Radiance)->SetOpticalGuideExtent(useMetalFX ? view.Resolution()->Scene.Extent : glm::uvec2(0));
 #endif
                 display->Cancel();
-                auto drawOpaque = [&](const Ref<Framebuffer>& target, const SceneSubmission& submission) {
+                auto drawOpaque = [&](const Ref<Framebuffer>& target, const SceneSubmission& submission, bool fused = false) {
                     auto surface=target;
                     if (reflections) {
-                        prepareReflectionSurface(size);
+                        prepareReflectionSurface(fused ? opaqueSize : target->GetSpecification());
                         surface=view.ReflectionSurface;
 #ifdef HZ_PLATFORM_MACOS
                         std::static_pointer_cast<MetalFramebuffer>(surface)->SetWorldProducer();
@@ -818,36 +1030,109 @@ void SceneRenderer::Render(const SceneSubmission &input, SceneRenderView &view,
                     surface->Bind();
                     surface->Clear(frame.Presentation.Background);
                     prepareLighting(surface);
+#ifdef HZ_PLATFORM_MACOS
+                    if (view.ProfileOpaqueVisibility)
+                        std::static_pointer_cast<MetalFramebuffer>(surface)->UseOpaqueCoverageSpecialization();
+#endif
+#ifdef HZ_PLATFORM_MACOS
+                    const bool multisample=frame.Presentation.OpaqueSamples>1 && !spatial && !traceView;
+                    if (multisample) std::static_pointer_cast<MetalFramebuffer>(surface)->BeginOpaqueMultisampling(frame.Presentation.OpaqueSamples);
+#endif
                     Renderer3D::Render(submission,true,false,false,&view.ReflectionProbes,reflections,opaquePass);
+#ifdef HZ_PLATFORM_MACOS
+                    if (multisample) std::static_pointer_cast<MetalFramebuffer>(surface)->EndOpaqueMultisampling();
+#endif
                     if (reflections) {
                         surface->Unbind();
                         target->Bind();
-                        surface->ResolveReflectionsTo(target,reflectionParameters(submission.Camera));
+                        auto resolve = reflectionParameters(submission.Camera);
+                        resolve.Options.w = fused ? (view.TileResolveSpatialReflections ? 4 : 2) : 0;
+                        surface->ResolveReflectionsTo(target, resolve, planarSource);
                     }
                     drawTransmission(target,submission);
                 };
-                if(temporal) {
-                    auto ensure=[&](Ref<Framebuffer>& target) {
+                if (traceView && reflections) {
+                    drawOpaque(display, frame);
+                    return;
+                }
+                if(reconstruct) {
+                    auto ensure=[](Ref<Framebuffer>& target, const FramebufferSpecification& size) {
                         if(!target)target=Framebuffer::Create(size);
                         else if(target->GetSpecification().Width!=size.Width || target->GetSpecification().Height!=size.Height)target->Resize(size.Width,size.Height);
                     };
-                    ensure(view.Jittered);ensure(view.Motion);
+                    const bool fused = !optical && spatial && reflections && !planarSource && (view.FuseSpatialReflections || view.TileResolveSpatialReflections);
+                    ensure(view.Motion, size);
 #ifdef HZ_PLATFORM_MACOS
-                    std::static_pointer_cast<MetalFramebuffer>(view.Jittered)->SetTemporalProducer();
                     std::static_pointer_cast<MetalFramebuffer>(view.Motion)->SetTemporalProducer(true);
 #endif
-                    drawOpaque(view.Jittered,sample);view.Jittered->Unbind();
-                    view.Motion->Bind();view.Motion->Clear(glm::vec4(0));Renderer3D::Render(motion,false,false,true);view.Motion->Unbind();
-                    view.Radiance->Bind();
+                    auto drawCenter = [&] {
+                        view.Motion->Bind();
+                        view.Motion->Clear(glm::vec4(0));
+                        Renderer3D::Render(motion, false, false, true);
+                        view.Motion->Unbind();
+                    };
+                    if (fused) {
+                        view.Jittered.reset();
+                        view.TemporalMetrics->Valid = false;
+                        drawCenter();
+                        drawOpaque(view.Radiance, sample, true);
 #ifdef HZ_PLATFORM_MACOS
-                    glm::mat4 direction(1);direction[3]=glm::vec4(-frame.Camera.Position,0);
-                    auto skyMotion=motion.PreviousViewProjection*direction*glm::inverse(frame.Camera.ViewProjection);
-                    const unsigned skyMode=frame.Camera.Orthographic?
-                        (historyValid && frame.Camera.ToCamera==view.Temporal.Previous.Camera.ToCamera?2u:0u):1u;
-                    std::static_pointer_cast<MetalFramebuffer>(view.Radiance)->ResolveTemporal(view.Jittered,view.Motion,jitter,historyValid,view.TemporalDebug,skyMotion,skyMode,submitted,view.TemporalMetrics);
+                        std::static_pointer_cast<MetalFramebuffer>(view.Radiance)->AttachSpatialReflectionCenter(view.Motion, submitted);
 #endif
+                    } else {
+                        ensure(view.Jittered, opaqueSize);
+#ifdef HZ_PLATFORM_MACOS
+                        std::static_pointer_cast<MetalFramebuffer>(view.Jittered)->SetTemporalProducer();
+#endif
+                        drawOpaque(view.Jittered,sample);view.Jittered->Unbind();
+                        drawCenter();
+                    if (useMetalFX) {
+                        // Picking, post-reconstruction depth and shutter need the unjittered surface.
+                        // Keep MetalFX depth and displacement tied to its jittered shading sample.
+                        ensure(view.StableMotion,size);
+#ifdef HZ_PLATFORM_MACOS
+                        std::static_pointer_cast<MetalFramebuffer>(view.StableMotion)->SetTemporalProducer(true);
+#endif
+                        motion.ReconstructionMotionJitterUV.reset();
+                        motion.Camera.ViewProjection = frame.Camera.ViewProjection;
+                        view.StableMotion->Bind();
+                        view.StableMotion->Clear(glm::vec4(0));
+                        Renderer3D::Render(motion,false,false,true);
+                        view.StableMotion->Unbind();
+                    }
+                        if (geometryCoverage) {
+                            auto coverageSize = size;
+                            coverageSize.Width *= 2;
+                            coverageSize.Height *= 2;
+                            coverageSize.Attachments = {FramebufferTextureFormat::None,
+                                FramebufferTextureFormat::RED_INTEGER, FramebufferTextureFormat::DEPTH32F};
+                            ensure(view.CoverageRaster, coverageSize);
+#ifdef HZ_PLATFORM_MACOS
+                            std::static_pointer_cast<MetalFramebuffer>(view.CoverageRaster)->SetTemporalProducer(true);
+#endif
+                            view.CoverageRaster->Bind();
+                            view.CoverageRaster->Clear(glm::vec4(0));
+                            Renderer3D::Render(motion, false, false, true);
+                            view.CoverageRaster->Unbind();
+                        }
+                        view.Radiance->Bind();
+#ifdef HZ_PLATFORM_MACOS
+                        glm::mat4 direction(1);direction[3]=glm::vec4(-frame.Camera.Position,0);
+                        auto skyMotion=motion.PreviousViewProjection*direction*glm::inverse(frame.Camera.ViewProjection);
+                        const unsigned skyMode=frame.Camera.Orthographic?
+                            (historyValid && frame.Camera.ToCamera==view.Temporal.Previous.Camera.ToCamera?2u:0u):1u;
+                        if (scaler) std::static_pointer_cast<MetalFramebuffer>(view.Radiance)->ReconstructTemporal(view.Jittered,view.Motion,view.StableMotion,scaler,jitter,historyValid,submitted,view.Temporal.Submitted);
+                        else std::static_pointer_cast<MetalFramebuffer>(view.Radiance)->ReconstructOpaque(view.Jittered,view.Motion,
+                            jitter,historyValid,view.TemporalDebug,skyMotion,skyMode,submitted,view.TemporalMetrics,
+                            layeredCoverage ? 2u : coverageEighths ? 1u : 0u, view.CoverageRaster);
+#endif
+                    }
                 } else {
                     drawOpaque(view.Radiance,frame);
+                }
+                if (useMetalFX) {
+                    raster.Viewport = {0,0,presentationSize.Width,presentationSize.Height};
+                    RenderCommand::SetRasterState(raster);
                 }
                 drawAlpha(view.Radiance);
                 auto worldState = raster;
@@ -855,7 +1140,7 @@ void SceneRenderer::Render(const SceneSubmission &input, SceneRenderView &view,
                 world2D();
                 view.Radiance->Unbind();
                 prepareShutter();
-                display->Bind();
+                presentationTarget->Bind();
                 presentWorld();
             }
             else {
@@ -875,10 +1160,14 @@ void SceneRenderer::Render(const SceneSubmission &input, SceneRenderView &view,
                 world2D();
             }
             screenUI();
-            if(temporal) {
+            if(reconstruct) {
                 auto& state=view.Temporal;state.Previous=frame;state.Submitted=submitted;
+                state.MetalFX=useMetalFX;state.Spatial=spatial;
                 state.Jitter=jitter;state.JitteredViewProjection=sample.Camera.ViewProjection;
-                state.Width=display->GetSpecification().Width;state.Height=display->GetSpecification().Height;++state.Phase;
+                state.Width=display->GetSpecification().Width;state.Height=display->GetSpecification().Height;
+                state.CoverageEighths = coverageEighths;
+                state.LayeredCoverage = layeredCoverage;
+                if (temporal) ++state.Phase;
             }
         }
         catch (...)
@@ -892,6 +1181,9 @@ void SceneRenderer::Render(const SceneSubmission &input, SceneRenderView &view,
             if(view.ReflectionSurface)view.ReflectionSurface->Cancel();
             if(view.TransmissionLighting)view.TransmissionLighting->Cancel();
             if(view.Motion)view.Motion->Cancel();
+            if(view.StableMotion)view.StableMotion->Cancel();
+            if(presentationTarget != display) presentationTarget->Cancel();
+            if(view.CoverageRaster)view.CoverageRaster->Cancel();
             if (view.AmbientDepth) view.AmbientDepth->Cancel();
             if (view.ShadowDepth) view.ShadowDepth->Cancel();
             if (view.SpotShadowDepth) view.SpotShadowDepth->Cancel();
@@ -970,9 +1262,11 @@ void SceneRenderer::Render(const SceneSubmission &input, SceneRenderView &view,
     Renderer3D::Render(frame,hdr || frame.CaptureRadiance,false,false,&view.ReflectionProbes,reflections,opaquePass);
     if (reflections) {
         worldBinding.Finish();
-        view.Radiance->Bind();
-        worldBinding.Pending=view.Radiance;
-        view.ReflectionSurface->ResolveReflectionsTo(view.Radiance,reflectionParameters(frame.Camera));
+        const auto& destination = traceView ? display : view.Radiance;
+        destination->Bind();
+        view.ReflectionSurface->ResolveReflectionsTo(destination,reflectionParameters(frame.Camera), planarSource);
+        if (traceView) return;
+        worldBinding.Pending = destination;
     }
     if (display) drawTransmission(hdr ? worldBinding.Pending : display,frame);
     drawAlpha(hdr ? worldBinding.Pending : display);

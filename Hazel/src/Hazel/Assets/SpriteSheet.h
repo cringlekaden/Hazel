@@ -41,7 +41,7 @@ struct AnimationReference {
     std::filesystem::path Sheet; SpriteID Clip=0;
     bool operator==(const AnimationReference& b) const { return Sheet==b.Sheet && Clip==b.Clip; }
 };
-struct SpriteAnimationSettings {AnimationReference DefaultClip;bool Autoplay=true;double Speed=1;};
+struct SpriteAnimationSettings {AnimationReference DefaultClip;bool Autoplay=true;double Speed=1;std::filesystem::path Graph;};
 struct TextureSpriteSource {
     std::filesystem::path Texture; float TilingFactor=1;
     Ref<Texture2D> Resource; // optional native resource; generated resources without paths cannot serialize

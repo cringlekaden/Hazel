@@ -25,6 +25,11 @@ namespace Hazel {
             if(clip == null || !clip.IsAssigned) throw new ArgumentException("Select an assigned clip");
             InternalCalls.SpriteAnimationComponent_Play(Entity.CheckedID, clip.Sheet, clip.ID);
         }
+        /// <summary>Sets a named Boolean on this entity's running sprite graph.</summary>
+        /// <returns>True when the graph and parameter are available.</returns>
+        public bool SetGraphBool(string name, bool value) {
+            return InternalCalls.SpriteAnimationComponent_SetGraphBool(Entity.CheckedID, name, value);
+        }
         public void Pause() { InternalCalls.SpriteAnimationComponent_Control(Entity.CheckedID, 0); }
         public void Resume() { InternalCalls.SpriteAnimationComponent_Control(Entity.CheckedID, 1); }
         public void Stop() { InternalCalls.SpriteAnimationComponent_Control(Entity.CheckedID, 2); }

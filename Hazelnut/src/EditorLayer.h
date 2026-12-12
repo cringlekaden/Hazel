@@ -17,9 +17,12 @@
 #include "Hazel/Core/FileDocument.h"
 #include "Hazel/Core/DocumentLoadReport.h"
 
+struct ImVec2;
+
 namespace Hazel {
 
 	class AuthoringPanel;
+    struct ProjectWorkspace;
     class LoadingUI;
     class ConsoleModel;
     class ConsoleSession;
@@ -56,6 +59,8 @@ namespace Hazel {
         struct ProjectOpenOptions {
             bool WithoutScene=false,SaveDescriptor=false;
             std::filesystem::path Assets,Scene;
+            // During relocation, preserve the currently edited scene independently of the startup scene.
+            const ProjectWorkspace* RelocatedWorkspace = nullptr;
             std::optional<ProjectConfig> Config;
         };
 		bool OpenProject(const std::filesystem::path& path);
@@ -85,13 +90,14 @@ namespace Hazel {
 
 		// UI Panels
 		void UI_Toolbar();
+        bool OverViewportControls(ImVec2 point) const;
 	private:
 
 
         SceneRenderView m_RenderView;
         Ref<Framebuffer> m_Framebuffer;
         std::string m_ViewportMemoryError;
-        Ref<Framebuffer> m_ViewportOutput;
+        Ref<Framebuffer> m_ViewportOutput, m_OutputComposition;
 
 		Ref<Scene> m_ActiveScene;
 		Ref<Scene> m_EditorScene;
@@ -113,12 +119,15 @@ namespace Hazel {
 
 
 		bool m_ViewportFocused = false, m_ViewportHovered = false;
-		glm::vec2 m_ViewportSize = { 0.0f, 0.0f };
+		bool m_PresentationViewport = false;
+        glm::vec2 m_ViewportImageSize{}, m_ViewportImageOrigin{};
+        glm::vec2 m_ViewportSize = { 0.0f, 0.0f };
         glm::vec2 m_ViewportPixelScale{1.0f};
 		glm::vec2 m_ViewportBounds[2] = {};
 
 
 		int m_GizmoType = -1;
+        bool m_WorldGizmo = false;
         UIRectEditSession m_UIEdit;
         UIInspectorEditing m_GizmoEdit;
         glm::vec2 m_UIGestureStart{};
@@ -131,9 +140,12 @@ namespace Hazel {
         int m_UIPreview=0;
         std::string m_GizmoError;
 
-		bool m_ShowGrid = true;
+		Ref<Texture2D> m_GridTexture;
+        bool m_CheckedLegacyToolbar = false;
+        bool m_ShowGrid = true;
         bool m_ShowPhysicsColliders = false;
         bool m_ShowStats = true;
+        bool m_ResetWorkspaceLayout = false;
         uint64_t m_EditorSelection = 0;
 
 		enum class SceneState

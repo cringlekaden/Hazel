@@ -1,6 +1,7 @@
 #include "hzpch.h"
 #include "SceneRenderer.h"
 #include "Hazel/Assets/ProjectAssets.h"
+#include "Hazel/Renderer/Drawing/MeshGeometry.h"
 #include "Hazel/Renderer/Scene/Lighting.h"
 #include "Hazel/Scene/Entity.h"
 #include "Hazel/Scene/Scene.h"
@@ -52,7 +53,7 @@ void SceneRenderer::ValidateMaterial(const MaterialDefinition &material,
             "Lit materials require Scene-referred presentation in Scene Settings");
 }
 SceneSubmission SceneRenderer::Collect(Scene &scene, const SceneCameraView &camera, glm::uvec2 physicalExtent,
-                                       bool captureRadiance)
+                                       bool captureRadiance, std::string *bindingErrors)
 {
     SceneSubmission frame;
     frame.Camera = camera;
@@ -60,7 +61,7 @@ SceneSubmission SceneRenderer::Collect(Scene &scene, const SceneCameraView &came
     if (camera.DepthOfField.Enabled && camera.DepthOfField.TrackedSubject && !camera.Orthographic && !captureRadiance) {
         auto subject = scene.GetEntityByUUID(camera.DepthOfField.TrackedSubject);
         if (subject && scene.IsEntityValid(subject.GetUUID())) {
-            const auto position = glm::vec3(scene.GetWorldTransform(subject)[3]);
+            const auto position = glm::vec3(scene.GetRenderWorldTransform(subject)[3]);
             const float depth = glm::dot(position - camera.Position, -glm::normalize(camera.ToCamera));
             if (std::isfinite(depth) && depth > 0)
                 frame.Camera.FocusSubjectDepth = depth;
@@ -104,7 +105,7 @@ SceneSubmission SceneRenderer::Collect(Scene &scene, const SceneCameraView &came
             throw std::runtime_error("Only two enabled reflection probes are supported");
         if (!frame.Assets || !frame.Presentation.SceneReferred)
             throw std::runtime_error("Enabled reflection probes require scene-referred presentation and project assets");
-        const glm::vec3 position(scene.GetWorldTransform(entity)[3]);
+        const glm::vec3 position(scene.GetRenderWorldTransform(entity)[3]);
         probe.ValidatePosition(position);
         const auto environment = frame.Assets->Environment(probe.Environment);
         if (!environment.Accepted)
@@ -125,7 +126,7 @@ SceneSubmission SceneRenderer::Collect(Scene &scene, const SceneCameraView &came
         if (frame.Light)
             throw std::runtime_error(
                 "Only one enabled directional light is supported");
-        frame.Light = SubmittedDirectional{-DirectionalTravel(scene.GetWorldTransform(e)),
+        frame.Light = SubmittedDirectional{-DirectionalTravel(scene.GetRenderWorldTransform(e)),
                                            light.Color * light.Intensity};
     }
     const auto localStart=std::chrono::steady_clock::now();
@@ -136,7 +137,7 @@ SceneSubmission SceneRenderer::Collect(Scene &scene, const SceneCameraView &came
             const auto &light = e.GetComponent<T>();
             light.Validate();
             if (!light.Enabled) continue;
-            const auto world = scene.GetWorldTransform(e);
+            const auto world = scene.GetRenderWorldTransform(e);
             SubmittedLocalLight submitted;
             submitted.Identity = uint64_t(e.GetUUID());
             submitted.Position = LightPosition(world);
@@ -173,33 +174,64 @@ SceneSubmission SceneRenderer::Collect(Scene &scene, const SceneCameraView &came
             continue;
         if (!frame.Assets)
             throw std::runtime_error("Mesh rendering requires project-owned assets");
-        auto resolution = frame.Assets->Mesh(binding.Mesh);
-        if (!resolution.Accepted)
-            throw std::runtime_error(resolution.Error);
         SubmittedMesh draw;
-        draw.Geometry = resolution.Accepted;
-        draw.SetWorld(scene.GetWorldTransform(e));
+        const std::filesystem::path *reference = &binding.Mesh;
+        auto report = [&](const std::string &reason) {
+            if (!bindingErrors)
+                throw std::runtime_error(reason);
+            if (!bindingErrors->empty())
+                *bindingErrors += "\n";
+            *bindingErrors += fmt::format("{} ({}), {}: {}. Check or reassign the binding.",
+                e.GetName(), uint64_t(e.GetUUID()), reference->generic_u8string(), reason);
+        };
+        try
+        {
+            auto resolution = frame.Assets->Mesh(binding.Mesh);
+            if (!resolution.Accepted)
+                throw std::runtime_error(resolution.Error);
+            draw.Geometry = resolution.Accepted;
+            if (bindingErrors && !resolution.Error.empty())
+                report("Using last accepted mesh. " + resolution.Error);
+            const auto &slots = draw.Geometry->Definition.Slots;
+            for (const auto &replacement : binding.Materials)
+                if (std::none_of(slots.begin(), slots.end(), [&](const auto &slot) { return slot.ID == replacement.first; }))
+                {
+                    reference = &replacement.second;
+                    throw std::runtime_error("Material override refers to an unknown mesh slot");
+                }
+            for (const auto &primitive : draw.Geometry->Geometry.Primitives)
+            {
+                const auto slot = std::find_if(slots.begin(), slots.end(),
+                    [&](const auto &item) { return item.ID == primitive.Slot; });
+                const auto override = binding.Materials.find(primitive.Slot);
+                reference = override == binding.Materials.end() ? &slot->Material : &override->second;
+                auto material = frame.Assets->Material(*reference);
+                if (!material.Accepted)
+                    throw std::runtime_error(material.Error);
+                if (bindingErrors && !material.Error.empty())
+                    report("Using last accepted material. " + material.Error);
+                ValidateMaterialCoordinates(*material.Accepted, primitive);
+                ValidateMaterial(*material.Accepted, frame.Presentation);
+                draw.Materials.push_back(material.Accepted);
+            }
+        }
+        catch (const std::exception &error)
+        {
+            report(error.what());
+            continue;
+        }
+        draw.Posed = scene.PosedGeometry(e, draw.Geometry->Geometry);
+        if (draw.Posed)
+            draw.PoseDiscontinuity = scene.AnimationTransport(e).Discontinuity;
+        draw.SetWorld(scene.GetRenderWorldTransform(e));
         draw.Picking = int(h);
         draw.Identity = uint64_t(e.GetUUID());
-        for (auto &p : draw.Geometry->Geometry.Primitives)
-        {
-            auto slot = std::find_if(draw.Geometry->Definition.Slots.begin(),
-                                     draw.Geometry->Definition.Slots.end(),
-                                     [&](auto &s) { return s.ID == p.Slot; });
-            auto override = binding.Materials.find(p.Slot);
-            auto material = frame.Assets->Material(
-                override == binding.Materials.end() ? slot->Material : override->second);
-            if (!material.Accepted)
-                throw std::runtime_error(material.Error);
-            ValidateMaterialCoordinates(*material.Accepted, p);
-            ValidateMaterial(*material.Accepted, frame.Presentation);
-            draw.Materials.push_back(material.Accepted);
-        }
+        if (draw.Posed) draw.PosedBuffers = CreateRef<PosedMeshBuffers>(draw);
         // Half-pixel maximum jitter requires one pixel of total NDC guard.
         const auto guard=frame.Presentation.TemporalAA && physicalExtent.x && physicalExtent.y?
             glm::vec2(1)/glm::vec2(physicalExtent):glm::vec2(0);
         if (collectCasters) frame.ShadowCasters.push_back(draw);
-        if (Visible(draw.Geometry->Geometry.Bounds, camera.ViewProjection * draw.World,guard))
+        if (Visible(draw.GeometryForDraw().Bounds, camera.ViewProjection * draw.World,guard))
             frame.Meshes.push_back(std::move(draw));
     }
     return frame;

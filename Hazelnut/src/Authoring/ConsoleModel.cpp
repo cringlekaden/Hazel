@@ -207,6 +207,13 @@ void ConsoleModel::Stage(uint64_t id, std::string stage)
             return;
         }
 }
+std::string ConsoleModel::OperationStage(uint64_t id) const
+{
+    std::lock_guard<std::mutex> lock(m_Mutex);
+    for (const auto &operation : m_Operations)
+        if (operation.ID == id) return operation.Stage;
+    return {};
+}
 void ConsoleModel::SetPython(uint64_t id, std::string executable, std::string source)
 {
     executable = Bounded(std::move(executable), 32768);
@@ -278,10 +285,15 @@ bool ConsoleModel::HasFailure() const
     std::lock_guard<std::mutex> lock(m_Mutex);
     return bool(m_LatestFailure);
 }
-std::string ConsoleModel::Status() const
+uint64_t ConsoleModel::FailureForProject(uint64_t generation) const
 {
     std::lock_guard<std::mutex> lock(m_Mutex);
-    if (m_Operations.empty())
+    return m_LatestFailure && m_LatestFailure->Generation == generation ? m_LatestFailure->ID : 0;
+}
+std::string ConsoleModel::Status(uint64_t generation) const
+{
+    std::lock_guard<std::mutex> lock(m_Mutex);
+    if (m_Operations.empty() || m_Operations.back().Generation != generation)
         return {};
     const auto &op = m_Operations.back();
     return op.Label + ": " + (op.Outcome == ToolOutcome::Running ? op.Stage : OutcomeName(op.Outcome));

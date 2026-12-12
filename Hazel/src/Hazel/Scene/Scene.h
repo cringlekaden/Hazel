@@ -32,8 +32,17 @@ namespace Hazel {
     struct ParentingResult { ParentingState State = ParentingState::Expired; std::string Reason; };
 
     class SceneRenderView;
+    struct GeometryData;
+    class SkeletalPlayback;
+    class SkeletalGraphPlayback;
+    struct CompiledSkeletalGraph;
+    enum class GraphParameterType;
+    class SkeletalLocalPose;
+    struct TwoBoneReach;
+    struct ReachInputs;
     class Framebuffer;
     struct SceneCameraView;
+    struct SceneSubmission;
     class Scene
 	{
 	public:
@@ -98,6 +107,7 @@ namespace Hazel {
         bool IsUITextInputOwned() const;
         void SetUIClipboard(Ref<Text::Clipboard> clipboard);
         void CancelUIInput();
+        void RenderUI(const Ref<Framebuffer>& sceneTarget = {});
         void SetUIFramebufferSize(glm::vec2 size);
         const GameUI::ResolvedSnapshot& GetUISnapshot() const;
         GameUI::RuntimeUIDiagnostics GetUIDiagnostics() const;
@@ -115,6 +125,11 @@ namespace Hazel {
 
         std::vector<UUID> GetSubtree(Entity entity) const;
         glm::mat4 GetWorldTransform(Entity entity) const;
+        // Display transform for a character hierarchy. Gameplay reads the resolved world transform.
+        glm::mat4 GetRenderWorldTransform(Entity entity) const;
+        bool BindJointAttachment(Entity entity, std::string_view joint);
+        bool JointAttachmentPosition(Entity entity, glm::vec3& position) const;
+        std::string JointAttachmentError(Entity entity) const;
         void SetLocalTransform(Entity entity, const TransformComponent& value);
         void SetWorldTransform(Entity entity, const glm::mat4& value);
         static TransformComponent ExactTRS(const glm::mat4& value);
@@ -125,6 +140,36 @@ namespace Hazel {
         ParentingResult GetParentingResult(uint64_t request) const;
         void ValidateHierarchy() const;
         void ValidateMeshes() const;
+        struct SkeletalTransport
+        {
+            double Time = 0;
+            bool Playing = false, Loop = true;
+            uint64_t Discontinuity = 0;
+            double Duration = 0;
+        };
+        SkeletalTransport &AnimationTransport(Entity entity);
+        struct FootContact
+        {
+            UUID Support{0}, SampleSupport{0};
+            glm::vec3 PreviousSurfaceAnkle{0};
+            glm::vec3 Anchor{0}, Normal{0,1,0}, Target{0}, PreviousAnkle{0};
+            glm::vec3 QueryStart{0}, QueryEnd{0};
+            float Influence=0;
+            std::array<glm::vec3,3> Solved{};
+            float ContactError=0, LengthError=0;
+            bool Planted=false, Sampled=false;
+        };
+        // Borrowed until the rig advances or its playback instance is retired.
+        const SkeletalLocalPose* InspectCompletedPose(UUID rig) const;
+        const std::array<FootContact,2>* InspectFeet(UUID rig, float& pelvis) const;
+        SkeletalGraphPlayback *AnimationGraph(Entity entity, const GeometryData &geometry);
+        bool SetAnimationGraphParameter(Entity entity, const std::string& parameter, GraphParameterType type, double value);
+        bool SetAnimationGraphTarget(Entity entity, const std::string& name, glm::vec3 position);
+        bool SetModelReach(Entity rig, glm::vec3 target, glm::vec3 pole, bool clear);
+        bool SetAnimationGraphFloat(Entity entity, const std::string &parameter, float value);
+        const std::string &AnimationGraphError(UUID entity) const;
+        ReachInputs ResolveReachInputs(Entity meshEntity, const TwoBoneReach& node,bool useEntityTarget = true);
+        Ref<const GeometryData> PosedGeometry(Entity entity, const GeometryData &source);
         void ValidateRendering() const;
         const std::string &RenderError() const
         {
@@ -151,7 +196,7 @@ namespace Hazel {
 		void OnSimulationStop();
 
         void OnUpdateRuntime(Timestep ts, SceneRenderView *view = nullptr,
-                             const Ref<Framebuffer> &display = {}, const SceneCameraView* inspection = nullptr);
+                             const Ref<Framebuffer> &display = {}, const SceneCameraView* inspection = nullptr, bool reviewInput = false);
         void OnUpdateSimulation(Timestep ts, NavigationCamera &camera, SceneRenderView *view = nullptr,
                                 const Ref<Framebuffer> &display = {});
         void OnUpdateEditor(Timestep ts, NavigationCamera &camera, SceneRenderView *view = nullptr,
@@ -164,11 +209,12 @@ namespace Hazel {
 		Entity GetEntityByUUID(UUID uuid);
 
 		Entity GetPrimaryCameraEntity();
-		void SetAssets(const Ref<ProjectAssets>& assets) {m_Assets=assets;}
+		void SetAssets(const Ref<ProjectAssets>& assets) { m_CompiledGraphs.clear(); m_Assets = assets; }
 		const Ref<ProjectAssets>& GetAssets() const {return m_Assets;}
 		void PrepareSprites(bool strict = false);
 		void ValidateSprites();
 		bool PlayAnimation(Entity entity,const AnimationReference& reference);
+        bool SetSpriteGraphBool(Entity entity, const std::string& parameter, bool value);
 		const ResolvedSprite* RenderedSprite(Entity entity) const;
 
 		uint64_t GetIdentity() const { return m_Identity; }
@@ -190,6 +236,30 @@ namespace Hazel {
 		void SetPaused(bool paused) { m_IsPaused = paused; }
 
 		void Step(int frames = 1);
+        PhysicsWorld3D* GetPhysics3D() { return m_Physics3D.get(); }
+        const PhysicsWorld3D* GetPhysics3D() const { return m_Physics3D.get(); }
+        std::string GetPhysics3DDiagnostic(Entity entity) const;
+
+        struct CharacterMotion
+        {
+            glm::vec3 Velocity{0}, Facing{0, 0, -1};
+            CapsuleState3D::Support Ground = CapsuleState3D::Support::Airborne;
+            uint64_t JumpTick = 0, LandTick = 0;
+            glm::vec3 RequestedPlanar{0}, ResolvedPlanar{0}, SupportDisplacement{0};
+            glm::vec3 RequestedSupport{0}, ExternalDisplacement{0}, SupportRelative{0};
+            bool Obstructed = false;
+            float RequestedYaw = 0, ResolvedYaw = 0;
+            bool RootDriven = false, Blocked = false, LocomotionGrounded = true;
+        };
+        bool SetCharacterMove(Entity entity, glm::vec3 direction, float speed);
+        bool SetCharacterFacing(Entity entity, glm::vec3 direction);
+        bool RequestCharacterJump(Entity entity);
+        bool SetCharacterRootMotion(Entity entity, bool enabled);
+        bool RequestCharacterTurn(Entity entity, int direction);
+        bool RequestCharacterTeleport(Entity entity, glm::vec3 feet, float yaw);
+        bool RequestCharacterRestart(Entity entity);
+        bool GetCharacterMotion(Entity entity, CharacterMotion& motion) const;
+        void ClearCharacterCommands();
 
 		template<typename... Components>
 		auto GetAllEntitiesWith()
@@ -215,7 +285,7 @@ namespace Hazel {
         bool m_UIFramebufferExplicit = false;
         std::string m_UIError;
         bool m_UIScriptCallbacks=false;
-        void RenderUI();
+
         mutable bool m_HierarchyValidationDirty=true;
 		template<typename T>
 		void OnComponentAdded(Entity entity, T& component);
@@ -243,14 +313,81 @@ namespace Hazel {
 		void OnPhysics2DStart();
 		void OnPhysics2DStop();
 		void SynchronizePhysics2D();
+        void StartPhysics3D();
+        void StopPhysics3D();
+        void SynchronizePhysics3D();
+        void AdvancePhysics3D(double seconds, bool reviewInput = false);
+        void RemovePhysics3D(UUID entity, bool capsule);
+        void DrawPhysics3D();
+        void DrawPhysics3DHUD();
+        void TickCharacters(uint64_t tick);
+        bool UpdateCharacterCamera();
+        void TraceCharacterView(const SceneSubmission& frame, glm::vec2 extent) const;
+        bool UsesCharacterAnimationClock(Entity entity) const;
+        const SkeletalGraphPlayback* CharacterGraphForDiagnostics(UUID character) const;
+        SkeletalGraphPlayback* CharacterAnimation(Entity meshEntity);
+        void ApplyFootPlacement(Entity rig, SkeletalGraphPlayback& graph);
+        void AdvanceCharacterAnimation(Entity meshEntity, SkeletalGraphPlayback& graph, const CharacterMotion& motion,
+                                       float speed, bool jumped, bool landed, bool rising, bool cut, bool rootTiming);
 
         void RenderScene(NavigationCamera &camera, SceneRenderView *view,
                          const Ref<Framebuffer> &display, Timestep ts);
         void DrawView(const SceneCameraView &camera, SceneRenderView *view,
-                      const Ref<Framebuffer> &display, Timestep ts);
+                      const Ref<Framebuffer> &display, Timestep ts, std::string *bindingErrors = nullptr);
         void DrawWorld2D(const glm::mat4 &viewProjection);
         void AdvanceAnimations(double timestep);
+        void AdvanceSkeletalAnimations(double timestep);
+        void TickSkeletalOutputs(uint64_t tick);
+        void DispatchAnimationMarkers();
+        void ClearAnimationMarkers();
+        void ClearAnimationMarkers(UUID source);
 	private:
+        void UpdateJointAttachments();
+        struct JointAttachmentFrame
+        {
+            UUID Parent{0};
+            glm::mat4 Joint{1};
+            std::string Error;
+        };
+        std::unordered_map<UUID, JointAttachmentFrame> m_JointAttachments;
+        struct SkeletalInstance
+        {
+            const void *Asset = nullptr;
+            Ref<SkeletalPlayback> Playback;
+            double Time = -1;
+            Ref<const GeometryData> Posed;
+            bool CaptureJoints = false;
+            std::vector<glm::mat4> PresentedJoints;
+            Ref<SkeletalGraphPlayback> Graph;
+            Ref<SkeletalLocalPose> PreviousPose, CurrentPose;
+            bool PoseContinuous = false;
+            bool RootHistoryCut = false;
+            bool TickPending = false;
+            std::array<FootContact,2> Feet{};
+            float PelvisOffset=0;
+            std::string ReachStatus;
+            std::filesystem::path GraphReference;
+            std::string GraphError;
+            uint64_t GraphEpoch = 0;
+            uint64_t GraphFrame = 0;
+        };
+        struct PendingAnimationMarker
+        {
+            UUID Source, Receiver;
+            uint64_t Tick, Epoch;
+            std::weak_ptr<SkeletalGraphPlayback> Graph;
+            unsigned State;
+            size_t Marker;
+        };
+        struct PhysicsEvent { UUID Receiver, Other; uint64_t Tick; bool Entered, BodyContact; };
+        std::vector<PhysicsEvent> m_PhysicsEvents;
+        std::map<std::pair<std::filesystem::path,std::filesystem::path>, std::weak_ptr<const CompiledSkeletalGraph>> m_CompiledGraphs;
+        uint64_t m_CompiledGraphEpoch = 0;
+        std::vector<PendingAnimationMarker> m_AnimationMarkers;
+        PhysicsClock3D m_StandaloneAnimationClock;
+        uint64_t m_SkeletalFrame = 1;
+        std::unordered_map<UUID, SkeletalTransport> m_SkeletalClocks;
+        std::unordered_map<UUID, SkeletalInstance> m_SkeletalInstances;
         std::thread::id m_Thread=std::this_thread::get_id();
         Relationships m_Relationships;
         std::unordered_map<UUID, std::vector<UUID>> m_Children;
@@ -274,6 +411,33 @@ namespace Hazel {
 		int m_StepFrames = 0;
 
 		Scope<b2World> m_PhysicsWorld;
+        Scope<PhysicsWorld3D> m_Physics3D;
+        bool m_Physics3DActive = false, m_Physics3DDirty = false;
+        bool m_ProbeJumpHeld = false, m_ProbeRestartHeld = false, m_ProbeRestartPending = false;
+        struct CharacterInstance
+        {
+            CharacterMotion Motion;
+            glm::dvec3 PreviousFeet{0}, Feet{0};
+            glm::vec3 HeldVelocity{0};
+            struct Teleport { glm::vec3 Feet; float Yaw; };
+            std::optional<Teleport> TeleportPending;
+            int TurnPending = 0;
+            unsigned GroundedTicks = 0, UnsupportedTicks = 0;
+            float LastSupportY = 0;
+            bool RootEnabled = true, PolicyChanged = false;
+            bool PreviousJumped = false, PreviousLanded = false, PreviousRising = false;
+            float SpawnYaw = 0, PreviousYaw = 0, Yaw = 0, WantedYaw = 0;
+            bool JumpPending = false, RestartPending = false, HasTicked = false;
+        };
+        std::unordered_map<UUID, CharacterInstance> m_Characters;
+        UUID m_FollowCharacter{0}, m_FollowCamera{0};
+        float m_InitialFollowYaw = 0;
+        glm::vec3 m_FollowOffset{0}, m_PreviousFollowPosition{0}, m_FollowPosition{0};
+        float m_CharacterPresentationAlpha = 1;
+        bool m_FollowCut = false;
+        std::unordered_map<UUID, std::string> m_Physics3DErrors;
+        std::vector<UUID> m_MovingBodyIDs;
+        std::unordered_map<UUID, glm::mat4> m_Static3DTransforms;
 
 		std::unordered_map<UUID, entt::entity> m_EntityMap;
 		std::unordered_map<UUID, ScriptFieldMap> m_ScriptFields;

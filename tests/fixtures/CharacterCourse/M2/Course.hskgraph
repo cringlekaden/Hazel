@@ -1,0 +1,28 @@
+Version: 5
+ID: course-checkpoint
+Entry: waiting
+Parameters:
+  - {ID: Armed, Type: Bool, Default: 0}
+  - {ID: Route, Type: Integer, Default: 0}
+  - {ID: Start, Type: Trigger, Default: 0}
+  - {ID: Pace, Type: Float, Default: 0}
+States:
+  - {ID: waiting, Name: Waiting, Clip: 6ad03ed0e23f0892c86b8e0d0ad4ed8e099b7b1b7ab9b3a79379beaee1a346dc, Rate: 1, Start: 0, Loop: true}
+  - ID: stride
+    Name: Checkpoint stride
+    Clip: 0a3c9d99965809f045a2d13cf29c19e3c09a44f8c469bc18253270842f9e5f9c
+    Rate: 1.238532110091743
+    Start: 0
+    Loop: true
+    Root: {Node: 'node:55', Mode: Extract, RigToActorYaw: 3.141592653589793}
+    Blend1D: {Parameter: Pace, Position: 0, Points: [{Position: 1, ClipState: sprint}]}
+  - ID: sprint
+    Name: Sprint
+    Clip: b641993a4878d0156e5325da91463cc0327e91657832a481581538ba4d099400
+    Rate: 0.59322033898305082
+    Start: 0.1
+    Loop: true
+    Root: {Node: 'node:55', Mode: Extract, RigToActorYaw: 3.141592653589793}
+Transitions:
+  - {ID: secondary-start, From: waiting, To: sprint, Priority: 0, Fade: 0.25, Conditions: [{Parameter: Armed, Op: Equal, Value: 1}, {Parameter: Route, Op: Equal, Value: 2}, {Parameter: Start, Op: Equal, Value: 1}]}
+  - {ID: primary-start, From: waiting, To: stride, Priority: 1, Fade: 0.1, Conditions: [{Parameter: Armed, Op: Equal, Value: 1}, {Parameter: Start, Op: Equal, Value: 1}]}

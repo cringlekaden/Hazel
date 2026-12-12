@@ -58,12 +58,31 @@ def create_project(name, technical, destination, build=False):
     return descriptor
 
 
+def stage(message):
+    print('[authoring] ' + message, flush=True)
+
+
+def tools_ready():
+    print('[authoring-ready]', flush=True)
+
+
+def validate_build_tools(configuration):
+    from internal.child_tools import prepare
+    stage('Checking script build tools')
+    try:
+        prepare(['cmd'] if hz.SYSTEM == 'windows' else ['make'])
+        preflight('scripts', configuration)
+    except (OSError, RuntimeError, subprocess.SubprocessError):
+        print('[authoring-failure] tools', flush=True)
+        raise
+
+
 def preflight(operation, configuration='Debug'):
     if operation == 'export' and not hz.TARGET['export_supported']:
         raise RuntimeError('Export/package support is not yet implemented for '+hz.SYSTEM+'; script compilation is supported. Use --operation scripts.')
     prefix = native_contract(configuration)
     if hz.SYSTEM=='windows':
-        hz.vs_toolchain(operation=='export')
+        hz.vs_toolchain(operation=='export' and not hz.INSTALLED)
         targeting=Path(os.environ.get('ProgramFiles(x86)','C:/Program Files (x86)'))/'Reference Assemblies/Microsoft/Framework/.NETFramework/v4.7.2/mscorlib.dll'
         if not targeting.is_file(): raise RuntimeError('Install .NET Framework 4.7.2 targeting pack for script builds')
     else:
@@ -78,5 +97,5 @@ def preflight(operation, configuration='Debug'):
         raise RuntimeError('SDK '+configuration+' ScriptCore is missing. Build matching SDK products first.')
     premake=hz.ROOT/'build/tools/premake-core/bin/release'/('premake5'+hz.EXECUTABLE_SUFFIX)
     if not premake.is_file(): raise RuntimeError('SDK Premake is missing. Run SDK setup before editor builds.')
-    if operation=='export': hz.diagnose()
+    if operation=='export' and not hz.INSTALLED: hz.diagnose()
     print('READY: Python, configured SDK, Premake and script compiler'+(' and host native compiler' if operation=='export' else '')+' available.',flush=True)

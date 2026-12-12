@@ -55,6 +55,11 @@ static std::string FileDialog(const char* filter, GtkFileChooserAction action)
     return result;
 }
 std::string FileDialogs::SelectFolder() { return FileDialog(nullptr, GTK_FILE_CHOOSER_ACTION_SELECT_FOLDER); }
+bool FileDialogs::RevealFile(const std::string& path) {
+    const auto file = std::filesystem::u8path(path);
+    std::error_code error;
+    return std::filesystem::is_regular_file(file, error) && OpenPath(file.parent_path().generic_u8string());
+}
 bool FileDialogs::OpenPath(const std::string& path) {
     auto* file=g_file_new_for_path(path.c_str()); auto* uri=g_file_get_uri(file); GError* error=nullptr;
     bool success=g_app_info_launch_default_for_uri(uri,nullptr,&error);

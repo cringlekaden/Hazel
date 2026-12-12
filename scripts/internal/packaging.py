@@ -1,4 +1,5 @@
 """Relocatable Release distributions and descriptor-based project validation."""
+from contextlib import contextmanager
 import hashlib
 import json
 import os
@@ -12,14 +13,14 @@ import tempfile
 import hazel as hz
 
 
-def load_project(path):
+def load_project(path, configuration=None):
     import yaml
     descriptor = path.resolve(strict=True)
     if descriptor.suffix != '.hproj': raise RuntimeError('Select a .hproj descriptor')
     from internal.authoring import native_generator
     native_env=os.environ.copy()
     if hz.SYSTEM=='linux':native_env['LD_LIBRARY_PATH']=str(hz.mono_prefix()/'lib')
-    native=subprocess.run([str(native_generator()),'validate',str(descriptor)],cwd=hz.ROOT,env=native_env,capture_output=True,text=True,encoding='utf-8',timeout=15)
+    native=subprocess.run([str(native_generator(configuration)),'validate',str(descriptor)],cwd=hz.ROOT,env=native_env,capture_output=True,text=True,encoding='utf-8',timeout=15)
     if native.returncode:raise RuntimeError(native.stderr.strip() or 'Native project schema validation failed')
     try:
         data = yaml.safe_load(descriptor.read_text(encoding='utf-8'))
@@ -52,8 +53,7 @@ def resolve_owned(root, reference, exists=True):
 
 
 def validate_project(descriptor, config, assets, include_import_sources=True):
-    files = list(project_files(assets, include_import_sources))
-    required_scripts = validate_sprites(assets, files, descriptor)
+    files, required_scripts = project_inventory(assets, include_import_sources, descriptor)
     included = {file.resolve() for file in files}
     module = resolve_owned(assets, config['ScriptModulePath'], exists=False)
     module_present = module.is_file()
@@ -79,6 +79,13 @@ def validate_project(descriptor, config, assets, include_import_sources=True):
     # Audit exactly the assemblies being shipped, not SDK/intermediate outputs
     # under an author's asset directory. Copying uses the same file inventory.
     with tempfile.TemporaryDirectory(prefix='hazel-assembly-audit-') as temporary:
+        if hz.SYSTEM == 'macos':
+            if hz.INSTALLED:
+                runtime = hz.ROOT/'Runtime/Nutella.app/Contents/Resources/Mono/lib/mono'
+            else:
+                from macos.packaging import copy_managed_profile
+                copy_managed_profile(hz.mono_prefix(), Path(temporary))
+                runtime = Path(temporary)/'lib/mono'
         inventory = Path(temporary)/'assemblies.txt'
         inventory.write_text(''.join(str(file)+'\n' for file in assembly_files),encoding='utf-8')
         command = [auditor, core, module if module_present else '-', inventory, runtime]
@@ -90,9 +97,15 @@ def validate_project(descriptor, config, assets, include_import_sources=True):
     for name in sorted(required_scripts):
         if name not in known:raise RuntimeError('Unavailable compiled script class '+name+' in configured project module')
     print(result.stdout, end='')
+    return files
 
 
 def validate_sprites(assets, files, descriptor=None):
+    _, scripts = audit_inventory(assets, files, descriptor)
+    return scripts
+
+
+def audit_inventory(assets, files, descriptor=None, dependency_only=()):
     # Metadata is parsed and decoded by the same native services as authoring/runtime.
     auditor = hz.binaries('Release') / 'SpriteAssetAudit' / ('SpriteAssetAudit.exe' if hz.SYSTEM=='windows' else 'SpriteAssetAudit')
     if not auditor.is_file():
@@ -112,11 +125,20 @@ def validate_sprites(assets, files, descriptor=None):
         result = subprocess.run(command,capture_output=True,text=True,encoding='utf-8',env=env)
     if result.returncode:
         raise RuntimeError(result.stderr.strip() or 'Native sprite dependency audit failed')
+    additional = set()
     for line in result.stdout.splitlines():
-        if line.startswith('DEPENDENCY ') and resolve_owned(assets,line[len('DEPENDENCY '):]) not in included:
-            raise RuntimeError('Asset dependency selects excluded compiler output: '+line[len('DEPENDENCY '):])
+        if not line.startswith('DEPENDENCY '):
+            continue
+        reference = line[len('DEPENDENCY '):]
+        resolved = resolve_owned(assets, reference)
+        if resolved not in included:
+            asset = assets/Path(reference)
+            if asset not in dependency_only:
+                raise RuntimeError('Asset dependency selects excluded compiler output: '+reference)
+            additional.add(asset)
     print(result.stdout,end='')
-    return {line[len('SCRIPT_REQUIRED '):] for line in result.stdout.splitlines() if line.startswith('SCRIPT_REQUIRED ')}
+    scripts = {line[len('SCRIPT_REQUIRED '):] for line in result.stdout.splitlines() if line.startswith('SCRIPT_REQUIRED ')}
+    return sorted(set(files) | additional), scripts
 
 
 def validate_engine_fonts(resources):
@@ -242,6 +264,17 @@ def licenses(package):
     hz.copy_changed(hz.ROOT/'LICENSE', package/'licenses/Hazel/LICENSE')
     hz.copy_changed(hz.ROOT/'Hazel/Resources/shaders/XeGTAO/LICENSE', package/'licenses/XeGTAO/LICENSE')
     hz.copy_changed(hz.ROOT/'Hazel/vendor/mono/LICENSE', package/'licenses/Mono/LICENSE')
+    # These vendored headers carry their notices inline.
+    for name, header in (('filewatch', 'FileWatch.h'), ('mikktspace', 'mikktspace.h'),
+                         ('Glad', 'include/KHR/khrplatform.h')):
+        text = (hz.ROOT/'Hazel/vendor'/name/header).read_text()
+        if name == 'filewatch':
+            notice = text.split('#', 1)[0]
+        else:
+            notice = text[:text.index('*/', text.index('Copyright')) + 2]
+        output = package/'licenses/vendor'/name/'HEADER-NOTICE.txt'
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(notice.strip()+'\n')
     for source in (hz.ROOT/'Hazel/vendor').iterdir():
         if source.is_dir():
             for notice in source.rglob('*'):
@@ -254,46 +287,141 @@ def licenses(package):
     hz.copy_tree(hz.ROOT/'scripts/dependencies/licenses/typography',package/'licenses/typography')
 
 
-def project_files(assets, include_import_sources=True):
-    candidates = []
+def authored_files(assets):
+    if (assets/'.hazel-relocation').exists():
+        raise RuntimeError('Open the project in Hazelnut to finish asset relocation before export')
     for source in sorted(assets.rglob('*')):
         if not source.is_file(): continue
         relative = source.relative_to(assets)
+        if source.name.endswith('.henv.prepare.lock'): continue
+        if relative.parts[0] in ('.hazel-relocation.lock', '.hazel-relocation', '.hazel-relocation-retired'):
+            continue
         if any(part in ('Intermediates', 'bin', 'bin-int') for part in relative.parts): continue
         if source.suffix in ('.pdb', '.mdb', '.sln', '.csproj', '.make', '.user') or source.name == 'Makefile': continue
-        candidates.append(relative)
-    documents, bundles = set(), set()
-    if not include_import_sources:
-        import yaml
-        for manifest in candidates:
-            if manifest.name != 'Import.himport': continue
-            path = assets/manifest
-            if path.stat().st_size > 4 * 1024 * 1024:
-                raise RuntimeError('Import manifest exceeds size limit: '+str(manifest))
-            document = yaml.safe_load(path.read_text(encoding='utf-8'))
-            entry = document.get('Import') if isinstance(document, dict) else None
-            source = entry.get('Source') if isinstance(entry, dict) else None
-            base = manifest.parent
-            if source == (base/'Source.glb').as_posix():
-                documents.add(base/'Source.glb')
-            elif source in ((base/'source/Source.gltf').as_posix(), (base/'source/Source.glb').as_posix()):
-                bundles.add(base/'source')
-    for relative in candidates:
-        if relative not in documents and not any(parent in bundles for parent in relative.parents):
-            yield assets/relative
+        yield source
 
 
-def copy_project(descriptor, assets, destination, include_import_sources=True):
+def project_inventory(assets, include_import_sources, descriptor=None, *, build_scripts=False):
+    files = list(authored_files(assets))
+    if include_import_sources:
+        return audit_inventory(assets, files, descriptor)
+
+    import yaml
+    reserved = set()
+    original_sidecars = set()
+    # The importer owns the initial snapshot and every generation directory.
+    # The native audit resolves the exact accepted geometry and any independently
+    # bound image inside those directories from the authored runtime documents.
+    manifests = sorted((path for path in files if path.name == 'Import.himport'), key=lambda path: len(path.parts))
+    for manifest in manifests:
+        if any(parent in reserved for parent in manifest.parents):
+            continue
+        if manifest.stat().st_size > 4 * 1024 * 1024:
+            raise RuntimeError('Import manifest exceeds size limit: '+str(manifest))
+        document = yaml.safe_load(manifest.read_text(encoding='utf-8'))
+        entry = document.get('Import') if isinstance(document, dict) else None
+        if not isinstance(entry, dict):
+            raise RuntimeError('Missing Import mapping: '+str(manifest))
+        base = manifest.parent
+        reserved.update((base/'source', base/'generations'))
+        if entry.get('ProjectSource'):
+            original = resolve_owned(assets,entry['ProjectSource'],exists=False)
+            original = assets / original.relative_to(assets.resolve())
+            bundles = [base/'source', *(base/'generations').glob('*/source')]
+            for bundle in bundles:
+                for sidecar in bundle.rglob('*'):
+                    if sidecar.is_file():
+                        original_sidecars.add(original.parent / sidecar.relative_to(bundle))
+
+    roots = []
+    dependency_only = set()
+    for file in files:
+        if file.suffix.lower() in ('.glb', '.gltf', '.fbx'):
+            continue
+        if not build_scripts and (file.suffix.lower() == '.cs' or file == assets/'Scripts/premake5.lua'):
+            continue
+        if file in original_sidecars or any(parent in reserved for parent in file.parents):
+            dependency_only.add(file)
+        else:
+            roots.append(file)
+    return audit_inventory(assets, roots, descriptor, dependency_only)
+
+
+def project_files(assets, include_import_sources=True):
+    if include_import_sources:
+        return authored_files(assets)
+    return iter(project_inventory(assets, False)[0])
+
+
+def copy_engine_resources(destination, app):
+    for item in (hz.ROOT/'Hazel/Resources').iterdir():
+        if app == 'Nutella' and item.name == 'Templates':
+            continue
+        if item.is_dir():
+            hz.copy_tree(item,destination/item.name)
+        elif item.is_file():
+            hz.copy_changed(item,destination/item.name)
+
+
+def copy_project(descriptor, assets, destination, files):
     hz.copy_changed(descriptor, destination/descriptor.name)
     for notice in descriptor.parent.iterdir():
         if notice.is_file() and (notice.name.lower().startswith(('license', 'copying', 'copyright', 'notice')) or notice.name=='README.md'):
             hz.copy_changed(notice, destination/notice.name)
     relative_root = assets.relative_to(descriptor.parent)
-    for source in project_files(assets, include_import_sources):
+    for source in files:
         relative = source.relative_to(assets)
         hz.copy_changed(source, destination/relative_root/relative)
     relocated = destination/relative_root
     validate_sprites(relocated,list(project_files(relocated)))
+
+
+@contextmanager
+def prepared_export_project(project, destination, include_import_sources=False):
+    from internal.authoring import stage, tools_ready, validate_build_tools
+    stage('Checking saved project')
+    descriptor, _, assets = load_project(project, 'Release')
+    if destination.resolve().is_relative_to(assets):
+        raise RuntimeError('Export destination must be outside the project Assets folder')
+    for entry in assets.rglob('*'):
+        if entry.is_symlink() and not entry.resolve().is_relative_to(assets):
+            raise RuntimeError('External asset symlink: ' + str(entry))
+    destination.mkdir(parents=True, exist_ok=True)
+    files, required = project_inventory(assets, include_import_sources, descriptor, build_scripts=True)
+    if not required:
+        tools_ready()
+        yield descriptor
+        return
+    validate_build_tools('Release')
+    tools_ready()
+    stage('Preparing a copy of the saved project')
+    with tempfile.TemporaryDirectory(prefix='.export-project-', dir=destination) as temporary:
+        snapshot = Path(temporary)/'Project'
+        copy_project(descriptor, assets, snapshot, files)
+        staged = snapshot/descriptor.name
+        stage('Building release scripts for the package')
+        hz.script_build(staged, 'Release', intermediate=Path(temporary)/'Build')
+        yield staged
+
+
+def authoring_identity():
+    editor = hz.binaries('Release') / 'Hazelnut' / ('Hazelnut' + hz.EXECUTABLE_SUFFIX)
+    return hashlib.sha256(editor.read_bytes()).hexdigest()
+
+
+def write_archive(root, destination):
+    files = sorted(path for path in root.rglob('*') if path.is_file() and path != root/'SHA256SUMS')
+    (root/'SHA256SUMS').write_text(''.join(
+        hashlib.sha256(path.read_bytes()).hexdigest() + '  ' + path.relative_to(root).as_posix() + '\n'
+        for path in files), encoding='utf-8')
+    extension = 'gztar' if hz.SYSTEM == 'linux' else 'zip'
+    archive = Path(shutil.make_archive(str(root), extension, root.parent, root.name))
+    target = destination/archive.name
+    os.replace(archive, target)
+    target.with_name(target.name+'.sha256').write_text(
+        hashlib.sha256(target.read_bytes()).hexdigest()+'  '+target.name+'\n', encoding='utf-8')
+    print('Packaged', target, flush=True)
+    return target
 
 
 def package(app, project, output, archive_name=None):
@@ -304,13 +432,15 @@ def package(app, project, output, archive_name=None):
     if hz.SYSTEM=='macos':
         from macos.packaging import package as macos_package
         return macos_package(app,project,output,archive_name)
-    descriptor, config, assets = load_project(project)
-    validate_project(descriptor, config, assets, include_import_sources=app == 'Hazelnut')
+    names = ('Hazelnut', 'Nutella') if app == 'all' else (app,)
+    if project is not None:
+        descriptor, config, assets = load_project(project, 'Release')
+        inventories = {name: validate_project(descriptor, config, assets, include_import_sources=name == 'Hazelnut')
+                       for name in names}
     validate_engine_fonts(hz.ROOT/'Hazel/Resources')
     output = output.resolve(); output.mkdir(parents=True, exist_ok=True)
     prefix = hz.mono_prefix()
     commit = hz.output(['git', '-C', hz.ROOT, 'rev-parse', 'HEAD'])
-    names = ('Hazelnut', 'Nutella') if app == 'all' else (app,)
     for name in names:
         tag = f'{archive_name or name}-{hz.SYSTEM}-{hz.ARCHITECTURE}-Release'
         with tempfile.TemporaryDirectory(prefix='.package-', dir=output) as temporary:
@@ -319,7 +449,7 @@ def package(app, project, output, archive_name=None):
             executable = hz.binaries('Release')/name/(name+suffix)
             if not executable.is_file(): raise RuntimeError('Build Release before packaging ' + name)
             hz.copy_changed(executable, path/executable.name)
-            hz.copy_tree(hz.ROOT/'Hazel/Resources', path/'Resources')
+            copy_engine_resources(path/'Resources', name)
             validate_engine_fonts(path/'Resources')
             if name == 'Hazelnut':
                 hz.copy_tree(hz.ROOT/'Hazelnut/Resources/Icons', path/'Resources/Icons')
@@ -336,26 +466,26 @@ def package(app, project, output, archive_name=None):
             if hz.SYSTEM=='linux':
                 for source in mono_config.parent.rglob('*.config'):
                     hz.copy_changed(source, path/'mono/etc/mono'/source.relative_to(mono_config.parent))
-            copy_project(descriptor, assets, path if name == 'Nutella' else path/'Example',
-                         include_import_sources=name == 'Hazelnut')
+            if project is not None:
+                copy_project(descriptor, assets, path if name == 'Nutella' else path/'Example', inventories[name])
             licenses(path)
+            if name == 'Hazelnut':
+                hz.copy_changed(hz.ROOT/'Hazelnut/vendor/imgui-node-editor/LICENSE',
+                                path/'licenses/imgui-node-editor/LICENSE')
             closure = native_closure(executable, path)
             if name == 'Hazelnut':
                 helper=hz.binaries('Release')/'HazelProject'/('HazelProject'+hz.EXECUTABLE_SUFFIX)
                 if not helper.is_file():raise RuntimeError('Build/stage matching HazelProject for native import authoring')
                 hz.copy_changed(helper,path/helper.name)
                 closure.update(native_closure(helper,path))
-            metadata = {'commit': commit, 'configuration': 'Release', 'platform': hz.SYSTEM, 'architecture': hz.ARCHITECTURE, 'project': descriptor.name, 'native_dependencies': closure, 'source_dirty': bool(hz.output(['git', '-C', hz.ROOT, 'status', '--porcelain'])), 'libc': list(platform.libc_ver()) if hz.SYSTEM=='linux' else None, 'shader_tools': json.loads((hz.ROOT/'build/dependencies/install'/f'Release-{hz.SYSTEM}-{hz.ARCHITECTURE}/shader-tools.json').read_text())}
+            metadata = {'commit': commit, 'configuration': 'Release', 'platform': hz.SYSTEM, 'architecture': hz.ARCHITECTURE, 'project': descriptor.name if project is not None else None, 'native_dependencies': closure, 'source_dirty': bool(hz.output(['git', '-C', hz.ROOT, 'status', '--porcelain'])), 'libc': list(platform.libc_ver()) if hz.SYSTEM=='linux' else None, 'shader_tools': json.loads((hz.ROOT/'build/dependencies/install'/f'Release-{hz.SYSTEM}-{hz.ARCHITECTURE}/shader-tools.json').read_text())}
+            if name == 'Hazelnut':
+                metadata['authoring_identity'] = authoring_identity()
             (path/'build.json').write_text(json.dumps(metadata, indent=2)+'\n')
             (path/'LAUNCH.txt').write_text(f'{name} Release {hz.ARCHITECTURE}\n'+
                 ('Run Nutella (Nutella.exe on Windows) from any working directory. It discovers the root .hproj. --help and --list-projects need no graphics/Mono initialization.\n' if name=='Nutella' else 'Run Hazelnut (Hazelnut.exe on Windows). The bundled Example opens automatically; File > Open Project selects other projects.\n')+
-                'OpenGL 4.1 core or newer hardware/driver is required. No bundled software driver.\nWindows: Windows 10 x64 or newer; Release CRT is app-local.\nLinux: compatibility is determined by the build host; official CI archives target Ubuntu 24.04 (glibc 2.39) and newer, X11/GLX display and system OpenGL driver. Local Arch builds require the local glibc baseline.\nPrecompiled scripts need no compiler. To author/compile scripts, install the Hazel source SDK prerequisites and use scripts/hazel.py script-build.\nWritable cache/settings: platform user-data/Hazel/'+name+'. HAZEL_DATA can select a writable directory.\n', encoding='utf-8')
-            files = sorted(p for p in path.rglob('*') if p.is_file())
-            (path/'SHA256SUMS').write_text(''.join(hashlib.sha256(p.read_bytes()).hexdigest()+'  '+p.relative_to(path).as_posix()+'\n' for p in files))
-            extension = 'zip' if hz.SYSTEM == 'windows' else 'gztar'
-            archive = Path(shutil.make_archive(str(Path(temporary)/tag), extension, temporary, tag))
-            target = output/archive.name
-            os.replace(archive, target)
-            checksum = hashlib.sha256(target.read_bytes()).hexdigest()
-            target.with_name(target.name+'.sha256').write_text(checksum+'  '+target.name+'\n')
-            print('Packaged', target, flush=True)
+                'OpenGL 4.1 core or newer hardware/driver is required. No bundled software driver.\nWindows: Windows 10 x64 or newer; Release CRT is app-local.\nLinux: compatibility is determined by the build host; official CI archives target Ubuntu 24.04 (glibc 2.39) and newer, X11/GLX display and system OpenGL driver. Local Arch builds require the local glibc baseline.\nPrecompiled scripts need no compiler.\n'+
+                ('For Build Scripts or Export, place the matching HazelAuthoringTools directory beside Hazelnut.\n' if name=='Hazelnut' else '')+
+                'Writable cache/settings: platform user-data/Hazel/'+name+'. HAZEL_DATA can select a writable directory.\n', encoding='utf-8')
+            target = write_archive(path, output)
+    return target

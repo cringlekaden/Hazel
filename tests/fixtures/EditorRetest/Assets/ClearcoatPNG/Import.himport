@@ -1,0 +1,35 @@
+Import:
+  Version: 1
+  Recipe: StaticMesh_v1
+  Producer: glTF2/TinyGLTF-0d9ce1a9561688c6c6e7471430d15a50a0b15f1a/Mikk-3e895b49d05ea07e4c2133156cfa94369e19e409
+  ID: 66b2d43871b6df9c
+  Generation: 1fe73374e3f24026
+  PrefabRoot: 52c9670e4ccdef71
+  Source: ClearcoatPNG/source/Source.gltf
+  SourceHash: 4cdda1cc6003caa54e5883a2877b694d26faaaacfe481b6cf38b3a99bd6bf0bd
+  Scene: -1
+  Prefab: ClearcoatPNG/Model.hprefab
+  PrefabSource: 1ddaadc5cda006eb951b35b70eaf72e89f5ea089b94eeb675e2f1164631bc6d4
+  PrefabAcceptedHash: 5298d1d4f875b4052da215aef732cb930bb0d2a75648c50d5e9e9f828ec5693b
+  Materials:
+    - ID: e7503cd74bd8c74a
+      Source: 846229495b02c91270ad81aa131053c7cb8f007e2711b7a8267b203866de57b8
+      Output: ClearcoatPNG/materials/e7503cd74bd8c74a.hmat
+      AcceptedHash: ff5e2ebd46a41e14ebfc921e11602939113ee634fbcd945e9180e603bfbe83c0
+      SourceKey: material:0
+  Meshes:
+    - ID: 14ac78ba0ad95aad
+      Source: 5573c6273e660df2124f54c547a2b9ddb83f7d8756bd32984463d447583e49bc
+      Output: ClearcoatPNG/meshes/14ac78ba0ad95aad.hmesh
+      Geometry: ClearcoatPNG/generations/1fe73374e3f24026/14ac78ba0ad95aad.hgeom
+      GeometryHash: bb29e938f862c285c30252760125759f3578fd8cb08af6a16b5943a5d19ad573
+      SourceKey: mesh:0
+      Slots:
+        - ID: e19f7b72f6fbdc17
+          Source: db983c38492f7183bb779eb453accec3eadb8fdb70932c3b4e0e14384e5458d8
+          SourceKey: mesh:0/primitive:0
+          Material: ClearcoatPNG/materials/e7503cd74bd8c74a.hmat
+  Nodes:
+    - ID: 81678ae9d14b8bd3
+      Source: 01d7aa733ed6fbfc43b23b7864df5a5436af12b0d95bed4324d5dfddacb30f32
+      SourceKey: node:0

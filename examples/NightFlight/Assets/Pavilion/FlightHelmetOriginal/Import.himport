@@ -1,0 +1,130 @@
+Import:
+  Version: 1
+  Recipe: StaticMesh_v1
+  Producer: GLB2/TinyGLTF-0d9ce1a9561688c6c6e7471430d15a50a0b15f1a/Mikk-3e895b49d05ea07e4c2133156cfa94369e19e409
+  ID: 297d4f3672e2d848
+  Generation: 7fecde916a5e0e1b
+  PrefabRoot: 2aa1ecdaaec6190a
+  Source: Pavilion/FlightHelmetOriginal/Source.glb
+  SourceHash: c02664bf7765ce369f3014f12d9a1bf146e104ca4268aff689845fca125b0580
+  Scene: -1
+  Prefab: Pavilion/FlightHelmetOriginal/Model.hprefab
+  PrefabSource: f7b7b857a7208627e38d3f3f96b5257d58ff1ae9923889970b79db57d433eac1
+  PrefabAcceptedHash: d47e1a539a610b4695e4542d08defbc6c7a5de20fb35785e9cf041f77a1a1553
+  Materials:
+    - ID: 8dbe72532b9c1dbd
+      Source: 2f2031bff5053f8472b155c4f6e3ca945c520ef294bd33cafa5969b18e912400
+      Output: Pavilion/FlightHelmetOriginal/materials/8dbe72532b9c1dbd.hmat
+      AcceptedHash: 8b84f7c13f63ca25373d943ec498f1589d2c3b180f9fe000f2a3e98b8e0f79e9
+      SourceKey: material:0
+    - ID: 647ee23ce24007aa
+      Source: 97260def52403deede2d931fd03c567272875badefabcd62aa7ed9681199275c
+      Output: Pavilion/FlightHelmetOriginal/materials/647ee23ce24007aa.hmat
+      AcceptedHash: 1e72aaa828e99b565eaa310d4a031d09e8edfbcc58773286b3739aa705477ec5
+      SourceKey: material:1
+    - ID: 319687688fa80eb4
+      Source: a1a52642f830453be489903ab9bc5bc1e740021f7c36f4306d349716c32ce985
+      Output: Pavilion/FlightHelmetOriginal/materials/319687688fa80eb4.hmat
+      AcceptedHash: 3d4cf998a188538643999cf11929043b0ad9c6840765bc3ae0914adf239f34ec
+      SourceKey: material:2
+    - ID: 1e7d9adfefe2426e
+      Source: 8afb7ce49753092df7e4f5defbd2deaad5e06b89131733f1737f0037a29b2829
+      Output: Pavilion/FlightHelmetOriginal/materials/1e7d9adfefe2426e.hmat
+      AcceptedHash: b341180050107931216106b76c71ae197a1f7aded2364f23bf08cd0cd0ea3cc5
+      SourceKey: material:3
+    - ID: dfe30f77aae10de8
+      Source: 0a382ec6c229d91eba142b1dcafb53e084001d3a403e867397c47d60e78b96fd
+      Output: Pavilion/FlightHelmetOriginal/materials/dfe30f77aae10de8.hmat
+      AcceptedHash: be7085a4de56ecdec5daa23a8d11d0233be3856554841e25b397b5e473c15ea8
+      SourceKey: material:4
+    - ID: d24f5399aaafa28b
+      Source: 791859aca6da9b3098b188af482f05e3d1d14a5ef3e15ab6f97f49fa550ae5da
+      Output: Pavilion/FlightHelmetOriginal/materials/d24f5399aaafa28b.hmat
+      AcceptedHash: 74c4e772a25622a58394954578fb015cc170418e27d731bf803503c21e67efa8
+      SourceKey: material:5
+  Meshes:
+    - ID: 3ec577b26c6c06dc
+      Source: 42dbbb73f6992d0aded23e13185a29a2d7a4079c4864b0f6b8d396fe8e09c250
+      Output: Pavilion/FlightHelmetOriginal/meshes/3ec577b26c6c06dc.hmesh
+      Geometry: Pavilion/FlightHelmetOriginal/generations/7fecde916a5e0e1b/3ec577b26c6c06dc.hgeom
+      GeometryHash: 9e4b3a98ac32e19caf50b8cddc95c3766ec5ff38008fdce210476201d4eedf1a
+      SourceKey: mesh:0
+      Slots:
+        - ID: 52e0f15929c3ae96
+          Source: 6ad09bf8d0a94ba6f014dd0cd4ff063ae53d86851e2c996d0c0191a446e0ec52
+          SourceKey: mesh:0/primitive:0
+          Material: Pavilion/FlightHelmetOriginal/materials/8dbe72532b9c1dbd.hmat
+    - ID: a1ff5d1eeb8ddbb3
+      Source: a6fb57356b0b3f922eb1ee69ef6112adc0e42575f2de0f6b83b8f76769473e7c
+      Output: Pavilion/FlightHelmetOriginal/meshes/a1ff5d1eeb8ddbb3.hmesh
+      Geometry: Pavilion/FlightHelmetOriginal/generations/7fecde916a5e0e1b/a1ff5d1eeb8ddbb3.hgeom
+      GeometryHash: b51afc9259fef827fa1ed16c20ab3408cc5ee5bfa16f4c389636c73311a3ca88
+      SourceKey: mesh:1
+      Slots:
+        - ID: 97576578b482739b
+          Source: 5664842f3a55ddd9ed78631a605b8b8e0e7130452bf4fbb0a7ed01f2d3d06239
+          SourceKey: mesh:1/primitive:0
+          Material: Pavilion/FlightHelmetOriginal/materials/647ee23ce24007aa.hmat
+    - ID: 1d70c359c3a74b19
+      Source: ee5581cfc8fd357a4894200228b3a200356005ddffa934332327609e812ed145
+      Output: Pavilion/FlightHelmetOriginal/meshes/1d70c359c3a74b19.hmesh
+      Geometry: Pavilion/FlightHelmetOriginal/generations/7fecde916a5e0e1b/1d70c359c3a74b19.hgeom
+      GeometryHash: 3b5eae864d4c11c534539ed936b77ddc0f990826b2a4723d9b45720192891f9c
+      SourceKey: mesh:2
+      Slots:
+        - ID: 85e7e4c12e8de5cc
+          Source: f08cee814ae10e2ea3bb8762a3cfb7df4b8e6869e55ac08eb798f107ff66a8b0
+          SourceKey: mesh:2/primitive:0
+          Material: Pavilion/FlightHelmetOriginal/materials/319687688fa80eb4.hmat
+    - ID: 2c57134caaef2f34
+      Source: 2ff6d88c9692b4b703e8b43c1c426b750932648d7aad088b3c99c5f615cae764
+      Output: Pavilion/FlightHelmetOriginal/meshes/2c57134caaef2f34.hmesh
+      Geometry: Pavilion/FlightHelmetOriginal/generations/7fecde916a5e0e1b/2c57134caaef2f34.hgeom
+      GeometryHash: c1dc018e8bd540c28cf7039f92716be7fa08471e2b5aee4113d15741ab4e3dfa
+      SourceKey: mesh:3
+      Slots:
+        - ID: 0308a3546df7c8e0
+          Source: 9305fa1d1852c63bb17d6451ddf5c602b8bf7e4ef4b8f93ac288ebb988130653
+          SourceKey: mesh:3/primitive:0
+          Material: Pavilion/FlightHelmetOriginal/materials/1e7d9adfefe2426e.hmat
+    - ID: b6a036c7ea30eeab
+      Source: eb27b1cf89ab79fe673a73717c3a5c490f7db6b2d85033bb36d0c935a681261c
+      Output: Pavilion/FlightHelmetOriginal/meshes/b6a036c7ea30eeab.hmesh
+      Geometry: Pavilion/FlightHelmetOriginal/generations/7fecde916a5e0e1b/b6a036c7ea30eeab.hgeom
+      GeometryHash: e633de4d15451e698db3f3234231f3c8d921cdae82eed3f93bc660084cc785c1
+      SourceKey: mesh:4
+      Slots:
+        - ID: ef4d65cb3c81bc1d
+          Source: addaa0490723d75f0266e5f6574085a94958ed59b4f39536d15a2c86c12e9862
+          SourceKey: mesh:4/primitive:0
+          Material: Pavilion/FlightHelmetOriginal/materials/dfe30f77aae10de8.hmat
+    - ID: a0c440f6a603a984
+      Source: bdb429d7a94edc65e1cb6a30d4af8f10d95b8d5fd70675cb80c4a562d6b01617
+      Output: Pavilion/FlightHelmetOriginal/meshes/a0c440f6a603a984.hmesh
+      Geometry: Pavilion/FlightHelmetOriginal/generations/7fecde916a5e0e1b/a0c440f6a603a984.hgeom
+      GeometryHash: 45be37fa1956017c663c5bdcf6ba029a9bd88e3f95af5670379aa455361ff7e3
+      SourceKey: mesh:5
+      Slots:
+        - ID: 4a8087134fef8ca9
+          Source: b4e937d6e1d735c20b0825e4aa052a3cabe36a612c432772d6d75e17c8649e2b
+          SourceKey: mesh:5/primitive:0
+          Material: Pavilion/FlightHelmetOriginal/materials/d24f5399aaafa28b.hmat
+  Nodes:
+    - ID: fa9f0f4e1c7d418a
+      Source: 88a335857b573be97f06497e3e9290d4f9713c05d1eb618fe8a40d22dfde795c
+      SourceKey: node:0
+    - ID: bfe154d79a242b9e
+      Source: 7b833048d1b2465a497f177712e8823d0c6864f862778ba2df187fdef178b2aa
+      SourceKey: node:1
+    - ID: 8e8030464c5ac837
+      Source: 0aa61864df42cd84713844cde30bfee84a7dd47932fb3cad466778a989d5217a
+      SourceKey: node:2
+    - ID: 039823701939927a
+      Source: d7a1b8c99c2400c46f42094cd551c58bcdd98b30940d4f189b1cfcfde4acf5b3
+      SourceKey: node:3
+    - ID: 4343f1ff46dd99d5
+      Source: 9aeb4b55e5e7735cb023abbb77a24029553a1b8153fb631559ba775129f6be05
+      SourceKey: node:4
+    - ID: d577a4115c2b4772
+      Source: 71a02a4875f6c9311526e2119d41a7d12a67bda280862615ac1e3ee630ef00c9
+      SourceKey: node:5

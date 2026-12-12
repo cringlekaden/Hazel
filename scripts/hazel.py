@@ -16,6 +16,8 @@ import sys
 import urllib.request
 
 ROOT = Path(__file__).resolve().parent.parent
+INSTALLED = (ROOT/'authoring-tools.json').is_file()
+AUTHORING_CACHE = ROOT/'build'
 PINS = json.loads((ROOT / 'scripts/internal/toolchain.json').read_text())
 from internal.target import host_target
 SYSTEM, TARGET = host_target(PINS['targets'])
@@ -94,7 +96,7 @@ def diagnose(report=True):
             if subprocess.run(['pkg-config', '--exists', name]).returncode:
                 raise RuntimeError(f'Missing {name} development files. See docs/getting-started.md Ubuntu/Arch prerequisite commands.')
     result = {
-        'support_status': 'experimental macOS Xcode application foundation; qualification and packaging pending' if SYSTEM == 'macos' else 'maintained',
+        'support_status': 'native macOS development and local ad-hoc packaging (see docs/platforms-and-dependencies.md)' if SYSTEM == 'macos' else 'maintained',
         'host_system': platform.system(),
         'host_version': platform.mac_ver()[0] if SYSTEM == 'macos' else platform.release(),
         'host_architecture': host_arch,
@@ -111,6 +113,8 @@ def diagnose(report=True):
 def premake():
     owned = ROOT / 'build/tools/premake-core'
     executable = owned / ('bin/release/premake5.exe' if SYSTEM == 'windows' else 'bin/release/premake5')
+    if INSTALLED:
+        return executable
     if not owned.exists():
         run(['git', 'clone', '--filter=blob:none', 'https://github.com/premake/premake-core.git', owned])
     if output(['git', '-C', owned, 'status', '--porcelain']):
@@ -146,6 +150,8 @@ def premake():
 def mono_prefix():
     if SYSTEM == 'windows':
         return ROOT / 'Hazel/vendor/mono'
+    if INSTALLED:
+        return ROOT/'Mono'
     explicit = os.environ.get('HAZEL_MONO_SDK')
     if SYSTEM == 'macos':
         selection = ROOT / 'build/tools/macos-toolchain.json'
@@ -196,7 +202,7 @@ def mono_prefix():
 def mono_command(prefix):
     if SYSTEM == 'windows':
         return []
-    config = prefix / 'etc/mono/config' if SYSTEM == 'macos' else ((prefix / '../etc/mono/config').resolve() if prefix != Path('/usr') else Path('/etc/mono/config'))
+    config = prefix / 'etc/mono/config' if SYSTEM == 'macos' or INSTALLED else ((prefix / '../etc/mono/config').resolve() if prefix != Path('/usr') else Path('/etc/mono/config'))
     return [prefix / 'bin/mono', '--config', config, prefix / 'lib/mono/4.5/mcs.exe']
 
 
@@ -264,7 +270,7 @@ def build(configuration, tests=False, database=False, targets=None):
         # Full setup/build promises a runnable default scheme on every host.
         # Native Xcode phases build ScriptCore/tools; project scripts remain a
         # canonical authoring operation, also available in the editor afterward.
-        if not targets: script_build(ROOT/'examples/SceneTransitions/SceneTransitions.hproj',configuration)
+        if not targets: script_build(ROOT/'examples/VesperPost/VesperPost.hproj',configuration)
         return
     yaml_tools()
     generator = premake()
@@ -297,7 +303,7 @@ def build(configuration, tests=False, database=False, targets=None):
             if not any(path.is_relative_to(ROOT / source_root) for path in recorded):
                 raise RuntimeError('Bear did not capture compiler commands for ' + source_root)
         print('Refreshed clangd database: ' + str(len(commands)) + ' compiler commands.', flush=True)
-    if not targets: script_build(ROOT/'examples/SceneTransitions/SceneTransitions.hproj', configuration)
+    if not targets: script_build(ROOT/'examples/VesperPost/VesperPost.hproj', configuration)
     apps = [name for name in (targets or ('Hazelnut', 'Nutella', 'HazelProject', 'SpriteAssetAudit'))
             if name in ('Hazelnut', 'Nutella', 'HazelProject', 'SpriteAssetAudit')]
     if apps:stage(configuration, prefix, apps)
@@ -311,7 +317,8 @@ def copy_changed(source, destination):
 
 def copy_tree(source, destination):
     for path in source.rglob('*'):
-        if path.is_file(): copy_changed(path, destination / path.relative_to(source))
+        if path.is_file() and not path.name.endswith('.henv.prepare.lock'):
+            copy_changed(path, destination / path.relative_to(source))
 
 
 def binaries(configuration):
@@ -355,9 +362,9 @@ def stage(configuration, prefix=None, targets=None):
                 development_link(target,source.resolve())
 
 
-def script_build(project, configuration):
+def script_build(project, configuration, intermediate=None):
     from internal.packaging import load_project
-    descriptor, config, assets = load_project(project)
+    descriptor, config, assets = load_project(project, configuration)
     scripts = assets / 'Scripts'
     if not (scripts / 'premake5.lua').is_file():
         raise RuntimeError('Project needs Assets/Scripts/premake5.lua; see the bundled example')
@@ -365,32 +372,52 @@ def script_build(project, configuration):
     prefix = native_contract(configuration)
     generator = premake()
     env = os.environ.copy()
-    env['HAZEL_SCRIPTCORE'] = (binaries(configuration) / 'Hazel-ScriptCore/Hazel-ScriptCore.dll').as_posix()
+    if INSTALLED and SYSTEM == 'linux':
+        env['LD_LIBRARY_PATH'] = str(prefix/'lib')
+    core = binaries(configuration) / 'Hazel-ScriptCore/Hazel-ScriptCore.dll'
     identity = hashlib.sha256(str(descriptor).encode('utf-8')).hexdigest()[:16]
-    compiled = ROOT/'build/projects'/identity/f'{configuration}-{SYSTEM}-{ARCHITECTURE}'
+    compiled = intermediate if intermediate is not None else AUTHORING_CACHE/'projects'/identity/f'{configuration}-{SYSTEM}-{ARCHITECTURE}'
     compiled.mkdir(parents=True, exist_ok=True)
     # The bundled/native project contract uses this objdir. Premake's pinned
     # gmake C# response-file rule lacks an order-only directory prerequisite;
     # on a cold parallel build its recipe can run before mkdir. Prepare the
     # SDK-owned directory without changing vendor pins or serializing make.
     (compiled/'Intermediates'/configuration).mkdir(parents=True, exist_ok=True)
-    env['HAZEL_SCRIPT_OUTPUT'] = compiled.as_posix()
-    if not Path(env['HAZEL_SCRIPTCORE']).is_file(): raise RuntimeError('Build Hazel first to supply Hazel-ScriptCore')
-    inputs = {'core': hashlib.sha256(Path(env['HAZEL_SCRIPTCORE']).read_bytes()).hexdigest(),
-              'project': hashlib.sha256((scripts/'premake5.lua').read_bytes()).hexdigest()}
+    if not core.is_file(): raise RuntimeError('Build Hazel first to supply Hazel-ScriptCore')
+    # Older host Make can treat an edit in the same second as the last build
+    # as unchanged. Use the authored source inventory to invalidate the build.
+    sources = {path.relative_to(scripts).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
+               for path in sorted((scripts/'Source').rglob('*.cs')) if path.is_file()}
+    inputs = {'core': hashlib.sha256(core.read_bytes()).hexdigest(),
+              'project': hashlib.sha256((scripts/'premake5.lua').read_bytes()).hexdigest(),
+              'sources': sources}
     stamp = compiled/'.hazel-script-build.json'
     try: rebuild = json.loads(stamp.read_text()) != inputs
     except (OSError, ValueError): rebuild = True
-    run([generator, 'vs2022' if SYSTEM == 'windows' else 'gmake'], cwd=scripts, env=env)
-    if SYSTEM == 'windows':
-        command = [vs_toolchain(False)[1], scripts / ((config.get('ScriptProject') or config['Name']) + '.sln'), '/m:2', f'/p:Configuration={configuration}', '/p:Platform=x64']
-        if rebuild: command += ['/t:Rebuild']
-    else:
-        command = ['make', f'config={configuration.lower()}', '-j2', 'CSC=' + shlex.join(map(str, [*mono_command(prefix), '-sdk:4.7.2']))]
-        # Premake's C# Makefile does not make an external HintPath DLL a target
-        # prerequisite. API/build-definition changes must invalidate this output.
-        if rebuild: command += ['--always-make']
-    run(command, cwd=scripts, env=env)
+    env['HAZEL_SCRIPTCORE'] = core.as_posix()
+    env['HAZEL_SCRIPT_OUTPUT'] = compiled.as_posix()
+    with contextlib.ExitStack() as local_paths:
+        if SYSTEM != 'windows':
+            # Pinned gmake C# emits unquoted output paths and assembly references.
+            # Hand Premake paths relative to its script directory even when the
+            # installed editor, project and writable cache live on different volumes.
+            intermediates = scripts/'Intermediates'
+            intermediates.mkdir(exist_ok=True)
+            aliases = Path(local_paths.enter_context(tempfile.TemporaryDirectory(prefix='.hazel-', dir=intermediates)))
+            (aliases/'Output').symlink_to(compiled, target_is_directory=True)
+            shutil.copyfile(core, aliases/core.name)
+            env['HAZEL_SCRIPTCORE'] = (aliases/core.name).as_posix()
+            env['HAZEL_SCRIPT_OUTPUT'] = (aliases/'Output').as_posix()
+        run([generator, 'vs2022' if SYSTEM == 'windows' else 'gmake'], cwd=scripts, env=env)
+        if SYSTEM == 'windows':
+            command = [vs_toolchain(False)[1], scripts / ((config.get('ScriptProject') or config['Name']) + '.sln'), '/m:2', f'/p:Configuration={configuration}', '/p:Platform=x64']
+            if rebuild: command += ['/t:Rebuild']
+        else:
+            command = ['make', f'config={configuration.lower()}', '-j2', 'CSC=' + shlex.join(map(str, [*mono_command(prefix), '-sdk:4.7.2']))]
+            # Premake's C# Makefile does not make an external HintPath DLL a target
+            # prerequisite. API/build-definition changes must invalidate this output.
+            if rebuild: command += ['--always-make']
+        run(command, cwd=scripts, env=env)
     module = assets / config['ScriptModulePath'].replace('\\', '/')
     if not (compiled/module.name).is_file():
         raise RuntimeError('Project Premake must honor HAZEL_SCRIPT_OUTPUT and produce ' + module.name + '; see the example')
@@ -420,7 +447,7 @@ def script_build(project, configuration):
 
 @contextlib.contextmanager
 def build_lock():
-    path = ROOT / 'build/tooling.lock'; path.parent.mkdir(parents=True, exist_ok=True)
+    path = AUTHORING_CACHE / 'tooling.lock'; path.parent.mkdir(parents=True, exist_ok=True)
     with path.open('a+b') as handle:
         if SYSTEM == 'windows':
             import msvcrt
@@ -443,6 +470,8 @@ def yaml_tools():
         import yaml
         if yaml.__version__ == PINS['pyyaml']: return
     except ImportError: pass
+    if INSTALLED:
+        raise RuntimeError('Matching PyYAML is missing from installed authoring tools. Reinstall the component.')
     if subprocess.run([sys.executable, '-m', 'pip', '--version'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
         raise RuntimeError('Package tooling needs Python pip or PyYAML '+PINS['pyyaml']+'. Install python3-pip (Ubuntu) / python-pip (Arch) explicitly, then rerun setup.')
     run([sys.executable, '-m', 'pip', 'install', '--disable-pip-version-check', '--target', target, '--upgrade', 'PyYAML==' + PINS['pyyaml']])
@@ -457,7 +486,9 @@ def yaml_tools():
 
 
 def main():
+    global AUTHORING_CACHE
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--authoring-cache', type=Path, help=argparse.SUPPRESS)
     sub = parser.add_subparsers(dest='action', required=True)
     sub.add_parser('diagnose', help='Report host/target prerequisites without changing the host')
     sub.add_parser('bootstrap-premake', help='Prepare and report the checkout-owned pinned Premake executable')
@@ -471,8 +502,13 @@ def main():
         if action == 'build':p.add_argument('--target', action='append', help='Build only named Premake targets and dependencies; repeat for multiple targets')
         if action == 'test': p.add_argument('--profile', choices=('native','gl41','software'), default='software' if SYSTEM=='windows' else 'native')
         if action == 'test': p.add_argument('--suite',choices=('all','cpu','graphics'),default='all',help='CPU and graphics partitions together cover all maintained executables; neither alone qualifies all tests')
-        if action == 'test': p.add_argument('--only',action='append',choices=[r['name'] for r in json.loads((ROOT/'scripts/internal/testing/native-tests.json').read_text())],help='Run selected maintained regression(s); other tests are not qualified')
+        if action == 'test':
+            choices = None if INSTALLED else [
+                record['name'] for record in json.loads((ROOT/'scripts/internal/testing/native-tests.json').read_text())]
+            p.add_argument('--only', action='append', choices=choices,
+                           help='Run selected maintained regression(s); other tests are not qualified')
     p = sub.add_parser('run'); p.add_argument('app', choices=('Hazelnut', 'Nutella')); p.add_argument('--config', choices=('Debug', 'Release'), default='Debug'); p.add_argument('--project', type=Path); p.add_argument('--inspect-camera', action='store_true', help='Nutella transient perspective inspection'); p.add_argument('--metal-renderer2d', action='store_true', help='Nutella legacy opt-in Metal 4 runtime alias'); p.add_argument('--metal', action='store_true', help='macOS: explicitly select Metal 4 before window creation'); p.add_argument('--opengl', action='store_true', help='Explicit OpenGL override before window creation'); p.add_argument('--automatic', action='store_true', help='Override project backend with platform Automatic policy'); p.add_argument('--no-restore', action='store_true', help='Hazelnut: skip remembered workspace restoration')
+    p.add_argument('--fps-limit', choices=('30',), help='Nutella: limit Metal presentation to 30 FPS')
     p = sub.add_parser('script-build'); p.add_argument('project', type=Path); p.add_argument('--config', choices=('Debug', 'Release'), default='Debug')
     p = sub.add_parser('test-packages'); p.add_argument('--output', type=Path, default=ROOT/'dist'); p.add_argument('--profile', choices=('native','gl41','software'), default='software' if SYSTEM=='windows' else 'native')
     p.add_argument('--interactive',action='store_true',help='macOS: launch pristine relocated products for human interaction and normal close')
@@ -481,8 +517,25 @@ def main():
     p = sub.add_parser('authoring-preflight'); p.add_argument('--operation', choices=('scripts','export'), default='scripts'); p.add_argument('--config', choices=('Debug','Release'), default='Debug')
     p = sub.add_parser('new-project'); p.add_argument('--name', required=True); p.add_argument('--identifier', required=True); p.add_argument('--destination', type=Path, required=True); p.add_argument('--build-scripts', action='store_true', help='Compile after native creation; build failure retains editable project')
     p = sub.add_parser('editor-export'); p.add_argument('project', type=Path); p.add_argument('--name', required=True); p.add_argument('--output', type=Path, required=True)
-    p = sub.add_parser('package'); p.add_argument('--app', choices=('Hazelnut', 'Nutella', 'all'), default='all'); p.add_argument('--name', help='Archive/directory name for a single application package'); p.add_argument('--project', type=Path, default=ROOT/'examples/SceneTransitions/SceneTransitions.hproj'); p.add_argument('--output', type=Path, default=ROOT/'dist'); p.add_argument('--external-assets', choices=('reject',), default='reject', help='External references must be moved into the project and saved before packaging')
+    p = sub.add_parser('package-tooling', help='Package matched Release editor authoring tools')
+    p.add_argument('--output', type=Path, default=ROOT/'dist')
+    p = sub.add_parser('package'); p.add_argument('--app', choices=('Hazelnut', 'Nutella', 'all'), default='all'); p.add_argument('--name', help='Archive/directory name for a single application package'); p.add_argument('--project', type=Path, default=ROOT/'examples/VesperPost/VesperPost.hproj'); p.add_argument('--output', type=Path, default=ROOT/'dist'); p.add_argument('--external-assets', choices=('reject',), default='reject', help='External references must be moved into the project and saved before packaging')
     args = parser.parse_args()
+    if INSTALLED:
+        if args.action not in ('script-build', 'editor-export', 'authoring-preflight'):
+            raise RuntimeError('This authoring installation supplies script-build and editor-export')
+        if args.authoring_cache is None:
+            raise RuntimeError('Supply --authoring-cache with an absolute writable folder')
+        from internal.authoring import stage as report_stage
+        from internal.installed_authoring import validate_installation
+        AUTHORING_CACHE = args.authoring_cache
+        report_stage('Checking the installed tools')
+        try:
+            validate_installation(AUTHORING_CACHE)
+            yaml_tools()
+        except (OSError, RuntimeError, ValueError):
+            print('[authoring-failure] tools', flush=True)
+            raise
     if args.action=='test-packages' and args.interactive_app and not args.interactive:
         raise RuntimeError('--interactive-app requires --interactive')
     if args.action in ('package', 'editor-export') and not TARGET['export_supported']:
@@ -509,11 +562,22 @@ def main():
             if args.action == 'open': run(['open', '-a', str(Path(os.environ['DEVELOPER_DIR']).parents[1]), ROOT / 'Hazel.xcworkspace'])
         return
     if args.action in ('editor-export','script-build','authoring-preflight') or (args.action=='new-project' and args.build_scripts):
+        from internal.authoring import stage as report_stage
         from internal.child_tools import prepare
         exporting = args.action == 'editor-export' or (args.action == 'authoring-preflight' and args.operation == 'export')
-        prepare(['git','cmd'] if SYSTEM=='windows' else (['git','make','g++','ar','pkg-config','tar','ldd'] if exporting and SYSTEM=='linux' else ['git','make']))
-        if SYSTEM=='windows': vs_toolchain(exporting)
+        report_stage('Checking host tools')
+        try:
+            if not INSTALLED and exporting:
+                prepare(['git','cmd'] if SYSTEM=='windows' else (['git','make','g++','ar','pkg-config','tar','ldd'] if SYSTEM=='linux' else ['git','make']))
+                if SYSTEM == 'windows': vs_toolchain(True)
+            elif not INSTALLED and args.action != 'script-build':
+                prepare(['git','cmd'] if SYSTEM=='windows' else ['git','make'])
+        except (OSError, RuntimeError, subprocess.SubprocessError):
+            print('[authoring-failure] tools', flush=True)
+            raise
     if args.action == 'run':
+        if args.fps_limit and (args.app != 'Nutella' or SYSTEM != 'macos' or args.opengl):
+            raise RuntimeError('--fps-limit 30 requires the Metal player')
         if args.metal and SYSTEM != 'macos': raise RuntimeError('--metal requires native Apple Silicon macOS')
         if args.no_restore and args.app != 'Hazelnut': raise RuntimeError('--no-restore requires Hazelnut')
         if sum((args.metal, args.metal_renderer2d, args.opengl, args.automatic)) > 1: raise RuntimeError('Select one backend override: --metal, --opengl or --automatic')
@@ -524,6 +588,7 @@ def main():
         if args.opengl: command += ['--opengl']
         if args.automatic: command += ['--automatic']
         if args.no_restore: command += ['--no-restore']
+        if args.fps_limit: command += ['--fps-limit', args.fps_limit]
         if args.metal_renderer2d:
             if args.app != 'Nutella': raise RuntimeError('--metal-renderer2d requires Nutella')
             command += ['--metal-renderer2d']
@@ -531,7 +596,7 @@ def main():
             if args.app!='Nutella':raise RuntimeError('Use the Inspect camera checkbox during Hazelnut Play')
             command += ['--inspect-camera']
         if args.project: command += (['--project'] if args.app == 'Nutella' else []) + [args.project.resolve()]
-        elif args.app == 'Nutella': command += ['--project', ROOT/'examples/SceneTransitions/SceneTransitions.hproj']
+        elif args.app == 'Nutella': command += ['--project', ROOT/'examples/VesperPost/VesperPost.hproj']
         run(command, cwd=Path.cwd())
         return
     if args.action == 'authoring-preflight':
@@ -551,16 +616,31 @@ def main():
         elif args.action == 'new-project':
             from internal.authoring import create_project
             create_project(args.name, args.identifier, args.destination,args.build_scripts)
-        elif args.action == 'editor-export':
+        elif args.action == 'package-tooling':
             yaml_tools()
-            from internal.packaging import package,load_project,project_files,validate_sprites
-            build('Release',targets=('Nutella','Hazel-ScriptCore','PackageAudit','SpriteAssetAudit','HazelProject'))
-            descriptor,config,assets=load_project(args.project)
-            if validate_sprites(assets,list(project_files(assets)),descriptor):script_build(descriptor,'Release')
-            else:print('No assigned script classes; exporting content without project script compilation',flush=True)
-            package('Nutella', args.project, args.output, args.name)
+            from internal.installed_authoring import package_tools
+            package_tools(args.output)
+        elif args.action == 'editor-export':
+            from internal.authoring import stage as report_stage
+            from internal.packaging import package, prepared_export_project
+            yaml_tools()
+            if not INSTALLED:
+                report_stage('Preparing the standalone runtime')
+                build('Release',targets=('Nutella','Hazel-ScriptCore','PackageAudit','SpriteAssetAudit','HazelProject'))
+            with prepared_export_project(args.project, args.output.resolve()) as project:
+                report_stage('Validating and packaging the game')
+                if INSTALLED:
+                    from internal.installed_authoring import export_installed
+                    export_installed(project, args.output, args.name)
+                else:
+                    package('Nutella', project, args.output, args.name)
         elif args.action == 'script-build':
-            yaml_tools(); script_build(args.project, args.config)
+            from internal.authoring import stage as report_stage, tools_ready, validate_build_tools
+            yaml_tools()
+            validate_build_tools(args.config)
+            tools_ready()
+            report_stage('Compiling project scripts')
+            script_build(args.project, args.config)
         elif args.action == 'package':
             yaml_tools()
             from internal.packaging import package
@@ -577,6 +657,9 @@ def main():
 
 
 if __name__ == '__main__':
+    # Canonical helpers import hazel. Share this invocation's writable cache
+    # and selected installation state with them when entered as a script.
+    sys.modules['hazel'] = sys.modules[__name__]
     try: main()
     except (RuntimeError, OSError, subprocess.CalledProcessError) as error:
         print('Hazel: ' + str(error), file=sys.stderr); sys.exit(1)

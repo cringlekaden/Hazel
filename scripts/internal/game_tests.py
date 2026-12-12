@@ -13,14 +13,8 @@ from internal.package_tests import wait_for,unavailable_sources,extract_verified
 from internal.testing.desktop import Desktop
 from internal.tests import software_driver
 
-# This is the five-game contract packaged by the CI workflow. Rendering studies
-# and alternate backend selectors share assets but are not additional script games.
-GAMES=('MeadowRun','Skybound','LastLightkeeper','SceneTransitions','Sandbox')
-PROJECTS={name:hz.ROOT/'examples'/name/(name+'.hproj') for name in GAMES}
-NATIVE_GAMES=GAMES[:2] # Retain the existing two-game strict native regression contract.
-# Includes all authored Lightkeeper locations and three capture aspect ratios.
-# Grandpa's Debug suite takes several minutes; bound the expanded work rather
-# than dropping transitions, rendering or old-save assertions to meet the old cap.
+GAMES=('VesperPost','CairnRelay','Tutorial')
+PROJECTS={name:hz.ROOT/('tests/fixtures' if name=='Tutorial' else 'examples')/name/(name+'.hproj') for name in GAMES}
 GAME_RUNTIME_TIMEOUT={'Debug':480,'Release':240}
 
 @contextlib.contextmanager
@@ -108,11 +102,6 @@ def game_tests(configuration,profile,packages,output):
     logs.mkdir(parents=True,exist_ok=True);shots=logs/'screenshots';shots.mkdir(exist_ok=True)
     if not packages:
         for game in GAMES:hz.script_build(PROJECTS[game],configuration)
-    if not packages:
-        import importlib.util
-        spec=importlib.util.spec_from_file_location("lightkeeper_authoring",hz.ROOT/"tests/examples/lightkeeper_authoring.py")
-        audit=importlib.util.module_from_spec(spec);spec.loader.exec_module(audit)
-        audit.check_project(hz.ROOT/"examples/LastLightkeeper/LastLightkeeper.hproj")
     model_tests(configuration)
     driver=software_driver() if hz.SYSTEM=='windows' and profile!='native' else None
     with tempfile.TemporaryDirectory(prefix='Hazel games space-é-🚀 ') as temporary:
@@ -126,13 +115,14 @@ def game_tests(configuration,profile,packages,output):
             env.update(HAZEL_RESOURCES=str(hz.binaries(configuration)/'Nutella/Resources'),HAZEL_MONO=str(hz.binaries(configuration)/'Nutella/mono'),HAZEL_DATA=str(working/'native data'))
             if hz.SYSTEM=='linux':env['LD_LIBRARY_PATH']=str(hz.mono_prefix()/'lib')
             with (logs/'RuntimeSmoke.log').open('w',encoding='utf-8') as stream:
-                result=subprocess.run([str(native),*[str(PROJECTS[game]) for game in NATIVE_GAMES],str(shots),str(hz.ROOT/'examples/LastLightkeeper/LastLightkeeper.hproj'),str(PROJECTS['SceneTransitions']),str(PROJECTS['Sandbox'])],cwd=working,env=env,stdout=stream,stderr=subprocess.STDOUT,timeout=GAME_RUNTIME_TIMEOUT[configuration])
+                result=subprocess.run([str(native),str(PROJECTS['VesperPost']),str(PROJECTS['CairnRelay']),str(shots),str(PROJECTS['Tutorial'])],cwd=working,env=env,stdout=stream,stderr=subprocess.STDOUT,timeout=GAME_RUNTIME_TIMEOUT[configuration])
             if result.returncode:raise RuntimeError(f'Game runtime regression (exit {result.returncode}):\n'+(logs/'RuntimeSmoke.log').read_text(errors='replace'))
             for capture in shots.glob('*.ppm'):ppm_to_png(capture)
         roots=[]
         if packages:
             suffix='.zip' if hz.SYSTEM=='windows' else '.tar.gz'
             for game in GAMES:roots.append(extract_verified(output/f'{game}-{hz.SYSTEM}-x86_64-Release{suffix}',working))
+            descriptors={name:next(root.glob('*.hproj')) for name,root in zip(GAMES,roots)}
         env=graphics_environment(profile);desktop=Desktop()
         try:
             with unavailable_sources() if packages else contextlib.nullcontext():
@@ -145,7 +135,7 @@ def game_tests(configuration,profile,packages,output):
                     isolated=env.copy()
                     isolated.update(HAZEL_RESOURCES=str(roots[0]/'Resources'),HAZEL_MONO=str(roots[0]/'mono'),HAZEL_DATA=str(working/'packaged native data'))
                     with unavailable_gac(roots[0]), (logs/'PackagedRuntimeSmoke.log').open('w',encoding='utf-8') as stream:
-                        result=subprocess.run([str(probe),*[str(next(root.glob('*.hproj'))) for root in roots[:2]],str(shots),str(next(roots[2].glob('*.hproj'))),str(next(roots[GAMES.index('SceneTransitions')].glob('*.hproj'))),str(next(roots[GAMES.index('Sandbox')].glob('*.hproj')))],cwd=working,env=isolated,stdout=stream,stderr=subprocess.STDOUT,timeout=GAME_RUNTIME_TIMEOUT[configuration])
+                        result=subprocess.run([str(probe),str(descriptors['VesperPost']),str(descriptors['CairnRelay']),str(shots),str(descriptors['Tutorial'])],cwd=working,env=isolated,stdout=stream,stderr=subprocess.STDOUT,timeout=GAME_RUNTIME_TIMEOUT[configuration])
                     if result.returncode:raise RuntimeError('Extracted game runtime regression:\n'+(logs/'PackagedRuntimeSmoke.log').read_text(errors='replace'))
                     for capture in shots.glob('*.ppm'):ppm_to_png(capture)
                 for index,game in enumerate(GAMES):

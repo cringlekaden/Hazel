@@ -5,6 +5,8 @@
 #include "HazelSDK.h"
 #include "Panels/SceneHierarchyPanel.h"
 #include "Panels/SpriteSheetPanel.h"
+#include "Panels/SpriteGraphPanel.h"
+#include "Panels/SkeletalGraphPanel.h"
 #include "Panels/FontFamilyPanel.h"
 #include "Panels/UIStylePanel.h"
 #include "Panels/MaterialPanel.h"
@@ -14,7 +16,9 @@
 #include "Hazel/Core/FileDocument.h"
 #include "Hazel/Core/DocumentLoadReport.h"
 #include "EditorState.h"
+#include <deque>
 #include <functional>
+#include <optional>
 #include <unordered_map>
 namespace Hazel
 {
@@ -32,13 +36,17 @@ class AuthoringPanel
     void Shortcuts();
     void RequestClose();
     void FileMenu();
+    void ProjectLauncher();
     void Render();
+    void DrawAnimationOverlay(glm::vec2 origin,glm::vec2 size);
     void Tick(double timestep = 0);
     void PollTools(); // Main thread, including minimized frames.
     void ShowConsole() { m_Console.Show(); }
     bool CapturingUIBinding() const {return m_UIBindings.Capturing();}
-    void BindProject();
+    void BindProject(const ProjectWorkspace* relocatedWorkspace = nullptr);
+    void RequestAssetRelocation(const std::filesystem::path& from, const std::filesystem::path& to);
     void RememberProject();
+    void ImportDroppedSource(const std::filesystem::path& source);
     void SelectAsset(const std::filesystem::path &path);
     void CreatePrefab(Entity entity);
     void InstantiatePrefab(const std::filesystem::path &path, bool useInspectorTransform = false);
@@ -78,7 +86,8 @@ private:
     void WorkspaceControls();
     void CaptureWorkspace();
     void ProjectSettings();
-    void SceneSettings();
+    static void DrawSceneReconstruction(ScenePresentation& settings);
+        void SceneSettings();
     bool SaveNewSceneDefaults();
     void ProjectRendering();
     void EditorRendering();
@@ -93,27 +102,30 @@ private:
     std::string ProbeBakeStatus() const;
     void PrepareEnvironment(const std::filesystem::path &reference);
     void BeginImport(const std::filesystem::path& folder,const std::filesystem::path& source={});
-    bool StartImport(bool reimport,const std::filesystem::path& manifest={});
+    bool StartImport(bool reimport,const std::filesystem::path& manifest={},bool projectSource=false,
+                     const std::filesystem::path& locatedSource={});
     void Scripts();
+    void Diagnostics();
     void Readiness();
+    void DeviceDiagnostics();
+    void ShowSetupOperation(SetupOperation operation);
+    bool StartSetup(SetupOperation operation, std::string packageName = {}, std::filesystem::path destination = {});
+    const ToolReport *SetupReport(SetupOperation operation) const;
+    void RecoverSetup(uint64_t id);
     bool CreateProject(const std::string& name,const std::string& identifier,const std::filesystem::path& destination);
     void Export();
     void Prefabs();
     void PrefabPreview();
-    void ToolStatus(bool exporting = false);
+    bool ToolStatus(SetupOperation operation, bool showingAttemptedInputs = true);
     void RefreshProjectChoices();
-    void ValidatePython();
-    void RefreshSDK(bool draft = false);
-    void UseAutomaticSDK();
-    void Preflight(bool exporting = false);
-    void Start(std::string label, std::vector<std::string> args, ToolCompletion completion = ToolCompletion::None, std::filesystem::path target = {});
+    bool UseAutomatic(ToolRecovery recovery);
     void Notify(const std::string& message,spdlog::level::level_enum level = spdlog::level::info);
-    bool Ready(bool exporting = false) const;
     std::string SceneText() const;
     std::vector<DocumentInfo> Documents() const;
     DocumentSaveResult SaveDocument(const DocumentInfo &document);
     void ClosePrefab();
     void DocumentGuard();
+    void ApplyDocumentFocus();
     std::string ActiveName() const;
     SceneTarget AssignmentTarget() const;
     DocumentHistory *ActiveHistory();
@@ -125,6 +137,7 @@ private:
     EditorPreferences m_Preferences, m_Draft;
     std::unique_ptr<EditorState> m_State;
     ProjectWorkspace m_Workspace;
+    bool m_RestoreRelocatedAssets = false, m_RelocationNeedsReopen = false;
     std::filesystem::path m_WorkspaceProject;
     std::filesystem::path m_CreatedProject;
     UIBindingEditor m_UIBindings;
@@ -137,8 +150,10 @@ private:
     bool m_StartupRestore=true, m_RestoreAssetsPending=false;
     int m_PreferenceCategory=0;
     std::string m_PreferenceSearch;
-    SDKSelection m_SDK, m_DraftSDK;
-    std::string m_CheckedDraftSDK;
+    std::deque<ToolReport> m_SetupHistory;
+    uint64_t m_PinnedSetupOperation = 0;
+    SetupOperation m_RepairInstructions = SetupOperation::None;
+    bool m_ShowDiagnostics = false;
     struct ProbeBake
     {
         Ref<ReflectionProbeCapture> Capture;
@@ -153,6 +168,9 @@ private:
     ConsolePanel m_Console;
     uint64_t m_ProjectGeneration=0;
     EditorDocuments m_Documents;
+    std::function<void()> m_QueuedDocumentAction;
+    std::optional<EditorDocument> m_DocumentFocus;
+    EditorDocument m_GuardFocus = EditorDocument::Scene;
     DocumentHistory m_SceneHistory, m_PrefabHistory;
     EditorDocument m_ActiveDocument = EditorDocument::Scene;
     bool m_PrefabFocused = false;
@@ -166,11 +184,13 @@ private:
     std::string m_PreferenceRecovery, m_PrefabReference,
         m_ProjectName, m_ScriptProject, m_SaveNamespace;
     NewSceneDefaults m_SceneDefaultsDraft;
+    std::vector<std::string> m_CollisionLayers;
     int m_NewStarter = 0;
     ScenePresentation m_ScenePresentationDraft;
     uint64_t m_PresentationScene=0;
     bool m_ShowSceneSettings=false, m_IdentifierEdited=false;
-    std::string m_Name = "My Game", m_Identifier = "MyGame", m_Destination, m_Startup, m_AssetDirectory,
+    std::string m_NewProjectError, m_NewProjectParent;
+    std::string m_Name = "My Game", m_Identifier = "MyGame", m_Startup, m_AssetDirectory,
                 m_Module;
     std::string m_ScriptName = "NewScript", m_Namespace = "Game",
                 m_PrefabName = "Prefabs/NewPrefab.hprefab", m_ExportPath, m_PackageName = "Game";
@@ -185,6 +205,8 @@ private:
     uint64_t m_PrefabSourceID = 0, m_PrefabSourceScene = 0;
     SceneHierarchyPanel m_PrefabInspector;
     SpriteSheetPanel m_Sprites;
+    SpriteGraphPanel m_SpriteGraph;
+    SkeletalGraphPanel m_SkeletalGraph;
     FontFamilyPanel m_Fonts;
     UIStylePanel m_Styles;
     MaterialPanel m_Materials;
@@ -192,7 +214,7 @@ private:
     AssetPickerState m_EnvironmentPicker,m_DefaultEnvironmentPicker;
     std::string m_ImportSource,m_ImportDestination,m_ImportError;
     int m_ImportScene=-1;
-    bool m_ShowImport=false,m_ShowMesh=false;
+    bool m_ShowImport=false,m_ShowMesh=false,m_ClipOnlyImport=false;
     std::filesystem::path m_MeshReference,m_MetadataReference,m_MetadataImport;
     std::optional<ImportManifest> m_Metadata;
     Ref<const MeshAsset> m_MetadataAccepted;

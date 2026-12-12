@@ -2,7 +2,7 @@
 
 On `feature/3d-foundations`, Hazelnut and Nutella resolve the backend **before**
 creating the window, graphics context or queue. The current checkpoint and its
-native/CI verdict are in the [default-backend qualification record](design/metal-default-qualification.md).
+native/CI verdict are in the [Metal qualification scope](backend-selection.md#metal-qualification-scope).
 
 Selection precedence is:
 
@@ -91,3 +91,9 @@ operations in that fixture may remain in the background Console.
 ![Automatic request with active Metal 4 and capability provenance](images/backend-settings/automatic-metal.png)
 
 ![Saved OpenGL request with Metal still active and restart required](images/backend-settings/saved-opengl-restart.png)
+
+## Metal qualification scope
+
+Exercise explicit Metal and OpenGL, save and reopen, unsupported-device fallback and teardown. Build the offline Metal library from the same GLSL and package it with its manifest. Match scene, shader identity, color and signed IDs across hosts. Test window scale, detached views, resize, minimized drawables and asynchronous reads through completion.
+
+See [platform support](platforms-and-dependencies.md) for the distinction between hosted CI and physical GPU tests.

@@ -1,4 +1,6 @@
 #include "MetalDevice.h"
+#include "MetalSpatialScaler.h"
+#include "MetalFXTemporal.h"
 #include "MetalRenderer2DFrame.h"
 #include "MetalFramebuffer.h"
 #include "MetalShader.h"
@@ -16,6 +18,7 @@
 #include <set>
 #include <stdexcept>
 #include <cstdio>
+#include <cstdlib>
 
 namespace Hazel {
 namespace {
@@ -49,13 +52,16 @@ void MetalRenderer2DFrame::CollectAllocations(std::set<const MTL::Allocation*>& 
     if (ShadowSource) ShadowSource->CollectAllocations(allocations);
     if (SpotShadowSource) SpotShadowSource->CollectAllocations(allocations);
     if (PointShadowSource) PointShadowSource->CollectAllocations(allocations);
-    if (AO) {const auto& r=*AO->Resources;for(auto texture:{r.Depth,r.Raw,r.Edges,r.Scratch,r.Visibility})allocations.insert(texture.get());}
+    if (AO)
+        for (auto* texture : AO->Resources->Textures()) if (texture) allocations.insert(texture);
     if(Temporal) {
         for(auto history:{Temporal->Current,Temporal->Previous})if(history)
             for(auto target:history->Color->Targets)if(target)allocations.insert(target.get());
     }
+    for (const auto& texture : ReflectionSamples) if (texture) allocations.insert(texture.get());
     if(TemporalSource)TemporalSource->CollectAllocations(allocations);
     if(MotionSource)MotionSource->CollectAllocations(allocations);
+    if(CoverageSource)CoverageSource->CollectAllocations(allocations);
     if (ComputeSource) ComputeSource->CollectAllocations(allocations);
     for (const auto& pass : BloomPasses)
         allocations.insert(pass.Output->Targets[0].get());
@@ -77,7 +83,12 @@ void MetalRenderer2DFrame::CollectAllocations(std::set<const MTL::Allocation*>& 
         if (Lens->Flare) allocations.insert(Lens->Flare->Targets[0].get());
         if (Lens->Dirt) allocations.insert(Lens->Dirt->Texture.get());
     }
-    if (World) World->CollectAllocations(allocations);
+    if (OpticalGuide) OpticalGuide->CollectAllocations(allocations);
+    else if (World) World->CollectAllocations(allocations);
+    if (FXTemporal) allocations.insert(FXTemporal->Output());
+    if (SpatialScaler) allocations.insert(SpatialScaler->Output());
+    if (SpatialSource) SpatialSource->CollectAllocations(allocations);
+    if (PlanarSource) PlanarSource->CollectAllocations(allocations);
     if (DisplaySource) DisplaySource->CollectAllocations(allocations);
 }
 void MetalRenderer2DFrame::MarkMipmapsSubmitted() const
@@ -86,21 +97,65 @@ void MetalRenderer2DFrame::MarkMipmapsSubmitted() const
     if (ShadowSource) ShadowSource->MarkMipmapsSubmitted();
     if (SpotShadowSource) SpotShadowSource->MarkMipmapsSubmitted();
     if (PointShadowSource) PointShadowSource->MarkMipmapsSubmitted();
-    if(Temporal)Temporal->Current->Submitted->store(true);
+    if (FXSubmitted) {
+        FXSubmitted->store(true);
+        FXTemporal->LastSubmitted = FXSubmitted;
+    }
+    if(Temporal)Temporal->Submitted->store(true);
+    if (SpatialReflectionSubmitted) SpatialReflectionSubmitted->store(true);
     if (ExposureMeter) ExposureMeter->Submitted->store(true);
     if (ShutterSubmitted) ShutterSubmitted->store(true);
     if (OpaqueBeforeTransmission) OpaqueBeforeTransmission->MarkMipmapsSubmitted();
     if (TransmissionLighting) TransmissionLighting->MarkMipmapsSubmitted();
     if(TemporalSource)TemporalSource->MarkMipmapsSubmitted();
     if(MotionSource)MotionSource->MarkMipmapsSubmitted();
+    if(CoverageSource)CoverageSource->MarkMipmapsSubmitted();
     if (ComputeSource) ComputeSource->MarkMipmapsSubmitted();
-    if (World) World->MarkMipmapsSubmitted();
+    if (OpticalGuide) OpticalGuide->MarkMipmapsSubmitted();
+    else if (World) World->MarkMipmapsSubmitted();
+    if (SpatialSource) SpatialSource->MarkMipmapsSubmitted();
+    if (PlanarSource) PlanarSource->MarkMipmapsSubmitted();
     if (DisplaySource) DisplaySource->MarkMipmapsSubmitted();
     for (const auto& draw : Draws) for (const auto& texture : draw.Textures) if (texture) texture->MipsSubmitted = true;
 }
 void MetalRenderer2DFrame::ResolveAmbientOcclusionTimings()
 {
-    for(auto &pass:LocalLights)pass->Resolve();
+    const bool audit = std::getenv("HAZEL_PAVILION_PASS_TIMING") != nullptr;
+    for (auto& pass : LocalLights) {
+        pass->Resolve();
+        if (audit && pass->Timing && pass->Timing->Valid) {
+            const auto& t = *pass->Timing;
+            std::printf("PAV_LIGHT frame=%llu forward_ms=%.6f csm_ms=%.6f spot_ms=%.6f point_ms=%.6f cull_ms=%.6f upload_ms=%.6f candidates=%llu tiles=%llu overflows=%llu\n",
+                (unsigned long long)ProfileSerial,t.ForwardMilliseconds,t.ShadowMilliseconds,t.SpotShadowMilliseconds,
+                t.PointShadowMilliseconds,t.CullMilliseconds,t.UploadMilliseconds,(unsigned long long)t.Candidates,
+                (unsigned long long)t.Tiles,(unsigned long long)t.OverflowTiles);
+        }
+    }
+    if (VisibilityCounts) {
+        const auto* counts = static_cast<const uint64_t*>(VisibilityCounts->contents());
+        uint64_t samples = 0;
+        unsigned draws = 0;
+        for (size_t i = 0; i < Draws.size(); ++i)
+            if (Draws[i].LocalLights) {
+                samples += counts[i];
+                ++draws;
+            }
+        std::printf("FORWARD_VISIBILITY frame=%llu pixels=%ux%u draws=%u samples_passed=%llu\n",
+            (unsigned long long)ProfileSerial, Width, Height, draws, (unsigned long long)samples);
+        VisibilityCounts.reset();
+    }
+    if (ReflectionTimestamps) {
+        auto result = NS::RetainPtr(ReflectionTimestamps->resolveCounterRange(NS::Range::Make(0, 2)));
+        if (result && result->length() == 2 * sizeof(MTL4::TimestampHeapEntry) && ReflectionTimestampFrequency) {
+            MTL4::TimestampHeapEntry entries[2];
+            std::memcpy(entries, result->bytes(), sizeof(entries));
+            if (entries[0].timestamp && entries[1].timestamp >= entries[0].timestamp)
+                std::printf("SSR_COMPOSITE_GPU frame=%llu pixels=%ux%u ms=%.6f\n",
+                    (unsigned long long)ProfileSerial, Width, Height,
+                    double(entries[1].timestamp - entries[0].timestamp) * 1000. / ReflectionTimestampFrequency);
+        }
+        ReflectionTimestamps.reset();
+    }
     if (BloomCounters && BloomTimestampFrequency) {
         const auto count = 2 * (BloomPasses.size() + 1);
         const auto values = NS::RetainPtr(BloomCounters->resolveCounterRange(NS::Range::Make(0, count)));
@@ -179,15 +234,30 @@ void MetalRenderer2DFrame::ResolveAmbientOcclusionTimings()
         Lens->Counters.reset();
     }
     if(AO)AO->ResolveTimings();
+    if (audit && World && BloomMetrics) {
+        auto total=[](const auto& timing) {
+            double sum = 0;
+            if (timing) for (auto ms : timing->Milliseconds) sum += ms;
+            return sum;
+        };
+        std::printf("PAV_OPTICS frame=%llu bloom_and_grade_ms=%.6f exposure_ms=%.6f dof_ms=%.6f shutter_ms=%.6f flare_ms=%.6f\n",
+            (unsigned long long)ProfileSerial,total(BloomMetrics),
+            ExposureMeter && ExposureMeter->Timing ? ExposureMeter->Timing->Milliseconds : 0.,
+            Defocus ? total(Defocus->Timing) : 0.,Shutter ? total(Shutter->Timing) : 0.,
+            Lens && Lens->Timing ? Lens->Timing->Milliseconds : 0.);
+    }
     if(ShadowSource)ShadowSource->ResolveAmbientOcclusionTimings();
+    if(PlanarSource)PlanarSource->ResolveAmbientOcclusionTimings();
     if(SpotShadowSource)SpotShadowSource->ResolveAmbientOcclusionTimings();
     if (PointShadowSource) PointShadowSource->ResolveAmbientOcclusionTimings();
     if(Temporal)Temporal->ResolveTimings();
     if (OpaqueBeforeTransmission) OpaqueBeforeTransmission->ResolveAmbientOcclusionTimings();
     if(TemporalSource)TemporalSource->ResolveAmbientOcclusionTimings();
     if(MotionSource)MotionSource->ResolveAmbientOcclusionTimings();
-    if(World)World->ResolveAmbientOcclusionTimings();
-    if(DisplaySource)DisplaySource->ResolveAmbientOcclusionTimings();
+    if(OpticalGuide)OpticalGuide->ResolveAmbientOcclusionTimings();
+    else if(World)World->ResolveAmbientOcclusionTimings();
+    if (SpatialSource) SpatialSource->ResolveAmbientOcclusionTimings();
+    if (DisplaySource) DisplaySource->ResolveAmbientOcclusionTimings();
     if(ComputeSource)ComputeSource->ResolveAmbientOcclusionTimings();
 }
 void MetalLocalLightPass::Resolve()
@@ -340,7 +410,7 @@ NS::SharedPtr<MTL::DepthStencilState> MetalDevice::GetDepthState(const RasterSta
 void MetalDevice::PrepareDefocus(const std::shared_ptr<MetalRenderer2DFrame>& frame)
 {
     auto& pass = *frame->Defocus;
-    const auto& world = frame->World->Attachments;
+    const auto* world = &frame->OpticalInputs();
     auto table = NS::TransferPtr(MTL4::ArgumentTableDescriptor::alloc()->init());
     table->setInitializeBindings(true);
     table->setMaxBufferBindCount(6);
@@ -381,7 +451,7 @@ void MetalDevice::PrepareDefocus(const std::shared_ptr<MetalRenderer2DFrame>& fr
     const auto& sampler = frame->DefocusFallbackSampler ? frame->DefocusFallbackSampler : frame->LinearClampSampler;
     pass.Arguments[2]->setSamplerState(sampler->gpuResourceID(), 0);
     pass.Arguments[2]->setSamplerState(frame->OutputSampler->gpuResourceID(), 1);
-    pass.Arguments[2]->setTexture((frame->Shutter ? frame->Shutter->Filtered : world)->Targets[0]->gpuResourceID(), 8);
+    pass.Arguments[2]->setTexture((frame->Shutter ? frame->Shutter->Filtered.get() : world)->Targets[0]->gpuResourceID(), 8);
     pass.Arguments[2]->setSamplerState(sampler->gpuResourceID(), 8);
     pass.Arguments[3]->setSamplerState(sampler->gpuResourceID(), 0);
     for (const auto& target : {pass.Tiles, pass.DilatedTiles, pass.Prefiltered, pass.Layers})
@@ -422,9 +492,9 @@ void MetalDevice::EncodeDefocus(const std::shared_ptr<MetalRenderer2DFrame>& fra
 void MetalDevice::PrepareShutter(const std::shared_ptr<MetalRenderer2DFrame>& frame)
 {
     auto& pass = *frame->Shutter;
-    const auto& world = frame->World->Attachments;
+    const auto* world = &frame->OpticalInputs();
     const auto& vectors = frame->World->MotionSource->Attachments;
-    const std::array inputTiles{world, pass.TileMax, pass.NeighborMax};
+    const std::array inputTiles{(frame->OpticalGuide ? frame->OpticalGuide : frame->World)->Attachments, pass.TileMax, pass.NeighborMax};
     auto spec = NS::TransferPtr(MTL4::ArgumentTableDescriptor::alloc()->init());
     spec->setInitializeBindings(true);
     spec->setMaxBufferBindCount(6);
@@ -492,12 +562,16 @@ void MetalDevice::PrepareRenderer2DFrame(const std::shared_ptr<MetalRenderer2DFr
     if (quad->TransmissionLighting) PrepareRenderer2DFrame(quad->TransmissionLighting);
     if(quad->TemporalSource)PrepareRenderer2DFrame(quad->TemporalSource);
     if(quad->MotionSource)PrepareRenderer2DFrame(quad->MotionSource);
+    if(quad->CoverageSource)PrepareRenderer2DFrame(quad->CoverageSource);
     if (quad->AOSource) PrepareRenderer2DFrame(quad->AOSource);
     if (quad->ShadowSource) PrepareRenderer2DFrame(quad->ShadowSource);
     if (quad->SpotShadowSource) PrepareRenderer2DFrame(quad->SpotShadowSource);
     if (quad->PointShadowSource) PrepareRenderer2DFrame(quad->PointShadowSource);
     if (quad->ComputeSource) PrepareRenderer2DFrame(quad->ComputeSource);
-    if (quad->World) PrepareRenderer2DFrame(quad->World);
+    if (quad->OpticalGuide) PrepareRenderer2DFrame(quad->OpticalGuide);
+    else if (quad->World) PrepareRenderer2DFrame(quad->World);
+    if (quad->SpatialSource) PrepareRenderer2DFrame(quad->SpatialSource);
+    if (quad->PlanarSource) PrepareRenderer2DFrame(quad->PlanarSource);
     if (quad->DisplaySource) PrepareRenderer2DFrame(quad->DisplaySource);
     NS::Error* error = nullptr;
     Check(quad->Attachments && quad->Attachments->Width == quad->Width && quad->Attachments->Height == quad->Height,
@@ -520,6 +594,54 @@ void MetalDevice::PrepareRenderer2DFrame(const std::shared_ptr<MetalRenderer2DFr
     for (uint32_t q = 0; q < indexCount / 6; ++q) for (uint32_t i = 0; i < 6; ++i)
         indices[q * 6 + i] = q * 4 + Renderer2DQuadIndices[i];
     quad->Buffers.push_back(AcquireRenderer2DBuffer(indices.size() * sizeof(uint32_t), indices.data()));
+    quad->ProfileSerial = m_Serial + 1;
+    if (!quad->LocalLights.empty() && std::getenv("HAZEL_PROFILE_FORWARD_VISIBILITY")) {
+        const std::vector<uint64_t> initial(quad->Draws.size(), 0);
+        quad->VisibilityCounts = AcquireRenderer2DBuffer(initial.size() * sizeof(uint64_t), initial.data());
+        quad->Residency->addAllocation(quad->VisibilityCounts.get());
+        quad->Buffers.push_back(quad->VisibilityCounts);
+    }
+    if (quad->OpaqueDrawCount) {
+        auto desc=NS::TransferPtr(MTL::TextureDescriptor::alloc()->init());
+        desc->setTextureType(MTL::TextureType2DMultisample);
+        desc->setStorageMode(MTL::StorageModeMemoryless);
+        desc->setUsage(MTL::TextureUsageRenderTarget);
+        desc->setWidth(quad->Width); desc->setHeight(quad->Height);
+        desc->setSampleCount(quad->OpaqueSamples);
+        for (size_t i=0;i<quad->OpaqueAttachments.size();++i) {
+            desc->setPixelFormat(quad->Attachments->Targets[i == 0 ? 0 : 2]->pixelFormat());
+            quad->OpaqueAttachments[i]=NS::TransferPtr(m_Device->newTexture(desc.get()));
+            Check(bool(quad->OpaqueAttachments[i]),"Cannot allocate multisampled world attachment");
+            // The packet retains this tile-only attachment through completion. It has no backing allocation.
+        }
+    }
+    if (quad->Reflections && quad->Reflections->Options.w == 4) {
+        Check(m_Device->supportsFamily(MTL::GPUFamilyApple4) && m_Device->supportsTextureSampleCount(4) &&
+            m_Device->areProgrammableSamplePositionsSupported() && m_Device->supports32BitMSAA(),
+            "Pavilion tile reflection study requires programmable 4x FP32 MSAA");
+        auto descriptor = NS::TransferPtr(MTL::TextureDescriptor::alloc()->init());
+        descriptor->setTextureType(MTL::TextureType2DMultisample);
+        descriptor->setStorageMode(MTL::StorageModeMemoryless);
+        descriptor->setUsage(MTL::TextureUsageRenderTarget);
+        descriptor->setWidth(quad->Width);
+        descriptor->setHeight(quad->Height);
+        descriptor->setSampleCount(4);
+        const MTL::PixelFormat formats[] = {MTL::PixelFormatRGBA32Float, MTL::PixelFormatR32Sint};
+        for (size_t i = 0; i < quad->ReflectionSamples.size(); ++i) {
+            descriptor->setPixelFormat(formats[i]);
+            quad->ReflectionSamples[i] = NS::TransferPtr(m_Device->newTexture(descriptor.get()));
+            Check(bool(quad->ReflectionSamples[i]), "Cannot allocate memoryless reflection samples");
+        }
+    }
+    if (m_Trace && quad->Reflections) {
+        auto counter = NS::TransferPtr(MTL4::CounterHeapDescriptor::alloc()->init());
+        counter->setType(MTL4::CounterHeapTypeTimestamp);
+        counter->setCount(2);
+        quad->ReflectionTimestamps = NS::TransferPtr(m_Device->newCounterHeap(counter.get(), &error));
+        quad->ReflectionTimestampFrequency = m_Device->queryTimestampFrequency();
+        if (quad->ReflectionTimestamps)
+            quad->ReflectionTimestamps->invalidateCounterRange(NS::Range::Make(0, 2));
+    }
     auto args = NS::TransferPtr(MTL4::ArgumentTableDescriptor::alloc()->init());
     args->setInitializeBindings(true); args->setMaxBufferBindCount(17);
     using namespace Renderer3DUniforms::ForwardMetalBindings;
@@ -641,7 +763,7 @@ void MetalDevice::PrepareRenderer2DFrame(const std::shared_ptr<MetalRenderer2DFr
                 if(quad->AO) {
                     const auto& r=*quad->AO->Resources;
                     const auto debug=quad->AO->DebugView;
-                    aoTexture=debug==2?r.Raw:debug==3?r.Edges:debug==4?r.Depth:r.Visibility;
+                    aoTexture=debug==2?r.Raw:debug==3?r.Edges:debug==4?r.Depth:(r.Upsampled ? r.Upsampled : r.Visibility);
                 }
                 fragment->setTexture(aoTexture->gpuResourceID(), ScreenAO);
             }
@@ -695,16 +817,62 @@ void MetalDevice::PrepareRenderer2DFrame(const std::shared_ptr<MetalRenderer2DFr
     for (size_t i = quad->Readback ? 0 : 1; i < quad->Buffers.size(); ++i) {
         Check(bool(quad->Buffers[i]), "Cannot allocate quad buffer"); quad->Residency->addAllocation(quad->Buffers[i].get());
     }
-    if (quad->OutputShader) {
+    if (quad->SpatialSource) {
         auto sampler = NS::TransferPtr(MTL::SamplerDescriptor::alloc()->init());
-        sampler->setMinFilter(MTL::SamplerMinMagFilterNearest); sampler->setMagFilter(MTL::SamplerMinMagFilterNearest);
+        sampler->setMinFilter(MTL::SamplerMinMagFilterLinear);
+        sampler->setMagFilter(MTL::SamplerMinMagFilterLinear);
+        sampler->setSAddressMode(MTL::SamplerAddressModeClampToEdge);
+        sampler->setTAddressMode(MTL::SamplerAddressModeClampToEdge);
+        quad->SpatialSampler = NS::TransferPtr(m_Device->newSamplerState(sampler.get()));
+        auto table = NS::TransferPtr(MTL4::ArgumentTableDescriptor::alloc()->init());
+        table->setInitializeBindings(true); table->setMaxTextureBindCount(4); table->setMaxSamplerStateBindCount(4); table->setMaxBufferBindCount(6);
+        quad->SpatialArguments = NS::TransferPtr(m_Device->newArgumentTable(table.get(), &error));
+        Check(bool(quad->SpatialSampler) && bool(quad->SpatialArguments), "Cannot allocate spatial composition bindings");
+        for (unsigned i=0; i<3; ++i)
+            quad->SpatialArguments->setTexture(quad->SpatialSource->Attachments->Targets[i]->gpuResourceID(), i);
+        if (quad->SpatialSource->FXTemporal) {
+            for (unsigned i : {1u, 2u}) {
+                auto* surface = quad->MotionSource->Attachments->Targets[i].get();
+                quad->SpatialArguments->setTexture(surface->gpuResourceID(),i);
+                quad->Residency->addAllocation(surface);
+            }
+        }
+        if (quad->SpatialSource->SpatialScaler || quad->SpatialSource->FXTemporal) {
+            const auto& input = quad->SpatialSource;
+            auto* output = input->FXTemporal ? input->FXTemporal->Output() : input->SpatialScaler->Output();
+            quad->Residency->addAllocation(output);
+            quad->SpatialArguments->setTexture(output->gpuResourceID(), 0);
+        }
+        quad->SpatialArguments->setTexture(quad->SpatialSource->Attachments->Targets[0]->gpuResourceID(), 3);
+        quad->SpatialArguments->setSamplerState(quad->SpatialSampler->gpuResourceID(), 3);
+        const glm::ivec4 extent{quad->Width,quad->Height,(quad->SpatialSource->SpatialScaler || quad->SpatialSource->FXTemporal) ? 1 : 0,0};
+        auto uniform = AcquireRenderer2DBuffer(sizeof(extent), &extent);
+        quad->SpatialArguments->setAddress(uniform->gpuAddress(), 5);
+        quad->Residency->addAllocation(uniform.get());
+        quad->Buffers.push_back(std::move(uniform));
+        quad->SpatialArguments->setSamplerState(quad->SpatialSampler->gpuResourceID(), 0);
+    }
+    if (quad->FXTemporal) {
+        quad->Residency->addAllocation(quad->FXTemporal->Output());
+        quad->Residency->addAllocation(quad->MotionSource->Attachments->Targets[0].get());
+    }
+    if (quad->SpatialScaler) quad->Residency->addAllocation(quad->SpatialScaler->Output());
+    if (quad->OutputShader) {
+        const auto& source = quad->DisplaySource ? quad->DisplaySource : quad;
+        const auto filter = quad->Presentation.Extent == glm::uvec2(source->Width, source->Height)
+            ? MTL::SamplerMinMagFilterNearest : MTL::SamplerMinMagFilterLinear;
+        auto sampler = NS::TransferPtr(MTL::SamplerDescriptor::alloc()->init());
+        sampler->setMinFilter(filter); sampler->setMagFilter(filter);
         sampler->setSAddressMode(MTL::SamplerAddressModeClampToEdge); sampler->setTAddressMode(MTL::SamplerAddressModeClampToEdge);
         quad->OutputSampler = NS::TransferPtr(m_Device->newSamplerState(sampler.get()));
         auto table = NS::TransferPtr(MTL4::ArgumentTableDescriptor::alloc()->init());
-        table->setInitializeBindings(true); table->setMaxTextureBindCount(1); table->setMaxSamplerStateBindCount(1);
+        table->setInitializeBindings(true); table->setMaxTextureBindCount(2); table->setMaxSamplerStateBindCount(2);
         quad->OutputArguments = NS::TransferPtr(m_Device->newArgumentTable(table.get(), &error));
         Check(bool(quad->OutputSampler) && bool(quad->OutputArguments), "Cannot allocate output pass arguments");
-        quad->OutputArguments->setTexture((quad->DisplaySource ? quad->DisplaySource : quad)->Attachments->Targets[0]->gpuResourceID(), 0);
+        auto* color = source->SpatialScaler ? source->SpatialScaler->Output() : source->Attachments->Targets[0].get();
+        quad->OutputArguments->setTexture(color->gpuResourceID(), 0);
+        quad->OutputArguments->setTexture(source->Attachments->Targets[0]->gpuResourceID(), 1);
+        quad->OutputArguments->setSamplerState(quad->OutputSampler->gpuResourceID(), 1);
         quad->OutputArguments->setSamplerState(quad->OutputSampler->gpuResourceID(), 0);
     }
     const bool warpColor = quad->Lens && quad->Lens->Presentation.Sensor.z != 0.f;
@@ -728,7 +896,7 @@ void MetalDevice::PrepareRenderer2DFrame(const std::shared_ptr<MetalRenderer2DFr
     if (quad->Defocus && quad->DefocusFallbackSampler) defocusLens.w = 2;
     const float shutterMode = quad->Shutter ? (quad->DefocusFallbackSampler ? 2.f : 1.f) : 0.f;
     const auto bindDefocusLayers = [&](MTL4::ArgumentTable& arguments, bool enabled, MTL::SamplerState& sampler) {
-        const auto& world = quad->World->Attachments;
+        const auto& world = (quad->OpticalGuide ? quad->OpticalGuide : quad->World)->Attachments;
         const auto& layers = enabled ? quad->Defocus->Layers : world;
         arguments.setTexture(world->Targets[2]->gpuResourceID(), 4);
         arguments.setTexture(layers->Targets[0]->gpuResourceID(), 5);
@@ -781,7 +949,7 @@ void MetalDevice::PrepareRenderer2DFrame(const std::shared_ptr<MetalRenderer2DFr
     }
     if (quad->World) {
         auto table = NS::TransferPtr(MTL4::ArgumentTableDescriptor::alloc()->init());
-        table->setInitializeBindings(true); table->setMaxBufferBindCount(6); table->setMaxTextureBindCount(quad->Reflections ? 6 : 12); table->setMaxSamplerStateBindCount(quad->Reflections ? 1 : 12);
+        table->setInitializeBindings(true); table->setMaxBufferBindCount(6); table->setMaxTextureBindCount(quad->Reflections ? 8 : 12); table->setMaxSamplerStateBindCount(quad->Reflections ? 7 : 12);
         quad->PresentationArguments = NS::TransferPtr(m_Device->newArgumentTable(table.get(), &error));
         auto sampler = NS::TransferPtr(MTL::SamplerDescriptor::alloc()->init());
         sampler->setMinFilter(MTL::SamplerMinMagFilterNearest); sampler->setMagFilter(MTL::SamplerMinMagFilterNearest);
@@ -789,8 +957,12 @@ void MetalDevice::PrepareRenderer2DFrame(const std::shared_ptr<MetalRenderer2DFr
         if (!quad->OutputSampler) quad->OutputSampler = NS::TransferPtr(m_Device->newSamplerState(sampler.get()));
         auto optics = quad->Lens ? quad->Lens->Presentation : LensPresentation{};
         if (explicitWorldFilter) optics.Gate.w += 2.f;
-        const WorldPresentationParameters presentation{{quad->Exposure, quad->BloomIntensity,
+        WorldPresentationParameters presentation{{quad->Exposure, quad->BloomIntensity,
             quad->ExposureMeter ? 1.f : 0.f, shutterMode}, defocusLens, optics, quad->ColorGrade};
+        if (quad->OpticalGuide) {
+            presentation.OpticalPixelScale.x = float(quad->OpticalGuide->Width) / quad->Width;
+            presentation.OpticalPixelScale.y = float(quad->OpticalGuide->Height) / quad->Height;
+        }
         auto uniform = quad->Reflections ? AcquireRenderer2DBuffer(sizeof(*quad->Reflections), &*quad->Reflections) :
             AcquireRenderer2DBuffer(sizeof(presentation), &presentation);
         Check(bool(quad->PresentationArguments) && bool(quad->OutputSampler) && bool(uniform), "Cannot allocate world presentation bindings");
@@ -799,7 +971,17 @@ void MetalDevice::PrepareRenderer2DFrame(const std::shared_ptr<MetalRenderer2DFr
             quad->PresentationArguments->setTexture(quad->World->Attachments->Targets[slot]->gpuResourceID(), slot);
         const auto& worldSampler = warpColor && !explicitWorldFilter ? quad->LinearClampSampler : quad->OutputSampler;
         quad->PresentationArguments->setSamplerState(worldSampler->gpuResourceID(), 0);
-        if (!quad->Reflections) {
+        if (quad->Reflections) {
+            const auto& producer = quad->PlanarSource ? quad->PlanarSource : quad->World;
+            const auto& color = producer->Attachments->Targets[0];
+            const auto& identity = quad->SpatialReflectionSubmitted ?
+                quad->MotionSource->Attachments->Targets[1] : quad->World->Attachments->Targets[1];
+            quad->PresentationArguments->setTexture(identity->gpuResourceID(), 7);
+            quad->Residency->addAllocation(identity.get());
+            quad->PresentationArguments->setTexture(color->gpuResourceID(), 6);
+            quad->PresentationArguments->setSamplerState(quad->OutputSampler->gpuResourceID(), 6);
+            quad->Residency->addAllocation(color.get());
+        } else {
             auto glow = quad->BloomPasses.empty() ? quad->World->Attachments : quad->BloomPasses.back().Output;
             const auto& sampler = quad->LinearClampSampler ? quad->LinearClampSampler : quad->OutputSampler;
             quad->PresentationArguments->setTexture(glow->Targets[0]->gpuResourceID(), 2);
@@ -807,6 +989,8 @@ void MetalDevice::PrepareRenderer2DFrame(const std::shared_ptr<MetalRenderer2DFr
             const auto gain = quad->ExposureMeter ? quad->ExposureMeter->Current : quad->World->Attachments;
             quad->PresentationArguments->setTexture(gain->Targets[0]->gpuResourceID(), 3);
             bindDefocusLayers(*quad->PresentationArguments.get(), quad->Defocus.has_value(), *sampler.get());
+            if (quad->OpticalGuide)
+                quad->PresentationArguments->setTexture(quad->World->Attachments->Targets[2]->gpuResourceID(),4);
             const auto& fallback = quad->World->Attachments->Targets[0];
             const auto& flare = quad->Lens && quad->Lens->Flare ? quad->Lens->Flare->Targets[0] : fallback;
             const auto dirt = quad->Lens ? quad->Lens->Dirt : nullptr;
@@ -853,8 +1037,9 @@ void MetalDevice::PrepareRenderer2DFrame(const std::shared_ptr<MetalRenderer2DFr
         auto table = NS::TransferPtr(MTL4::ArgumentTableDescriptor::alloc()->init());
         table->setInitializeBindings(true); table->setMaxBufferBindCount(8); table->setMaxTextureBindCount(1);
         quad->OutlineArguments = NS::TransferPtr(m_Device->newArgumentTable(table.get(), &error));
-        struct alignas(16) Parameters { int32_t Entity, Radius, FlipY, Padding; glm::vec4 Color; };
-        const Parameters values{quad->OutlineEntity, quad->OutlineRadius, 1, 0, quad->OutlineColor};
+        struct alignas(16) Parameters { int32_t Entity, Radius, FlipY, Padding; glm::vec4 Color, OutputRect; };
+        const Parameters values{quad->OutlineEntity, quad->OutlineRadius, 1, 0, quad->OutlineColor,
+            glm::vec4(quad->Presentation.Origin, quad->Presentation.Extent)};
         auto buffer = AcquireRenderer2DBuffer(sizeof(values), &values);
         Check(bool(quad->OutlineArguments), "Cannot allocate outline argument table");
         quad->OutlineArguments->setAddress(buffer->gpuAddress(), 7);
@@ -931,14 +1116,23 @@ void MetalDevice::EncodeRenderer2DFrame(const std::shared_ptr<MetalRenderer2DFra
         compute->barrierAfterStages(MTL::StageDispatch | MTL::StageBlit, MTL::StageAll, MTL4::VisibilityOptionDevice);
         compute->endEncoding();
     }
+    if (quad->SpatialSource) {
+        m_Commands->useResidencySet(quad->SpatialSource->Residency.get());
+        EncodeRenderer2DFrame(quad->SpatialSource);
+
+    }
     if (quad->DisplaySource) {
         m_Commands->useResidencySet(quad->DisplaySource->Residency.get());
         EncodeRenderer2DFrame(quad->DisplaySource);
         auto pass = NS::TransferPtr(MTL4::RenderPassDescriptor::alloc()->init());
         auto* color = pass->colorAttachments()->object(0);
-        color->setTexture(quad->Attachments->Targets[0].get()); color->setLoadAction(MTL::LoadActionDontCare); color->setStoreAction(MTL::StoreActionStore);
+        color->setTexture(quad->Attachments->Targets[0].get());
+        const auto& output = quad->Presentation;
+        color->setLoadAction(output.Extent == output.Allocation ? MTL::LoadActionDontCare : MTL::LoadActionClear);
+        color->setClearColor(MTL::ClearColor(0,0,0,1)); color->setStoreAction(MTL::StoreActionStore);
         auto* render = m_Commands->renderCommandEncoder(pass.get());
         Check(render != nullptr, "Cannot encode editor display output");
+        render->setViewport({double(output.Origin.x), double(output.Origin.y), double(output.Extent.x), double(output.Extent.y), 0, 1});
         render->barrierAfterQueueStages(MTL::StageAll, MTL::StageFragment, MTL4::VisibilityOptionDevice);
         render->setRenderPipelineState(quad->OutputShader->Pipeline());
         render->setArgumentTable(quad->OutputArguments.get(), MTL::RenderStageFragment);
@@ -965,8 +1159,13 @@ void MetalDevice::EncodeRenderer2DFrame(const std::shared_ptr<MetalRenderer2DFra
         copy->endEncoding();
     }
     if (quad->World) {
-        m_Commands->useResidencySet(quad->World->Residency.get());
-        EncodeRenderer2DFrame(quad->World);
+        const auto& producer = quad->OpticalGuide ? quad->OpticalGuide : quad->World;
+        m_Commands->useResidencySet(producer->Residency.get());
+        EncodeRenderer2DFrame(producer);
+        if (quad->PlanarSource) {
+            m_Commands->useResidencySet(quad->PlanarSource->Residency.get());
+            EncodeRenderer2DFrame(quad->PlanarSource);
+        }
         if (quad->ExposureMeter) EncodeExposure(quad);
         if (quad->Shutter) EncodeShutter(quad);
         if (quad->Defocus) EncodeDefocus(quad);
@@ -1009,11 +1208,40 @@ void MetalDevice::EncodeRenderer2DFrame(const std::shared_ptr<MetalRenderer2DFra
             if (counters) render->writeTimestamp(MTL4::TimestampGranularityPrecise, MTL::RenderStageFragment, counters, 1);
             render->endEncoding();
         }
+        if (quad->ReflectionSamples[0]) {
+            auto spec = NS::TransferPtr(MTL4::RenderPassDescriptor::alloc()->init());
+            const MTL::SamplePosition positions[] = {{.25f,.25f},{.75f,.25f},{.25f,.75f},{.75f,.75f}};
+            spec->setSamplePositions(positions, 4);
+            auto* radiance = spec->colorAttachments()->object(0);
+            radiance->setTexture(quad->ReflectionSamples[0].get());
+            radiance->setResolveTexture(quad->Attachments->Targets[0].get());
+            radiance->setLoadAction(MTL::LoadActionDontCare);
+            radiance->setStoreAction(MTL::StoreActionMultisampleResolve);
+            auto* sampleIdentity = spec->colorAttachments()->object(1);
+            sampleIdentity->setTexture(quad->ReflectionSamples[1].get());
+            sampleIdentity->setLoadAction(MTL::LoadActionDontCare);
+            sampleIdentity->setStoreAction(MTL::StoreActionDontCare);
+            auto* tile = m_Commands->renderCommandEncoder(spec.get());
+            Check(tile != nullptr, "Cannot encode memoryless reflection resolve");
+            tile->setLabel(NS::String::string("Pavilion spatial reflections (memoryless)", NS::UTF8StringEncoding));
+            tile->barrierAfterQueueStages(MTL::StageAll, MTL::StageFragment, MTL4::VisibilityOptionDevice);
+            tile->setRenderPipelineState(quad->PresentationShader->Pipeline());
+            tile->setArgumentTable(quad->PresentationArguments.get(), MTL::RenderStageFragment);
+            if (quad->ReflectionTimestamps)
+                tile->writeTimestamp(MTL4::TimestampGranularityPrecise, MTL::RenderStageFragment, quad->ReflectionTimestamps.get(), 0);
+            tile->drawPrimitives(MTL::PrimitiveTypeTriangle, NS::UInteger(0), NS::UInteger(3));
+            if (quad->ReflectionTimestamps)
+                tile->writeTimestamp(MTL4::TimestampGranularityPrecise, MTL::RenderStageFragment, quad->ReflectionTimestamps.get(), 1);
+            tile->endEncoding();
+        }
         if (!lensWarp) {
             auto* copy = m_Commands->computeCommandEncoder();
             if (!copy) { m_Commands->endCommandBuffer(); throw std::runtime_error("Cannot encode world depth transfer"); }
             copy->barrierAfterQueueStages(MTL::StageAll, MTL::StageBlit, MTL4::VisibilityOptionDevice);
-            copy->copyFromTexture(quad->World->Attachments->Targets[2].get(), quad->Attachments->Targets[2].get());
+            const auto& depthProducer = quad->SpatialReflectionSubmitted ? quad->MotionSource : quad->World;
+            if (quad->ReflectionSamples[0])
+                copy->copyFromTexture(depthProducer->Attachments->Targets[1].get(), quad->Attachments->Targets[1].get());
+            copy->copyFromTexture(depthProducer->Attachments->Targets[2].get(), quad->Attachments->Targets[2].get());
             copy->barrierAfterStages(MTL::StageBlit, MTL::StageAll, MTL4::VisibilityOptionDevice);
             copy->endEncoding();
         }
@@ -1033,18 +1261,30 @@ void MetalDevice::EncodeRenderer2DFrame(const std::shared_ptr<MetalRenderer2DFra
     {
         if(i==2 || !quad->Attachments->Targets[i])continue;
         auto* attachment = pass->colorAttachments()->object(i<2 ? i : i-1);
-        attachment->setTexture(quad->Attachments->Targets[i].get()); attachment->setLoadAction((quad->Temporal || quad->OpaqueBeforeTransmission) ? MTL::LoadActionLoad : MTL::LoadActionClear);
+        attachment->setTexture(quad->Attachments->Targets[i].get()); attachment->setLoadAction((quad->Temporal || quad->ReflectionSamples[0] || quad->OpaqueBeforeTransmission) ? MTL::LoadActionLoad : MTL::LoadActionClear);
         attachment->setStoreAction(MTL::StoreActionStore);
         attachment->setClearColor(i == 0 ? MTL::ClearColor{quad->Clear.r, quad->Clear.g, quad->Clear.b, quad->Clear.a} : (i == 1 ? MTL::ClearColor{double(quad->ClearEntity), 0, 0, 0} : MTL::ClearColor{0, 0, 0, 0}));
     }
     pass->depthAttachment()->setTexture(quad->Attachments->Targets[2].get()); pass->depthAttachment()->setLoadAction(((quad->World && !lensWarp) || quad->Temporal || quad->OpaqueBeforeTransmission) ? MTL::LoadActionLoad : MTL::LoadActionClear);
     pass->depthAttachment()->setStoreAction(MTL::StoreActionStore); pass->depthAttachment()->setClearDepth(1);
+    if (quad->VisibilityCounts) {
+        pass->setVisibilityResultBuffer(quad->VisibilityCounts.get());
+        pass->setVisibilityResultType(MTL::VisibilityResultTypeReset);
+    }
     for(const auto &local:quad->LocalLights)if(local->Counters)m_Commands->writeTimestampIntoHeap(local->Counters.get(),2);
     auto* render = m_Commands->renderCommandEncoder(pass.get());
     if (!render) { m_Commands->endCommandBuffer(); throw std::runtime_error("Cannot create quad encoder"); }
     if(quad->QueueOrderedProducer)render->barrierAfterQueueStages(MTL::StageAll,MTL::StageAll,MTL4::VisibilityOptionDevice);
     if (!quad->LocalLights.empty() || quad->ShadowSource || quad->SpotShadowSource || quad->PointShadowSource || quad->AO || quad->World || quad->Temporal || quad->OpaqueBeforeTransmission || !mipmaps.empty()) render->barrierAfterQueueStages(MTL::StageAll, MTL::StageFragment, MTL4::VisibilityOptionDevice);
-    auto* boundPipeline = quad->World ? quad->PresentationShader->Pipeline() : nullptr;
+    auto& timingSlot=m_Frames[m_Next];
+    const size_t timingIndex=2+2*timingSlot.TimedRasterPasses.size();
+    auto* timingHeap=timingIndex<128 ? timingSlot.PresentationCounters.get() : nullptr;
+    if (timingHeap) {
+        timingSlot.TimedRasterPasses.push_back(quad->SpatialSource ? "output_composition" : quad->Attachments->Role);
+        timingHeap->invalidateCounterRange(NS::Range{timingIndex,2});
+        render->writeTimestamp(MTL4::TimestampGranularityPrecise,MTL::RenderStageFragment,timingHeap,timingIndex);
+    }
+    auto* boundPipeline = quad->World && !quad->ReflectionSamples[0] ? quad->PresentationShader->Pipeline() : nullptr;
     if (boundPipeline) render->setRenderPipelineState(boundPipeline);
     // Metal starts each encoder with full-target viewport/scissor, no culling,
     // clockwise winding and disabled depth writes. Cache only within this pass.
@@ -1053,7 +1293,17 @@ void MetalDevice::EncodeRenderer2DFrame(const std::shared_ptr<MetalRenderer2DFra
     auto boundWinding=MTL::WindingClockwise;
     auto boundDepth=MTL::CompareFunctionAlways;
     bool boundDepthWrite=false;
-    if (quad->World) {
+    if (quad->SpatialSource) {
+        render->barrierAfterQueueStages(MTL::StageAll, MTL::StageFragment, MTL4::VisibilityOptionDevice);
+        RasterState raster; raster.DepthTest=true; raster.DepthWrite=true; raster.Compare=DepthCompare::Always;
+        render->setDepthStencilState(GetDepthState(raster).get());
+        boundDepthWrite=true;
+        boundPipeline=quad->SpatialShader->Pipeline();
+        render->setRenderPipelineState(boundPipeline);
+        render->setArgumentTable(quad->SpatialArguments.get(), MTL::RenderStageFragment);
+        render->drawPrimitives(MTL::PrimitiveTypeTriangle, NS::UInteger(0), NS::UInteger(3));
+    }
+    if (quad->World && !quad->ReflectionSamples[0]) {
         if (lensWarp) {
             RasterState raster;
             raster.Compare = DepthCompare::Always;
@@ -1064,51 +1314,139 @@ void MetalDevice::EncodeRenderer2DFrame(const std::shared_ptr<MetalRenderer2DFra
         auto* counters = quad->BloomCounters.get();
         const auto timestamp = 2 * quad->BloomPasses.size();
         if (counters) render->writeTimestamp(MTL4::TimestampGranularityPrecise, MTL::RenderStageFragment, counters, timestamp);
+        if (quad->ReflectionTimestamps)
+            render->writeTimestamp(MTL4::TimestampGranularityPrecise, MTL::RenderStageFragment, quad->ReflectionTimestamps.get(), 0);
         render->drawPrimitives(MTL::PrimitiveTypeTriangle, NS::UInteger(0), NS::UInteger(3));
         if (counters) render->writeTimestamp(MTL4::TimestampGranularityPrecise, MTL::RenderStageFragment, counters, timestamp + 1);
+        if (quad->ReflectionTimestamps)
+            render->writeTimestamp(MTL4::TimestampGranularityPrecise, MTL::RenderStageFragment, quad->ReflectionTimestamps.get(), 1);
     }
-    for (size_t i = 0; i < quad->Draws.size(); ++i)
-    {
-        const auto& draw = quad->Draws[i];
-        if(draw.Shader->Pipeline()!=boundPipeline) {
-            boundPipeline=draw.Shader->Pipeline();render->setRenderPipelineState(boundPipeline);
+    auto drawRange = [&](size_t first, size_t end, bool multisample) {
+        for (size_t i = first; i < end; ++i) {
+            const auto &draw = quad->Draws[i];
+            auto *pipeline = (multisample ? draw.MultisampleShader : draw.Shader)->Pipeline();
+            if (pipeline != boundPipeline) {
+                boundPipeline = pipeline;
+                render->setRenderPipelineState(boundPipeline);
+            }
+            const auto depth = DepthFunction(draw.Raster);
+            const bool depthWrite = draw.Raster.DepthTest && draw.Raster.DepthWrite;
+            if (depth != boundDepth || depthWrite != boundDepthWrite) {
+                render->setDepthStencilState(draw.DepthState.get());
+                boundDepth = depth;
+                boundDepthWrite = depthWrite;
+            }
+            const auto &viewport = draw.Raster.Viewport;
+            if (viewport != boundViewport) {
+                render->setViewport(
+                    {double(viewport.x), double(viewport.y), double(viewport.z), double(viewport.w), 0, 1});
+                boundViewport = viewport;
+            }
+            const auto cull = draw.Raster.Cull == CullFace::None   ? MTL::CullModeNone
+                              : draw.Raster.Cull == CullFace::Back ? MTL::CullModeBack
+                                                                   : MTL::CullModeFront;
+            if (cull != boundCull) {
+                render->setCullMode(cull);
+                boundCull = cull;
+            }
+            const auto winding = draw.Raster.Clockwise ? MTL::WindingCounterClockwise : MTL::WindingClockwise;
+            if (winding != boundWinding) {
+                render->setFrontFacingWinding(winding);
+                boundWinding = winding;
+            }
+            auto clip = draw.Raster.ClipEnabled ? draw.Raster.ClipRect : glm::ivec4(0, 0, quad->Width, quad->Height);
+            const int left = std::clamp(clip.x, 0, int(quad->Width)), bottom = std::clamp(clip.y, 0, int(quad->Height));
+            const int right = int(std::clamp<int64_t>(int64_t(clip.x) + std::max(clip.z, 0), left, int(quad->Width)));
+            const int top = int(std::clamp<int64_t>(int64_t(clip.y) + std::max(clip.w, 0), bottom, int(quad->Height)));
+            if (right == left || top == bottom || viewport.z <= 0 || viewport.w <= 0)
+                continue;
+            const glm::ivec4 clipped{left, bottom, right - left, top - bottom};
+            if (clipped != boundClip) {
+                render->setScissorRect({size_t(left), size_t(bottom), size_t(right - left), size_t(top - bottom)});
+                boundClip = clipped;
+            }
+            render->setArgumentTable(quad->Arguments[i * 2].get(), MTL::RenderStageVertex);
+            render->setArgumentTable(quad->Arguments[i * 2 + 1].get(), MTL::RenderStageFragment);
+            const auto &indices = draw.IndexedMesh ? draw.MeshIndices : quad->Buffers[1];
+            const size_t offset = size_t(draw.FirstIndex) * 4;
+            if (quad->VisibilityCounts && !multisample)
+                render->setVisibilityResultMode(draw.LocalLights ? MTL::VisibilityResultModeCounting
+                                                                 : MTL::VisibilityResultModeDisabled,
+                                                i * sizeof(uint64_t));
+            render->drawIndexedPrimitives(MTL::PrimitiveTypeTriangle, draw.Count, MTL::IndexTypeUInt32,
+                                          indices->gpuAddress() + offset, indices->length() - offset);
         }
-        const auto depth=DepthFunction(draw.Raster);
-        const bool depthWrite=draw.Raster.DepthTest && draw.Raster.DepthWrite;
-        if(depth!=boundDepth || depthWrite!=boundDepthWrite) {
-            render->setDepthStencilState(draw.DepthState.get());
-            boundDepth=depth;boundDepthWrite=depthWrite;
+    };
+    auto restartEncoder = [&](MTL4::RenderPassDescriptor *descriptor) {
+        render->endEncoding();
+        render = m_Commands->renderCommandEncoder(descriptor);
+        Check(render != nullptr, "Cannot create multisample world encoder");
+        render->barrierAfterQueueStages(MTL::StageAll, MTL::StageAll, MTL4::VisibilityOptionDevice);
+        boundPipeline = nullptr;
+        boundViewport = {0, 0, quad->Width, quad->Height};
+        boundClip = boundViewport;
+        boundCull = MTL::CullModeNone;
+        boundWinding = MTL::WindingClockwise;
+        boundDepth = MTL::CompareFunctionAlways;
+        boundDepthWrite = false;
+    };
+    if (quad->OpaqueDrawCount) {
+        drawRange(0, quad->OpaqueDrawCount, false);
+        auto ms = NS::TransferPtr(MTL4::RenderPassDescriptor::alloc()->init());
+        auto *color = ms->colorAttachments()->object(0);
+        color->setTexture(quad->OpaqueAttachments[0].get());
+        color->setLoadAction(MTL::LoadActionClear);
+        color->setClearColor(pass->colorAttachments()->object(0)->clearColor());
+        color->setStoreAction(MTL::StoreActionMultisampleResolve);
+        color->setResolveTexture(quad->Attachments->Targets[0].get());
+        auto *depth = ms->depthAttachment();
+        depth->setTexture(quad->OpaqueAttachments[1].get());
+        depth->setLoadAction(MTL::LoadActionClear);
+        depth->setClearDepth(1);
+        depth->setStoreAction(MTL::StoreActionDontCare);
+        restartEncoder(ms.get());
+        render->setLabel(NS::String::string("Hazel opaque HDR MSAA", NS::UTF8StringEncoding));
+        drawRange(0, quad->OpaqueDrawCount, true);
+        if (quad->OpaqueDrawCount < quad->Draws.size()) {
+            for (unsigned i = 0; i < 5; ++i)
+                if (pass->colorAttachments()->object(i)->texture())
+                    pass->colorAttachments()->object(i)->setLoadAction(MTL::LoadActionLoad);
+            pass->depthAttachment()->setLoadAction(MTL::LoadActionLoad);
+            if (quad->VisibilityCounts)
+                pass->setVisibilityResultType(MTL::VisibilityResultTypeAccumulate);
+            restartEncoder(pass.get());
+            drawRange(quad->OpaqueDrawCount, quad->Draws.size(), false);
         }
-        const auto& viewport = draw.Raster.Viewport;
-        if(viewport!=boundViewport) {
-            render->setViewport({double(viewport.x),double(viewport.y),double(viewport.z),double(viewport.w),0,1});
-            boundViewport=viewport;
-        }
-        const auto cull=draw.Raster.Cull == CullFace::None ? MTL::CullModeNone :
-            draw.Raster.Cull == CullFace::Back ? MTL::CullModeBack : MTL::CullModeFront;
-        if(cull!=boundCull) { render->setCullMode(cull);boundCull=cull; }
-        const auto winding=draw.Raster.Clockwise ? MTL::WindingCounterClockwise : MTL::WindingClockwise;
-        if(winding!=boundWinding) { render->setFrontFacingWinding(winding);boundWinding=winding; }
-        auto clip = draw.Raster.ClipEnabled ? draw.Raster.ClipRect : glm::ivec4(0,0,quad->Width,quad->Height);
-        const int left=std::clamp(clip.x,0,int(quad->Width)), bottom=std::clamp(clip.y,0,int(quad->Height));
-        const int right=int(std::clamp<int64_t>(int64_t(clip.x)+std::max(clip.z,0),left,int(quad->Width)));
-        const int top=int(std::clamp<int64_t>(int64_t(clip.y)+std::max(clip.w,0),bottom,int(quad->Height)));
-        if (right == left || top == bottom || viewport.z <= 0 || viewport.w <= 0) continue;
-        const glm::ivec4 clipped{left,bottom,right-left,top-bottom};
-        if(clipped!=boundClip) {
-            render->setScissorRect({size_t(left),size_t(bottom),size_t(right-left),size_t(top-bottom)});
-            boundClip=clipped;
-        }
-        render->setArgumentTable(quad->Arguments[i * 2].get(), MTL::RenderStageVertex);
-        render->setArgumentTable(quad->Arguments[i * 2 + 1].get(), MTL::RenderStageFragment);
-        const auto& indices = draw.IndexedMesh ? draw.MeshIndices : quad->Buffers[1];
-        const size_t offset = size_t(draw.FirstIndex) * 4;
-        render->drawIndexedPrimitives(MTL::PrimitiveTypeTriangle, draw.Count, MTL::IndexTypeUInt32,
-            indices->gpuAddress() + offset, indices->length() - offset);
-    }
-    if(quad->AO && quad->AO->Counters)render->writeTimestamp(MTL4::TimestampGranularityPrecise,MTL::RenderStageFragment,quad->AO->Counters.get(),5);
+    } else
+        drawRange(0, quad->Draws.size(), false);
+    if (timingHeap)
+        render->writeTimestamp(MTL4::TimestampGranularityPrecise, MTL::RenderStageFragment, timingHeap,
+                               timingIndex + 1);
+    if (quad->AO && quad->AO->Counters)
+        render->writeTimestamp(MTL4::TimestampGranularityPrecise, MTL::RenderStageFragment, quad->AO->Counters.get(),
+                               5);
+    if (quad->SpatialScaler || quad->FXTemporal)
+        render->barrierAfterStages(MTL::StageFragment, MTL::StageAll, MTL4::VisibilityOptionDevice);
     render->endEncoding();
     for(const auto &local:quad->LocalLights)if(local->Counters)m_Commands->writeTimestampIntoHeap(local->Counters.get(),3);
+    }
+    if (quad->SpatialScaler || quad->FXTemporal) {
+        auto& slot = m_Frames[m_Next];
+        const size_t index = 2 + 2 * slot.TimedRasterPasses.size();
+        auto* heap = index < 128 ? slot.PresentationCounters.get() : nullptr;
+        if (heap) {
+            slot.TimedRasterPasses.push_back(quad->FXTemporal ? "metalfx_temporal" : "metalfx_spatial");
+            heap->invalidateCounterRange(NS::Range{index, 2});
+            m_Commands->writeTimestampIntoHeap(heap, index);
+        }
+        if (quad->FXTemporal) {
+            auto& targets = quad->Attachments->Targets;
+            quad->FXTemporal->Encode(m_Commands.get(), targets[0].get(), targets[2].get(),
+                quad->MotionSource->Attachments->Targets[0].get(), quad->FXTemporal->Output(),
+                quad->FXSampleOffset.x, quad->FXSampleOffset.y,
+                quad->FXReset || quad->FXTemporal->LastSubmitted.lock() != quad->FXPredecessor);
+        } else quad->SpatialScaler->Encode(m_Commands.get(), quad->Attachments->Targets[0].get());
+        if (heap) m_Commands->writeTimestampIntoHeap(heap, index + 1);
     }
     if (!quad->Readback) return;
     const auto colorRow = ColorRow(quad->Width), idBase = colorRow * quad->Height, depthBase = idBase + ScalarRow(quad->Width) * quad->Height;

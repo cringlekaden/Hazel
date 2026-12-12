@@ -1,3 +1,5 @@
+#define IMGUI_DEFINE_MATH_OPERATORS
+#include "UI/MaterialPreview.h"
 #ifdef HZ_PLATFORM_WINDOWS
 #include "Platform/Windows/WindowsCommandLine.h"
 #endif
@@ -6,6 +8,8 @@
 #include "Hazel/Events/MouseEvent.h"
 #include "UI/PropertyUI.h"
 #include "Hazel/Core/FileSystem.h"
+#include "Hazel/Core/Resources.h"
+#include "Hazel/Assets/AssetData.h"
 #include "Hazel/Core/BuildIdentity.h"
 #include "Authoring/EditorPreferences.h"
 #include "Hazel/Core/WindowCaption.h"
@@ -21,18 +25,28 @@
 #include "ContentBrowserPayload.h"
 #include "Hazel/Scene/SceneSerializer.h"
 #include "Hazel/Scripting/ScriptEngine.h"
+#include "Hazel/Core/Input.h"
 #include "Hazel/Project/Project.h"
 #include "Hazel/Project/ProjectSerializer.h"
 #include <imgui.h>
 #include <imgui_internal.h>
+#include <imgui_node_editor.h>
+#include <imgui_node_editor_internal.h>
+#include "Hazel/Debug/Instrumentor.h"
 #include <backends/imgui_impl_opengl3.h>
 #include <ImGuizmo.h>
 #include <glad/glad.h>
 #include "Hazel/Renderer/Renderer.h"
+#include "Hazel/Renderer/Drawing/MeshGeometry.h"
 #ifdef HZ_PLATFORM_MACOS
 #include "Platform/macOS/Metal/MetalRendererAPI.h"
 #endif
 #include <GLFW/glfw3.h>
+#ifdef HZ_PLATFORM_MACOS
+// Test only. Drive the same GLFW key state and callbacks as the Cocoa backend.
+extern "C" void _glfwInputKey(GLFWwindow*, int key, int scancode, int action, int mods);
+#endif
+
 #ifdef HZ_PLATFORM_WINDOWS
 #define GLFW_EXPOSE_NATIVE_WIN32
 #include <GLFW/glfw3native.h>
@@ -53,6 +67,9 @@
 #if defined(HZ_PLATFORM_LINUX) || defined(HZ_PLATFORM_MACOS)
 #include <fcntl.h>
 #include <unistd.h>
+#ifdef HZ_PLATFORM_MACOS
+#include <sys/resource.h>
+#endif
 #endif
 #ifdef HZ_PLATFORM_WINDOWS
 #define WIN32_LEAN_AND_MEAN
@@ -75,6 +92,20 @@ static std::string Read(const std::filesystem::path& file) {
 #include "EditorConsoleChecks.h"
 #include "ImportFixture.h"
 namespace Hazel {
+// Count ImGui allocator calls over a steady native frame window. Third-party
+// STL and renderer allocations are outside this counter.
+static size_t GraphImGuiAllocations = 0;
+static void CountGraphImGuiAllocations()
+{
+    static ImGuiMemAllocFunc alloc;
+    static ImGuiMemFreeFunc release;
+    static void* userdata;
+    ImGui::GetAllocatorFunctions(&alloc,&release,&userdata);
+    ImGui::SetAllocatorFunctions([](size_t size,void*) {
+        ++GraphImGuiAllocations;
+        return alloc(size,userdata);
+    },[](void* data,void*) { release(data,userdata); });
+}
 static bool MetalEditorTest() { return Renderer::GetAPI()==RendererAPI::API::Metal; }
 static bool EditorGraphicsValid() {
 #ifdef HZ_PLATFORM_MACOS
@@ -99,9 +130,91 @@ static void CompleteEditorTarget(const Ref<Framebuffer>& target) {
 }
 class EditorWorkflowSmoke : public Layer {
 public:
-    EditorWorkflowSmoke(EditorLayer& editor, std::filesystem::path directory, bool& done)
-        : m_Editor(editor), m_Directory(std::move(directory)), m_Done(done) {}
+    EditorWorkflowSmoke(EditorLayer& editor, std::filesystem::path directory, bool& done,
+                        bool closeFixture = false, bool relaunch = false)
+        : m_Editor(editor), m_Directory(std::move(directory)), m_Done(done),
+          m_CloseFixture(closeFixture), m_CloseRelaunch(relaunch) {}
 #ifdef HZ_PLATFORM_MACOS
+    static int CheckScaledInteraction(const std::filesystem::path& project, const std::filesystem::path& resources,
+        const std::filesystem::path& output) {
+        Log::Init();
+        ConsoleSession console;
+        std::string name="F2.2 editor interaction", path=project.string();
+        char* argv[]={name.data(),path.data()};
+        ApplicationSpecification spec;
+        spec.Name=name; spec.Resources.Root=resources; spec.GraphicsAPI=RendererAPI::API::Metal; spec.CommandLineArgs={2,argv};
+        Application app(spec);
+        auto& gpu=static_cast<MetalRendererAPI&>(RenderCommand::Backend());
+        gpu.EnableEditorReadbackForTesting();
+        auto layer=CreateScope<EditorLayer>(console.Model);
+        auto& editor=*layer;
+        app.PushLayer(std::move(layer));
+        std::shared_ptr<MetalEditorCapture> capture;
+        unsigned phase=0, frames=0;
+        const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(45);
+        glm::vec2 pivot{};
+        app.SetBackgroundTick([&] {
+            Check(std::chrono::steady_clock::now()<deadline,"Scaled editor interaction timeout at phase "+std::to_string(phase));
+            if (++frames<12 || !editor.m_OutputComposition) return;
+            auto entity=editor.m_EditorScene->GetEntityByUUID(11);
+            Check(entity && entity.HasComponent<MeshRendererComponent>(),"Use the Direct_v1 sphere fixture");
+            auto* window=static_cast<GLFWwindow*>(app.GetWindow().GetNativeWindow());
+            if (phase==0) {
+                const auto geometry = editor.m_Framebuffer->PresentationResolution();
+                const auto imageSize = editor.m_ViewportImageSize;
+                const auto pixelScale = editor.m_ViewportPixelScale;
+                editor.m_ViewportImageSize = glm::vec2(geometry.Output.Allocation) * 0.5f;
+                editor.m_ViewportPixelScale = {2, 2};
+                const auto logicalCenter = editor.m_ViewportImageSize * 0.5f
+                    + editor.m_ViewportImageOrigin - editor.m_ViewportBounds[0];
+                const auto physical = editor.ViewportFramebufferPoint(logicalCenter);
+                const auto scenePoint = geometry.OutputToScene(physical);
+                Check(editor.ViewportFramebufferExtent() == geometry.Output.Allocation && scenePoint
+                    && glm::length(*scenePoint - glm::dvec2(geometry.Scene.Extent) * 0.5) < 1.0,
+                    "2x logical editor point failed to map through physical output to internal scene");
+                editor.m_ViewportImageSize = imageSize;
+                editor.m_ViewportPixelScale = pixelScale;
+                editor.m_NavigationCamera.SetNavigation(EditorNavigation::Planar);
+                editor.m_NavigationCamera.RestorePlanar({},10);
+                editor.m_ShowGrid=false; editor.m_GizmoType=-1;
+            } else if (phase==1) {
+                const auto clip=editor.m_NavigationCamera.GetViewProjection()*editor.m_EditorScene->GetWorldTransform(entity)*glm::vec4(0,0,0,1);
+                pivot=editor.m_ViewportBounds[0]+editor.m_ViewportSize*(glm::vec2(clip.x,-clip.y)/clip.w*.5f+.5f);
+                int wx,wy; glfwGetWindowPos(window,&wx,&wy);
+                glfwSetCursorPos(window,pivot.x-wx,pivot.y-wy);
+            } else if (phase==2) {
+                Check(editor.m_HoveredEntity==entity,"Projected sphere did not resolve to its authored entity ID");
+                ImGui::GetIO().AddMouseButtonEvent(0,true);
+            } else if (phase==3) {
+                ImGui::GetIO().AddMouseButtonEvent(0,false);
+                Check(editor.m_SceneHierarchyPanel.GetSelectedEntity()==entity,"Viewport click failed to select projected sphere");
+                editor.m_GizmoType=ImGuizmo::TRANSLATE;
+            } else if (phase==4) {
+                capture=gpu.CaptureEditorFrameForTesting();
+            } else {
+                if (!capture->Completed) return;
+                const auto main = std::find_if(capture->Images.begin(),capture->Images.end(),
+                    [](const auto& sample) { return sample.Viewport == ImGui::GetMainViewport()->ID; });
+                Check(main != capture->Images.end(), "Main editor viewport missing from selection capture");
+                const auto& image = *main;
+                std::ofstream file(output,std::ios::binary);
+                file<<"P6\n"<<image.Width<<" "<<image.Height<<"\n255\n";
+                unsigned outline=0;
+                for(size_t pixel=0;pixel<image.BGRA.size();pixel+=4) {
+                    const auto* c=image.BGRA.data()+pixel;
+                    const char rgb[]={char(c[2]),char(c[1]),char(c[0])};
+                    file.write(rgb,3);
+                    if(c[2]==255 && std::abs(int(c[1])-188)<=1 && c[0]==0) ++outline;
+                }
+                Check(file.good() && outline>8,"Selected mesh has no encoded orange outline");
+                std::cout<<"PASS projected entity=11 click selection, outline pixels="<<outline
+                         <<" translate pivot screen="<<pivot.x<<","<<pivot.y<<" output="<<image.Width<<"x"<<image.Height<<"\n";
+                app.Close();
+            }
+            ++phase;frames=0;
+        });
+        app.Run(); Check(phase==6,"Editor interaction closed early");return 0;
+    }
     static void SelectPavilionArrivalCamera(EditorLayer& editor) {
         auto scene = editor.m_EditorScene;
         Check(bool(scene), "Pavilion EditorLayer has no authored scene");
@@ -135,16 +248,119 @@ public:
 #endif
     void SaveNativeCapture() {
 #ifdef HZ_PLATFORM_MACOS
-        if(const char* path=std::getenv("HAZEL_EDITOR_CAPTURE"); path && MetalEditorTest()) {
-            Check(m_NativeCapture && m_NativeCapture->Completed,"Actual native editor drawable capture did not complete");
-            auto image=std::find_if(m_NativeCapture->Images.begin(),m_NativeCapture->Images.end(),[](const auto& value){return value.Viewport==ImGui::GetMainViewport()->ID;});
-            Check(image!=m_NativeCapture->Images.end(),"Main editor drawable was not captured");
-            std::ofstream out(std::filesystem::u8path(path),std::ios::binary);out<<"P6\n"<<image->Width<<' '<<image->Height<<"\n255\n";
+        if (!MetalEditorTest())
+            return;
+        auto save = [](const auto &capture, const std::filesystem::path &path,unsigned viewport=0) {
+            Check(capture && capture->Completed, "Actual native editor drawable capture did not complete");
+            auto image=std::find_if(capture->Images.begin(),capture->Images.end(),[&](const auto& value){return value.Viewport==(viewport ? viewport : ImGui::GetMainViewport()->ID);});
+            Check(image!=capture->Images.end(),"Main editor drawable was not captured");
+            std::ofstream out(path,std::ios::binary);out<<"P6\n"<<image->Width<<' '<<image->Height<<"\n255\n";
             for(size_t pixel=0;pixel<image->BGRA.size();pixel+=4){const char rgb[]={char(image->BGRA[pixel+2]),char(image->BGRA[pixel+1]),char(image->BGRA[pixel])};out.write(rgb,3);}Check(bool(out),"Native editor capture write failed");
+        };
+        if (const auto path = FileSystem::GetEnvironmentPath("HAZEL_EDITOR_CAPTURE"); !path.empty())
+            save(m_NativeCapture, path);
+        if (auto directory = FileSystem::GetEnvironmentPath("HAZEL_EDITOR_RECORD"); !directory.empty())
+        {
+            if(m_CloseRelaunch) directory /= "relaunch";
+            std::filesystem::create_directories(directory);
+            for (const auto& [name,capture] : m_BrowserCaptures)
+                save(capture,directory/(name+".ppm"),m_BrowserCaptureViewports[name]);
+            if (std::getenv("HAZEL_TEST_POSE_WORKSPACE"))
+            {
+                FlushPoseFrame(directory);
+                Check(m_PoseFrameCount>1,"Missing native workflow frames");
+                return;
+            }
+            size_t index = 0;
+            for (const auto &capture : m_CloseCaptures)
+                if (capture->Completed)
+                    save(capture, directory/("frame-" + std::to_string(index++) + ".ppm"));
+            Check(index > 1 || m_BrowserCaptures.size() >= ((std::getenv("HAZEL_TEST_SPRITE_AUTHORING") || std::getenv("HAZEL_TEST_BROWSER_PRESENTATION")) ? 1u : 5u), "Editor recording has fewer than two completed main-window frames");
         }
 #endif
     }
     void OnUpdate(Timestep) override {
+        if (m_InstalledSetup || std::getenv("HAZEL_TEST_SPRITE_GRAPH") || std::getenv("HAZEL_TEST_BROWSER_PRESENTATION") ||
+            std::getenv("HAZEL_TEST_BROWSER_JOURNEY")) return;
+        if (m_CloseFixture && (std::getenv("HAZEL_TEST_GALLERY") || std::getenv("HAZEL_TEST_ASSET_BROWSER") || std::getenv("HAZEL_TEST_SPRITE_AUTHORING"))) return;
+        if (m_CloseFixture && !m_ImportPhase)
+        {
+            auto &a = *m_Editor.m_Authoring;
+            if (m_CloseRelaunch)
+            {
+                auto selected = m_Editor.m_SceneHierarchyPanel.GetSelectedEntity();
+                Check(selected && selected.GetName() == "Saved LiveBasis edit",
+                      "Relaunch did not restore the Gallery entity");
+                Check(a.m_Materials.HasDocument() && std::abs(a.m_Materials.m_Document->Draft().Roughness - .38f) < .00001f,
+                      "Relaunch did not restore the saved LiveBasis material");
+                Check(a.m_ActiveDocument == EditorDocument::Material, "Relaunch lost material focus");
+                m_Done = true;
+                Application::Get().GetWindow().RequestClose();
+                return;
+            }
+            auto &hierarchy = m_Editor.m_SceneHierarchyPanel;
+            for (auto handle : m_Editor.m_EditorScene->GetAllEntitiesWith<MeshRendererComponent>())
+            {
+                Entity entity(handle, m_Editor.m_EditorScene.get());
+                if (entity.GetName() == "Saved LiveBasis edit")
+                    Check(hierarchy.SetSelectedEntity(entity), "Fixture entity could not be selected");
+            }
+            Check(hierarchy.GetSelectedEntity() && hierarchy.GetSelectedEntity().GetName() == "Saved LiveBasis edit",
+                  "Close fixture selection is missing");
+            EnvironmentDefinition environment;
+            environment.Name = "Close fixture";
+            environment.Image = "Environment/Fixture.hdr";
+            m_CloseEnvironment = "CloseFixture.henv";
+            Check(a.m_Environments.Create(m_CloseEnvironment, environment), "Could not create close fixture environment");
+            m_ImportStarted = std::chrono::steady_clock::now();
+            m_ImportPhase = 221;
+            return;
+        }
+        if (!m_SwitchProject.empty()) {
+            auto& editor = m_Editor;
+            const bool lifecycle=std::getenv("HAZEL_TEST_EDITOR_GAME_LIFECYCLE")!=nullptr;
+            const auto copy=m_Directory/"GameCopy";
+            const auto project=lifecycle ? copy/m_SwitchProject.filename() : m_SwitchProject;
+            if (++m_Frame == 3) {
+                if(lifecycle)
+                    std::filesystem::copy(m_SwitchProject.parent_path(),copy,std::filesystem::copy_options::recursive);
+                Check(editor.m_ActiveScene && editor.m_ActiveScene->RenderError().empty(),
+                      "The initial project did not render");
+                Check(editor.OpenProject(project), "Could not switch to the requested project");
+            }
+            if (m_Frame == 8) {
+                Check(std::filesystem::equivalent(editor.m_ProjectPath, project) && editor.m_ActiveScene &&
+                          editor.m_ViewportSize.x > 0 && editor.m_ViewportSize.y > 0,
+                      "The new project's viewport did not open");
+                Check(editor.m_ActiveScene->RenderError().empty(), editor.m_ActiveScene->RenderError());
+                Check(EditorGraphicsValid(), "The new project produced a GPU error");
+                if(lifecycle) {
+                    Check(editor.SaveScene(),editor.m_ActionError);
+                    m_GameBaseline=SceneSerializer(editor.m_EditorScene).CaptureAuthoredState();
+                    Check(editor.OnScenePlay(true),editor.m_ActionError);
+                    return;
+                }
+            }
+            if(lifecycle && m_Frame==16) {
+                Check(editor.m_SceneState==EditorLayer::SceneState::Play && editor.m_ActiveScene->RenderError().empty()
+                      && EditorGraphicsValid(),"Game did not render in Play");
+                editor.OnSceneStop();
+                Check(SceneSerializer(editor.m_EditorScene).CaptureAuthoredState()==m_GameBaseline,"Play changed game authoring");
+                Check(editor.OpenProject(m_Directory/"AuthoringProject/Authoring.hproj"),editor.m_ActionError);
+                Check(editor.OpenProject(project),editor.m_ActionError);
+            }
+            if(m_Frame==(lifecycle ? 22 : 8)) {
+                if(lifecycle) {
+                    Check(editor.m_ActiveScene->RenderError().empty() && EditorGraphicsValid() &&
+                          SceneSerializer(editor.m_EditorScene).CaptureAuthoredState()==m_GameBaseline,"Game reopen changed the saved scene");
+                    std::cout<<"PASS: saved, played, stopped and reopened "<<project.filename()<<" in a private copy\n";
+                }
+                std::cout << "PASS: switched projects in the native editor and rendered the new scene\n";
+                m_Done = true;
+                Application::Get().Close();
+            }
+            return;
+        }
         if(m_CaptureTicks) {
             ++m_CaptureTicks;
 #ifdef HZ_PLATFORM_MACOS
@@ -156,22 +372,32 @@ public:
 #endif
             return;
         }
+        if (!m_ImportPhase && std::getenv("HAZEL_TEST_IMPORT_RECOVERY"))
+        {
+            if (++m_Frame < 4) return;
+            m_ImportPhase = 1;
+        }
         if(m_ImportPhase){ImportWorkflowUpdate();return;}
         VerifyEditorPicks();
         auto& e = m_Editor;
+        if (m_Frame == 0)
+            e.m_ShowStats = true; // The legacy Console docking fixture uses Stats as its reference tab.
         switch (++m_Frame) {
         case 3: {
             Check(e.m_ContentBrowserPanel && ScriptEngine::IsInitialized(), "Editor project/assembly startup failed");
             {
-                const auto logical=e.m_ViewportSize,scale=e.m_ViewportPixelScale;
+                const auto logical=e.m_ViewportSize,image=e.m_ViewportImageSize,scale=e.m_ViewportPixelScale;
+                const auto oldOutput=e.m_ViewportOutput->GetSpecification();
                 const auto target=e.m_Framebuffer->GetSpecification();
-                e.m_ViewportSize={128,64};e.m_ViewportPixelScale={2,2};
+                e.m_ViewportSize=e.m_ViewportImageSize={128,64};e.m_ViewportPixelScale={2,2};
+                e.m_ViewportOutput->Resize(256,128);
                 Check(e.ViewportFramebufferExtent()==glm::uvec2(256,128),"Retina target extent used logical units");
                 e.m_Framebuffer->Resize(256,128);if(MetalEditorTest()){e.m_Framebuffer->Bind();e.m_Framebuffer->ClearEditor({0,0,0,1});}e.m_Framebuffer->ClearAttachment(1,901);
                 if(MetalEditorTest()){e.m_Framebuffer->Unbind();CompleteEditorTarget(e.m_Framebuffer);}
                 const auto pixel=e.ViewportFramebufferPoint({32,16});
                 Check(pixel==glm::vec2(64,32)&&e.m_Framebuffer->ReadPixel(1,int(pixel.x),int(pixel.y))==901,"Retina editor picking did not map logical input to integer target pixels");
-                e.m_Framebuffer->Resize(target.Width,target.Height);e.m_ViewportSize=logical;e.m_ViewportPixelScale=scale;
+                e.m_Framebuffer->Resize(target.Width,target.Height);e.m_ViewportOutput->Resize(oldOutput.Width,oldOutput.Height);
+                e.m_ViewportSize=logical;e.m_ViewportImageSize=image;e.m_ViewportPixelScale=scale;
                 std::cout<<"PASS: 2x editor target dimensions and logical-to-pixel integer picking (physical display transitions remain manual)\n";
             }
             EditorDocumentChecks();
@@ -458,35 +684,8 @@ public:
                 for(const auto& command:draw->CmdLists[list]->CmdBuffer)
                     if(command.TextureId==texture)visible=true;
             // Optional evidence from this bounded render smoke; no clicks or image assertions.
-            if (const auto* capture=std::getenv("HAZEL_EDITOR_CAPTURE"); capture && !MetalEditorTest()) {
-                auto* window=static_cast<GLFWwindow*>(Application::Get().GetWindow().GetNativeWindow());
-                int width=0,height=0;glfwGetFramebufferSize(window,&width,&height);
-                std::vector<unsigned char> pixels(static_cast<size_t>(width)*height*3);
-                // Hidden native front buffers are not reliable screenshot targets.
-                // Replay the already-produced draw data into an owned capture framebuffer.
-                GLint buffer=0,alignment=0,readFramebuffer=0,drawFramebuffer=0,viewport[4]{};
-                GLfloat clear[4]{};
-                glGetIntegerv(GL_READ_BUFFER,&buffer);glGetIntegerv(GL_PACK_ALIGNMENT,&alignment);
-                glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING,&readFramebuffer);
-                glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING,&drawFramebuffer);
-                glGetIntegerv(GL_VIEWPORT,viewport);glGetFloatv(GL_COLOR_CLEAR_VALUE,clear);
-                FramebufferSpecification specification;specification.Width=width;specification.Height=height;
-                specification.Attachments={FramebufferTextureFormat::RGBA8};
-                auto target=Framebuffer::Create(specification);target->Bind();
-                glClearColor(.08f,.08f,.08f,1);glClear(GL_COLOR_BUFFER_BIT);
-                ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
-                glReadBuffer(GL_COLOR_ATTACHMENT0);glPixelStorei(GL_PACK_ALIGNMENT,1);
-                glReadPixels(0,0,width,height,GL_RGB,GL_UNSIGNED_BYTE,pixels.data());
-                glBindFramebuffer(GL_READ_FRAMEBUFFER,readFramebuffer);
-                glBindFramebuffer(GL_DRAW_FRAMEBUFFER,drawFramebuffer);
-                glReadBuffer(buffer);glPixelStorei(GL_PACK_ALIGNMENT,alignment);
-                glViewport(viewport[0],viewport[1],viewport[2],viewport[3]);
-                glClearColor(clear[0],clear[1],clear[2],clear[3]);
-                std::ofstream image(std::filesystem::u8path(capture),std::ios::binary);
-                image<<"P6\n"<<width<<" "<<height<<"\n255\n";
-                for(int y=height-1;y>=0;--y)image.write(reinterpret_cast<const char*>(pixels.data()+static_cast<size_t>(y)*width*3),width*3);
-                Check(bool(image),"Editor screenshot write failed");
-            }
+            if (const auto* capture=std::getenv("HAZEL_EDITOR_CAPTURE"); capture && !MetalEditorTest())
+                CaptureEditorOpenGLFrame(std::filesystem::u8path(capture));
             if(!visible) {
                 const auto* window=ImGui::FindWindowByName("Sprite Sheet: inspector.hsprites###Sprite Sheet");
                 std::cerr<<"Sprite preview draw evidence: expected texture="<<texture<<" main="<<ImGui::GetMainViewport()->ID;
@@ -507,6 +706,9 @@ public:
 private:
 #ifdef HZ_PLATFORM_MACOS
     std::shared_ptr<MetalEditorCapture> m_NativeCapture;
+    std::vector<std::shared_ptr<MetalEditorCapture>> m_CloseCaptures;
+    std::map<std::string,std::shared_ptr<MetalEditorCapture>> m_BrowserCaptures;
+    std::map<std::string,unsigned> m_BrowserCaptureViewports;
 #endif
     unsigned m_CaptureTicks=0;
     std::string m_CaptureAuthored;
@@ -625,11 +827,90 @@ private:
         m_Editor.m_Authoring->ProjectRendering();ImGui::BringWindowToDisplayFront(ImGui::GetCurrentWindow());ImGui::End();
         return true;
     }
-    void OnImGuiRender() override {
+    void CaptureEditorOpenGLFrame(const std::filesystem::path& capture)
+    {
+        auto* window=static_cast<GLFWwindow*>(Application::Get().GetWindow().GetNativeWindow());
+        int width=0,height=0;glfwGetFramebufferSize(window,&width,&height);
+        std::vector<unsigned char> pixels(static_cast<size_t>(width)*height*3);
+        // Hidden native front buffers are not reliable screenshot targets.
+        // Replay the already-produced draw data into an owned capture framebuffer.
+        GLint buffer=0,alignment=0,readFramebuffer=0,drawFramebuffer=0,viewport[4]{};
+        GLfloat clear[4]{};
+        glGetIntegerv(GL_READ_BUFFER,&buffer);glGetIntegerv(GL_PACK_ALIGNMENT,&alignment);
+        glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING,&readFramebuffer);
+        glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING,&drawFramebuffer);
+        glGetIntegerv(GL_VIEWPORT,viewport);glGetFloatv(GL_COLOR_CLEAR_VALUE,clear);
+        FramebufferSpecification specification;specification.Width=width;specification.Height=height;
+        specification.Attachments={FramebufferTextureFormat::RGBA8};
+        auto target=Framebuffer::Create(specification);target->Bind();
+        glClearColor(.08f,.08f,.08f,1);glClear(GL_COLOR_BUFFER_BIT);
+        ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+        glReadBuffer(GL_COLOR_ATTACHMENT0);glPixelStorei(GL_PACK_ALIGNMENT,1);
+        glReadPixels(0,0,width,height,GL_RGB,GL_UNSIGNED_BYTE,pixels.data());
+        glBindFramebuffer(GL_READ_FRAMEBUFFER,readFramebuffer);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER,drawFramebuffer);
+        glReadBuffer(buffer);glPixelStorei(GL_PACK_ALIGNMENT,alignment);
+        glViewport(viewport[0],viewport[1],viewport[2],viewport[3]);
+        glClearColor(clear[0],clear[1],clear[2],clear[3]);
+        std::ofstream image(capture,std::ios::binary);
+        image<<"P6\n"<<width<<" "<<height<<"\n255\n";
+        for(int y=height-1;y>=0;--y)image.write(reinterpret_cast<const char*>(pixels.data()+static_cast<size_t>(y)*width*3),width*3);
+        Check(bool(image),"Editor screenshot write failed");
+    }
+    #include "EditorSpriteAuthoringChecks.h"
+    #include "EditorSpriteGraphChecks.h"
+    #include "EditorSkeletalGraphChecks.h"
+    #include "EditorPoseGraphChecks.h"
+    #include "EditorCapsuleCourseChecks.h"
+    #include "EditorCharacterCourseChecks.h"
+    #include "EditorReachMarkerChecks.h"
+    #include "EditorBrowserPresentationChecks.h"
 #ifdef HZ_PLATFORM_MACOS
+    #include "EditorRelocationChecks.h"
+    #include "EditorSurveyorChecks.h"
+#endif
+    #include "EditorSetupWorkflowChecks.h"
+public:
+    void UseInstalledSetup() { m_InstalledSetup = true; }
+private:
+    bool m_InstalledSetup = false;
+public:
+    void OnImGuiRender() override {
+        if (m_InstalledSetup) {
+#ifdef HZ_PLATFORM_MACOS
+            if (std::getenv("HAZEL_TEST_ASSET_RELOCATION")) { RelocationWorkflow(); return; }
+            if (std::getenv("HAZEL_TEST_SURVEYOR")) { SurveyorWorkflow(); return; }
+#endif
+            if (std::getenv("HAZEL_TEST_REACH_MARKERS")) ReachMarkerWorkflow();
+            else if (std::getenv("HAZEL_TEST_CHARACTER_ROOT_PREVIEW")) CharacterRootPreviewWorkflow();
+            else if (std::getenv("HAZEL_TEST_CHARACTER_COURSE")) CharacterCourseWorkflow();
+            else if (std::getenv("HAZEL_TEST_CAPSULE_COURSE")) CapsuleCourseWorkflow();
+            else if (std::getenv("HAZEL_TEST_POSE_WORKSPACE")) PoseGraphWorkflow();
+            else if (std::getenv("HAZEL_TEST_ED01_BLEND")) BlendSpaceWorkflow();
+            else if (std::getenv("HAZEL_TEST_SKELETAL_EDITOR")) SkeletalGraphWorkflow();
+            else if (std::getenv("HAZEL_TEST_GRAPH_EXPORT")) InstalledGraphExport();
+            else InstalledSetupWorkflow();
+            return;
+        }
+        if (!m_SwitchProject.empty()) return;
+        if (m_CloseFixture && std::getenv("HAZEL_TEST_BROWSER_JOURNEY")) { BrowserJourney(); return; }
+        if (m_CloseFixture && std::getenv("HAZEL_TEST_BROWSER_PRESENTATION")) { BrowserPresentation(); return; }
+        if (m_CloseFixture && std::getenv("HAZEL_TEST_SPRITE_GRAPH")) { SpriteGraphWorkflow(); return; }
+        if (m_CloseFixture && std::getenv("HAZEL_TEST_SPRITE_AUTHORING")) { SpriteAuthoringWorkflow(); return; }
+#ifdef HZ_PLATFORM_MACOS
+        if (m_CloseFixture && !std::getenv("HAZEL_TEST_ASSET_BROWSER") && (!m_CloseRelaunch || std::getenv("HAZEL_TEST_GALLERY")) && MetalEditorTest() && std::getenv("HAZEL_EDITOR_RECORD") &&
+            m_CloseCaptures.size() < (std::getenv("HAZEL_TEST_GALLERY") ? 100u : 36u) && (m_CloseCaptures.empty() || m_CloseCaptures.back()->Completed))
+        {
+            auto capture = static_cast<MetalRendererAPI&>(RenderCommand::Backend()).CaptureEditorFrameForTesting();
+            if (!m_NativeCapture && m_CloseCycle == 1 && m_CloseInput == 1)
+                m_NativeCapture = capture;
+            m_CloseCaptures.push_back(std::move(capture));
+        }
         if(m_CaptureTicks==10 && std::getenv("HAZEL_EDITOR_CAPTURE") && MetalEditorTest() && !m_NativeCapture)
             m_NativeCapture=static_cast<MetalRendererAPI&>(RenderCommand::Backend()).CaptureEditorFrameForTesting();
 #endif
+        if (m_CloseFixture && std::getenv("HAZEL_TEST_ASSET_BROWSER")) { AssetBrowserWorkflow(); return; }
+        if (m_CloseFixture && std::getenv("HAZEL_TEST_GALLERY")) { GalleryWorkflow(); return; }
         if(m_CaptureTicks) { DrawBackendSettingsCapture(); return; }
         if(m_ImportPhase){DrawImportWorkflow();return;}
         if(m_Frame==7) {
@@ -897,12 +1178,21 @@ private:
         Check(HazelSDK::Discover({},outside).State==SDKState::NotConfigured,"Automatic discovery searched unrelated ancestors");
         auto& a=*m_Editor.m_Authoring;const auto preferences=a.m_Preferences, draft=a.m_Draft;
         const auto saved=Read(EditorPreferences::Location());
-        a.m_Draft.SDK=(folder/"moved").generic_u8string();a.RefreshSDK(true);a.UseAutomaticSDK();
-        Check(a.m_Draft.SDK.empty()&&a.m_Preferences.SDK==preferences.SDK&&Read(EditorPreferences::Location())==saved,
-              "Use Automatic corrupted persisted or accepted SDK override");
-        std::string diagnostic;a.m_Draft=EditorPreferences::Load(diagnostic);a.m_Draft.SDK="";a.m_Draft.Save();
-        Check(EditorPreferences::Load(diagnostic).SDK.empty()&&diagnostic.empty(),"Automatic SDK preference did not round-trip");
-        FileSystem::WriteFileAtomically(EditorPreferences::Location(),[&](auto& out){out<<saved;});a.m_Draft=draft;a.RefreshSDK(true);
+        std::string diagnostic;
+        a.m_Preferences=EditorPreferences::Load(diagnostic);
+        Check(diagnostic.empty(),"Setup preference fixture could not load its saved baseline");
+        const auto fixture=a.m_Preferences;
+        a.m_Preferences.SDK=(folder/"moved").generic_u8string();
+        a.m_Preferences.Save();
+        a.m_Draft=a.m_Preferences;
+        a.m_Draft.ScriptEditor=(folder/"unapplied-editor").generic_u8string();
+        Check(a.UseAutomatic(ToolRecovery::AutomaticSDK),"Use Automatic could not clear stale SDK");
+        auto recovered=EditorPreferences::Load(diagnostic);
+        Check(recovered.SDK.empty() && recovered.Python==fixture.Python && recovered.ScriptEditor==fixture.ScriptEditor &&
+              a.m_Draft.ScriptEditor!=recovered.ScriptEditor && diagnostic.empty(),
+              "Use Automatic lost another preference or persisted an unrelated draft");
+        FileSystem::WriteFileAtomically(EditorPreferences::Location(),[&](auto& out){out<<saved;});
+        a.m_Preferences=preferences;a.m_Draft=draft;
         float values[4]{3,4,5,6}, defaults[4]{1,2,3,4};
         auto reset=PropertyUI::ResetAxis(values,4,2,defaults);
         Check(reset.Changed&&reset.Committed&&reset.ResetRequested&&values[2]==3&&values[0]==3&&values[3]==6,"Axis reset lost supplied default or edited another axis");
@@ -1062,7 +1352,9 @@ private:
         std::filesystem::create_directories(m_Directory/"scripts");
         FileSystem::WriteFileAtomically(m_Directory/"scripts/hazel.py",[](auto& out){out<<"# cwd is not a configured SDK\n";});
         auto missingTools=ProjectTools::Execute({m_Directory/"missing-python",{},{},{"authoring-preflight"},"Missing tools"});
-        Check(!missingTools.Success && missingTools.Output.find("SDK also unavailable")!=std::string::npos,"Missing Python concealed missing SDK or inferred SDK from cwd");
+        Check(!missingTools.Success && missingTools.Recovery == ToolRecovery::AutomaticSDK &&
+              missingTools.SDK.State == SDKState::NotConfigured && missingTools.Python.Source.empty(),
+              "Tool resolution inferred an SDK from cwd or probed Python before locating an SDK");
         const auto executable=FileSystem::GetExecutablePath();
         for(const auto& name:{"unsupported-python","malformed-python","failed-python","hang-python"}) {
             auto probe=m_Directory/(std::string(name)+executable.extension().u8string());
@@ -1124,6 +1416,20 @@ private:
 #endif
         std::cout<<"PASS: prefab identity/independence/self/external references/malformed assets, script creation, preferences recovery/scopes, absolute Python discovery\n";
     }
+    unsigned m_GalleryStep=0, m_GalleryFrames=0, m_GalleryPickerFrames=0, m_GalleryMaterialFrames=0, m_GallerySavedFrames=0;
+    unsigned m_PerfFrame=0, m_ScrollSamples=0;
+    bool m_PreviewReady=false;
+    std::chrono::steady_clock::time_point m_PerfPrevious, m_PreviewStart;
+    std::vector<double> m_PerfSamples;
+    std::weak_ptr<const void> m_RetiredPreview;
+    unsigned m_GridFrames=0;
+    std::vector<glm::vec4> m_GridColors;
+    std::vector<int> m_GridIDs;
+    std::vector<float> m_GridDepth;
+    #include "EditorGalleryGridChecks.h"
+    #include "EditorGalleryPerformanceChecks.h"
+    #include "EditorGalleryWorkflowChecks.h"
+    #include "EditorAssetBrowserChecks.h"
     #include "EditorImportWorkflowChecks.h"
     #include "EditorEnvironmentWorkflowChecks.h"
     #include "EditorHistoryWorkflowChecks.h"
@@ -1401,8 +1707,8 @@ private:
         auto& e=m_Editor;auto& a=*e.m_Authoring;const auto previousProject=e.m_ProjectPath;
         const auto destination=m_Directory/std::filesystem::u8path("native project é space");
         const auto preferences=a.m_Preferences;
-        a.m_Preferences.Python=(m_Directory/"no-python").generic_u8string();a.m_Preferences.SDK=(m_Directory/"no-sdk").generic_u8string();a.RefreshSDK();
-        Check(!a.m_SDK,"Missing SDK fixture reported ready");
+        a.m_Preferences.Python=(m_Directory/"no-python").generic_u8string();a.m_Preferences.SDK=(m_Directory/"no-sdk").generic_u8string();
+        Check(!HazelSDK::Discover(std::filesystem::u8path(a.m_Preferences.SDK)),"Missing SDK fixture reported ready");
         Check(a.CreateProject("Content first é","ContentFirst",destination),"Production native creation required Python/SDK or failed Open");
         Check(Project::GetActive()->GetConfig().ScriptModulePath=="Scripts/Binaries/ContentFirst.dll"&&!ScriptEngine::IsInitialized(),"Fresh project borrowed classes or pretended scripts compiled");
         const auto firstScene=e.m_EditorScene;const auto initial=SceneSerializer(firstScene).CaptureAuthoredState();const auto firstPath=e.m_EditorScenePath;
@@ -1518,7 +1824,7 @@ private:
             std::cout << "PASS: Editor capture, preparation, rebake, cancellation, reload and Undo/Redo\n";
         }
         a.m_NewStarter = 0;
-        a.m_Preferences=preferences;a.RefreshSDK();Check(e.OpenProject(previousProject),"Native creation fixture restore failed");e.m_ActionError.clear();
+        a.m_Preferences=preferences;Check(e.OpenProject(previousProject),"Native creation fixture restore failed");e.m_ActionError.clear();
         std::cout<<"PASS: production native create/Open without Python/SDK, content save/script-free Play, failed creation retention, later staged reload and prepared scripted Play/failed reload preservation\n";
     }
     void WorkspaceChecks() {
@@ -1756,13 +2062,21 @@ private:
     bool& m_Done;
     Ref<Texture2D> m_PreviewBeforeReload;
     std::string m_NativeEnvironmentAcceptance;
+    std::filesystem::path m_CloseEnvironment;
+    int m_CloseInput = 0, m_CloseCycle = 0;
+    bool m_CloseCancelDone = false;
+    bool m_CloseFixture = false, m_CloseRelaunch = false;
     int m_ImportPhase=0,m_ImportWait=0;
     uint64_t m_ActivatedToolReport=0;
     EditorPreferences m_ImportPreferences;
     std::chrono::steady_clock::time_point m_ImportStarted;
     std::filesystem::path m_NativeImportManifest;
+    EditorTexture m_BrowserImage;
+    bool m_FirstImportRetried=false;
     uint64_t m_NativeImportGeneration=0;
     std::string m_NativeImportJSON,m_NativeImportBin,m_NativeImportAuthored,m_NativeAcceptedManifest;
+    std::string m_GameBaseline;
+    const std::filesystem::path m_SwitchProject = FileSystem::GetEnvironmentPath("HAZEL_TEST_EDITOR_SWITCH_PROJECT");
     int m_Frame = 0;
     bool m_Trickle = true;
     std::chrono::steady_clock::time_point m_MinimizedStart;
@@ -1810,6 +2124,10 @@ static int HierarchyCPU() {
 #endif
 int main(int argc, char** argv) {
 #ifdef HZ_PLATFORM_MACOS
+    if (argc==5 && std::string_view(argv[1])=="--scaled-interaction") {
+        try { return Hazel::EditorWorkflowSmoke::CheckScaledInteraction(argv[2],argv[3],argv[4]); }
+        catch(const std::exception& e) { std::cerr<<"FAIL: "<<e.what()<<'\n'; return 1; }
+    }
     if (argc == 6 && std::string_view(argv[1]) == "--pavilion-resize") {
         try {
             return Hazel::PavilionEditorResize(std::filesystem::absolute(argv[2]),
@@ -1853,6 +2171,88 @@ int main(int argc, char** argv) {
         if(name.find("hang")!=std::string::npos)std::this_thread::sleep_for(std::chrono::seconds(10));
         return 7;
     }
+#ifdef HZ_PLATFORM_MACOS
+    if (argc == 4 && std::string_view(argv[1]) == "--installed-setup")
+    {
+        try
+        {
+            Log::Init();
+            const auto directory = std::filesystem::absolute(std::filesystem::u8path(argv[2]));
+            ConsoleSession console;
+            bool done = false;
+            {
+                ApplicationSpecification spec;
+                spec.Name = "Hazelnut";
+                if (std::string_view(argv[3]) == "metal") spec.GraphicsAPI = RendererAPI::API::Metal;
+                else if (std::string_view(argv[3]) == "opengl") spec.GraphicsAPI = RendererAPI::API::OpenGL;
+                char noRestore[] = "--no-restore";
+                char *arguments[] = {argv[0], noRestore};
+                spec.CommandLineArgs = {(std::getenv("HAZEL_TEST_SKELETAL_RELAUNCH") || std::getenv("HAZEL_TEST_CAPSULE_RELAUNCH") || std::getenv("HAZEL_TEST_CHARACTER_RELAUNCH") ||
+                                         std::getenv("HAZEL_TEST_REACH_RELAUNCH")) ? 1 : 2, arguments};
+                if (std::getenv("HAZEL_TEST_GRAPH_CANVAS") || std::getenv("HAZEL_TEST_POSE_SCALE")) CountGraphImGuiAllocations();
+                Application application(spec);
+                if (MetalEditorTest() && (std::getenv("HAZEL_EDITOR_RECORD") || std::getenv("HAZEL_EDITOR_CAPTURE")))
+                    static_cast<MetalRendererAPI&>(RenderCommand::Backend()).EnableEditorReadbackForTesting();
+                auto editor = CreateScope<EditorLayer>(console.Model);
+                auto *observer = editor.get();
+                application.PushLayer(std::move(editor));
+                auto workflow = CreateScope<EditorWorkflowSmoke>(*observer, directory, done);
+                workflow->UseInstalledSetup();
+                auto *runner = workflow.get();
+                application.PushLayer(std::move(workflow));
+                application.Run();
+                runner->SaveNativeCapture();
+            }
+            Check(done && !Application::TryGet(), "Installed editor setup did not complete");
+            return 0;
+        }
+        catch (const std::exception &error)
+        {
+            std::cerr << "FAIL: " << error.what() << '\n';
+            return 1;
+        }
+    }
+#endif
+    if (argc == 3 && std::string(argv[1]) == "--close-fixture-relaunch")
+    {
+        try {
+            Log::Init();
+            const auto directory = std::filesystem::u8path(argv[2]);
+            ConsoleSession console;
+            bool done = false;
+            {
+                ApplicationSpecification spec;
+                spec.Name = "Migration Editor";
+                if (std::getenv("HAZEL_TEST_METAL_EDITOR")) spec.GraphicsAPI = RendererAPI::API::Metal;
+                spec.Resources.Root = directory/"assets";
+                spec.CommandLineArgs = {1, argv};
+                Application application(spec);
+#ifdef HZ_PLATFORM_MACOS
+                const bool record=MetalEditorTest() && (std::getenv("HAZEL_TEST_GALLERY") || std::getenv("HAZEL_TEST_SPRITE_AUTHORING") || std::getenv("HAZEL_TEST_SPRITE_GRAPH")) && std::getenv("HAZEL_EDITOR_RECORD");
+                if(record) static_cast<MetalRendererAPI&>(RenderCommand::Backend()).EnableEditorReadbackForTesting();
+#endif
+                auto editor = CreateScope<EditorLayer>(console.Model);
+                auto *observer = editor.get();
+                application.PushLayer(std::move(editor));
+                auto workflow=CreateScope<EditorWorkflowSmoke>(*observer,directory,done,true,true);
+                auto* fixture=workflow.get();
+                application.PushLayer(std::move(workflow));
+                application.Run();
+#ifdef HZ_PLATFORM_MACOS
+                if(record) fixture->SaveNativeCapture();
+#else
+                (void)fixture;
+#endif
+            }
+            Check(done && !Application::TryGet(), "Close fixture relaunch did not complete");
+            if (!std::getenv("HAZEL_TEST_SPRITE_AUTHORING") && !std::getenv("HAZEL_TEST_SPRITE_GRAPH"))
+                std::cout << "PASS: new editor process restored the saved Gallery entity and material focus\n";
+            return 0;
+        } catch (const std::exception &error) {
+            std::cerr << "FAIL: " << error.what() << '\n';
+            return 1;
+        }
+    }
     const auto previous = std::filesystem::current_path();
     const auto directory = std::filesystem::temp_directory_path() / std::filesystem::u8path("hazel-editor-é-" + std::to_string(std::random_device{}()));
     try {
@@ -1871,7 +2271,24 @@ int main(int argc, char** argv) {
         std::filesystem::create_directories(directory / "AuthoringProject/Assets/Scripts/Binaries");
         std::filesystem::copy_file(core, directory / "assets/Scripts/Hazel-ScriptCore.dll");
         std::filesystem::copy_file(scripts, directory / "AuthoringProject/Assets/Scripts/Binaries/Regression.dll", std::filesystem::copy_options::overwrite_existing);
-        auto project = directory / "AuthoringProject/Authoring.hproj";
+        const auto closeFixture = FileSystem::GetEnvironmentPath("HAZEL_TEST_EDITOR_CLOSE_PROJECT");
+        if (!closeFixture.empty())
+            std::filesystem::copy(closeFixture.parent_path(), directory/"EditorRetest",
+                                  std::filesystem::copy_options::recursive);
+        if (closeFixture.filename()=="SpriteEditing.hproj" && std::getenv("HAZEL_TEST_SPRITE_AUTHORING"))
+            std::filesystem::copy(closeFixture.parent_path().parent_path()/"Tutorial/Assets/Fonts",
+                                  directory/"EditorRetest/Assets/Fonts",std::filesystem::copy_options::recursive);
+        auto project = closeFixture.empty() ? directory / "AuthoringProject/Authoring.hproj"
+                                            : directory / "EditorRetest" / closeFixture.filename();
+#ifdef HZ_PLATFORM_MACOS
+        if (!closeFixture.empty() && std::getenv("HAZEL_TEST_ASSET_BROWSER"))
+        {
+            // Like /var and /private/var, these names resolve to the same project.
+            auto alias = directory / "ShowcaseAlias";
+            std::filesystem::create_directory_symlink(project.parent_path(), alias);
+            project = alias / project.filename();
+        }
+#endif
         auto projectArgument = project.lexically_relative(directory).generic_u8string();
         char executable[] = "EditorSmoke"; char* arguments[] = { executable, projectArgument.data() };
         bool done = false;
@@ -1882,7 +2299,8 @@ int main(int argc, char** argv) {
             spec.Resources.Root = directory / "assets"; std::filesystem::current_path(directory); spec.CommandLineArgs = { 2, arguments };
             Application application(spec);
 #ifdef HZ_PLATFORM_MACOS
-            if(MetalEditorTest() && std::getenv("HAZEL_EDITOR_CAPTURE"))static_cast<MetalRendererAPI&>(RenderCommand::Backend()).EnableEditorReadbackForTesting();
+            if (MetalEditorTest() && (std::getenv("HAZEL_EDITOR_CAPTURE") || std::getenv("HAZEL_EDITOR_RECORD")))
+                static_cast<MetalRendererAPI&>(RenderCommand::Backend()).EnableEditorReadbackForTesting();
 #endif
             if(std::getenv("HAZEL_EDITOR_CAPTURE"))
                 glfwSetWindowSize(static_cast<GLFWwindow*>(application.GetWindow().GetNativeWindow()),
@@ -1891,13 +2309,22 @@ int main(int argc, char** argv) {
             std::cout << "Renderer: " << glGetString(GL_RENDERER) << "; Version: " << glGetString(GL_VERSION) << '\n';}
             auto editor = CreateScope<EditorLayer>(console.Model); auto* observer = editor.get();
             application.PushLayer(std::move(editor));
-            auto workflow=CreateScope<EditorWorkflowSmoke>(*observer,directory,done);auto* workflowObserver=workflow.get();
+            auto workflow=CreateScope<EditorWorkflowSmoke>(*observer,directory,done,!closeFixture.empty());auto* workflowObserver=workflow.get();
             application.PushLayer(std::move(workflow));
             application.Run();workflowObserver->SaveNativeCapture();
         }
         console.Model->Pump();
         Check(!console.Model->Entries().empty(),"Application logging was disconnected during its lifetime");
         Check(done && !ScriptEngine::IsInitialized() && !Application::TryGet(), "Editor workflow/shutdown failed");
+        if (!closeFixture.empty() && !std::getenv("HAZEL_TEST_SPRITE_BASELINE") &&
+            !std::getenv("HAZEL_TEST_BROWSER_PRESENTATION") && !std::getenv("HAZEL_TEST_BROWSER_JOURNEY"))
+        {
+            const auto child = Process::Run(FileSystem::GetExecutablePath(),
+                                            {"--close-fixture-relaunch", directory.generic_u8string()},
+                                            directory, std::chrono::seconds(45));
+            std::cout << child.Output;
+            Check(child.ExitCode == 0 && !child.TimedOut, "Close fixture relaunch process failed");
+        }
         std::filesystem::current_path(previous);
 #ifdef HZ_PLATFORM_WINDOWS
         // Diagnose the reproduced Windows-only cleanup lock separately from the
@@ -1918,7 +2345,9 @@ int main(int argc, char** argv) {
 #else
         std::filesystem::remove_all(directory);
 #endif
-        std::cout << "PASS: actual docked editor/panels, Unicode content paths, save/reopen/project, duplicate, gizmo shortcuts/drawing, play/pause/step/simulate/stop and shutdown\n";
+        if (FileSystem::GetEnvironmentPath("HAZEL_TEST_EDITOR_SWITCH_PROJECT").empty() &&
+            !std::getenv("HAZEL_TEST_IMPORT_RECOVERY"))
+            std::cout << "PASS: actual docked editor/panels, Unicode content paths, save/reopen/project, duplicate, gizmo shortcuts/drawing, play/pause/step/simulate/stop and shutdown\n";
         return 0;
     } catch (const std::exception& error) {
         std::error_code ignored; std::filesystem::current_path(previous, ignored);

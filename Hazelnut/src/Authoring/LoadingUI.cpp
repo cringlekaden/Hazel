@@ -4,15 +4,6 @@
 #include "Hazel/Core/OperationProgress.h"
 #include <imgui.h>
 namespace Hazel {
-void LoadingUI::AfterUI(std::function<bool()> work) {
-  if (m_Queued)
-    return;
-  m_Queued = true;
-  Application::Get().SubmitToMainThread([this, work = std::move(work)] {
-    m_Queued = false;
-    work();
-  });
-}
 bool LoadingUI::Run(const std::string &operation,
                     const std::function<bool()> &work) {
   if (m_Running)

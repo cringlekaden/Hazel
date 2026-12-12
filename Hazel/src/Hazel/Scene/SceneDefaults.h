@@ -1,6 +1,7 @@
 #pragma once
 #include "Hazel/Renderer/Cameras/CameraExposure.h"
 #include <glm/glm.hpp>
+#include "Hazel/Renderer/Scene/PresentationResolution.h"
 #include "Hazel/Renderer/Scene/DirectionalShadows.h"
 #include <string>
 #include <cstring>
@@ -51,6 +52,9 @@ namespace Hazel {
     struct ScenePresentation {
         bool SceneReferred = false;
         bool TemporalAA = false; // Metal 4, scene-referred rigid meshes.
+        ReconstructionMode Reconstruction = ReconstructionMode::Basic;
+        unsigned OpaqueSamples = 1;
+        unsigned RenderScalePercent = 100;
         CameraExposure Exposure;
         glm::vec4 Background{0.010022826f, 0.010022826f, 0.010022826f, 1};
         SceneEnvironment Environment;

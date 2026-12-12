@@ -8,7 +8,8 @@ class MeshGeometry
 {
   public:
     static constexpr size_t VertexStride = 18 * sizeof(float);
-    explicit MeshGeometry(const GeometryData &data);
+    explicit MeshGeometry(const GeometryData &data, const GeometryData *previous = nullptr,
+                          bool deformed = false);
     const Ref<VertexArray> &Vertices() const
     {
         return m_Vertices;
@@ -16,5 +17,20 @@ class MeshGeometry
 
   private:
     Ref<VertexArray> m_Vertices;
+};
+// Copies of one collected draw share ordinary packing. Temporal packets also key the
+// auxiliary vertex channel by their view's last successfully presented deformation.
+struct SubmittedMesh;
+struct MeshAsset;
+class PosedMeshBuffers
+{
+public:
+    explicit PosedMeshBuffers(const SubmittedMesh& draw);
+    Ref<MeshGeometry> Resolve(const SubmittedMesh& draw, bool motion);
+private:
+    uint64_t m_Actor;
+    Ref<const MeshAsset> m_Source;
+    Ref<const GeometryData> m_Current, m_Previous;
+    Ref<MeshGeometry> m_Raster, m_Motion;
 };
 } // namespace Hazel

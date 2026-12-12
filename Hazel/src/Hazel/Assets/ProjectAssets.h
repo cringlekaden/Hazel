@@ -1,5 +1,5 @@
 #pragma once
-#include "SpriteSheet.h"
+#include "SpriteStateGraph.h"
 #include "FontFamily.h"
 #include "UIStyle.h"
 #include "ImportedAsset.h"
@@ -23,6 +23,10 @@ struct ResolvedClip {
     Ref<const SpriteSheetDefinition> Sheet; SpriteID ID=0;
     std::vector<Ref<const ResolvedSprite>> Frames;
     const SpriteClip& Definition() const { return Sheet->Clip(ID); }
+};
+struct ResolvedSpriteGraph {
+    SpriteStateGraph Definition;
+    std::map<SpriteID, Ref<const ResolvedClip>> Clips;
 };
 struct TextComponent;
 struct FamilyResolution {
@@ -71,11 +75,15 @@ public:
     Ref<Texture2D> Texture(const std::filesystem::path& reference,const TextureSpecification& specification,bool owned=true);
     Ref<const ResolvedSprite> Resolve(const SpriteSource& source);
     Ref<const ResolvedClip> Clip(const AnimationReference& reference);
+    Ref<const ResolvedSpriteGraph> Graph(const std::filesystem::path& reference);
+    SkeletalClipLibrary SkeletalClips(const std::filesystem::path &reference);
     void Reload(const std::filesystem::path& reference);
     void Refresh(); // explicit freshness boundary before Play; no per-frame file checks
-    void ImportTexture(const std::filesystem::path& source,const std::filesystem::path& destination);
+    void ImportTexture(const std::filesystem::path& source,const std::filesystem::path& destination,
+                       const std::string& expectedHash = {});
 private:
-  struct EnvironmentEntry {Ref<const PreparedEnvironment> Accepted;std::string Error;};
+  std::map<std::filesystem::path, SkeletalClipLibrary> m_StandaloneClips;
+  struct EnvironmentEntry {Ref<const PreparedEnvironment> Accepted;std::string Error;uint64_t LastUse=0;};
   std::unordered_map<std::string,EnvironmentEntry> m_Environments;
   std::unordered_map<std::string,Ref<EnvironmentResources>> m_EnvironmentGPU;
   struct ProbeGPUEntry { Ref<ReflectionProbeResources> Resource; size_t Bytes; };
@@ -90,6 +98,7 @@ private:
   {
       Ref<MeshGeometry> Resource;
       size_t Bytes;
+      uint64_t LastUse;
   };
   std::unordered_map<std::string, GPUEntry> m_GPU;
   size_t m_GPUBytes = 0;
@@ -97,12 +106,26 @@ private:
   {
       std::atomic<size_t> Bytes{0}, EnvironmentVersions{0};
   };
+    static constexpr size_t MaxLiveAssetBytes = 256 * 1024 * 1024;
     Ref<AssetBudget> m_AssetBudget=CreateRef<AssetBudget>();
-    struct MeshEntry {Ref<const MeshAsset> Accepted;std::string Error;size_t Bytes=0;};
-    struct MaterialEntry {Ref<const MaterialDefinition> Accepted;std::string Error;size_t Bytes=0;};
+    template <class T> struct AssetEntry
+    {
+        Ref<const T> Accepted;
+        std::string Error;
+        size_t Bytes = 0;
+        uint64_t LastUse = 0;
+        bool RetryAfterPressure = false;
+        bool NeedsReload = false;
+        bool DependenciesReady = true;
+    };
+    using MeshEntry = AssetEntry<MeshAsset>;
+    using MaterialEntry = AssetEntry<MaterialDefinition>;
     std::unordered_map<std::string,MeshEntry> m_Meshes;
     std::unordered_map<std::string,MaterialEntry> m_Materials;
     size_t m_MeshBytes=0,m_MaterialBytes=0;
+    uint64_t m_AssetAccess = 0;
+    bool MakeAssetRoom(size_t bytes, const MeshEntry *loadingMesh,
+                       const MaterialEntry *loadingMaterial, const EnvironmentEntry *loadingEnvironment);
     void ReloadMesh(const std::string& key,MeshEntry& entry);
     void ReloadMaterial(const std::string& key,MaterialEntry& entry);
     void RefreshMeshes();
@@ -125,6 +148,7 @@ private:
     std::unordered_map<std::string,Ref<Texture2D>> m_Textures;
     std::unordered_map<std::string,Ref<const ResolvedSprite>> m_Sprites;
     std::unordered_map<std::string,Ref<const ResolvedClip>> m_Clips;
+    std::unordered_map<std::string,Ref<const ResolvedSpriteGraph>> m_Graphs;
 };
 // Shared UI/world face resolution, retaining the accepted face on the active text component.
 Ref<Font> ResolveTextFont(TextComponent& text,const Ref<ProjectAssets>& assets);

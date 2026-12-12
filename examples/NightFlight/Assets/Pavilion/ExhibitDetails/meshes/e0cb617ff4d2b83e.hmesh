@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: e0cb617ff4d2b83e
+  Name: Exhibit key housing / Black
+  Import: Pavilion/ExhibitDetails/Import.himport
+  Slots:
+    - ID: 8f7142dbcad452fa
+      Name: Surface 1
+      Material: Pavilion/ExhibitDetails/materials/22e8b7f2230fff92.hmat

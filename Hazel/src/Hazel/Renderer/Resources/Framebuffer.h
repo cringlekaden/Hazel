@@ -3,6 +3,7 @@
 
 #include "Hazel/Core/Base.h"
 #include "EditorTexture.h"
+#include "Hazel/Renderer/Scene/PresentationResolution.h"
 #include <cstdint>
 #include <glm/glm.hpp>
 #include <initializer_list>
@@ -77,12 +78,24 @@ namespace Hazel {
         std::vector<float> Depth;
     };
 
+    // Raw diagnostics use the opaque raster grid and preserve the receiver picking ID.
+    enum class ReflectionResolveView {
+        Shaded, Hit, Status, Receiver, Opaque, Weight, Fallback, PlanarSample, Composed
+    };
+    enum class ReflectionTraceTermination {
+        Ineligible, Horizon, Degenerate, ScreenExit, RayEnd, Budget, Thickness, Backface, SelfHit, Supported
+    };
+
     // std140 input to the linear HDR reflection resolve.
     struct alignas(16) ScreenReflectionResolve {
         glm::mat4 Projection, InverseProjection, View;
         glm::vec4 Trace, Camera;
+        glm::mat4 ViewToPlanar{1};
+        glm::vec4 FloorBounds{0};
+        glm::vec4 Floor{0}; // Height, enabled, plane distance tolerance, geometric-normal tolerance.
+        glm::ivec4 Options{0}; // ReflectionResolveView, receiver picking ID, SSR enabled, spatial factor.
     };
-    static_assert(sizeof(ScreenReflectionResolve) == 224);
+    static_assert(sizeof(ScreenReflectionResolve) == 336);
     struct BloomPyramid;
     class ComputePipeline;
     enum class ShadowMapKind { Directional, Spot, Point };
@@ -90,6 +103,23 @@ namespace Hazel {
 	{
 	public:
 		virtual ~Framebuffer() = default;
+        void SetReconstruction(ReconstructionMode mode) { m_UseSceneReconstruction = false; m_Reconstruction = mode; m_ReportReconstruction = true; }
+        void ConfigureSceneReconstruction() {
+            SetReconstruction(RequestedReconstructionMode());
+            m_UseSceneReconstruction = std::getenv("HAZEL_RECONSTRUCTION") == nullptr;
+        }
+        ReconstructionMode RequestedReconstruction() const { return m_Reconstruction; }
+        // Output-density world presentation prepared by a scene-linear reconstruction pass.
+        bool HasReconstructedPresentation() const { return bool(m_ReconstructedPresentation); }
+        virtual bool TemporalReconstructionActive() const { return false; }
+        void ToggleReconstruction();
+        const std::string& ReconstructionStatus() const { return m_ReconstructionStatus; }
+        void SetOutputSize(glm::uvec2 output) { m_OutputSize = output; }
+        ViewResolution PresentationResolution() const {
+            const auto& spec = GetSpecification();
+            const glm::uvec2 scene{spec.Width, spec.Height};
+            return ViewResolution::Fit(scene, m_OutputSize.value_or(scene));
+        }
 
 		virtual void Bind() = 0;
 		virtual void Unbind() = 0;
@@ -114,11 +144,17 @@ namespace Hazel {
         virtual float ReadDepthPixel(int x, int y);
         // Display-linear attachment 0 -> encoded RGBA8 output (or window).
         // Does not touch entity IDs. ImGui samples the encoded output unchanged.
+        bool NeedsOutputComposition() const {
+            const auto layout = PresentationResolution();
+            return layout.Scene.Extent != layout.Output.Extent;
+        }
+        Ref<Framebuffer> BeginOutputComposition(Ref<Framebuffer>& storage);
         virtual void EncodeOutput(const Ref<Framebuffer>& destination = {}) = 0;
         // Optional editor presentation operation: reads depth-resolved ID coverage,
         // writes only a separate encoded RGBA8 output. Radius is framebuffer pixels.
         virtual void DrawEntityOutlineTo(const Ref<Framebuffer>& destination,int entity,int radius,glm::vec4 encodedColor) = 0;
-        virtual void ResolveReflectionsTo(const Ref<Framebuffer>& destination, const ScreenReflectionResolve& parameters) = 0;
+        virtual void ResolveReflectionsTo(const Ref<Framebuffer>& destination, const ScreenReflectionResolve& parameters,
+                                          const Ref<Framebuffer>& planar = {}) = 0;
         virtual void CompositeWorldTo(const Ref<Framebuffer> &destination, float exposure,
             const BloomPyramid* bloom = nullptr, const ExposureMeterPass* meter = nullptr,
             const DepthOfFieldPass* defocus = nullptr, const CameraMotionPass* shutter = nullptr,
@@ -138,6 +174,17 @@ namespace Hazel {
 
         static Ref<Framebuffer> CreateEditor(const FramebufferSpecification& spec);
 		static Ref<Framebuffer> Create(const FramebufferSpecification& spec);
+    protected:
+        void ReportReconstruction(const std::string& active);
+        ReconstructionMode m_Reconstruction = ReconstructionMode::Basic;
+        virtual void ReconstructTo(const Ref<Framebuffer>& destination) = 0;
+    private:
+        friend class SceneRenderer;
+        Ref<Framebuffer> m_ReconstructedPresentation;
+        bool m_UseSceneReconstruction = false;
+        bool m_ReportReconstruction = false; // Only a configured view reports its selection to the owner.
+        std::string m_ReconstructionStatus;
+        std::optional<glm::uvec2> m_OutputSize;
 	};
 
 

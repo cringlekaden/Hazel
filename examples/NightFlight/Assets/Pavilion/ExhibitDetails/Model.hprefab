@@ -1,0 +1,108 @@
+PrefabVersion: 3
+PrefabRoot: 9875058085811202794
+SceneVersion: 3
+Scene: Imported model
+Presentation:
+  Mode: DisplayReferred
+  Background: [0.0100228256, 0.0100228256, 0.0100228256, 1]
+Entities:
+  - Entity: 9875058085811202794
+    Relationship:
+      Parent: 0
+      Order: 0
+    TagComponent:
+      Tag: Imported model
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+  - Entity: 12996305634882964371
+    Relationship:
+      Parent: 9875058085811202794
+      Order: 0
+    TagComponent:
+      Tag: Orbital sculpture outer / SatinBronze
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Pavilion/ExhibitDetails/meshes/1e7ee9e815ba2cde.hmesh
+      Materials:
+        []
+  - Entity: 17327525070581163716
+    Relationship:
+      Parent: 9875058085811202794
+      Order: 1
+    TagComponent:
+      Tag: Orbital sculpture inner / SatinSteel
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Pavilion/ExhibitDetails/meshes/7c551a1fbf400f06.hmesh
+      Materials:
+        []
+  - Entity: 5951362246804492903
+    Relationship:
+      Parent: 9875058085811202794
+      Order: 2
+    TagComponent:
+      Tag: Orbital sculpture arc / OpalGuide
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Pavilion/ExhibitDetails/meshes/848c17329a854f66.hmesh
+      Materials:
+        []
+  - Entity: 8271468623015611056
+    Relationship:
+      Parent: 9875058085811202794
+      Order: 3
+    TagComponent:
+      Tag: Exhibit key housing / Black
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Pavilion/ExhibitDetails/meshes/e0cb617ff4d2b83e.hmesh
+      Materials:
+        []
+  - Entity: 6357193358561888201
+    Relationship:
+      Parent: 9875058085811202794
+      Order: 4
+    TagComponent:
+      Tag: Exhibit key diffuser / ExhibitDiffuser
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Pavilion/ExhibitDetails/meshes/30e6562d389c26a2.hmesh
+      Materials:
+        []
+  - Entity: 16575568667287617267
+    Relationship:
+      Parent: 9875058085811202794
+      Order: 5
+    TagComponent:
+      Tag: Warm architecture / CoveDiffuser
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Pavilion/ExhibitDetails/meshes/73b84bf6b66c1d51.hmesh
+      Materials:
+        []

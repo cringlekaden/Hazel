@@ -1,4 +1,7 @@
 #include "MetalFramebuffer.h"
+#include "MetalSpatialScaler.h"
+#include "MetalFXTemporal.h"
+#include "Hazel/Renderer/Scene/PresentationResolution.h"
 #include "MetalRendererAPI.h"
 #include "MetalDevice.h"
 #include "MetalRenderer2DFrame.h"
@@ -25,12 +28,16 @@ void MetalFramebuffer::Validate(const FramebufferSpecification& specification)
         attachments.size() == 2 && attachments[0].TextureFormat == FramebufferTextureFormat::RGBA32F &&
         attachments[1].TextureFormat == FramebufferTextureFormat::RGBA32F;
     const bool depthOnly=attachments.size()==1 && attachments[0].TextureFormat==FramebufferTextureFormat::DEPTH32F;
+    const bool coverageRaster = attachments.size() == 3 &&
+        attachments[0].TextureFormat == FramebufferTextureFormat::None &&
+        attachments[1].TextureFormat == FramebufferTextureFormat::RED_INTEGER &&
+        attachments[2].TextureFormat == FramebufferTextureFormat::DEPTH32F;
     const bool reflectionSurface=attachments.size()==6 &&
         attachments[3].TextureFormat==FramebufferTextureFormat::RGBA16F &&
         attachments[4].TextureFormat==FramebufferTextureFormat::RGBA16F &&
         attachments[5].TextureFormat==FramebufferTextureFormat::RGBA32F;
     Check(specification.Width && specification.Height && specification.Width <= 4096 && specification.Height <= 4096 && uint64_t(specification.Width) * specification.Height <= (depthOnly?16777216u:8388608u) &&
-        specification.Samples == 1 && !specification.SwapChainTarget && (defocusLayers || (attachments.size() == 1 && (attachments[0].TextureFormat == FramebufferTextureFormat::RGBA8 || attachments[0].TextureFormat == FramebufferTextureFormat::RGBA32F || attachments[0].TextureFormat == FramebufferTextureFormat::RGBA16F || attachments[0].TextureFormat == FramebufferTextureFormat::DEPTH32F)) || ((attachments.size() == 3 || reflectionSurface) &&
+        specification.Samples == 1 && !specification.SwapChainTarget && (coverageRaster || defocusLayers || (attachments.size() == 1 && (attachments[0].TextureFormat == FramebufferTextureFormat::RGBA8 || attachments[0].TextureFormat == FramebufferTextureFormat::RGBA32F || attachments[0].TextureFormat == FramebufferTextureFormat::RGBA16F || attachments[0].TextureFormat == FramebufferTextureFormat::DEPTH32F)) || ((attachments.size() == 3 || reflectionSurface) &&
         attachments[0].TextureFormat == FramebufferTextureFormat::RGBA32F &&
         attachments[1].TextureFormat == FramebufferTextureFormat::RED_INTEGER &&
         attachments[2].TextureFormat == FramebufferTextureFormat::DEPTH32F)),
@@ -43,7 +50,8 @@ MetalFramebuffer::MetalFramebuffer(std::shared_ptr<MetalDevice> device, const Fr
     Check(bool(m_Device), "Metal framebuffer requires its renderer device");
     m_Attachments = Allocate(specification.Width, specification.Height);
 }
-std::shared_ptr<const MetalFramebufferAttachments> MetalFramebuffer::Allocate(uint32_t width, uint32_t height, bool temporalHistory) const
+std::shared_ptr<const MetalFramebufferAttachments> MetalFramebuffer::Allocate(uint32_t width, uint32_t height,
+    bool temporalHistory, bool layeredHistory) const
 {
     Check(!m_Device->m_Stopped, "Cannot allocate framebuffer attachments after Metal device shutdown");
     m_Device->CheckMemoryGrowth("framebuffer");
@@ -70,12 +78,17 @@ std::shared_ptr<const MetalFramebufferAttachments> MetalFramebuffer::Allocate(ui
     else if (m_Specification.Attachments.Attachments.size() == 6) generation->Role = "ssr_surface";
     else if (m_Specification.Attachments.Attachments.size() == 1)
         generation->Role = m_Specification.Attachments.Attachments[0].TextureFormat == FramebufferTextureFormat::RGBA16F ? "bloom" : "encoded_output";
-    for (size_t i = depthOnly?2u:0u; i < (depthOnly?3u:temporalHistory?2u:m_Specification.Attachments.Attachments.size()); ++i)
+    const size_t textureCount = depthOnly ? 3u : layeredHistory ? 5u : temporalHistory ? 2u :
+        m_Specification.Attachments.Attachments.size();
+    const MTL::PixelFormat layeredFormats[] = {MTL::PixelFormatRGBA32Float, MTL::PixelFormatR32Sint,
+        MTL::PixelFormatRGBA32Float, MTL::PixelFormatR32Sint, MTL::PixelFormatRG16Float};
+    const bool coverageRaster = m_Specification.Attachments.Attachments[0].TextureFormat == FramebufferTextureFormat::None;
+    for (size_t i = depthOnly ? 2u : coverageRaster ? 1u : 0u; i < textureCount; ++i)
     {
         descriptor->setUsage(MTL::TextureUsageRenderTarget | MTL::TextureUsageShaderRead |
             ((i == 0 && m_Specification.Attachments.Attachments.size() == 3) || temporalHistory ||
              (singleFloat && m_Specification.Scratch != FramebufferSpecification::CameraScratch::Defocus) ? MTL::TextureUsageShaderWrite : 0));
-        auto format = formats[i];
+        auto format = layeredHistory ? layeredFormats[i] : formats[i];
         if (defocusLayers) format = MTL::PixelFormatRGBA32Float;
         if (!depthOnly && !singleFloat && m_Specification.Attachments.Attachments.size() == 1)
             format = m_Specification.Attachments.Attachments[0].TextureFormat == FramebufferTextureFormat::RGBA16F
@@ -99,7 +112,7 @@ MetalRendererAPI& MetalFramebuffer::Backend() const
     Check(backend && backend->Device() == m_Device, "Framebuffer belongs to a different or released Metal backend");
     return *backend;
 }
-void MetalFramebuffer::PrepareAmbientOcclusion(const Ref<Framebuffer>& depth, const SceneCameraView& camera, const AmbientOcclusionSettings& settings, unsigned debugView, const std::shared_ptr<AmbientOcclusionTiming>& timing, unsigned temporalPhase)
+void MetalFramebuffer::PrepareAmbientOcclusion(const Ref<Framebuffer>& depth, const SceneCameraView& camera, const AmbientOcclusionSettings& settings, unsigned debugView, const std::shared_ptr<AmbientOcclusionTiming>& timing, unsigned temporalPhase, bool halfResolution)
 {
     auto source=std::dynamic_pointer_cast<MetalFramebuffer>(depth);
     Check(source && source.get()!=this && source->m_Device==m_Device && source->m_Frame && m_Frame &&
@@ -107,13 +120,20 @@ void MetalFramebuffer::PrepareAmbientOcclusion(const Ref<Framebuffer>& depth, co
         source->m_Frame->Width==m_Frame->Width && source->m_Frame->Height==m_Frame->Height &&
         source->m_Attachments->Targets[2] && m_Attachments->Targets[1],
         "XeGTAO requires an unbound depth producer and bound equal-size lighting target");
-    auto constants=AmbientOcclusionConstants(camera,settings,m_Frame->Width,m_Frame->Height,temporalPhase);
+    Check(!halfResolution || (debugView <= 1 && m_Frame->Width % 2 == 0 && m_Frame->Height % 2 == 0),
+        "Half-resolution XeGTAO requires even extent and shaded or final visibility output");
+    const unsigned divisor = halfResolution ? 2 : 1;
+    const unsigned width = m_Frame->Width / divisor;
+    const unsigned height = m_Frame->Height / divisor;
+    auto constants=AmbientOcclusionConstants(camera,settings,width,height,temporalPhase);
     constants.Quality.w=temporalPhase?288u*((temporalPhase-1)%64):0u;
-    if(!source->m_AOPipelines)source->m_AOPipelines=std::make_shared<MetalAOPipelines>(*m_Device);
+    if (!source->m_AOPipelines || (halfResolution && !source->m_AOPipelines->States.back()))
+        source->m_AOPipelines = std::make_shared<MetalAOPipelines>(*m_Device, halfResolution);
     auto& scratch = source->m_AOResources;
-    if (!scratch || scratch->Width != m_Frame->Width || scratch->Height != m_Frame->Height) {
+    if (!scratch || scratch->Width != width || scratch->Height != height ||
+        bool(scratch->Upsampled) != halfResolution) {
         m_Device->CheckMemoryGrowth("ambient occlusion scratch");
-        auto resources=std::make_shared<MetalAOResources>(*m_Device,source->m_AOPipelines,m_Frame->Width,m_Frame->Height);
+        auto resources=std::make_shared<MetalAOResources>(*m_Device,source->m_AOPipelines,width,height,halfResolution);
         m_Device->m_AOGenerations.push_back(resources);
         m_Device->Account(nullptr, true);
         scratch = std::move(resources);
@@ -131,6 +151,29 @@ void MetalFramebuffer::PrepareAmbientOcclusion(const Ref<Framebuffer>& depth, co
     source->m_DepthProducer = true;
     m_Frame->AOSource->QueueOrderedProducer = true;
     m_Frame->AOSource->Readback=false;source->m_SubmittedGeneration=true;
+}
+void MetalFramebuffer::BeginOpaqueMultisampling(unsigned samples)
+{
+    Check(m_Frame && m_Frame->Draws.empty(),"Opaque MSAA requires a fresh world pass");
+    auto* device=m_Device->NativeDevice();
+    if (device->supportsTextureSampleCount(samples) && device->supports32BitMSAA()) {
+        m_Frame->OpaqueSamples=samples;
+        m_Frame->RecordingMultisample=true;
+    } else {
+        static bool warned=false;
+        if (!warned) { HZ_CORE_WARN("Opaque FP32 MSAA unavailable on this device; using one sample"); warned=true; }
+    }
+}
+void MetalFramebuffer::EndOpaqueMultisampling()
+{
+    if (m_Frame->RecordingMultisample) m_Frame->OpaqueDrawCount=m_Frame->Draws.size();
+    m_Frame->RecordingMultisample=false;
+}
+void MetalFramebuffer::UseOpaqueCoverageSpecialization()
+{
+    Check(m_Frame && Backend().IsFramebufferBound(m_Frame) && m_Frame->Draws.empty(),
+        "Opaque coverage specialization requires an empty bound producer");
+    m_Frame->OpaqueCoverageSpecialization = true;
 }
 void MetalFramebuffer::Bind()
 {
@@ -204,8 +247,9 @@ void MetalFramebuffer::BorrowWorldShadows(const Ref<Framebuffer>& unboundWorld)
             !Backend().IsFramebufferBound(source->m_Frame), "Borrowed shadows require an unbound same-device world packet");
         shadows=source->m_Frame;
     }
-    while (shadows->TemporalSource || shadows->OpaqueBeforeTransmission || shadows->Reflections) {
-        if (shadows->TemporalSource) shadows=shadows->TemporalSource;
+    while (shadows->SpatialSource || shadows->TemporalSource || shadows->OpaqueBeforeTransmission || shadows->Reflections) {
+        if (shadows->SpatialSource) shadows=shadows->SpatialSource;
+        else if (shadows->TemporalSource) shadows=shadows->TemporalSource;
         else if (shadows->OpaqueBeforeTransmission) shadows=shadows->OpaqueBeforeTransmission;
         else shadows=shadows->World;
     }
@@ -337,18 +381,126 @@ int MetalFramebuffer::ReadPixel(uint32_t attachment, int x, int y)
     const auto index = ReadIndex(x, y); return m_Readback->Entity[index];
 }
 float MetalFramebuffer::ReadDepthPixel(int x, int y) { const auto index = ReadIndex(x, y); return m_Readback->Depth[index]; }
+std::shared_ptr<MetalFXTemporal> MetalFramebuffer::SelectTemporal(const ViewResolution& layout, bool eligible, std::shared_ptr<MetalFXTemporal>& history, glm::uvec4& previousExtent)
+{
+    if (!eligible || m_Reconstruction != ReconstructionMode::MetalFXTemporal) {
+        history.reset();
+        previousExtent = {};
+        m_TemporalActive = false;
+        if (m_Reconstruction == ReconstructionMode::MetalFXTemporal) m_FXReason = "scene inspection or capture";
+        return {};
+    }
+    const glm::uvec4 extent(layout.Scene.Extent, layout.Output.Extent);
+    if (previousExtent != extent) {
+        previousExtent = extent;
+        m_FXReason.clear();
+        history = MetalFXTemporal::Create(m_Device->NativeDevice(), extent.x, extent.y, extent.z, extent.w, m_FXReason);
+        if (history) {
+            auto generation = std::make_shared<MetalFramebufferAttachments>();
+            generation->Role = "metalfx_temporal";
+            generation->Width = extent.z;
+            generation->Height = extent.w;
+            generation->Targets[0] = NS::RetainPtr(history->Output());
+            history->Attachment = generation;
+            auto& live = m_Device->m_AttachmentGenerations;
+            live.erase(std::remove_if(live.begin(),live.end(),[](const auto& p){return p.expired();}),live.end());
+            live.push_back(generation);
+        }
+    }
+    m_TemporalActive = bool(history);
+    ReportReconstruction(m_TemporalActive ? "metalfx-temporal" : "basic fallback: " + m_FXReason);
+    return history;
+}
+void MetalFramebuffer::ReconstructTemporal(const Ref<Framebuffer>& color, const Ref<Framebuffer>& motion, const Ref<Framebuffer>& stable,
+    const std::shared_ptr<MetalFXTemporal>& scaler, glm::vec2 jitter, bool valid,
+    const std::shared_ptr<std::atomic<bool>>& submitted, const std::shared_ptr<std::atomic<bool>>& previous)
+{
+    auto& source = static_cast<MetalFramebuffer&>(*color);
+    auto& vectors = static_cast<MetalFramebuffer&>(*motion);
+    Check(m_Frame && source.m_Frame && vectors.m_Frame && scaler && submitted &&
+        Backend().IsFramebufferBound(m_Frame) && source.m_Frame->Width == vectors.m_Frame->Width &&
+        source.m_Frame->Height == vectors.m_Frame->Height, "Incomplete MetalFX temporal producers");
+    if (!m_Device->m_SpatialShader)
+        m_Device->m_SpatialShader = std::make_shared<MetalShader>(m_Device, "SpatialComposition", 32);
+    m_Frame->SpatialShader = m_Device->m_SpatialShader;
+    auto& input = m_Frame->SpatialSource = std::move(source.m_Frame);
+    input->Readback = false;
+    input->MotionSource = std::move(vectors.m_Frame);
+    input->MotionSource->Readback = false;
+    auto& identity = static_cast<MetalFramebuffer&>(*stable);
+    m_Frame->MotionSource = std::move(identity.m_Frame);
+    m_Frame->MotionSource->Readback = false;
+    identity.m_SubmittedGeneration = true;
+    input->FXTemporal = scaler;
+    // Offscreen Metal rows increase with Hazel projection Y. Both values describe raster translation.
+    input->FXSampleOffset = jitter;
+    input->FXReset = !valid;
+    input->FXSubmitted = submitted;
+    input->FXPredecessor = previous;
+    source.m_SubmittedGeneration = vectors.m_SubmittedGeneration = true;
+}
+void MetalFramebuffer::PrepareReconstruction()
+{
+    if (NeedsOutputComposition() && m_Reconstruction == ReconstructionMode::MetalFX) {
+        const auto layout = PresentationResolution();
+        std::string reason;
+        if (layout.Scene.Origin != glm::uvec2{} || layout.Scene.Extent != layout.Scene.Allocation)
+            reason = "scene subrectangle";
+        else if (layout.Output.Extent.x < layout.Scene.Extent.x || layout.Output.Extent.y < layout.Scene.Extent.y)
+            reason = "downsampling";
+        else
+            m_Frame->SpatialScaler = AcquireSpatialScaler(m_SpatialPool, m_Frame->Attachments->Targets[0].get(),
+                layout.Output.Extent.x, layout.Output.Extent.y, reason);
+        if (auto& scaler = m_Frame->SpatialScaler; scaler && !scaler->Attachment) {
+            auto generation = std::make_shared<MetalFramebufferAttachments>();
+            generation->Role = "metalfx_spatial";
+            generation->Width = layout.Output.Extent.x;
+            generation->Height = layout.Output.Extent.y;
+            generation->Targets[0] = NS::RetainPtr(scaler->Output());
+            scaler->Attachment = generation;
+            auto& live = m_Device->m_AttachmentGenerations;
+            live.erase(std::remove_if(live.begin(), live.end(), [](const auto& weak) { return weak.expired(); }), live.end());
+            live.push_back(generation);
+        }
+        if (!m_Frame->SpatialScaler) m_SpatialPool.clear();
+        const auto status = reason.empty() ? std::string("metalfx") : "basic fallback: " + reason;
+        ReportReconstruction(status);
+    } else {
+        m_SpatialPool.clear();
+        if (m_Reconstruction == ReconstructionMode::MetalFXTemporal)
+            ReportReconstruction(m_TemporalActive ? "metalfx-temporal" : "basic fallback: " + m_FXReason);
+        else ReportReconstruction(NeedsOutputComposition() ? "basic" : "native");
+    }
+}
+void MetalFramebuffer::ReconstructTo(const Ref<Framebuffer>& destination)
+{
+    auto target = std::dynamic_pointer_cast<MetalFramebuffer>(destination);
+    Check(target && target.get() != this && target->m_Device == m_Device && m_Frame &&
+        !Backend().IsFramebufferBound(m_Frame), "Spatial composition requires an unbound scene");
+    if (!m_Device->m_SpatialShader)
+        m_Device->m_SpatialShader = std::make_shared<MetalShader>(m_Device, "SpatialComposition", 32);
+    target->Bind();
+    PrepareReconstruction();
+    target->m_Frame->SpatialShader = m_Device->m_SpatialShader;
+    target->m_Frame->SpatialSource = std::move(m_Frame);
+    target->m_Frame->SpatialSource->Readback = false;
+    m_SubmittedGeneration = true;
+}
 void MetalFramebuffer::EncodeOutput(const Ref<Framebuffer>& destination)
 {
     Check(!m_TemporalProducer && !m_WorldProducer,"Private scratch cannot be presented directly");
     Check(m_Specification.Attachments.Attachments.size()==3,"Display encoding requires a color/depth/ID scene target");
     if (destination) {
+        if (!NeedsOutputComposition()) PrepareReconstruction();
         Poll();
         auto target = std::dynamic_pointer_cast<MetalFramebuffer>(destination);
         Check(target && target.get() != this && target->m_Device == m_Device && target->m_Specification.Attachments.Attachments.size() == 1 && target->m_Specification.Attachments.Attachments[0].TextureFormat==FramebufferTextureFormat::RGBA8,
             "Editor output requires a separate encoded color target on the same device");
         Check(m_Frame && !Backend().IsFramebufferBound(m_Frame), "Unbind editor scene before display encoding");
-        Check(target->m_Specification.Width == m_Frame->Width && target->m_Specification.Height == m_Frame->Height, "Editor output extent mismatch");
+
         target->Bind(); target->Unbind();
+        target->m_Frame->Presentation = ViewResolution::Fit({m_Frame->Width, m_Frame->Height},
+            {target->m_Frame->Width, target->m_Frame->Height}).Output;
         if (!m_Device->m_OutputShader) m_Device->m_OutputShader = std::make_shared<MetalShader>(m_Device, "DisplayOutput", 32, true);
         target->m_Frame->OutputShader = m_Device->m_OutputShader;
         target->m_Frame->DisplaySource = std::move(m_Frame);
@@ -368,8 +520,10 @@ void MetalFramebuffer::EncodeOutput(const Ref<Framebuffer>& destination)
     Check(!m_Device->m_PresentFrame, "Only one window output is allowed per frame");
     if (!m_Device->m_OutputShader)
         m_Device->m_OutputShader = std::make_shared<MetalShader>(m_Device, "DisplayOutput", 32, true);
+    PrepareReconstruction();
     m_Frame->OutputShader = m_Device->m_OutputShader;
     m_Frame->Readback = false;
+    m_Frame->Presentation = PresentationResolution().Output;
     m_Device->m_PresentFrame = std::move(m_Frame);
     m_SubmittedGeneration = true;
 }
@@ -417,21 +571,50 @@ void MetalFramebuffer::SetWorldProducer()
         m_Attachments->Role = "world_radiance";
 }
 void MetalFramebuffer::ResolveReflectionsTo(const Ref<Framebuffer>& destination,
-                                          const ScreenReflectionResolve& parameters)
+                                          const ScreenReflectionResolve& parameters,
+                                          const Ref<Framebuffer>& planar)
 {
     auto target=std::dynamic_pointer_cast<MetalFramebuffer>(destination);
+    Check(parameters.Options.w == 0 || ((parameters.Options.w == 2 || parameters.Options.w == 4) && parameters.Options.x == 0 && !planar),
+        "Spatial reflection integration requires a shaded 2x grid");
+    const unsigned factor = parameters.Options.w ? 2 : 1;
     Check(target && target.get()!=this && target->m_Device==m_Device && m_WorldProducer &&
         m_Attachments->Targets[3] && target->m_Specification.Attachments.Attachments.size()==3 &&
         m_Frame && !m_Frame->World && !Backend().IsFramebufferBound(m_Frame) && target->m_Frame &&
         Backend().IsFramebufferBound(target->m_Frame) && target->m_Frame->Draws.empty() &&
-        !target->m_Frame->World && m_Frame->Width==target->m_Frame->Width &&
-        m_Frame->Height==target->m_Frame->Height,
+        !target->m_Frame->World && m_Frame->Width==factor * target->m_Frame->Width &&
+        m_Frame->Height==factor * target->m_Frame->Height,
         "SSR requires a private unbound surface producer and a bound empty HDR destination");
-    target->m_Frame->PresentationShader=std::static_pointer_cast<MetalShader>(Backend().LoadShader("ScreenReflections"));
+    target->m_Frame->PresentationShader=std::static_pointer_cast<MetalShader>(Backend().LoadShader("ScreenReflections", 32, parameters.Options.w == 4));
     target->m_Frame->Reflections=parameters;
+    if (planar) {
+        auto capture=std::dynamic_pointer_cast<MetalFramebuffer>(planar);
+        Check(capture && capture.get()!=this && capture!=target && capture->m_Device==m_Device &&
+            capture->m_Frame && !Backend().IsFramebufferBound(capture->m_Frame) &&
+            capture->m_Frame->Attachments->Targets[0], "Planar reflection requires an unbound HDR producer");
+        capture->m_Frame->Readback=false;
+        capture->m_Frame->Attachments->Role = "planar_reflection";
+        target->m_Frame->PlanarSource=std::move(capture->m_Frame);
+        capture->m_SubmittedGeneration=true;
+    }
     m_Frame->Readback=false;
     target->m_Frame->World=std::move(m_Frame);
     m_SubmittedGeneration=true;
+}
+void MetalFramebuffer::AttachSpatialReflectionCenter(const Ref<Framebuffer>& center,
+    const std::shared_ptr<std::atomic<bool>>& submitted)
+{
+    auto producer = std::dynamic_pointer_cast<MetalFramebuffer>(center);
+    Check(m_Frame && Backend().IsFramebufferBound(m_Frame) && m_Frame->Reflections &&
+        m_Frame->Reflections->Options.w && !m_Frame->MotionSource && submitted &&
+        producer && producer->m_Device == m_Device && producer->m_TemporalProducer && producer->m_Frame &&
+        !Backend().IsFramebufferBound(producer->m_Frame) && producer->m_Frame->Width == m_Frame->Width &&
+        producer->m_Frame->Height == m_Frame->Height,
+        "Spatial reflection integration needs an unbound center metadata producer");
+    m_Frame->MotionSource = std::move(producer->m_Frame);
+    m_Frame->MotionSource->Readback = false;
+    m_Frame->SpatialReflectionSubmitted = submitted;
+    producer->m_SubmittedGeneration = true;
 }
 void MetalFramebuffer::CompositeWorldTo(const Ref<Framebuffer>& destination, float exposure,
                                         const BloomPyramid* bloom, const ExposureMeterPass* meter,
@@ -445,6 +628,28 @@ void MetalFramebuffer::CompositeWorldTo(const Ref<Framebuffer>& destination, flo
         m_Frame->Width == target->m_Frame->Width && m_Frame->Height == target->m_Frame->Height,
         "World conversion requires an unbound world and a bound empty destination of equal extent");
     target->m_Frame->PresentationShader = std::static_pointer_cast<MetalShader>(Backend().LoadShader("WorldPresentation"));
+    if (m_OpticalExtent.x && m_OpticalExtent != glm::uvec2(m_Frame->Width,m_Frame->Height) &&
+        (shutter || defocus || bloom)) {
+        auto spec = m_Specification;
+        spec.Width = m_OpticalExtent.x;
+        spec.Height = m_OpticalExtent.y;
+        if (!m_OpticalGuide) m_OpticalGuide = std::make_shared<MetalFramebuffer>(m_Device,spec);
+        else m_OpticalGuide->Resize(spec.Width,spec.Height);
+        // This private frame is encoded after World. It owns the dependency, while the
+        // presentation packet keeps World as the sharp color and picking source.
+        if (!m_Device->m_SpatialShader)
+            m_Device->m_SpatialShader = std::make_shared<MetalShader>(m_Device, "SpatialComposition",32);
+        auto guide = std::make_shared<MetalRenderer2DFrame>();
+        guide->Width = spec.Width;
+        guide->Height = spec.Height;
+        guide->Attachments = m_OpticalGuide->m_Attachments;
+        guide->Attachments->Role = "optical_guide";
+        guide->Readback = false;
+        guide->QueueOrderedProducer = true;
+        guide->SpatialSource = m_Frame;
+        guide->SpatialShader = m_Device->m_SpatialShader;
+        target->m_Frame->OpticalGuide = std::move(guide);
+    } else m_OpticalGuide.reset();
     if (color) {
         target->m_Frame->ColorGrade = color->Parameters;
         if (color->LUT)
@@ -515,7 +720,8 @@ void MetalFramebuffer::CompositeWorldTo(const Ref<Framebuffer>& destination, flo
         packet.BloomShader = std::static_pointer_cast<MetalShader>(Backend().LoadShader("BloomFilter"));
         packet.BloomIntensity = bloom->Intensity;
         packet.BloomMetrics = bloom->Timing;
-        auto source = m_Frame->Attachments;
+        const auto guide = packet.OpticalGuide ? packet.OpticalGuide->Attachments : m_Frame->Attachments;
+        auto source = guide;
         auto append = [&](const Ref<Framebuffer>& output,
                           const std::shared_ptr<const MetalFramebufferAttachments>& fine, float mode) {
             const auto& targetAttachments = static_cast<const MetalFramebuffer&>(*output).m_Attachments;
@@ -524,7 +730,7 @@ void MetalFramebuffer::CompositeWorldTo(const Ref<Framebuffer>& destination, flo
             source = targetAttachments;
         };
         for (const auto& level : bloom->Levels)
-            append(level.Down, source, source == m_Frame->Attachments ? 0.f : 1.f);
+            append(level.Down, source, source == guide ? 0.f : 1.f);
         if (bloom->BuildBloom)
             for (size_t i = bloom->Levels.size() - 1; i > 0; --i) {
                 const auto& fine = bloom->Levels[i - 1];

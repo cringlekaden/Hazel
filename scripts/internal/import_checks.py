@@ -19,6 +19,64 @@ def pack_fixture(path, document, binary):
                      + metadata + binary)
 
 
+def revised_skeletal_take(run, descriptor, assets, working):
+    """A changed named take keeps its binding, including after a subsequent rename."""
+    fixture = hz.ROOT / 'tests/fixtures/SkeletalAnimation/RiggedSimple.glb'
+    raw = fixture.read_bytes()
+    size, = struct.unpack_from('<I', raw, 12)
+    document = json.loads(raw[20:20+size])
+    binary = raw[20+size:]
+    source = working / 'RiggedSimpleNamed.glb'
+    document['animations'][0]['name'] = 'Bend'
+    pack_fixture(source, document, binary)
+
+    def invoke(args, diagnostic=None):
+        result = run(args)
+        if diagnostic is None and result.returncode:
+            raise RuntimeError(result.stdout + result.stderr)
+        if diagnostic and (not result.returncode or diagnostic not in result.stderr):
+            raise RuntimeError('Expected ' + diagnostic + ': ' + result.stdout + result.stderr)
+
+    destination = Path('Imported/RiggedSimpleNamed')
+    invoke(['import-gltf', descriptor, source, destination])
+    rig, = (assets / destination / 'meshes').glob('*.hmesh')
+    for key in ('meshes', 'skins', 'materials', 'images', 'textures', 'samplers'):
+        document.pop(key, None)
+    for node in document['nodes']:
+        node.pop('mesh', None)
+        node.pop('skin', None)
+    target = Path('Named.hclips')
+    command = ['import-clips', descriptor, source, target, rig.relative_to(assets)]
+    pack_fixture(source, document, binary)
+    invoke(command)
+    library = assets / target
+    original = library.read_bytes()[72:]
+    if original[:8] != b'HZSLIB01':
+        raise RuntimeError('Fresh import changed the legacy envelope')
+    stable_id = original[12:44]
+    take = document['animations'][0]
+    take['channels'].pop()
+    pack_fixture(source, document, binary)
+    invoke(command)
+    edited = library.read_bytes()[72:]
+    if edited[:8] != b'HZSLIB02' or edited[12:44] != stable_id or edited[44:76] == stable_id:
+        raise RuntimeError('Edited take lost its binding or failed to distinguish source curves')
+    take['name'] = 'Renamed'
+    pack_fixture(source, document, binary)
+    invoke(command)
+    accepted = library.read_bytes()
+    if accepted[72+12:72+76] != edited[12:76]:
+        raise RuntimeError('Renaming a revised take changed its binding or source digest')
+    other = copy.deepcopy(take)
+    other['channels'] = [take['channels'].pop()]
+    document['animations'].append(other)
+    pack_fixture(source, document, binary)
+    invoke(command, 'clip changed or disappeared')
+    if library.read_bytes() != accepted:
+        raise RuntimeError('Ambiguous edited names replaced the accepted library')
+    print('PASS: revised named clip, later rename and ambiguous edit retention', flush=True)
+
+
 def reference_imports(configuration, working, env):
     source=hz.ROOT/'examples/RenderingReference/Assets/Reference/Import_v1'
     metadata=json.loads((source/'sources.json').read_text())
@@ -32,6 +90,7 @@ def reference_imports(configuration, working, env):
     result=run(['create','--name','Native Import Qualification','--identifier','ImportQualification','--destination',project,'--templates',hz.ROOT/'Hazel/Resources/Templates'])
     if result.returncode:raise RuntimeError(result.stdout+result.stderr)
     descriptor=project/'ImportQualification.hproj'
+    revised_skeletal_take(run, descriptor, project/'Assets', working)
     for name,case in metadata['cases'].items():
         file=source/'Sources'/name
         if hashlib.sha256(file.read_bytes()).hexdigest()!=case['sha256']:raise RuntimeError('Frozen import source changed: '+name)

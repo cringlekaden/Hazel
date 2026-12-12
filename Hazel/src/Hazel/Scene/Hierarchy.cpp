@@ -4,7 +4,7 @@
 #include "Scene.h"
 #include <algorithm>
 #include <cmath>
-#include <glm/gtx/quaternion.hpp>
+#include <glm/gtx/euler_angles.hpp>
 #include <set>
 #include <stdexcept>
 
@@ -119,7 +119,9 @@ TransformComponent Scene::ExactTRS(const glm::mat4 &m) {
         std::abs(glm::dot(basis[1], basis[2])) > tolerance)
         throw std::runtime_error("Keep World would require shear; local transforms support TRS "
                                  "only. Use Keep Local explicitly");
-    value.Rotation = glm::eulerAngles(glm::normalize(glm::quat_cast(basis)));
+    // TransformComponent composes Z * Y * X. Extract directly from the matrix
+    // so yaw near ±90 degrees survives the reconstruction check.
+    glm::extractEulerAngleZYX(glm::mat4(basis), value.Rotation.z, value.Rotation.y, value.Rotation.x);
     const auto rebuilt = value.GetTransform();
     for (int c = 0; c < 4; ++c)
         for (int r = 0; r < 4; ++r)
@@ -144,11 +146,17 @@ void Scene::ValidateGraph(const Relationships &graph, const Transforms &transfor
                                      m_Registry.has<CircleCollider2DComponent>(handle)))
             throw std::runtime_error(
                 "Rigidbody/collider owners must be roots; visual children may follow a root body");
+        if (rel.Parent && m_Physics3D && m_Physics3D->MovingBody(id))
+            throw std::runtime_error("A translating body requires a scene root");
         const auto override = transforms.find(id);
         ValidatePhysics(Entity(handle, const_cast<Scene *>(this)),
                         override != transforms.end() ? override->second
                                                      : m_Registry.get<TransformComponent>(handle));
         const auto world = World(id, graph, transforms);
+        if (m_Physics3D && m_Physics3D->Capsule(id) &&
+            (!PhysicsWorld3D::IsRigid(world) ||
+             (uint64_t(rel.Parent) && !PhysicsWorld3D::IsRigid(World(rel.Parent, graph, transforms)))))
+            throw std::runtime_error("A live capsule requires a rigid transform and rigid parent");
         if (m_Registry.has<CameraComponent>(handle) &&
             m_Registry.get<CameraComponent>(handle).Primary)
             Finite(glm::inverse(world));
@@ -231,6 +239,8 @@ void Scene::ValidatePhysics(Entity e, const TransformComponent &tc, const Rigidb
 }
 void Scene::SetLocalTransform(Entity e, const TransformComponent &value) {
     CheckEntity(e);
+    if (m_Physics3D && m_Physics3D->MovingBody(e.GetUUID()))
+        throw std::runtime_error("The fixed tick owns this translating body's pose during simulation");
     Transforms change{{e.GetUUID(), value}};
     // Topology is unchanged. Only this subtree's world matrices can change;
     // graph edits/load/copy retain full ValidateGraph. Avoid rescanning every
@@ -240,6 +250,11 @@ void Scene::SetLocalTransform(Entity e, const TransformComponent &value) {
         const auto& local=id==e.GetUUID()?value:entity.GetComponent<TransformComponent>();
         ValidatePhysics(entity,local);
         auto world=World(id,m_Relationships,change);
+        const auto parent = GetRelationship(entity).Parent;
+        if (m_Physics3D && m_Physics3D->Capsule(id) &&
+            (!PhysicsWorld3D::IsRigid(world) ||
+             (uint64_t(parent) && !PhysicsWorld3D::IsRigid(World(parent, m_Relationships, change)))))
+            throw std::runtime_error("A live capsule requires a rigid transform and rigid parent");
         if(entity.HasComponent<CameraComponent>() && entity.GetComponent<CameraComponent>().Primary)Finite(glm::inverse(world));
     }
     const auto &accepted = e.GetComponent<TransformComponent>();

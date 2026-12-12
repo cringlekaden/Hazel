@@ -105,6 +105,9 @@ namespace Hazel {
 	template<typename T> void Scene::OnComponentRemoving(Entity entity)
 	{
         ChangedAuthoringStructure(entity.GetUUID(), typeid(T));
+        if constexpr (std::is_same_v<T, JointAttachmentComponent>) m_JointAttachments.erase(entity.GetUUID());
+        if constexpr (std::is_same_v<T, StaticCollider3DComponent>) RemovePhysics3D(entity.GetUUID(), false);
+        if constexpr (std::is_same_v<T, CapsuleProbe3DComponent> || std::is_same_v<T, CharacterControllerComponent>) RemovePhysics3D(entity.GetUUID(), true);
         if constexpr(std::is_same_v<T,UIAppearanceComponent>) {}
         else if constexpr(std::is_same_v<T,UICanvasComponent> || std::is_same_v<T,UIRectComponent> ||
                      std::is_same_v<T,UILayoutComponent> || std::is_same_v<T,UIButtonComponent> ||

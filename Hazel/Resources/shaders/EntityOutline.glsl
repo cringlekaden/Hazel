@@ -9,15 +9,22 @@ uniform int u_Selected;
 uniform int u_Radius;
 uniform int u_FlipY;
 uniform vec4 u_EncodedColor;
+uniform vec4 u_OutputRect;
+bool selectedAt(vec2 center){
+    ivec2 dst=ivec2(floor(center-u_OutputRect.xy)), extent=ivec2(u_OutputRect.zw);
+    if(any(lessThan(dst,ivec2(0)))||any(greaterThanEqual(dst,extent)))return false;
+    if(u_FlipY==0)dst.y=extent.y-1-dst.y;
+    ivec2 size=textureSize(u_Entities,0);
+    ivec2 pixel=((2*dst+1)*size)/(2*extent);
+    pixel.y=size.y-1-pixel.y;
+    return texelFetch(u_Entities,pixel,0).r==u_Selected;
+}
 void main(){
-    ivec2 pixel=ivec2(gl_FragCoord.xy),size=textureSize(u_Entities,0);
-    if(u_FlipY!=0)pixel.y=size.y-1-pixel.y;
-    // Inner edge stays on visible selected coverage, never on an occluding wall.
-    if(texelFetch(u_Entities,pixel,0).r!=u_Selected)discard;
+    if(!selectedAt(gl_FragCoord.xy))discard;
     for(int y=-8;y<=8;++y)for(int x=-8;x<=8;++x){
-        if(x*x+y*y>u_Radius*u_Radius)continue;
-        ivec2 p=pixel+ivec2(x,y);
-        if(any(lessThan(p,ivec2(0)))||any(greaterThanEqual(p,size))||texelFetch(u_Entities,p,0).r!=u_Selected){o_Color=u_EncodedColor;return;}
+        if(x*x+y*y<=u_Radius*u_Radius && !selectedAt(gl_FragCoord.xy+vec2(x,y))){
+            o_Color=u_EncodedColor;return;
+        }
     }
     discard;
 }

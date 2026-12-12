@@ -1,4 +1,6 @@
 #include "hzpch.h"
+#include "Hazel/Animation/SkeletalGraph.h"
+#include "Hazel/Core/Application.h"
 #include "ScriptGlue.h"
 #include "ManagedString.h"
 #include <cmath>
@@ -182,9 +184,222 @@ namespace Hazel {
             mono_raise_exception(failure);
     }
 
+    static bool SpriteAnimationComponent_SetGraphBool(uint64_t id, MonoString* name, bool value)
+    {
+        MonoException* failure = nullptr;
+        bool applied = false;
+        try {
+            auto entity = CheckedSpriteEntity<SpriteAnimationComponent>(id);
+            if (entity) {
+                const auto parameter = ManagedStrings::Read(name, 80, 80, "Graph Boolean name");
+                applied = ScriptEngine::GetSceneContext()->SetSpriteGraphBool(entity, parameter, value);
+            }
+        } catch (const std::exception& error) {
+            failure = mono_get_exception_invalid_operation(error.what());
+        }
+        if (failure) mono_raise_exception(failure);
+        return applied;
+    }
+
+    static bool MeshRendererComponent_SetAnimationParameter(uint64_t id, MonoString *name, int type, double value)
+    {
+        MonoException *failure = nullptr;
+        bool applied = false;
+        try
+        {
+            const auto entity = CheckedSpriteEntity<MeshRendererComponent>(id);
+            if (entity)
+                applied = ScriptEngine::GetSceneContext()->SetAnimationGraphParameter(
+                    entity, ManagedStrings::Read(name, 80, 80, "Skeletal graph parameter"), GraphParameterType(type), value);
+        }
+        catch (const std::exception &error)
+        {
+            failure = mono_get_exception_invalid_operation(error.what());
+        }
+        if (failure) mono_raise_exception(failure);
+        return applied;
+    }
+
+    static bool MeshRendererComponent_SetAnimationFloat(uint64_t id, MonoString* name, float value)
+    {
+        return MeshRendererComponent_SetAnimationParameter(id, name, int(GraphParameterType::Float), value);
+    }
+
+    static Entity FindLiveEntity(uint64_t id)
+    {
+        auto* scene = ScriptEngine::GetSceneContext();
+        return scene && !scene->IsStopping() && scene->IsEntityValid(UUID(id))
+            ? scene->GetEntityByUUID(UUID(id)) : Entity{};
+    }
+
+    static bool MeshRendererComponent_SetModelReach(uint64_t id, const glm::vec3* target, const glm::vec3* pole, bool clear)
+    {
+        const auto entity = FindLiveEntity(id);
+        return entity && target && pole && ScriptEngine::GetSceneContext()->SetModelReach(entity,*target,*pole,clear);
+    }
+
+    static bool Entity_BindJointAttachment(uint64_t id, MonoString* joint)
+    {
+        auto entity = FindLiveEntity(id);
+        if (!entity) return false;
+        try { return ScriptEngine::GetSceneContext()->BindJointAttachment(entity, ManagedStrings::Read(joint,256,256,"Joint key")); }
+        catch (const std::exception&) { return false; }
+    }
+    static bool Entity_GetJointAttachmentPosition(uint64_t id, glm::vec3* position)
+    {
+        auto entity = FindLiveEntity(id);
+        return entity && position && ScriptEngine::GetSceneContext()->JointAttachmentPosition(entity,*position);
+    }
+
+    static uint32_t Physics3D_Layer(MonoString* name)
+    {
+        auto* session = ScriptEngine::GetRuntimeSession();
+        const auto project = session ? session->GetProject() : Project::GetActive();
+        if (!project) return 0;
+        try { return project->GetConfig().CollisionBit(ManagedStrings::Read(name, 64, 64, "Collision layer")); }
+        catch (const std::exception&) { return 0; }
+    }
+
+    static bool Physics3D_Cast(bool sphere, float radius, const glm::vec3* origin, const glm::vec3* displacement,
+        uint32_t categories, uint32_t layers, uint64_t ignore, uint64_t* entity, glm::vec3* point, glm::vec3* normal, float* fraction)
+    {
+        *entity = 0;
+        *point = *normal = glm::vec3(0);
+        *fraction = 0;
+        const auto* scene = ScriptEngine::GetSceneContext();
+        if (!scene || scene->IsStopping() || !scene->GetPhysics3D()) return false;
+        const CollisionFilter3D filter{layers, UUID(ignore), categories};
+        const auto* world = scene->GetPhysics3D();
+        const auto hit = sphere ? world->SweepSphere(radius, *origin, *displacement, filter) :
+            world->RayCast(*origin, *displacement, filter);
+        if (!hit || !scene->IsEntityValid(hit->Entity)) return false;
+        *entity = hit->Entity;
+        *point = hit->Position;
+        *normal = hit->Normal;
+        *fraction = hit->Fraction;
+        return true;
+    }
+
+    static PhysicsWorld3D* BodyWorld(uint64_t id)
+    {
+        return FindLiveEntity(id) ? ScriptEngine::GetSceneContext()->GetPhysics3D() : nullptr;
+    }
+
+    static bool Body3D_Command(uint64_t id, int command, const glm::vec3* value)
+    {
+        auto* world = BodyWorld(id);
+        return world && command >= 0 && command <= int(BodyCommand3D::Reset) &&
+            world->CommandBody(id, BodyCommand3D(command), *value);
+    }
+
+    static bool Body3D_MoveKinematic(uint64_t id, const glm::vec3* target)
+    {
+        auto* world = BodyWorld(id);
+        return world && world->MoveKinematic(id, *target);
+    }
+
+    static bool Body3D_Velocity(uint64_t id, glm::vec3* linear, glm::vec3* angular, int32_t* active)
+    {
+        auto* world = BodyWorld(id);
+        bool awake = false;
+        *linear = *angular = glm::vec3(0);
+        const bool ok = world && world->BodyVelocity(id, *linear, *angular, awake);
+        *active = awake;
+        return ok;
+    }
+
+    static bool CharacterControllerComponent_SetMoveIntent(uint64_t id, const glm::vec3* direction, float speed)
+    {
+        const auto entity = FindLiveEntity(id);
+        return entity && ScriptEngine::GetSceneContext()->SetCharacterMove(entity, *direction, speed);
+    }
+
+    static bool CharacterControllerComponent_SetFacingIntent(uint64_t id, const glm::vec3* direction)
+    {
+        const auto entity = FindLiveEntity(id);
+        return entity && ScriptEngine::GetSceneContext()->SetCharacterFacing(entity, *direction);
+    }
+
+    static bool CharacterControllerComponent_SetRootMotion(uint64_t id, bool enabled)
+    {
+        const auto entity = FindLiveEntity(id);
+        return entity && ScriptEngine::GetSceneContext()->SetCharacterRootMotion(entity, enabled);
+    }
+
+    static bool CharacterControllerComponent_TryGetRootMotion(uint64_t id, int32_t* enabled)
+    {
+        const auto entity = FindLiveEntity(id);
+        Scene::CharacterMotion motion;
+        const bool available = entity && ScriptEngine::GetSceneContext()->GetCharacterMotion(entity, motion);
+        *enabled = motion.RootDriven ? 1 : 0;
+        return available;
+    }
+
+    static bool CharacterControllerComponent_RequestTurn(uint64_t id, int32_t direction)
+    {
+        const auto entity = FindLiveEntity(id);
+        return entity && ScriptEngine::GetSceneContext()->RequestCharacterTurn(entity, direction);
+    }
+
+    static bool CharacterControllerComponent_RequestJump(uint64_t id)
+    {
+        const auto entity = FindLiveEntity(id);
+        return entity && ScriptEngine::GetSceneContext()->RequestCharacterJump(entity);
+    }
+
+    static bool CharacterControllerComponent_Teleport(uint64_t id, glm::vec3* feet, float yaw)
+    {
+        auto entity = FindLiveEntity(id);
+        return entity && feet && ScriptEngine::GetSceneContext()->RequestCharacterTeleport(entity, *feet, yaw);
+    }
+
+    static bool CharacterControllerComponent_RequestRestart(uint64_t id)
+    {
+        const auto entity = FindLiveEntity(id);
+        return entity && ScriptEngine::GetSceneContext()->RequestCharacterRestart(entity);
+    }
+
+    static bool CharacterControllerComponent_GetMotion(uint64_t id, glm::vec3* velocity, glm::vec3* facing,
+                                                       int32_t* support, uint64_t* jumpTick, uint64_t* landTick)
+    {
+        const auto entity = FindLiveEntity(id);
+        Scene::CharacterMotion motion;
+        const bool available = entity && ScriptEngine::GetSceneContext()->GetCharacterMotion(entity, motion);
+        *velocity = motion.Velocity;
+        *facing = motion.Facing;
+        *support = int32_t(motion.Ground);
+        *jumpTick = motion.JumpTick;
+        *landTick = motion.LandTick;
+        return available;
+    }
+
+    static bool CharacterControllerComponent_GetDisplacements(uint64_t id,glm::vec3* requested,glm::vec3* actor,
+                                                              glm::vec3* support,glm::vec3* external,glm::vec3* relative)
+    {
+        const auto entity=FindLiveEntity(id);
+        Scene::CharacterMotion motion;
+        const bool available=entity && ScriptEngine::GetSceneContext()->GetCharacterMotion(entity,motion);
+        *requested=motion.RequestedPlanar;
+        *actor=motion.ResolvedPlanar;
+        *support=motion.SupportDisplacement;
+        *external=motion.ExternalDisplacement;
+        *relative=motion.SupportRelative;
+        return available;
+    }
+
     static void SpriteAnimationComponent_Control(uint64_t id,int action) {
         auto entity=CheckedSpriteEntity<SpriteAnimationComponent>(id);if(!entity)return;
         auto& a=entity.GetComponent<SpriteAnimationComponent>();
+        if(a.ResolvedGraph) {
+            if(action==2) {
+                a.GraphInstance.Reset(a.ResolvedGraph->Definition,a.Playback,false);
+                a.Resolved=a.ResolvedGraph->Clips.at(a.GraphInstance.Active);
+            } else {
+                a.GraphInstance.Running=action==1;
+                a.Playback.Playing=action==1 && !a.Playback.Finished;
+            }
+            return;
+        }
         if(action==0)a.Playback.Playing=false;
         else if(action==2)a.Playback.Reset();
         else if(action==1 && a.Resolved){if(a.Playback.Finished)a.Playback.Reset();a.Playback.Playing=true;}
@@ -203,7 +418,7 @@ namespace Hazel {
     }
     static bool SpriteAnimationComponent_State(uint64_t id,bool finished) {
         auto entity=CheckedSpriteEntity<SpriteAnimationComponent>(id);if(!entity)return false;
-        auto& a=entity.GetComponent<SpriteAnimationComponent>();return finished?a.Playback.Finished:a.Playback.Playing;
+        auto& a=entity.GetComponent<SpriteAnimationComponent>();return finished?a.Playback.Finished:(a.ResolvedGraph?a.GraphInstance.Running:a.Playback.Playing);
     }
 
     static bool Entity_HasComponent(UUID entityID,MonoReflectionType* componentType) {
@@ -745,6 +960,34 @@ namespace Hazel {
         catch(const std::exception& e){failure=mono_get_exception_invalid_operation(e.what());}
         if(failure)mono_raise_exception(failure);
     }
+    static bool Input_IsGameplayEnabled()
+    {
+        auto* session = ScriptEngine::GetRuntimeSession();
+        return Application::TryGet() && Input::IsFocused() && (!session || session->IsGameplayInputEnabled());
+    }
+
+    static bool Input_GetPrimaryCameraPlanarBasis(glm::vec3* forward, glm::vec3* right)
+    {
+        *forward = {0, 0, -1};
+        *right = {1, 0, 0};
+        auto* scene = ScriptEngine::GetSceneContext();
+        auto camera = scene ? scene->GetPrimaryCameraEntity() : Entity{};
+        if (!camera) return false;
+        const auto world = scene->GetWorldTransform(camera);
+        const glm::vec3 projected(-world[2].x, 0, -world[2].z);
+        const float length = glm::length(projected);
+        if (!std::isfinite(length) || length < 1e-5f) return false;
+        *forward = projected / length;
+        *right = glm::cross(*forward, glm::vec3(0, 1, 0));
+        return true;
+    }
+
+    static bool Input_WasKeyPressed(KeyCode key)
+    {
+        auto* session = ScriptEngine::GetRuntimeSession();
+        return session && session->WasGameplayKeyPressed(key);
+    }
+
     static bool Input_IsKeyDown(KeyCode keycode) {
         auto* session = ScriptEngine::GetRuntimeSession();
         return (!session || session->IsGameplayInputEnabled()) && Input::IsKeyPressed(keycode);
@@ -777,6 +1020,9 @@ namespace Hazel {
 		RegisterComponent<TextComponent>("Hazel.TextComponent");
         RegisterComponent<CameraComponent>("Hazel.CameraComponent");
         RegisterComponent<SpriteRendererComponent>("Hazel.SpriteRendererComponent");
+        RegisterComponent<MeshRendererComponent>("Hazel.MeshRendererComponent");
+        RegisterComponent<StaticCollider3DComponent>("Hazel.Body3DComponent");
+        RegisterComponent<CharacterControllerComponent>("Hazel.CharacterControllerComponent");
         RegisterComponent<SpriteAnimationComponent>("Hazel.SpriteAnimationComponent");
         RegisterComponent<AudioSourceComponent>("Hazel.AudioSourceComponent");
         RegisterComponent<UICanvasComponent>("Hazel.UICanvasComponent");
@@ -800,7 +1046,7 @@ namespace Hazel {
 
 	void ScriptGlue::ValidateComponents(MonoImage* image)
 	{
-		for (const char* name : { "Hazel.TransformComponent", "Hazel.Rigidbody2DComponent", "Hazel.TextComponent", "Hazel.CameraComponent", "Hazel.SpriteRendererComponent", "Hazel.SpriteAnimationComponent", "Hazel.AudioSourceComponent", "Hazel.UICanvasComponent", "Hazel.UIRectComponent", "Hazel.UILayoutComponent", "Hazel.UITextStyleComponent", "Hazel.UINineSliceComponent", "Hazel.UIButtonComponent", "Hazel.UIRadioGroupComponent", "Hazel.UIProgressComponent", "Hazel.UISliderComponent", "Hazel.UIScrollViewComponent", "Hazel.UIDropdownComponent", "Hazel.UITabsComponent", "Hazel.UITabComponent", "Hazel.UITooltipComponent", "Hazel.UIAppearanceComponent" })
+		for (const char* name : { "Hazel.TransformComponent", "Hazel.Rigidbody2DComponent", "Hazel.CharacterControllerComponent", "Hazel.Body3DComponent", "Hazel.MeshRendererComponent", "Hazel.TextComponent", "Hazel.CameraComponent", "Hazel.SpriteRendererComponent", "Hazel.SpriteAnimationComponent", "Hazel.AudioSourceComponent", "Hazel.UICanvasComponent", "Hazel.UIRectComponent", "Hazel.UILayoutComponent", "Hazel.UITextStyleComponent", "Hazel.UINineSliceComponent", "Hazel.UIButtonComponent", "Hazel.UIRadioGroupComponent", "Hazel.UIProgressComponent", "Hazel.UISliderComponent", "Hazel.UIScrollViewComponent", "Hazel.UIDropdownComponent", "Hazel.UITabsComponent", "Hazel.UITabComponent", "Hazel.UITooltipComponent", "Hazel.UIAppearanceComponent" })
 			if (!mono_reflection_type_from_name(const_cast<char*>(name), image))
 				throw std::runtime_error(std::string("Missing managed component: ") + name);
 	}
@@ -851,7 +1097,31 @@ namespace Hazel {
         HZ_ADD_INTERNAL_CALL(SpriteRendererComponent_SetSprite);
         HZ_ADD_INTERNAL_CALL(AudioSourceComponent_Play);
         HZ_ADD_INTERNAL_CALL(AudioSourceComponent_Stop);
+        HZ_ADD_INTERNAL_CALL(MeshRendererComponent_SetModelReach);
+        HZ_ADD_INTERNAL_CALL(Entity_BindJointAttachment);
+        HZ_ADD_INTERNAL_CALL(Entity_GetJointAttachmentPosition);
+        HZ_ADD_INTERNAL_CALL(MeshRendererComponent_SetAnimationFloat);
+        HZ_ADD_INTERNAL_CALL(MeshRendererComponent_SetAnimationParameter);
+        HZ_ADD_INTERNAL_CALL(Body3D_Command);
+        HZ_ADD_INTERNAL_CALL(Body3D_MoveKinematic);
+        HZ_ADD_INTERNAL_CALL(Body3D_Velocity);
+        HZ_ADD_INTERNAL_CALL(Physics3D_Layer);
+        HZ_ADD_INTERNAL_CALL(Physics3D_Cast);
+        HZ_ADD_INTERNAL_CALL(CharacterControllerComponent_SetMoveIntent);
+        HZ_ADD_INTERNAL_CALL(CharacterControllerComponent_SetFacingIntent);
+        HZ_ADD_INTERNAL_CALL(CharacterControllerComponent_RequestJump);
+        HZ_ADD_INTERNAL_CALL(CharacterControllerComponent_SetRootMotion);
+        HZ_ADD_INTERNAL_CALL(CharacterControllerComponent_TryGetRootMotion);
+        HZ_ADD_INTERNAL_CALL(CharacterControllerComponent_RequestTurn);
+        HZ_ADD_INTERNAL_CALL(CharacterControllerComponent_Teleport);
+        HZ_ADD_INTERNAL_CALL(CharacterControllerComponent_RequestRestart);
+        HZ_ADD_INTERNAL_CALL(CharacterControllerComponent_GetMotion);
+        HZ_ADD_INTERNAL_CALL(CharacterControllerComponent_GetDisplacements);
+        HZ_ADD_INTERNAL_CALL(Input_IsGameplayEnabled);
+        HZ_ADD_INTERNAL_CALL(Input_WasKeyPressed);
+        HZ_ADD_INTERNAL_CALL(Input_GetPrimaryCameraPlanarBasis);
         HZ_ADD_INTERNAL_CALL(SpriteAnimationComponent_Play);
+        HZ_ADD_INTERNAL_CALL(SpriteAnimationComponent_SetGraphBool);
         HZ_ADD_INTERNAL_CALL(SpriteAnimationComponent_Control);
         HZ_ADD_INTERNAL_CALL(SpriteAnimationComponent_State);
 		HZ_ADD_INTERNAL_CALL(SaveData_IsPersistent);

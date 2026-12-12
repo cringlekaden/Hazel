@@ -36,3 +36,11 @@ examples/RenderingShowcase/Assets/** -text
 *.henv.accepted -text
 *.hlight binary
 *.hdr binary
+
+# The public tour and imported source bundles share the qualification hashes.
+examples/NightFlight/Assets/** -text
+examples/NightFlight/NightFlight.hproj -text
+examples/CairnRelay/Assets/Characters/Surveyor/source/** -text
+examples/CairnRelay/Assets/Coast/source/** -text
+
+tests/fixtures/Tutorial/Assets/Licenses/** -text -whitespace

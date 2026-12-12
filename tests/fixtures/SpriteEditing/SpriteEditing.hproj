@@ -1,0 +1,10 @@
+Project:
+  Name: SpriteEditing
+  StartScene: Scenes/Meadow.hazel
+  AssetDirectory: Assets
+  ScriptModulePath: Scripts/Binaries/SpriteEditing.dll
+
+  NewSceneDefaults:
+    Projection: Orthographic
+    Navigation: Planar
+    Presentation: {Mode: DisplayReferred, Background: [0.010022826, 0.010022826, 0.010022826, 1]}

@@ -1,0 +1,12 @@
+Mesh:
+  Version: 1
+  ID: 37da783870082315
+  Name: Mannequin
+  Import: Characters/Surveyor/Import.himport
+  Slots:
+    - ID: d6a6c490c1d92b8e
+      Name: Surface 1
+      Material: Characters/Surveyor/materials/a1ccf115fe59aab9.hmat
+    - ID: 0298e549222b87aa
+      Name: Surface 2
+      Material: Characters/Surveyor/materials/bcdd553194745873.hmat

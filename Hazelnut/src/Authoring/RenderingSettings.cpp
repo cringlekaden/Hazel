@@ -66,10 +66,31 @@ namespace Hazel {
             Notify("New-scene defaults saved. Existing scenes and workspaces retain their authored values.");return true;
         }catch(const std::exception& error){return m_Editor.ActionFailed(error.what());}
     }
+    void AuthoringPanel::DrawSceneReconstruction(ScenePresentation& settings) {
+        int choice = settings.Reconstruction == ReconstructionMode::MetalFXTemporal ? 3 :
+            settings.Reconstruction == ReconstructionMode::MetalFX ? 2 : settings.TemporalAA ? 1 : 0;
+        if (PropertyUI::Combo("scene-reconstruction", "World reconstruction", choice,
+                              "Native (no AA)\0Native TAA\0MetalFX spatial\0MetalFX temporal\0")) {
+            settings.Reconstruction = choice == 3 ? ReconstructionMode::MetalFXTemporal :
+                choice == 2 ? ReconstructionMode::MetalFX : ReconstructionMode::Basic;
+            settings.TemporalAA = choice == 1 || choice == 3;
+        }
+        int scale = int(settings.RenderScalePercent);
+        if (PropertyUI::SliderInt("world-render-scale","World render scale (%)",scale,50,100))
+            settings.RenderScalePercent=unsigned(scale);
+        int quality = settings.OpaqueSamples == 4 ? 2 : settings.OpaqueSamples == 2 ? 1 : 0;
+        if (PropertyUI::Combo("opaque-msaa", "Opaque geometry MSAA", quality, "Off\0" "2 samples\0" "4 samples\0"))
+            settings.OpaqueSamples = 1u << quality;
+        if (choice == 2 || choice == 3)
+            PropertyUI::Checkbox("native-aa-fallback", choice == 3 ? "Use native TAA on MetalFX fallback" :
+                                 "Native TAA before spatial scaling", settings.TemporalAA);
+    }
     void AuthoringPanel::SceneSettings() {
         if(!m_ShowSceneSettings || !m_Editor.m_EditorScene)return;
         ImGui::SetNextWindowSize({540,340},ImGuiCond_FirstUseEver);
         ImGui::Begin("Scene Settings",&m_ShowSceneSettings);
+        ImGui::TextDisabled("Applies to this scene");
+        ImGui::TextWrapped("Apply previews the changes. Save the scene to keep them for Play and export.");
         auto& scene=*m_Editor.m_EditorScene;
         if(m_PresentationScene!=scene.GetIdentity()){m_PresentationScene=scene.GetIdentity();m_ScenePresentationDraft=scene.Presentation();}
         // Keep Apply/Revert visible as the renderer form grows; only fields scroll.
@@ -83,12 +104,14 @@ namespace Hazel {
             if (mode) m_ScenePresentationDraft.Exposure.Mode = ExposureMode::Automatic;
             if(!mode) {
                 m_ScenePresentationDraft.TemporalAA=false;
+                m_ScenePresentationDraft.Reconstruction=ReconstructionMode::Basic;
+                m_ScenePresentationDraft.OpaqueSamples=1;
                 m_ScenePresentationDraft.ScreenReflections.Enabled=false;
                 m_ScenePresentationDraft.Bloom.Enabled = false;
             }
         }
         if (mode) DrawCameraExposure(m_ScenePresentationDraft.Exposure);
-        ImGui::SeparatorText("Temporal antialiasing");
+        ImGui::SeparatorText("HDR presentation");
         ImGui::BeginDisabled(!mode);
         auto& bloom = m_ScenePresentationDraft.Bloom;
         PropertyUI::Checkbox("bloom-enable", "HDR bloom", bloom.Enabled);
@@ -96,10 +119,16 @@ namespace Hazel {
             PropertyUI::SliderFloat("bloom-intensity", "Bloom intensity", bloom.Intensity, 0, .25f);
             PropertyUI::SliderFloat("bloom-radius", "Bloom radius", bloom.Radius, 0, 1);
         }
-        PropertyUI::Checkbox("taa-enable","HDR TAA (Metal 4)",m_ScenePresentationDraft.TemporalAA);
+        ImGui::SeparatorText("Antialiasing and reconstruction");
+        DrawSceneReconstruction(m_ScenePresentationDraft);
         ImGui::EndDisabled();
-        ImGui::TextWrapped("Full-resolution rigid-mesh antialiasing. Requires scene-referred HDR. World 2D and screen UI stay unjittered. History rejects cuts and newly exposed geometry.");
-        if(Renderer::GetAPI()!=RendererAPI::API::Metal)ImGui::TextWrapped("TAA is unavailable on OpenGL; the saved request is inactive.");
+        if (m_Editor.m_Framebuffer && !m_Editor.m_Framebuffer->ReconstructionStatus().empty()) {
+            auto layout=m_Editor.m_Framebuffer->PresentationResolution();
+            ImGui::Text("World %u x %u   Output %u x %u",layout.Scene.Extent.x,layout.Scene.Extent.y,layout.Output.Extent.x,layout.Output.Extent.y);
+            ImGui::TextDisabled("%s",m_Editor.m_Framebuffer->ReconstructionStatus().c_str());
+        }
+        ImGui::TextWrapped("MetalFX temporal provides its own antialiasing. Native TAA requires scene-referred HDR. World 2D and screen UI stay unjittered. History rejects cuts and newly exposed geometry.");
+        if(Renderer::GetAPI()!=RendererAPI::API::Metal)ImGui::TextWrapped("OpenGL uses its native single-sample path for these settings.");
         ImGui::SeparatorText("Screen-space reflections");
         auto& ssr=m_ScenePresentationDraft.ScreenReflections;
         ImGui::BeginDisabled(!mode);
@@ -171,9 +200,10 @@ namespace Hazel {
         ImGui::EndChild();
         bool valid=true;try{m_ScenePresentationDraft.Validate();}catch(const std::exception &e){PropertyUI::Validation(e.what());valid=false;}
         const auto can=Availability(EditorAction::EditScene);ImGui::BeginDisabled(!can||!valid);
-        if(ImGui::Button("Apply scene settings")) {
+        if(PropertyUI::PrimaryButton("Apply scene settings")) {
             PrepareSave();m_ActiveDocument=EditorDocument::Scene;
             if(!m_SceneHistory.Execute(scene,CreateScope<ScenePresentationCommand>(scene,m_ScenePresentationDraft)))m_Editor.ActionFailed(m_SceneHistory.TakeDiagnostic());
+            else if(m_Editor.m_Framebuffer) m_Editor.m_Framebuffer->ConfigureSceneReconstruction();
         }
         ImGui::EndDisabled();ImGui::SameLine();
         if(ImGui::Button("Revert form"))m_ScenePresentationDraft=scene.Presentation();

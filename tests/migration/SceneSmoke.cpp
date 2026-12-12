@@ -1,6 +1,7 @@
 #include "Hazel/Core/Resources.h"
 // Scene/entity ownership regressions; CPU-only until explicit renderer gates.
 #include "Hazel/Core/Log.h"
+#include "Hazel/Core/FileDocument.h"
 #include "Hazel/Scene/Scene.h"
 #include "Hazel/Scene/Entity.h"
 #include "Hazel/Scene/ScriptableEntity.h"
@@ -18,6 +19,7 @@
 #include <filesystem>
 #include <fstream>
 #include <mutex>
+#include <limits>
 #include <random>
 #include <thread>
 #include <iostream>
@@ -218,9 +220,38 @@ static void SerializerChecks(const std::filesystem::path& directory) {
     Check(!SceneSerializer(restored).Deserialize((directory/"missing.hazel").generic_u8string()),"Missing scene file reported success");
     bool rejected=false; try { SceneSerializer(restored).Serialize((directory/"missing-dir/file.hazel").generic_u8string()); } catch (const std::exception&) { rejected=true; }
     Check(rejected,"Scene write failure was not surfaced");
+    const auto accepted = FileDocument::Read(file);
+    ScriptEngine::GetScriptFieldMap(loaded).at("Speed").SetValue(std::numeric_limits<float>::quiet_NaN());
+    rejected = false;
+    try { SceneSerializer(restored).Serialize(file.generic_u8string()); }
+    catch (const std::exception&) { rejected = true; }
+    Check(rejected && FileDocument::Read(file) == accepted, "Unreloadable scene replaced accepted file");
+    ScriptEngine::GetScriptFieldMap(loaded).at("Speed") = expectedFields.at("Speed");
+    loaded.AddComponent<NativeScriptComponent>().Bind<NativeProbe>();
+    rejected = false;
+    try { SceneSerializer(restored).Serialize(file.generic_u8string()); }
+    catch (const std::exception&) { rejected = true; }
+    Check(rejected && FileDocument::Read(file) == accepted, "Scene save silently discarded a native script");
+    loaded.RemoveComponent<NativeScriptComponent>();
+    SceneSerializer(restored).Serialize(file.generic_u8string());
+    Check(SceneSerializer(restored).Deserialize(file.generic_u8string()), "Could not save/reopen repaired scene");
+    const std::string future = "SceneVersion: 4\nScene: Future\nEntities: []\n";
+    Check(!SceneSerializer(restored).DeserializeText(future) && restored->GetEntityByUUID(200),
+          "Future version replaced accepted scene");
+    for (const char* invalid : {"Motion: sideways", "AllowSleep: sometimes"}) {
+        const auto body = std::string("SceneVersion: 3\nPresentation: {Mode: DisplayReferred, Background: [0, 0, 0, 1]}\nScene: Invalid body\nEntities:\n  - Entity: 99\n    Relationship: {Parent: 0, Order: 0}\n    StaticCollider3DComponent: {") + invalid + "}\n";
+        Check(!SceneSerializer(restored).DeserializeText(body) && restored->GetEntityByUUID(200),
+              "Malformed optional physics property defaulted and replaced accepted scene");
+    }
+    auto older = CreateRef<Scene>();
+    SceneSerializer oldReader(older);
+    Check(oldReader.DeserializeText("SceneVersion: 3\nPresentation: {Mode: DisplayReferred, Background: [0, 0, 0, 1]}\nScene: Earlier\nEntities:\n  - Entity: 99\n    Relationship: {Parent: 0, Order: 0}\n")
+          && oldReader.Report().Migration && older->GetEntityByUUID(99).GetName() == "Entity"
+          && older->GetEntityByUUID(99).GetComponent<TransformComponent>().Scale == glm::vec3(1),
+          "Earlier supported scene lost name/transform defaults");
     std::cout<<"PASS: scene YAML camera/renderer/physics/managed fields, UTF-16/UTF-8, missing-class retention, duplication and transactional failure recovery\n";
 }
-static void ManagedChecks(const std::filesystem::path& core,const std::filesystem::path& app,Fixture& fixture) {
+static void ManagedChecks(const std::filesystem::path& core,const std::filesystem::path& app,Fixture& fixture, const std::filesystem::path& badCallback) {
     std::filesystem::create_directories(fixture.Path/"Resources/Scripts");
     const auto target=fixture.Path/std::filesystem::u8path("Fixture-é.dll");
     std::filesystem::copy_file(core,fixture.Path/"Resources/Scripts/Hazel-ScriptCore.dll");
@@ -241,6 +272,16 @@ static void ManagedChecks(const std::filesystem::path& core,const std::filesyste
     Check(refusedInit && !ScriptEngine::IsInitialized(),"Invalid initial assembly silently initialized scripting");
     std::filesystem::copy_file(app,target,std::filesystem::copy_options::overwrite_existing);
     ScriptEngine::Init();
+    if (!badCallback.empty()) {
+        const auto accepted = ScriptEngine::GetEntityClass("Migration.SceneProbe");
+        bool rejected = false;
+        try { ScriptEngine::Init(badCallback); }
+        catch (const std::exception& error) {
+            rejected = std::string(error.what()).find("Expected an instance method void OnUpdate(float)") != std::string::npos;
+        }
+        Check(rejected && accepted && ScriptEngine::GetEntityClass("Migration.SceneProbe") == accepted,
+              "Mismatched managed callback ABI replaced a valid domain");
+    }
     auto staged=ScriptEngine::StageAssembly(target);
     staged.reset();
     Check(ScriptEngine::EntityClassExists("Migration.SceneProbe"),"Cancelled assembly staging retired the current domain");
@@ -289,6 +330,8 @@ static void ManagedChecks(const std::filesystem::path& core,const std::filesyste
     instance->SetFieldValue<uint64_t>("Target",101); Check(instance->GetFieldValue<uint64_t>("Target")==101,"Entity reference did not round trip through UUID");
     instance->SetFieldValue<uint64_t>("Target",0); Check(instance->GetFieldValue<uint64_t>("Target")==0,"Null Entity reference did not round trip");
     instance->SetFieldValue<uint64_t>("Target",102); Check(instance->GetFieldValue<uint64_t>("Target")==102,"Unscripted Entity reference failed");
+    type->InvokeMethod(instance->GetManagedObject(), type->GetMethod("ObserveUnscriptedTarget", 0));
+    Check(instance->GetFieldValue<bool>("MissingInstanceIsNull"), "As<T> on an unscripted live entity must return null");
     mono_gc_collect(mono_gc_max_generation()); Check(instance->GetManagedObject(),"Full ScriptEngine lost managed owner after GC");
     scene->OnUpdateRuntime(0.25f);
     Check(script.GetComponent<TransformComponent>().Translation.x==1 && instance->GetFieldValue<int>("Updates")==1,"Managed transform internal calls/update failed");
@@ -314,6 +357,12 @@ static void ManagedChecks(const std::filesystem::path& core,const std::filesyste
     bool refused=false; try { ScriptEngine::ReloadAssembly(); } catch (const std::exception&) { refused=true; }
     Check(refused && instance->GetManagedObject() && ScriptEngine::GetEntityScriptInstance(100)==instance,"Invalid assembly reload destroyed working domain");
     Check(scene->ConsumeUIAction(uiControl.GetUUID(),uiAction),"Rejected domain replacement cancelled valid UI state");queueUI();
+    std::filesystem::copy_file(core, target, std::filesystem::copy_options::overwrite_existing);
+    refused = false;
+    try { ScriptEngine::ReloadAssembly(); }
+    catch (const std::exception& error) { refused = std::string(error.what()).find("missing Migration.SceneProbe") != std::string::npos; }
+    Check(refused && ScriptEngine::GetEntityScriptInstance(100) == instance && instance->GetManagedObject(),
+          "Loadable assembly missing a running class retired the accepted instance");
     std::filesystem::copy_file(app,target,std::filesystem::copy_options::overwrite_existing);
     ScriptEngine::ReloadAssembly(); auto reloaded=ScriptEngine::GetEntityScriptInstance(100);
     Check(!scene->ConsumeUIAction(0,uiAction)&&!scene->GetUIDiagnostics().Focus&&!scene->IsUICapturingPointer(),"Domain replacement retained queued UI/focus/capture");
@@ -366,8 +415,9 @@ int main(int argc,char** argv) {
             bool rejected=false; try { standalone->OnRuntimeStart(); } catch (const std::exception&) { rejected=true; }
             Check(rejected && !standalone->IsRunning(),"Scene play with unavailable managed engine was not rejected cleanly");
         }
-        Check(argc==3,"Usage: SceneSmoke Core.dll Fixture.dll");
-        ManagedChecks(std::filesystem::absolute(std::filesystem::u8path(argv[1])),std::filesystem::absolute(std::filesystem::u8path(argv[2])),fixture);
+        Check(argc==3 || argc==4,"Usage: SceneSmoke Core.dll Fixture.dll [InvalidCallback.dll]");
+        ManagedChecks(std::filesystem::absolute(std::filesystem::u8path(argv[1])),std::filesystem::absolute(std::filesystem::u8path(argv[2])), fixture,
+                      argc == 4 ? std::filesystem::absolute(std::filesystem::u8path(argv[3])) : std::filesystem::path{});
         std::cout<<"PASS: entity validity, UUID/tag initialization, live scene copy/duplicate sanitation and simulation stop/restart\n"; return 0;
     } catch(const std::exception& error) { std::cerr<<"FAIL: "<<error.what()<<'\n'; ScriptEngine::Shutdown(); return 1; }
 }

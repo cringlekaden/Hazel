@@ -50,6 +50,5 @@ The unchanged upstream MSL now lives in `Hazel/Resources/shaders/ImGui.metal`.
 The offline producer builds `ImGui.metallib`; runtime loads that library without
 shader source compilation. Package notices retain the original ImGui MIT license.
 
-Qualification and platform disclosures belong in `docs/design/metal-m5.md` and
-`docs/design/metal-m6.md`. Upstream
+See docs/backend-selection.md for qualification scope. Upstream
 fixes are necessary evidence, not proof that Hazel's integration passes.

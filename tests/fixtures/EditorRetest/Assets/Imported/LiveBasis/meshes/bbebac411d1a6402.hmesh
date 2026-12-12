@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: bbebac411d1a6402
+  Name: Mesh 1
+  Import: Imported/LiveBasis/Import.himport
+  Slots:
+    - ID: 8204357634796163
+      Name: Surface 1
+      Material: Imported/LiveBasis/materials/21265d1b04b81b51.hmat

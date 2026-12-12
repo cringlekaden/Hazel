@@ -42,16 +42,19 @@ struct ImportedMeshData
 {
     std::string SourceKey, Name;
     std::vector<ImportedPrimitiveData> Primitives;
+    std::string SkeletalBytes;
 };
 struct ImportedNodeData
 {
     std::string SourceKey, Name;
     glm::vec3 Translation{}, Rotation{}, Scale{1}; // exact representable signed TRS
     int Mesh = -1;
+    bool AnimatedMesh = false;
     std::vector<int> Children;
 };
 struct ImportedSceneData
 {
+    std::string ClipLibrary;
     std::string Adapter;      // actual parser/adapter revision, producer provenance only
     std::string SourceNotice; // Owned original copyright/attribution, not a parser view.
     std::vector<ImportedImageData> Images;

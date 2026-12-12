@@ -1,4 +1,5 @@
 #include "hzpch.h"
+#include <set>
 #include "Project.h"
 
 #include "ProjectSerializer.h"
@@ -7,6 +8,23 @@
 #include "Hazel/Assets/ProjectAssets.h"
 
 namespace Hazel {
+    bool ProjectConfig::ValidCollisionLayers(const std::vector<std::string>& names)
+    {
+        if (names.size() > 32) return false;
+        std::set<std::string> unique;
+        for (const auto& name : names)
+            if (name.empty() || name.size() > 64 || name.find_first_of("\r\n") != std::string::npos ||
+                name.find(char(0)) != std::string::npos || !unique.insert(name).second) return false;
+        return true;
+    }
+
+    uint32_t ProjectConfig::CollisionBit(const std::string& name) const
+    {
+        for (size_t i = 0; i < CollisionLayers.size() && i < 32; ++i)
+            if (CollisionLayers[i] == name) return uint32_t(1) << i;
+        return 0;
+    }
+
     Ref<ProjectAssets> Project::GetAssets() const {
         auto root=std::filesystem::weakly_canonical(GetAssetRoot());
         if(!m_Assets || m_Assets->Root()!=root) m_Assets=CreateRef<ProjectAssets>(root);

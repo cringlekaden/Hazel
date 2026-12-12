@@ -212,8 +212,43 @@ void OpenGLFramebuffer::Invalidate()
     glBindBuffer(GL_PIXEL_UNPACK_BUFFER,unpackBuffer);
 }
 
+void OpenGLFramebuffer::ReconstructTo(const Ref<Framebuffer>& destination)
+{
+    ReportReconstruction(!NeedsOutputComposition() ?
+        (m_Reconstruction == ReconstructionMode::MetalFXTemporal ? "native fallback: OpenGL" : "native") :
+        m_Reconstruction != ReconstructionMode::Basic ? "basic fallback: OpenGL" : "basic");
+    auto target = std::dynamic_pointer_cast<OpenGLFramebuffer>(destination);
+    if (!target || target.get() == this) throw std::invalid_argument("Invalid spatial composition target");
+    target->Bind();
+    RenderCommand::StateScope scope;
+    auto raster = RenderCommand::GetRasterState();
+    raster.DepthTest = raster.DepthWrite = true;
+    raster.Compare = DepthCompare::Always;
+    raster.Blend = raster.ClipEnabled = raster.SRGB = false;
+    raster.Cull = CullFace::None;
+    raster.ColorMask = raster.PickingMask = glm::bvec4(true);
+    RenderCommand::SetRasterState(raster);
+    if (!m_SpatialShader) m_SpatialShader=Shader::Create((Resources::Get().Root/"shaders/SpatialComposition.glsl").generic_u8string());
+    const glm::ivec4 extent{target->m_Specification.Width,target->m_Specification.Height,0,0};
+    if (!m_SpatialParameters) m_SpatialParameters=UniformBuffer::Create(sizeof(extent),5);
+    m_SpatialParameters->Bind();
+    m_SpatialParameters->SetData(&extent,sizeof(extent));
+    m_SpatialShader->Bind();
+    m_SpatialShader->SetInt("u_SourceAlpha",0);
+    const char* names[]{"u_Color","u_Entity","u_Depth"};
+    const uint32_t textures[]{m_ColorAttachments.at(0),m_ColorAttachments.at(1),m_DepthAttachment};
+    for (unsigned i=0;i<3;++i) {
+        m_SpatialShader->SetInt(names[i],int(i));
+        glActiveTexture(GL_TEXTURE0+i); glBindTexture(GL_TEXTURE_2D,textures[i]); glBindSampler(i,0);
+    }
+    if (!m_OutputVAO) glGenVertexArrays(1,&m_OutputVAO);
+    glBindVertexArray(m_OutputVAO); glDrawArrays(GL_TRIANGLES,0,3);
+}
 void OpenGLFramebuffer::EncodeOutput(const Ref<Framebuffer>& destination)
 {
+    ReportReconstruction(!NeedsOutputComposition() ?
+        (m_Reconstruction == ReconstructionMode::MetalFXTemporal ? "native fallback: OpenGL" : "native") :
+        m_Reconstruction != ReconstructionMode::Basic ? "basic fallback: OpenGL" : "basic");
     if(m_ColorAttachmentSpecifications.empty() || (m_ColorAttachmentSpecifications[0].TextureFormat!=FramebufferTextureFormat::RGBA16F &&
         m_ColorAttachmentSpecifications[0].TextureFormat!=FramebufferTextureFormat::RGBA32F))
         throw std::invalid_argument("Output encoding requires a display-linear RGBA16F or RGBA32F source");
@@ -236,10 +271,17 @@ void OpenGLFramebuffer::EncodeOutput(const Ref<Framebuffer>& destination)
             glColorMaski(0,Mask[0],Mask[1],Mask[2],Mask[3]);if(Blend0)glEnablei(GL_BLEND,0);else glDisablei(GL_BLEND,0);for(int i=0;i<4;++i)if(Enabled[i])glEnable(States[i]);else glDisable(States[i]);}
     } restore{program,vao,active,texture,sampler,viewport,polygon,mask,states,enabled,blend0};
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER,target?target->m_RendererID:0);
-    if(target)glViewport(0,0,target->m_Specification.Width,target->m_Specification.Height);
+    const auto output = target ? ViewResolution::Fit({m_Specification.Width, m_Specification.Height},
+        {target->m_Specification.Width, target->m_Specification.Height}).Output : PresentationResolution().Output;
+    glViewport(output.Origin.x, output.Allocation.y-output.Origin.y-output.Extent.y, output.Extent.x, output.Extent.y);
+    if (output.Extent != output.Allocation) {
+        const GLfloat black[]{0, 0, 0, 1};
+        glColorMaski(0,GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
+        glClearBufferfv(GL_COLOR, 0, black);
+    }
     glColorMaski(0,GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);glPolygonMode(GL_FRONT_AND_BACK,GL_FILL);
     if(!m_OutputShader)m_OutputShader=Shader::Create((Resources::Get().Root/"shaders/DisplayOutput.glsl").generic_u8string());
-    m_OutputShader->Bind();m_OutputShader->SetInt("u_Linear",0);
+    m_OutputShader->Bind();m_OutputShader->SetInt("u_Linear",0);m_OutputShader->SetInt("u_SourceAlpha",0);
     glBindTexture(GL_TEXTURE_2D,GetColorAttachmentRendererID(0));
     if(!m_OutputVAO)glGenVertexArrays(1,&m_OutputVAO);glBindVertexArray(m_OutputVAO);glDrawArrays(GL_TRIANGLES,0,3);
 }
@@ -250,8 +292,6 @@ void OpenGLFramebuffer::DrawEntityOutlineTo(const Ref<Framebuffer> &destination,
     auto target = std::dynamic_pointer_cast<OpenGLFramebuffer>(destination);
     if (!target || target.get() == this || m_Specification.Samples != 1 ||
         target->m_Specification.Samples != 1 ||
-        m_Specification.Width != target->m_Specification.Width ||
-        m_Specification.Height != target->m_Specification.Height ||
         m_ColorAttachmentSpecifications.size() < 2 ||
         m_ColorAttachmentSpecifications[1].TextureFormat != FramebufferTextureFormat::RED_INTEGER ||
         target->m_ColorAttachmentSpecifications.size() != 1 ||
@@ -267,7 +307,10 @@ void OpenGLFramebuffer::DrawEntityOutlineTo(const Ref<Framebuffer> &destination,
     raster.ColorMask = glm::bvec4(true);
     RenderCommand::SetRasterState(raster);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, target->m_RendererID);
-    glViewport(0, 0, m_Specification.Width, m_Specification.Height);
+    const auto output = ViewResolution::Fit({m_Specification.Width, m_Specification.Height},
+        {target->m_Specification.Width, target->m_Specification.Height}).Output;
+    const auto bottom = output.Allocation.y-output.Origin.y-output.Extent.y;
+    glViewport(output.Origin.x, bottom, output.Extent.x, output.Extent.y);
     glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
     if (!m_OutlineShader)
         m_OutlineShader = Shader::Create(
@@ -277,6 +320,7 @@ void OpenGLFramebuffer::DrawEntityOutlineTo(const Ref<Framebuffer> &destination,
     m_OutlineShader->SetInt("u_Selected", entity);
     m_OutlineShader->SetInt("u_Radius", radius);
     m_OutlineShader->SetInt("u_FlipY", 0);
+    m_OutlineShader->SetFloat4("u_OutputRect", {output.Origin.x, bottom, output.Extent.x, output.Extent.y});
     m_OutlineShader->SetFloat4("u_EncodedColor", encodedColor);
     glActiveTexture(GL_TEXTURE0);
     glBindSampler(0, 0);
@@ -335,7 +379,8 @@ void OpenGLFramebuffer::ReadFloatColors(uint32_t attachment, int x, int y, int w
     glBindBuffer(GL_PIXEL_PACK_BUFFER, pack);
 }
 void OpenGLFramebuffer::ResolveReflectionsTo(const Ref<Framebuffer>& destination,
-                                            const ScreenReflectionResolve& parameters)
+                                            const ScreenReflectionResolve& parameters,
+                                            const Ref<Framebuffer>& planar)
 {
     auto target = std::dynamic_pointer_cast<OpenGLFramebuffer>(destination);
     if (!target || target.get() == this || m_Specification.Samples != 1 ||
@@ -360,10 +405,14 @@ void OpenGLFramebuffer::ResolveReflectionsTo(const Ref<Framebuffer>& destination
     m_ReflectionParameters->Bind();
     m_ReflectionParameters->SetData(&parameters, sizeof(parameters));
     m_ReflectionShader->Bind();
-    const char* names[]{"u_Radiance", "u_Identity", "u_Depth", "u_Normals", "u_Weight", "u_Fallback"};
+    const auto capture = std::dynamic_pointer_cast<OpenGLFramebuffer>(planar);
+    if (planar && (!capture || capture.get() == this || capture == target || capture->m_ColorAttachments.empty()))
+        throw std::runtime_error("Planar reflection requires a separate HDR producer");
+    const char* names[]{"u_Radiance", "u_Identity", "u_Depth", "u_Normals", "u_Weight", "u_Fallback", "u_Planar"};
     const uint32_t textures[]{m_ColorAttachments[0], m_ColorAttachments[1], m_DepthAttachment,
-        m_ColorAttachments[2], m_ColorAttachments[3], m_ColorAttachments[4]};
-    for (unsigned slot=0; slot<6; ++slot) {
+        m_ColorAttachments[2], m_ColorAttachments[3], m_ColorAttachments[4],
+        capture ? capture->m_ColorAttachments[0] : m_ColorAttachments[0]};
+    for (unsigned slot=0; slot<std::size(names); ++slot) {
         m_ReflectionShader->SetInt(names[slot], int(slot));
         glActiveTexture(GL_TEXTURE0+slot);
         glBindTexture(GL_TEXTURE_2D, textures[slot]);

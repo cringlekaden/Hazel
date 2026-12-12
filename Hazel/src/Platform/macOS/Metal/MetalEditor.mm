@@ -53,6 +53,7 @@ void MetalDevice::InitEditor() {
     Check(ImGui_ImplMetal4_Init((__bridge id<MTLDevice>)m_Device.get(), (__bridge id<MTL4CommandQueue>)m_Queue.get(), int(m_Frames.size())), "Cannot initialize ImGui Metal 4 renderer");
     try { Check(ImGui_ImplMetal4_CreateDeviceObjects((__bridge id<MTLDevice>)m_Device.get()), "Cannot create ImGui Metal 4 device resources"); }
     catch (...) { ImGui_ImplMetal4_Shutdown(); throw; }
+    if (!m_DrawableCaptureDirectory.empty()) m_EditorReadbackEnabled=true;
     if (m_Trace) {
         m_EditorTimestampFrequency = m_Device->queryTimestampFrequency();
         auto descriptor = NS::TransferPtr(MTL4::CounterHeapDescriptor::alloc()->init());
@@ -186,6 +187,7 @@ void MetalDevice::PresentEditor(CA::MetalLayer* mainLayer, bool visible) {
     pending.Slot = &slot;
     slot.Renderer2DCursor = 0;slot.LocalLightCursor=0;
     for (const auto& scene : scenes) PrepareRenderer2DFrame(scene);
+    if (!m_EditorCapture && CapturePresentationFrame()) m_EditorCapture=std::make_shared<MetalEditorCapture>();
     if (m_EditorCapture) {
         for (const auto& view : views) {
             const auto width = uint32_t(view.Drawable->texture()->width()), height = uint32_t(view.Drawable->texture()->height());
@@ -215,6 +217,15 @@ void MetalDevice::PresentEditor(CA::MetalLayer* mainLayer, bool visible) {
     }
     const auto prepared = std::chrono::steady_clock::now();
     for (const auto& scene : scenes) {
+        if (m_Trace && scene->DisplaySource) {
+            const auto& world = scene->DisplaySource->SpatialSource ? scene->DisplaySource->SpatialSource : scene->DisplaySource;
+            auto* color = world->Attachments->Targets[0].get();
+            auto* output = scene->Attachments->Targets[0].get();
+            std::printf("F22_EDITOR scene=%lux%lu viewport=%lux%lu active=%u,%u,%u,%u\n",
+                (unsigned long)color->width(), (unsigned long)color->height(), (unsigned long)output->width(),
+                (unsigned long)output->height(), scene->Presentation.Origin.x, scene->Presentation.Origin.y,
+                scene->Presentation.Extent.x, scene->Presentation.Extent.y);
+        }
         m_Commands->useResidencySet(scene->Residency.get());
         EncodeRenderer2DFrame(scene);
     }

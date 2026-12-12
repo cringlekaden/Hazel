@@ -1,0 +1,14 @@
+Project:
+  Version: 1
+  NewSceneDefaults:
+    Projection: Orthographic
+    Navigation: Planar
+    Presentation:
+      Mode: DisplayReferred
+      Background: [0.0100228256, 0.0100228256, 0.0100228256, 1]
+  ScriptProject: Starter2D
+  AuthoringVersion: 1
+  Name: Starter 2D
+  StartScene: Scenes/Start.hazel
+  AssetDirectory: Assets
+  ScriptModulePath: Scripts/Binaries/Starter2D.dll

@@ -1,6 +1,8 @@
 #pragma once
 #include "Hazel/Utils/Toolchain.h"
 #include "ConsoleModel.h"
+#include "HazelSDK.h"
+#include <atomic>
 #include <future>
 #include <functional>
 namespace Hazel
@@ -9,10 +11,12 @@ enum class ToolCompletion
 {
     None,
     ReloadScripts,
-    OpenCreatedProject,
     RefreshImportedAssets,
+    PublishTexture,
     ApplyReflectionBake
 };
+enum class SetupOperation { None, BuildScripts, Export };
+enum class ToolRecovery { Retry, InstallTools, InstallPython, AutomaticSDK, AutomaticPython, ChangeDestination };
 struct ToolRequest
 {
     std::filesystem::path Python, SDK, Project;
@@ -20,8 +24,12 @@ struct ToolRequest
     std::string Label;
     uint64_t Generation = 0;
     ToolCompletion Completion = ToolCompletion::None;
-    std::filesystem::path Target{}, Artifact{};
+    std::filesystem::path Artifact{};
     std::filesystem::path NativeExecutable{}; // direct structured native argv; no scripting SDK/Python discovery
+    std::filesystem::path Cache{};
+    bool AutomaticSDK = false;
+    SetupOperation Setup = SetupOperation::None;
+    std::string PackageName{};
 };
 struct ToolOwner
 {
@@ -37,6 +45,10 @@ struct ToolReport
     ToolOutcome Outcome = ToolOutcome::Failed;
     int ExitCode = -1;
     ToolRequest Request;
+    SDKSelection SDK;
+    ToolRecovery Recovery = ToolRecovery::Retry;
+    bool PrerequisitesReady = false;
+    std::string Stage;
 };
 // Owner polls immutable reports. Workers capture only request/data, never editor closures.
 class ProjectTools
@@ -50,7 +62,11 @@ class ProjectTools
     bool Start(ToolRequest request);
     bool Poll(ToolReport &report, const ToolOwner *owner = nullptr);
     void Shutdown(); // Out-of-band teardown cancels owned children and joins; no follow-up application.
-    void Cancel();   // Internal lifecycle API; interactive compiler cancellation is deliberately not exposed.
+    void Cancel();
+    uint64_t Operation() const { return m_State ? m_State->ID : 0; }
+    bool CanCancelExport() const;
+    void CancelExport();
+    bool Cancelling() const;
     bool Busy() const
     {
         return m_Job.valid();
@@ -64,9 +80,11 @@ class ProjectTools
                               const std::function<void(const std::string &)> &output = {});
 
   private:
+    enum class ExportCancellation { Unavailable, Available, Requested };
     struct JobState
     {
         std::atomic<bool> Cancelled{false};
+        std::atomic<ExportCancellation> ExportCancel{ExportCancellation::Unavailable};
         std::shared_ptr<ConsoleModel> Console;
         uint64_t ID = 0;
     };

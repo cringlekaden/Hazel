@@ -35,7 +35,7 @@ void BloomSettings::Validate() const
 }
 bool ScenePresentation::SameTemporalInputs(const ScenePresentation& b) const
 {
-    if (SceneReferred != b.SceneReferred || TemporalAA != b.TemporalAA)
+    if (SceneReferred != b.SceneReferred || TemporalAA != b.TemporalAA || Reconstruction != b.Reconstruction || OpaqueSamples != b.OpaqueSamples || RenderScalePercent != b.RenderScalePercent)
         return false;
     for (int i = 0; i < 4; ++i)
         if (std::memcmp(&Background[i], &b.Background[i], sizeof(float)))
@@ -44,6 +44,9 @@ bool ScenePresentation::SameTemporalInputs(const ScenePresentation& b) const
         Shadows == b.Shadows && ScreenReflections == b.ScreenReflections;
 }
 void ScenePresentation::Validate() const {
+    if (RenderScalePercent < 50 || RenderScalePercent > 100) throw std::runtime_error("Render scale must be between 50 and 100 percent");
+    if (OpaqueSamples != 1 && OpaqueSamples != 2 && OpaqueSamples != 4) throw std::runtime_error("OpaqueSamples must be 1, 2 or 4");
+    if (OpaqueSamples > 1 && !SceneReferred) throw std::runtime_error("Opaque MSAA requires HDR presentation");
     AmbientOcclusion.Validate();
     ScreenReflections.Validate();
     Bloom.Validate();
@@ -53,7 +56,7 @@ void ScenePresentation::Validate() const {
         throw std::runtime_error("Screen-space reflections require scene-referred HDR presentation");
     Shadows.Validate();
     Environment.Validate();
-    if(TemporalAA && !SceneReferred)throw std::runtime_error("TAA requires scene-referred HDR presentation");
+    if((TemporalAA || Reconstruction == ReconstructionMode::MetalFXTemporal) && !SceneReferred)throw std::runtime_error("TAA requires scene-referred HDR presentation");
     if(!Environment.Asset.empty() && !SceneReferred)
         throw std::runtime_error("Prepared image environments require scene-referred presentation; unlit 2D remains independent");
     Exposure.Validate();
@@ -146,6 +149,10 @@ YAML::Node Encode(const ScenePresentation& value) {
     n["Mode"] = value.SceneReferred ? "SceneReferred" : "DisplayReferred";
     if (value.SceneReferred)
         n["CameraExposure"] = EncodeExposure(value.Exposure);
+    if(value.RenderScalePercent != 100) n["RenderScalePercent"] = value.RenderScalePercent;
+    if(value.OpaqueSamples > 1) n["OpaqueSamples"] = value.OpaqueSamples;
+    if(value.Reconstruction != ReconstructionMode::Basic)
+        n["Reconstruction"] = value.Reconstruction == ReconstructionMode::MetalFXTemporal ? "MetalFXTemporal" : "MetalFXSpatial";
     if(value.TemporalAA)n["TemporalAA"]=true;
     n["Background"]=std::vector<float>{value.Background.r,value.Background.g,value.Background.b,value.Background.a};
     n["Background"].SetStyle(YAML::EmitterStyle::Flow);
@@ -179,7 +186,7 @@ YAML::Node Encode(const ScenePresentation& value) {
     return n;
 }
 ScenePresentation ReadPresentation(const YAML::Node& n) {
-    DocumentSchema::Keys(n, {"Mode", "Background", "Exposure", "CameraExposure", "Environment", "AmbientOcclusion", "TemporalAA", "Shadows", "ScreenReflections", "Bloom"}, "Presentation");
+    DocumentSchema::Keys(n, {"Mode", "Background", "Exposure", "CameraExposure", "Environment", "AmbientOcclusion", "TemporalAA", "Reconstruction", "OpaqueSamples", "RenderScalePercent", "Shadows", "ScreenReflections", "Bloom"}, "Presentation");
     const auto mode = n["Mode"].as<std::string>();
     if (mode != "DisplayReferred" && mode != "SceneReferred")
         throw std::runtime_error("Unknown world presentation");
@@ -192,6 +199,14 @@ ScenePresentation ReadPresentation(const YAML::Node& n) {
     auto c=n["Background"]; if(!c.IsSequence() || c.size()!=4)throw std::runtime_error("Background requires four linear RGBA values");
     ScenePresentation result;
     result.SceneReferred = mode == "SceneReferred";
+    if(auto scale=n["RenderScalePercent"]) result.RenderScalePercent=scale.as<unsigned>();
+    if(auto samples=n["OpaqueSamples"]) result.OpaqueSamples=samples.as<unsigned>();
+    if(auto provider=n["Reconstruction"]) {
+        const auto name=provider.as<std::string>();
+        if(name=="MetalFXTemporal") result.Reconstruction=ReconstructionMode::MetalFXTemporal;
+        else if(name=="MetalFXSpatial") result.Reconstruction=ReconstructionMode::MetalFX;
+        else if(name!="Basic") throw std::runtime_error("Unknown scene reconstruction provider: "+name);
+    }
     if(n["TemporalAA"])result.TemporalAA=n["TemporalAA"].as<bool>();
     if (camera)
         result.Exposure = ReadExposure(camera);

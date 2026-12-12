@@ -20,7 +20,7 @@
             "program": "${workspaceFolder}/bin/Debug-windows-x86_64/Nutella/Nutella.exe",
             "args": [
                 "--project",
-                "${workspaceFolder}/examples/SceneTransitions/SceneTransitions.hproj"
+                "${workspaceFolder}/examples/VesperPost/VesperPost.hproj"
             ],
             "stopAtEntry": false,
             "cwd": "${workspaceFolder}",

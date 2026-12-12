@@ -1,6 +1,7 @@
 #pragma once
 #include "SceneSubmission.h"
 #include "Bloom.h"
+#include "ViewResolution.h"
 #include "CameraMotion.h"
 #include "DepthOfField.h"
 #include "ExposureMeter.h"
@@ -15,6 +16,7 @@
 namespace Hazel
 {
 class Scene;
+struct MetalFXTemporal;
 struct AmbientOcclusionTiming {
     // GPU completion intervals: depth prep, prefilter, main, denoise, forward/world.
     std::array<double,5> Milliseconds{};
@@ -30,6 +32,11 @@ struct TemporalViewState {
     SceneSubmission Previous;
     std::shared_ptr<std::atomic<bool>> Submitted;
     uint32_t Width=0, Height=0, Phase=0;
+    unsigned CoverageEighths = 0;
+    bool LayeredCoverage = false;
+    bool Spatial=false;
+    bool ResetHistory=true;
+    bool MetalFX=false;
     glm::vec2 Jitter{0};
     glm::mat4 JitteredViewProjection{1};
 };
@@ -70,6 +77,14 @@ struct ColorGradeViewState {
     std::weak_ptr<ProjectAssets> Assets;
     uint64_t Epoch = 0;
 };
+struct PlanarReflectionDiagnostic
+{
+    uint64_t Receiver = 0;
+    float Height = 0;
+    glm::vec4 Bounds{0}; // Minimum XZ, maximum XZ in world units.
+    bool Reference = false;
+};
+
 class SceneRenderView
 {
   public:
@@ -80,13 +95,26 @@ class SceneRenderView
     SceneRenderView& operator=(SceneRenderView&&) noexcept = default;
     std::shared_ptr<AmbientOcclusionTiming> AmbientTiming=std::make_shared<AmbientOcclusionTiming>();
     bool WarnedUnsupportedAO=false, WarnedUnsupportedTAA=false;
+    bool SpatialReconstruction = false; // Private Metal qualification setting.
+    bool HalfResolutionSpatialAO = false;
+    bool ProfileOpaqueVisibility = false;
+    bool ProfileHalfRateAO = false;
+    bool FuseSpatialReflections = false;
+    bool TileResolveSpatialReflections = false;
+    unsigned TemporalCoverageEighths = 0; // Private study. Zero selects ordinary TAA.
+    bool TemporalLayeredCoverage = false;
+    bool TemporalGeometryCoverage = false; // Private visibility reconstruction experiment.
     unsigned TemporalDebug=0; // 0 resolved, 1 motion, 2 jitter, 3 rejection, 4 contribution, 5 raw HDR.
     TemporalViewState Temporal;
     std::weak_ptr<void> NativeDevice; // Detect native backend recreation without retaining it.
     std::shared_ptr<TemporalTiming> TemporalMetrics=std::make_shared<TemporalTiming>();
-    Ref<Framebuffer> Jittered, Motion;
+    Ref<Framebuffer> Jittered, Motion, StableMotion, ReconstructedOutput, CoverageRaster;
     Ref<Framebuffer> ReflectionSurface;
     Ref<Framebuffer> TransmissionSnapshot, TransmissionLighting;
+    ReflectionResolveView ReflectionDebug = ReflectionResolveView::Shaded;
+    std::optional<PlanarReflectionDiagnostic> PlanarDiagnostic;
+    Ref<Framebuffer> PlanarTarget;
+    std::unique_ptr<SceneRenderView> PlanarView;
     unsigned AmbientOcclusionView = 0; // Transient, never authored.
     unsigned ShadowView = 0;
     unsigned LocalLightingView = 0;
@@ -108,22 +136,27 @@ class SceneRenderView
     std::shared_ptr<ExposureMeterTiming> ExposureTiming; // Explicit qualification instrumentation.
     std::shared_ptr<BloomTiming> BloomMetrics;
     Ref<Framebuffer> Radiance; // Optional per-view world target, never authored/history.
+    // Published geometry of the last active frame. An empty value forces a new generation.
+    const std::optional<ViewResolution>& Resolution() const { return m_Resolution; }
+    void Suspend()
+    {
+        if (!m_Resolution) return;
+        ResetViewHistory();
+        m_Resolution.reset();
+    }
     void Reset()
     {
         LocalMetrics=std::make_shared<LocalLightingMetrics>();
-        Radiance.reset();
+        ResetViewHistory();
+        m_Resolution.reset();
         Bloom = {};
-        Exposure = {};
-        Focus = {};
-        Shutter = {};
-        Lens = {};
         ColorGrade = {};
         ReflectionSurface.reset();
         TransmissionSnapshot.reset();
         TransmissionLighting.reset();
+        PlanarTarget.reset();
+        PlanarView.reset();
         ReflectionProbes = {};
-        Jittered.reset();Motion.reset();Temporal={};
-        TemporalMetrics=std::make_shared<TemporalTiming>();
         WarnedUnsupportedTAA=false;
         AmbientDepth.reset();
         ShadowDepth.reset();SpotShadowDepth.reset();PointShadowDepth.reset();
@@ -131,6 +164,30 @@ class SceneRenderView
         AmbientTiming=std::make_shared<AmbientOcclusionTiming>();
         WarnedUnsupportedAO=false;
     }
+  private:
+    void ResetViewHistory()
+    {
+        // The Metal radiance target owns the native resolve history. Outstanding
+        // submissions pin their generation through completion.
+        Radiance.reset();
+        m_TemporalScaler.reset();
+        m_ScalerExtent = {};
+        Jittered.reset();
+        Motion.reset();
+        StableMotion.reset();
+        CoverageRaster.reset();
+        ReconstructedOutput.reset();
+        Temporal = {};
+        TemporalMetrics = std::make_shared<TemporalTiming>();
+        Exposure = {};
+        Focus = {};
+        Shutter = {};
+        Lens = {};
+    }
+    friend class SceneRenderer;
+    std::shared_ptr<MetalFXTemporal> m_TemporalScaler;
+    glm::uvec4 m_ScalerExtent{0};
+    std::optional<ViewResolution> m_Resolution;
 };
 class SceneRenderer
 {
@@ -138,9 +195,9 @@ class SceneRenderer
     static void ValidateMaterial(const MaterialDefinition &material,
                                  const ScenePresentation &presentation);
     static SceneSubmission Collect(Scene &scene, const SceneCameraView &camera, glm::uvec2 physicalExtent = glm::uvec2(0),
-                                   bool captureRadiance = false);
+                                   bool captureRadiance = false, std::string *bindingErrors = nullptr);
     static void Render(const SceneSubmission &frame, SceneRenderView &view,
                        const Ref<Framebuffer> &display, const std::function<void()> &world2D,
-                       const std::function<void()> &screenUI);
+                       const std::function<void()> &screenUI, const ViewResolution* resolution = nullptr, Scene* planarScene = nullptr);
 };
 } // namespace Hazel

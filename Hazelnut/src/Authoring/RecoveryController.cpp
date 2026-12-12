@@ -132,6 +132,8 @@ void AuthoringPanel::SaveConflictControls()
             else if(m_ConflictDocument==EditorDocument::Material)text=m_Materials.CopyDraftText();
             else if(m_ConflictDocument==EditorDocument::UIStyle)text=m_Styles.CopyDraftText();
             else if(m_ConflictDocument==EditorDocument::FontFamily)text=m_Fonts.CopyDraftText();
+            else if(m_ConflictDocument==EditorDocument::SkeletalGraph)text=m_SkeletalGraph.CopyDraftText();
+            else if(m_ConflictDocument==EditorDocument::SpriteGraph)text=m_SpriteGraph.CopyDraftText();
             else text=m_Sprites.CopyDraftText();
             if(!Require(m_ConflictDocument==EditorDocument::Scene?EditorAction::SaveScene:EditorAction::SaveAsset))throw std::runtime_error("Save unavailable; draft retained");
             FileSystem::WriteFileAtomically(target,[&](auto& out){out<<text;},WriteMode::CreateNew);
@@ -142,7 +144,7 @@ void AuthoringPanel::SaveConflictControls()
     ImGui::SameLine();
     if(ImGui::Button("Reopen")) {
         const auto kind=m_ConflictDocument;
-        const auto path=kind==EditorDocument::Scene?m_Editor.m_EditorScenePath:kind==EditorDocument::Prefab?m_PrefabFile.Path():Project::GetAssetDirectory()/std::filesystem::u8path(kind==EditorDocument::Environment?m_Environments.Name():kind==EditorDocument::Material?m_Materials.Name():kind==EditorDocument::UIStyle?m_Styles.Name():kind==EditorDocument::FontFamily?m_Fonts.Name():m_Sprites.Name());
+        const auto path=kind==EditorDocument::Scene?m_Editor.m_EditorScenePath:kind==EditorDocument::Prefab?m_PrefabFile.Path():Project::GetAssetDirectory()/std::filesystem::u8path(kind==EditorDocument::Environment?m_Environments.Name():kind==EditorDocument::Material?m_Materials.Name():kind==EditorDocument::UIStyle?m_Styles.Name():kind==EditorDocument::FontFamily?m_Fonts.Name():kind==EditorDocument::SpriteGraph?m_SpriteGraph.Name():kind==EditorDocument::SkeletalGraph?m_SkeletalGraph.Name():m_Sprites.Name());
         m_ShowSaveConflict=false;ImGui::CloseCurrentPopup();
         if(m_Documents.Pending())m_Documents.Resolve(GuardChoice::Cancel,Documents(),{});
         if(kind==EditorDocument::Scene)Guard(OperationIntent::OpenScene,[this,path]{return m_Editor.OpenScene(path);});

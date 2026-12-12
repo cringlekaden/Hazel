@@ -4,9 +4,33 @@
 #include <GLFW/glfw3native.h>
 #import <Cocoa/Cocoa.h>
 #import <ApplicationServices/ApplicationServices.h>
+#import <QuartzCore/CAMetalLayer.h>
 #include <unistd.h>
 #include <stdexcept>
 #include "Hazel/Core/TextInput.h"
+#include "Hazel/Core/Window.h"
+
+void MetalM1CheckDisplaySizedWindow(Hazel::Window& window)
+{
+    const GLFWvidmode* mode = glfwGetVideoMode(glfwGetPrimaryMonitor());
+    if (!mode) throw std::runtime_error("Missing display mode for window sizing");
+    auto* handle = static_cast<GLFWwindow*>(window.GetNativeWindow());
+    NSWindow* native = glfwGetCocoaWindow(handle);
+    const auto scale = native.backingScaleFactor;
+    window.SetFramebufferSize(unsigned(mode->width * scale), unsigned(mode->height * scale));
+    if (glfwGetWindowAttrib(handle, GLFW_DECORATED) ||
+        !(native.styleMask & NSWindowStyleMaskResizable))
+        throw std::runtime_error("Display-sized window lost native fullscreen resizing");
+}
+
+void MetalM1UseTwoDrawables(GLFWwindow* window)
+{
+    NSWindow* native = glfwGetCocoaWindow(window);
+    CALayer* layer = native.contentView.layer;
+    if (![layer isKindOfClass:[CAMetalLayer class]])
+        throw std::runtime_error("The presentation study requires a CAMetalLayer");
+    ((CAMetalLayer*)layer).maximumDrawableCount = 2;
+}
 
 bool MetalM1ClipboardRoundTrip() {
     @autoreleasepool {

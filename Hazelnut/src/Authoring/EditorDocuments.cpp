@@ -17,6 +17,12 @@ bool EditorDocuments::Affects(OperationIntent intent, EditorDocument kind)
     case OperationIntent::OpenSheet:
     case OperationIntent::CloseSheet:
         return kind == EditorDocument::Sheet;
+    case OperationIntent::OpenSpriteGraph:
+    case OperationIntent::CloseSpriteGraph:
+        return kind == EditorDocument::SpriteGraph;
+    case OperationIntent::OpenSkeletalGraph:
+    case OperationIntent::CloseSkeletalGraph:
+        return kind == EditorDocument::SkeletalGraph;
     case OperationIntent::OpenEnvironment:
     case OperationIntent::CloseEnvironment:
         return kind==EditorDocument::Environment;
@@ -43,7 +49,7 @@ bool EditorDocuments::AllowsSaved(OperationIntent intent)
 }
 bool EditorDocuments::AllowsDiscard(OperationIntent intent)
 {
-    return intent != OperationIntent::SaveAll && !AllowsSaved(intent);
+    return intent != OperationIntent::SaveAll && intent != OperationIntent::RelocateAsset && !AllowsSaved(intent);
 }
 const char *EditorDocuments::Description(OperationIntent intent)
 {
@@ -51,6 +57,8 @@ const char *EditorDocuments::Description(OperationIntent intent)
     {
     case OperationIntent::SaveAll:
         return "Save All";
+    case OperationIntent::RelocateAsset:
+        return "Move or rename asset";
     case OperationIntent::OpenProject:
         return "Open / replace project";
     case OperationIntent::OpenScene:
@@ -65,6 +73,12 @@ const char *EditorDocuments::Description(OperationIntent intent)
         return "Close prefab document";
     case OperationIntent::CloseSheet:
         return "Close sheet document";
+    case OperationIntent::OpenSpriteGraph:
+        return "Open / replace sprite graph";
+    case OperationIntent::CloseSpriteGraph:
+        return "Close sprite graph";
+    case OperationIntent::OpenSkeletalGraph: return "Open skeletal graph";
+    case OperationIntent::CloseSkeletalGraph: return "Close skeletal graph";
     case OperationIntent::OpenEnvironment:
         return "Open / replace environment draft";
     case OperationIntent::CloseEnvironment:

@@ -1,0 +1,108 @@
+PrefabVersion: 3
+PrefabRoot: 3071996844822632714
+SceneVersion: 3
+Scene: Imported model
+Presentation:
+  Mode: DisplayReferred
+  Background: [0.0100228256, 0.0100228256, 0.0100228256, 1]
+Entities:
+  - Entity: 3071996844822632714
+    Relationship:
+      Parent: 0
+      Order: 0
+    TagComponent:
+      Tag: Imported model
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+  - Entity: 18059169858938814858
+    Relationship:
+      Parent: 3071996844822632714
+      Order: 0
+    TagComponent:
+      Tag: Hose_low
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Pavilion/FlightHelmetOriginal/meshes/3ec577b26c6c06dc.hmesh
+      Materials:
+        []
+  - Entity: 13826425615984896926
+    Relationship:
+      Parent: 3071996844822632714
+      Order: 1
+    TagComponent:
+      Tag: RubberWood_low
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Pavilion/FlightHelmetOriginal/meshes/a1ff5d1eeb8ddbb3.hmesh
+      Materials:
+        []
+  - Entity: 10268260228891592759
+    Relationship:
+      Parent: 3071996844822632714
+      Order: 2
+    TagComponent:
+      Tag: GlassPlastic_low
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Pavilion/FlightHelmetOriginal/meshes/1d70c359c3a74b19.hmesh
+      Materials:
+        []
+  - Entity: 258995942940316282
+    Relationship:
+      Parent: 3071996844822632714
+      Order: 3
+    TagComponent:
+      Tag: MetalParts_low
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Pavilion/FlightHelmetOriginal/meshes/2c57134caaef2f34.hmesh
+      Materials:
+        []
+  - Entity: 4846983702688668117
+    Relationship:
+      Parent: 3071996844822632714
+      Order: 4
+    TagComponent:
+      Tag: LeatherParts_low
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Pavilion/FlightHelmetOriginal/meshes/b6a036c7ea30eeab.hmesh
+      Materials:
+        []
+  - Entity: 15381943446774957938
+    Relationship:
+      Parent: 3071996844822632714
+      Order: 5
+    TagComponent:
+      Tag: Lenses_low
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Pavilion/FlightHelmetOriginal/meshes/a0c440f6a603a984.hmesh
+      Materials:
+        []

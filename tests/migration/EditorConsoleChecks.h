@@ -75,6 +75,8 @@ static void EditorConsoleChecks(const std::filesystem::path &directory)
     }
     Check(model->Operations().size() == 2 && model->LatestFailure()->ID == 1,
           "History eviction/new success hid pinned failed result");
+    Check(model->FailureForProject(op.Generation) == 1 && !model->FailureForProject(op.Generation + 1) &&
+          model->Status(op.Generation + 1).empty(), "Previous project failure leaked into workspace status");
     model->DismissFailure();
     Check(!model->HasFailure(), "Failure dismissal did not apply");
     model->Stop();

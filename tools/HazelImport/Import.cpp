@@ -1,5 +1,6 @@
 #include "Import.h"
 #include "GLTFResources.h"
+#include "Hazel/Assets/AssetRelocation.h"
 #include "Hazel/Core/FileSystem.h"
 #include "Hazel/Core/FileDocument.h"
 #include "Hazel/Core/FileLease.h"
@@ -92,6 +93,8 @@ std::string PrimitiveSource(const GeometryData &mesh, const MeshPrimitive &p,
     auto first = *range.first, last = *range.second;
     GeometryData isolated;
     isolated.Mesh = 1;
+    isolated.SkeletalBytes = mesh.SkeletalBytes;
+    isolated.Skeleton = mesh.Skeleton;
     isolated.Vertices.assign(mesh.Vertices.begin() + first, mesh.Vertices.begin() + last + 1);
     for (auto i = begin; i != end; ++i)
         isolated.Indices.push_back(*i - first);
@@ -152,9 +155,12 @@ std::string PrefabBytes(const ImportedSceneData &data, const ImportManifest &man
         auto &n = data.Nodes[i];
         auto e = scene->CreateEntityWithUUID(UUID(manifest.Nodes.at(i).ID), n.Name);
         auto &t = e.GetComponent<TransformComponent>();
-        t.Translation = n.Translation;
-        t.Rotation = n.Rotation;
-        t.Scale = n.Scale;
+        if (!n.AnimatedMesh)
+        {
+            t.Translation = n.Translation;
+            t.Rotation = n.Rotation;
+            t.Scale = n.Scale;
+        }
         if (n.Mesh >= 0)
             e.AddComponent<MeshRendererComponent>().Mesh =
                 manifest.Meshes.at(size_t(n.Mesh)).Output;
@@ -162,9 +168,14 @@ std::string PrefabBytes(const ImportedSceneData &data, const ImportManifest &man
     }
     for (size_t i = 0; i < data.Nodes.size(); ++i)
         for (auto child : data.Nodes[i].Children)
-            scene->Reparent(nodes.at(size_t(child)), nodes[i], TransformPolicy::KeepLocal);
+            if (!data.Nodes.at(size_t(child)).AnimatedMesh)
+                scene->Reparent(nodes.at(size_t(child)), nodes[i], TransformPolicy::KeepLocal);
     for (auto i : data.Roots)
-        scene->Reparent(nodes.at(size_t(i)), root, TransformPolicy::KeepLocal);
+        if (!data.Nodes.at(size_t(i)).AnimatedMesh)
+            scene->Reparent(nodes.at(size_t(i)), root, TransformPolicy::KeepLocal);
+    for (size_t i = 0; i < data.Nodes.size(); ++i)
+        if (data.Nodes[i].AnimatedMesh)
+            scene->Reparent(nodes[i], root, TransformPolicy::KeepLocal);
     return Prefab::Serialize(assets, scene, root, true);
 }
 void CheckSource(const Request &r, const std::string &bytes,
@@ -203,12 +214,14 @@ void CheckMappings(const std::filesystem::path &root, const std::filesystem::pat
         Project::ResolveOwnedAsset(root, p);
     };
     owned(m.Source);
-    owned(m.Prefab);
+    // Authored outputs can be reorganized anywhere within this project. Only
+    // provenance snapshots and immutable generations belong to the bundle.
+    Project::ResolveOwnedAsset(root, m.Prefab);
     for (auto &material : m.Materials)
-        owned(material.Output);
+        Project::ResolveOwnedAsset(root, material.Output);
     for (auto &mesh : m.Meshes)
     {
-        owned(mesh.Output);
+        Project::ResolveOwnedAsset(root, mesh.Output);
         owned(mesh.Geometry);
         Require(mesh.Geometry.parent_path() == base / "generations" / AssetKey(m.Generation),
                 "Geometry is outside its accepted immutable generation");
@@ -216,39 +229,97 @@ void CheckMappings(const std::filesystem::path &root, const std::filesystem::pat
 }
 } // namespace
 static Result PublishBundle(const Request &r, ImportedSceneData d, const std::string &sourceBytes,
-                            const GLBPrivate::SourceDependencies &dependencies, bool reimport);
+                            const GLBPrivate::SourceDependencies &dependencies, bool reimport,
+                            const std::filesystem::path &locatedSource = {});
 
-static Result ImportSource(const Request &r, bool reimport)
+static Result ImportSource(const Request &r, bool reimport, const std::filesystem::path &locatedSource = {})
 {
     const bool binary = r.Source.extension() == ".glb";
     Require(binary || r.Source.extension() == ".gltf", "glTF import requires .gltf or .glb");
     auto bytes = ReadAssetBytes(r.Source, GLBPrivate::SourceByteLimit);
     GLBPrivate::SourceResources resources(r.Source);
     auto data = GLBPrivate::ReadDocument(bytes, binary, r.Scene, r.Cancelled, resources);
-    return PublishBundle(r, std::move(data), bytes, resources.Dependencies, reimport);
+    return PublishBundle(r, std::move(data), bytes, resources.Dependencies, reimport, locatedSource);
 }
 Result ImportGLB(const Request &r)
 {
+    const auto relocationLease = AcquireAssetRelocationLease(r.Assets);
     return ImportSource(r, false);
 }
-Result ReimportGLB(const std::filesystem::path &assets, const std::filesystem::path &reference,
-                   const Cancel &cancel)
+void ImportSkeletalClips(const Request &request, const std::filesystem::path &rig)
 {
+    const auto relocationLease = AcquireAssetRelocationLease(request.Assets);
+    AssetPath(request.Destination, ".hclips");
+    AssetPath(rig, ".hmesh");
+    const bool binary = request.Source.extension() == ".glb";
+    Require(binary || request.Source.extension() == ".gltf", "Clip source requires .gltf or .glb");
+    const auto rigMesh = ReadMeshAsset(request.Assets, rig);
+    Require(bool(rigMesh.Geometry.Skeleton), "Select an imported skeletal rig for the clip library");
+    const auto source = ReadAssetBytes(request.Source, GLBPrivate::SourceByteLimit);
+    GLBPrivate::SourceResources resources(request.Source);
+    auto data = GLBPrivate::ReadDocument(source, binary, request.Scene, request.Cancelled, resources, true);
+    const auto clips = DecodeSkeletalLibrary(data.ClipLibrary);
+    Require(clips.front().Animation->RigFingerprint() == rigMesh.Geometry.Skeleton->RigFingerprint(),
+        "Clip source rig differs in track mapping, hierarchy or rest transforms");
+    const auto destination = Project::ResolveOwnedAsset(request.Assets, request.Destination);
+    std::filesystem::create_directories(destination.parent_path());
+    const auto lockRoot = Project::ResolveOwnedAsset(request.Assets, "Intermediates/NativeImports");
+    std::filesystem::create_directories(lockRoot);
+    auto lease = FileLease::Try(lockRoot / (AssetHash(request.Destination.generic_u8string()) + ".lock"));
+    Require(bool(lease), "Another clip import owns this library");
+    FileDocument accepted;
+    const bool replace = std::filesystem::is_regular_file(destination);
+    if (replace)
+    {
+        accepted.Open(destination);
+        ReconcileSkeletalLibrary(ReadStandaloneClips(destination), clips, data.ClipLibrary);
+    }
+    Require(ReadAssetBytes(request.Source, GLBPrivate::SourceByteLimit) == source,
+        "Clip source changed during import");
+    for (const auto &dependency : resources.Dependencies)
+        Require(ReadAssetBytes(request.Source.parent_path() / dependency.first, GLBPrivate::SourceByteLimit) == dependency.second,
+            "Clip source resource changed during import");
+    Require(ReadMeshAsset(request.Assets, rig).Generation == rigMesh.Generation,
+        "Character rig changed during clip import");
+    CheckCancelled(request.Cancelled);
+    const auto bytes = "HZCLIP01" + AssetHash(data.ClipLibrary) + data.ClipLibrary;
+    if (replace)
+        accepted.Save(bytes);
+    else
+        FileSystem::WriteFileAtomically(destination, [&](auto &out) { out << bytes; }, WriteMode::CreateNew);
+}
+Result ReimportGLB(const std::filesystem::path &assets, const std::filesystem::path &reference,
+                   const Cancel &cancel, bool projectSource, const std::filesystem::path &locatedSource)
+{
+    const auto relocationLease = AcquireAssetRelocationLease(assets);
     AssetPath(reference, ".himport");
     auto m = ReadImport(Project::ResolveOwnedAsset(assets, reference));
     CheckMappings(assets, reference, m);
     Require(reference.filename() == "Import.himport",
             "Use the import folder's Import.himport manifest");
-    Request r{assets, Project::ResolveOwnedAsset(assets, m.Source), reference.parent_path(),
+    if (!locatedSource.empty())
+    {
+        AssetPath(locatedSource);
+        const auto location = Project::ResolveOwnedAsset(assets, locatedSource);
+        const auto relative = location.lexically_relative(Project::ResolveOwnedAsset(assets, reference.parent_path()));
+        Require(!relative.empty() && *relative.begin() == "..",
+                "Choose a project original outside this import's generated folder");
+        Require(!projectSource, "Choose one original or located source");
+    }
+    const auto &source = !locatedSource.empty() ? locatedSource : (projectSource ? m.ProjectSource : m.Source);
+    Require(!source.empty(), "The import has no recorded project source");
+    Request r{assets, Project::ResolveOwnedAsset(assets, source), reference.parent_path(),
               m.Scene, cancel};
-    return ImportSource(r, true);
+    return ImportSource(r, true, locatedSource);
 }
 Result Publish(const Request &r, ImportedSceneData d, const std::string &sourceBytes, bool reimport)
 {
+    const auto relocationLease = AcquireAssetRelocationLease(r.Assets);
     return PublishBundle(r, std::move(d), sourceBytes, {}, reimport);
 }
 static Result PublishBundle(const Request &r, ImportedSceneData d, const std::string &sourceBytes,
-                            const GLBPrivate::SourceDependencies &dependencies, bool reimport)
+                            const GLBPrivate::SourceDependencies &dependencies, bool reimport,
+                            const std::filesystem::path &locatedSource)
 {
     ValidateImported(d);
     CheckCancelled(r.Cancelled);
@@ -265,6 +336,8 @@ static Result PublishBundle(const Request &r, ImportedSceneData d, const std::st
         sourceReference = r.Destination / "source" / sourceName;
     const auto sourceHash = SourceHash(sourceBytes, dependencies);
     auto producer = d.Adapter + "/Mikk-" HZ_IMPORT_MIKK_COMMIT;
+    if (std::any_of(d.Meshes.begin(), d.Meshes.end(), [](const auto &mesh) { return !mesh.SkeletalBytes.empty(); }))
+        producer += "/ozz-0.17.0-HZSKEL02";
     if (std::any_of(d.Images.begin(), d.Images.end(), [](const auto &image) { return bool(image.Cooked); }))
         producer += "/HTex-" + std::to_string(CookedTexturePolicyVersion) +
             "/Basis-" HZ_IMPORT_BASIS_COMMIT "/Zstd-" HZ_IMPORT_ZSTD_COMMIT;
@@ -300,7 +373,9 @@ static Result PublishBundle(const Request &r, ImportedSceneData d, const std::st
         Require(old.Producer == producer,
                 "Import producer revision changed; import into a new folder to inspect/reconcile "
                 "the new recipe");
-        Require(Project::ResolveOwnedAsset(r.Assets, old.Source) == r.Source && old.Scene == r.Scene,
+        const bool fromOriginal = !old.ProjectSource.empty() &&
+            Project::ResolveOwnedAsset(r.Assets,old.ProjectSource) == r.Source;
+        Require((!locatedSource.empty() || fromOriginal || Project::ResolveOwnedAsset(r.Assets, old.Source) == r.Source) && old.Scene == r.Scene,
                 "Import source/options conflict; import into a new destination");
         sourceReference = old.Source;
         for (auto &material : old.Materials)
@@ -321,6 +396,12 @@ static Result PublishBundle(const Request &r, ImportedSceneData d, const std::st
         if (old.SourceHash == sourceHash)
         {
             CheckSource(r, sourceBytes, dependencies);
+            if (!locatedSource.empty() && locatedSource != old.ProjectSource)
+            {
+                old.ProjectSource = locatedSource;
+                CheckCancelled(r.Cancelled);
+                manifestFile.Save(WriteImportText(old));
+            }
             return {manifestPath, old.Prefab, old.Generation, true};
         }
     }
@@ -345,11 +426,29 @@ static Result PublishBundle(const Request &r, ImportedSceneData d, const std::st
     m.PrefabRoot = reimport ? old.PrefabRoot : NewID(ids);
     m.Generation = NewID(ids);
     m.Source = sourceReference;
+    if (reimport)
+        m.ProjectSource = locatedSource.empty() ? old.ProjectSource : locatedSource;
+    else
+    {
+        const auto relative = std::filesystem::canonical(r.Source).lexically_relative(
+            std::filesystem::canonical(r.Assets));
+        if (!relative.empty() && !relative.is_absolute() && *relative.begin() != "..")
+            m.ProjectSource = relative;
+    }
+    if (reimport && !m.ProjectSource.empty() &&
+        Project::ResolveOwnedAsset(r.Assets,m.ProjectSource) == r.Source)
+    {
+        // Publish the new snapshot alongside geometry before the atomic manifest replacement.
+        m.Source = r.Destination/"generations"/AssetKey(m.Generation)/"source"/sourceName;
+        Put(stagedRoot / m.Source, sourceBytes);
+        for (const auto& [path, contents] : dependencies)
+            Put(stagedRoot / m.Source.parent_path() / path, contents);
+    }
     m.SourceHash = sourceHash;
     m.SourceNotice = d.SourceNotice;
     m.Producer = producer;
     m.Scene = r.Scene;
-    m.Prefab = r.Destination / "Model.hprefab";
+    m.Prefab = reimport ? old.Prefab : r.Destination / "Model.hprefab";
     // Several material slots can reference the same packed image. Hash its canonical
     // representation once, keeping the existing material and reimport identities.
     std::vector<bool> usedImages(d.Images.size());
@@ -525,6 +624,17 @@ static Result PublishBundle(const Request &r, ImportedSceneData d, const std::st
         Require(!prior || matchedSlots.size() == prior->Slots.size(),
                 "Reimport conflict: material-slot removal");
         auto geometry = ReadGeometry(stage.Path / ("candidate-" + std::to_string(i) + ".hgeom"));
+        if (prior)
+        {
+            const auto previous = ReadGeometry(Project::ResolveOwnedAsset(r.Assets, prior->Geometry));
+            Require(bool(previous.Skeleton) == bool(geometry.Skeleton),
+                "Reimport conflict: the skeletal binding was added or removed");
+            if (previous.Skeleton)
+                Require(previous.Skeleton->RigFingerprint() == geometry.Skeleton->RigFingerprint(),
+                    "Reimport conflict: skeletal rig topology or rest transforms changed");
+            if (previous.Skeleton && ReconcileSkeletalLibrary(previous.Clips, geometry.Clips, geometry.SkeletalBytes))
+                geometry.LoadSkeletalPayload();
+        }
         geometry.Mesh = value.ID;
         for (size_t j = 0; j < geometry.Primitives.size(); ++j)
             geometry.Primitives[j].Slot = value.Slots[j].ID;

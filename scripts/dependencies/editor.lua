@@ -38,3 +38,15 @@ if _OPTIONS["migration-tests"] then
         files { root .. "/Hazelnut/src/EditorLayer.cpp", root .. "/Hazelnut/src/Camera/**.cpp", root .. "/Hazelnut/src/Panels/**.cpp", root .. "/Hazelnut/src/Authoring/**.cpp", root .. "/Hazelnut/src/UI/**.cpp" }
         dependson { "Hazel-ScriptCore", "MigrationManagedFixture" }
 end
+
+local function nodeEditorSources()
+    local dir = root .. "/Hazelnut/vendor/imgui-node-editor"
+    files { dir .. "/*.cpp", dir .. "/*.h", dir .. "/*.inl" }
+    externalincludedirs { dir }
+end
+project "Hazelnut"
+    nodeEditorSources()
+if _OPTIONS["migration-tests"] then
+    project "MigrationEditorSmoke"
+        nodeEditorSources()
+end

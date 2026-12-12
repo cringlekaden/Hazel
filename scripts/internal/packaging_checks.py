@@ -8,6 +8,78 @@ import tempfile
 import hazel as hz
 
 
+def reimport_inventory_contract(working):
+    import json
+    import shutil
+    import yaml
+    from internal.packaging import authored_files, copy_project, project_inventory
+
+    project = working/'SidecarProject'
+    shutil.copytree(hz.ROOT/'tests/fixtures/AuthoringProject', project)
+    descriptor = project/'Authoring.hproj'
+    assets = project/'Assets'
+    source = assets/'Artist'/'Model'
+    shutil.copytree(hz.ROOT/'tests/fixtures/gltf/MeshoptCubeTest', source)
+    original = source/'MeshoptCubeTest.gltf'
+    # One model binding exercises reimport without the corpus's deliberately
+    # duplicated meshes (the same cube encoded with different compression).
+    document = json.loads(original.read_text(encoding='utf-8'))
+    document['meshes'] = document['meshes'][:1]
+    document['nodes'] = [{'mesh':0}]
+    document['scenes'] = [{'nodes':[0]}]
+    document.pop('animations',None)
+    original.write_text(json.dumps(document),encoding='utf-8')
+    importer = hz.binaries('Release')/'HazelProject'/('HazelProject'+hz.EXECUTABLE_SUFFIX)
+    env = os.environ.copy()
+    if hz.SYSTEM == 'linux':
+        env['LD_LIBRARY_PATH'] = str(hz.mono_prefix()/'lib')
+    env['HAZEL_RESOURCES'] = str(hz.ROOT/'Hazel/Resources')
+    def invoke(*arguments):
+        result = subprocess.run([str(importer), *map(str,arguments)],env=env,capture_output=True,text=True)
+        if result.returncode:
+            raise RuntimeError(result.stdout+result.stderr)
+    invoke('import-gltf',descriptor,original,'Imported/Cube')
+    base = assets/'Imported/Cube'
+    manifest = base/'Import.himport'
+    accepted = lambda: yaml.safe_load(manifest.read_text(encoding='utf-8'))['Import']
+    relocation_lock = assets/'.hazel-relocation.lock'
+    assert relocation_lock.is_file() and relocation_lock not in set(authored_files(assets))
+    journal = assets/'.hazel-relocation'
+    journal.mkdir()
+    try:
+        try:
+            list(authored_files(assets))
+        except RuntimeError as error:
+            assert 'relocation' in str(error)
+        else:
+            raise AssertionError('Export accepted a pending asset relocation')
+    finally:
+        journal.rmdir()
+    old_geometry = {assets/item['Geometry'] for item in accepted()['Meshes']}
+    document['asset']['generator'] = 'Changed source provenance'
+    original.write_text(json.dumps(document),encoding='utf-8')
+    invoke('reimport-glb',descriptor,'Imported/Cube/Import.himport','--source','project')
+    generation = accepted()
+    geometry = {assets/item['Geometry'] for item in generation['Meshes']}
+    assert old_geometry.isdisjoint(geometry) and '/generations/' in generation['Source']
+    orphan = base/'generations/aaaaaaaaaaaaaaaa/source/private.bin'
+    orphan.parent.mkdir(parents=True)
+    orphan.write_bytes(b'unaccepted')
+    (orphan.parent/'Import.himport').write_bytes(b'incomplete generation')
+    scene = assets/'Scenes/Example.hazel'
+    text = yaml.safe_load(scene.read_text(encoding='utf-8'))
+    text['Entities'][0]['SpriteRendererComponent']['TexturePath'] = 'Artist/Model/col0.png'
+    scene.write_text(yaml.safe_dump(text,sort_keys=False),encoding='utf-8')
+    files, _ = project_inventory(assets,False,descriptor)
+    destination = working/'RelocatedSidecars'
+    copy_project(descriptor,assets,destination,files)
+    copied = {assets/p.relative_to(destination/'Assets') for p in (destination/'Assets').rglob('*') if p.is_file()}
+    assert geometry <= copied and old_geometry.isdisjoint(copied) and orphan not in copied
+    assert source/'col0.png' in copied and source/'col1.png' not in copied and source/'MeshoptCubeTest.bin' not in copied
+    assert not any(base/'source' in p.parents or (base/'generations' in p.parents and p not in geometry) for p in copied)
+    print('PASS: reimported glTF source sidecars and retired generations excluded, accepted geometry and independently bound source image retained')
+
+
 def content_only_contracts(profile):
     from internal.packaging import load_project, validate_project, package
     from internal.testing.projects import snapshot
@@ -17,6 +89,7 @@ def content_only_contracts(profile):
     import yaml
     with tempfile.TemporaryDirectory(prefix='Hazel package contracts é ') as temp:
         working=Path(temp)
+        reimport_inventory_contract(working)
         descriptor=snapshot('RenderingReference',working/'reference','RenderingReference.hproj')
         assets=descriptor.parent/'Assets'
         module=assets/'Scripts/Binaries/RenderingReference.dll'
@@ -29,6 +102,8 @@ def content_only_contracts(profile):
             if entity.get('ScriptComponent',{}).get('ClassName')=='RenderingReference.LocalLightMotion':
                 del entity['ScriptComponent']
         lights.write_text(yaml.safe_dump(light_scene,sort_keys=False,allow_unicode=True),encoding='utf-8')
+        artist_input = assets/'Unimported.fbx'
+        artist_input.write_bytes(b'private source control')
         output=working/'packages'
         package('Nutella',descriptor,output,'ContentOnly')
         archive=next(output.glob('ContentOnly-*'+('.zip' if hz.SYSTEM in ('windows','macos') else '.tar.gz')))
@@ -91,6 +166,10 @@ def content_only_contracts(profile):
         reject('Package validation failed')
 
         extracted=extract_verified(archive,working/'relocated')
+        project_root = extracted/'Nutella.app/Contents/Resources/Project' if hz.SYSTEM == 'macos' else extracted
+        shipped_assets = project_root / assets.relative_to(descriptor.parent)
+        if any(shipped_assets.rglob('*.cs')) or (shipped_assets/'Scripts/premake5.lua').exists() or (shipped_assets/artist_input.name).exists():
+            raise RuntimeError('Player archive contains managed authoring or raw model sources')
         if hz.SYSTEM=='macos':
             from macos.qualification import product_acceptance
             logs=hz.ROOT/'build/testing/packages/macos';logs.mkdir(parents=True,exist_ok=True)

@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: 1e7ee9e815ba2cde
+  Name: Orbital sculpture outer / SatinBronze
+  Import: Pavilion/ExhibitDetails/Import.himport
+  Slots:
+    - ID: a256e56ceb4e2ca4
+      Name: Surface 1
+      Material: Pavilion/ExhibitDetails/materials/22e8b7f2230fff92.hmat

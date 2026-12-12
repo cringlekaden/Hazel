@@ -23,7 +23,7 @@ namespace Hazel
 namespace
 {
 using namespace Renderer3DUniforms;
-Ref<Shader> shader, skyShader, depthShader, motionShader, transmissionShader;
+Ref<Shader> shader, skyShader, skyMotionShader, depthShader, motionShader, transmissionShader;
 Ref<UniformBuffer> motionBuffer, shadowBuffer, spotShadowBuffer, pointShadowBuffer, opticalMaterialBuffer, volumeViewBuffer;
 Ref<UniformBuffer> environmentBuffer, glLightingBuffer;
 Ref<VertexArray> skyTriangle;
@@ -264,6 +264,7 @@ void Renderer3D::Shutdown()
     environmentBuffer.reset();
     glLightingBuffer.reset();
     skyShader.reset();
+    skyMotionShader.reset();
     white.reset();
     materialBuffer.reset();
     localLightBuffer.reset();
@@ -304,6 +305,23 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
     Ref<EnvironmentResources> lighting;
     unsigned globalCosineMip = 0;
     if (!frame.Meshes.empty() || frame.Environment) EnsureResources();
+    if (motionOnly && frame.ReconstructionMotionJitterUV && frame.Environment &&
+        frame.Presentation.Environment.Background && !frame.Camera.Orthographic) {
+        if (!skyMotionShader) skyMotionShader = Shader::Create(Resources::Resolve("shaders/SkyMotion.glsl").generic_u8string());
+        glm::mat4 ray(1);
+        ray[3] = glm::vec4(-frame.Camera.Position, 0);
+        MotionData skyMotion{frame.PreviousViewProjection * ray * glm::inverse(frame.Camera.ViewProjection),
+            glm::vec4(0,0,*frame.ReconstructionMotionJitterUV)};
+        motionBuffer->Bind();
+        motionBuffer->SetData(&skyMotion,sizeof(skyMotion));
+        auto skyState = raster;
+        skyState.DepthTest = skyState.DepthWrite = skyState.Blend = false;
+        skyState.Cull = CullFace::None;
+        RenderCommand::SetRasterState(skyState);
+        skyMotionShader->Bind();
+        RenderCommand::DrawIndexed(skyTriangle,3);
+        RenderCommand::SetRasterState(raster);
+    }
     if (fullMaterial && (!frame.Meshes.empty() || frame.Environment))
     {
         lighting = frame.Environment ? frame.Assets->RealizeEnvironment(frame.Environment) : emptyEnvironment;
@@ -384,8 +402,8 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
                         glm::vec4(frame.Camera.Position, frame.Camera.Orthographic ? 1 : 0),
                         glm::vec4(frame.Camera.ToCamera, int(frame.Debug) + (frame.LinearLightingInspection ? 16 : 0) +
                                   (reflectionSurface ? 32 : 0) + (opticalLighting ? 128 : 0)),
-                        glm::vec4(frame.Light ? frame.Light->ToLight : glm::vec3(0, 0, 1), 0),
-                        glm::vec4(frame.Light ? frame.Light->Incident : glm::vec3(0), 0)};
+                        glm::vec4(frame.Light ? frame.Light->ToLight : glm::vec3(0, 0, 1), frame.PlanarClipHeight ? 1.f : 0.f),
+                        glm::vec4(frame.Light ? frame.Light->Incident : glm::vec3(0), frame.PlanarClipHeight.value_or(0.f))};
         cameraBuffer->SetData(&camera, sizeof(camera));
         if (fullMaterial) {
             if(!shadowBuffer)shadowBuffer=UniformBuffer::Create(sizeof(DirectionalShadowData),5);
@@ -504,10 +522,15 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
             if (!alphaBlend && materialPass != MaterialPass::All &&
                 std::none_of(draw.Materials.begin(),draw.Materials.end(),[&](const auto& m) { return matches(*m); }))
                 return;
-            auto geometry = frame.Assets->RealizeMesh(draw.Geometry);
+            Ref<MeshGeometry> geometry;
+            if (!draw.Posed) geometry = frame.Assets->RealizeMesh(draw.Geometry);
+            else if (draw.PosedBuffers) geometry = draw.PosedBuffers->Resolve(draw,motionOnly);
+            else geometry = CreateRef<MeshGeometry>(*draw.Posed,motionOnly ? draw.PreviousPose.get() : nullptr,true);
             Retain(geometry);
             if(motionOnly) {
-                MotionData motion{frame.PreviousViewProjection*draw.PreviousWorld,glm::vec4(draw.PreviousValid?1.f:0.f)};
+                const auto jitter = frame.ReconstructionMotionJitterUV.value_or(glm::vec2(0));
+                MotionData motion{frame.PreviousViewProjection * draw.PreviousWorld,
+                    glm::vec4((draw.PreviousValid ? 1.f : 0.f) + (draw.PreviousPose ? 2.f : 0.f), frame.ReconstructionMotionJitterUV ? 1.f : 0.f, jitter)};
                 motionBuffer->Bind();motionBuffer->SetData(&motion,sizeof(motion));
             }
             ObjectData object{draw.World, draw.Normal, {draw.Picking, draw.Handedness, 0, 0}};
@@ -532,14 +555,14 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
                     object.Identity.z=++opticalPrimitive;
                     objectBuffer->SetData(&object,sizeof(object));
                 }
-                const auto &range = draw.Geometry->Geometry.Primitives[i];
+                const auto &range = draw.GeometryForDraw().Primitives[i];
                 auto state = RenderCommand::GetRasterState();
                 state.DepthTest = true;
                 state.DepthWrite = !alphaBlend;
                 state.Compare = DepthCompare::Less;
                 state.Blend = alphaBlend;
-                state.Clockwise = draw.Handedness < 0;
                 state.Cull = material.DoubleSided && material.ThicknessFactor == 0 ? CullFace::None : CullFace::Back;
+                state.Clockwise = (draw.Handedness < 0) != (!depthOnly && !motionOnly && frame.MirroredWinding);
                 if (resolvingTransmission) {
                     const auto bindMap = [&](MaterialTexture slot, unsigned unit, glm::vec4& x, glm::vec4& y) {
                         const auto& image = material.Textures[unsigned(slot)];
@@ -592,7 +615,7 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
                     const bool anisotropic = material.AnisotropyStrength > 0;
                     if (anisotropic)
                         values.Anisotropy = {material.AnisotropyStrength, std::cos(material.AnisotropyRotation),
-                                             std::sin(material.AnisotropyRotation), 0};
+                                             std::sin(material.AnisotropyRotation), float((range.Attributes & MeshTangentUV1) != 0)};
                     const bool sheen = material.HasSheen();
                     auto& energy = anisotropic ? (sheen ? combinedEnergy : anisotropicEnergy) :
                                    (sheen ? sheenEnergy : lighting->BRDF);
@@ -673,7 +696,7 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
             for (const auto& draw : frame.Meshes)
                 for (size_t i=0; i<draw.Materials.size(); ++i) {
                     if (!matches(*draw.Materials[i])) continue;
-                    const auto& bounds=draw.Geometry->Geometry.Primitives[i].Bounds;
+                    const auto& bounds=draw.GeometryForDraw().Primitives[i].Bounds;
                     const auto center=glm::vec3(draw.World*glm::vec4(bounds.Min*.5f+bounds.Max*.5f,1));
                     order.push_back({&draw,i,glm::dot(center-frame.Camera.Position,-frame.Camera.ToCamera)});
                 }
@@ -682,7 +705,7 @@ void Renderer3D::Render(const SceneSubmission &frame, bool drawBackground, bool 
                 renderMesh(*item.Draw,item.Index,item.Index+1);
         } else {
             for (const auto& draw : frame.Meshes)
-                renderMesh(draw,0,draw.Geometry->Geometry.Primitives.size());
+                renderMesh(draw,0,draw.GeometryForDraw().Primitives.size());
         }
     }
 }

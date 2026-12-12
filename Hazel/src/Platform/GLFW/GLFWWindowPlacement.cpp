@@ -1,6 +1,9 @@
 #include "hzpch.h"
 #include "Hazel/Core/Window.h"
 #include <GLFW/glfw3.h>
+#ifdef HZ_PLATFORM_MACOS
+#include "Platform/macOS/MacOSWindow.h"
+#endif
 namespace Hazel {
     void Window::SetCustomCaption(bool requested) {
         m_CaptionState={requested,false,requested?"Native WM decorations retained: this platform has no complete custom-caption bridge":"Native decorations"};
@@ -12,6 +15,30 @@ namespace Hazel {
         if(glfwGetWindowAttrib(w,GLFW_MAXIMIZED))glfwRestoreWindow(w);else glfwMaximizeWindow(w);
     }
     std::pair<unsigned int,unsigned int> Window::GetFramebufferSize() const {int width=0,height=0;glfwGetFramebufferSize(static_cast<GLFWwindow*>(GetNativeWindow()),&width,&height);return {static_cast<unsigned int>(std::max(0,width)),static_cast<unsigned int>(std::max(0,height))};}
+    void Window::SetFramebufferSize(unsigned width, unsigned height) {
+        auto window = static_cast<GLFWwindow*>(GetNativeWindow());
+        const auto pixels = GetFramebufferSize();
+        int w, h; glfwGetWindowSize(window, &w, &h);
+        if (!pixels.first || !pixels.second || !width || !height)
+            throw std::invalid_argument("Cannot size a window with an empty framebuffer");
+        const int pointsWide = std::max(1, int(std::lround(double(width)*w/pixels.first)));
+        const int pointsHigh = std::max(1, int(std::lround(double(height)*h/pixels.second)));
+        auto monitor = glfwGetPrimaryMonitor();
+        if (monitor) {
+            int x, y, workWidth, workHeight;
+            glfwGetMonitorWorkarea(monitor, &x, &y, &workWidth, &workHeight);
+            if (pointsWide >= workWidth || pointsHigh >= workHeight) {
+#ifdef HZ_PLATFORM_MACOS
+                SetBorderlessFramebufferWindow(window);
+#else
+                glfwSetWindowAttrib(window, GLFW_DECORATED, GLFW_FALSE);
+#endif
+                glfwGetMonitorPos(monitor, &x, &y);
+                glfwSetWindowPos(window, x, y);
+            }
+        }
+        glfwSetWindowSize(window, pointsWide, pointsHigh);
+    }
     void Window::SetPointerCaptured(bool captured){glfwSetInputMode(static_cast<GLFWwindow*>(GetNativeWindow()),GLFW_CURSOR,captured?GLFW_CURSOR_DISABLED:GLFW_CURSOR_NORMAL);}
     bool Window::IsPointerCaptured() const{return glfwGetInputMode(static_cast<GLFWwindow*>(GetNativeWindow()),GLFW_CURSOR)==GLFW_CURSOR_DISABLED;}
     bool Window::IsFocused() const {return glfwGetWindowAttrib(static_cast<GLFWwindow*>(GetNativeWindow()),GLFW_FOCUSED)!=0;}

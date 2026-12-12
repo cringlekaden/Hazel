@@ -1,6 +1,7 @@
 #pragma once
 #include "Renderer3DParity.h"
 #include <chrono>
+#include <numeric>
 inline void XeGTAOQualification(const std::filesystem::path& output,
     const std::function<Hazel::Ref<const Hazel::FramebufferReadback>(const Hazel::Ref<Hazel::Framebuffer>&)>& capture)
 {
@@ -80,6 +81,35 @@ inline void XeGTAOQualification(const std::filesystem::path& output,
             metrics<<minPlane<<','<<minimum<<','<<maximum<<','<<view.AmbientTiming->WorkingBytes<<'\n';
             save(std::string(ortho?"ortho":"perspective")+"-q"+std::to_string(quality),contact);
         }
+        if (!FileSystem::GetEnvironmentPath("HAZEL_PAVILION_AO_PROFILE").empty()) {
+            std::ofstream profile(output / (ortho ? "ao-profile-ortho.csv" : "ao-profile-perspective.csv"));
+            profile << "width,phase,contact_count,contact_mean,contact_p95,contact_max\n";
+            for (const float width : {.025f, .5f}) {
+                for (unsigned phase = 0; phase < 8; ++phase) {
+                    const float offset = float(phase) * .0025f;
+                    frame.Meshes[1].SetWorld(glm::scale(glm::translate(glm::mat4(1), {offset,0,.2f}),
+                        {width,.5f,.3f}));
+                    view.ProfileHalfRateAO = false;
+                    const auto full = render();
+                    view.ProfileHalfRateAO = true;
+                    const auto half = render();
+                    if (full->Entity != half->Entity || full->Depth != half->Depth)
+                        throw std::runtime_error("AO sampling rate changed exact depth or IDs");
+                    std::vector<float> differences;
+                    for (size_t pixel = 0; pixel < full->Color.size(); ++pixel)
+                        if (full->Entity[pixel] == floor.Picking && full->Color[pixel].r < .95f)
+                            differences.push_back(std::abs(full->Color[pixel].r - half->Color[pixel].r));
+                    if (differences.empty()) throw std::runtime_error("AO test scene has no contact pixels");
+                    std::sort(differences.begin(), differences.end());
+                    const float mean = std::accumulate(differences.begin(), differences.end(), 0.f) / float(differences.size());
+                    profile << width << ',' << phase << ',' << differences.size() << ',' << mean << ','
+                        << differences[differences.size() * 95 / 100] << ',' << differences.back() << '\n';
+                }
+            }
+            if (!profile) throw std::runtime_error("Could not write half-rate AO contact evidence");
+            frame.Meshes[1] = box;
+            view.ProfileHalfRateAO = false;
+        }
         frame.AmbientOcclusionView=0;frame.Light=SubmittedDirectional{{0,0,1},glm::vec3(2)};
         auto on=render();frame.Presentation.AmbientOcclusion.Enabled=false;auto off=render();
         for(size_t p=0;p<on->Color.size();++p)
@@ -148,6 +178,23 @@ inline void XeGTAOQualification(const std::filesystem::path& output,
         }
         frame.Camera=original;frame.Meshes[1]=box;
         auto restored=render();if(restored->Color!=stable->Color)throw std::runtime_error("XeGTAO camera restoration differs");
+        // Disoccluding the contact must recover the bare receiver at the same
+        // camera and preset. Compare the receiver pixels that actually darkened.
+        frame.Meshes.pop_back();
+        const auto bare=render();
+        frame.Meshes.push_back(box);
+        frame.Meshes[1].SetWorld(glm::translate(glm::mat4(1), {30.f,0.f,0.f}));
+        const auto uncovered=render();
+        size_t contacts=0;
+        for (size_t p=0; p<bare->Color.size(); ++p) {
+            if (stable->Entity[p]!=floor.Picking || stable->Color[p].r>=bare->Color[p].r-.02f) continue;
+            ++contacts;
+            if (uncovered->Color[p]!=bare->Color[p] || uncovered->Entity[p]!=bare->Entity[p] ||
+                uncovered->Depth[p]!=bare->Depth[p])
+                throw std::runtime_error("XeGTAO retained occlusion at a vacated contact");
+        }
+        if (!contacts) throw std::runtime_error("XeGTAO disocclusion fixture had no receiver contact");
+        frame.Meshes[1]=box;
         frame.AmbientOcclusionView=0;
         frame.Environment=CreateRef<PreparedEnvironment>(ReadPreparedEnvironment(project->GetAssetRoot(),"Reference/IBL_v1/Constant.henv"));
         frame.Light.reset();

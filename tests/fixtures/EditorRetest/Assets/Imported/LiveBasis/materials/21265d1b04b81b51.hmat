@@ -1,0 +1,65 @@
+Material:
+  Version: 7
+  Name: ClearcoatBasis
+  Model: MetallicRoughness
+  BaseColor: [1, 1, 1, 1]
+  Emissive: [0, 0, 0]
+  ClearcoatFactor: 0.600000024
+  ClearcoatRoughness: 0.800000012
+  ClearcoatNormalScale: 0.25
+  Metallic: 1
+  Roughness: 0.379999995
+  NormalScale: 0.200000003
+  OcclusionStrength: 1
+  Alpha: Opaque
+  AlphaCutoff: 0.5
+  DoubleSided: false
+  Textures:
+    BaseColor:
+      Image: ColorAlphaBasis/images/0.htex
+      Min: NearestMipmapNearest
+      Mag: Nearest
+      S: ClampToEdge
+      T: Repeat
+    MetallicRoughness:
+      Image: Imported/LiveBasis/images/1.htex
+      Min: NearestMipmapNearest
+      Mag: Nearest
+      S: Repeat
+      T: Repeat
+    Normal:
+      Image: Imported/LiveBasis/images/2.htex
+      Min: NearestMipmapNearest
+      Mag: Nearest
+      S: Repeat
+      T: Repeat
+    Occlusion:
+      Image: Imported/LiveBasis/images/1.htex
+      Min: NearestMipmapNearest
+      Mag: Nearest
+      S: Repeat
+      T: Repeat
+    Emissive:
+      Image: ""
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    ClearcoatWeight:
+      Image: Imported/LiveBasis/images/1.htex
+      Min: NearestMipmapNearest
+      Mag: Nearest
+      S: Repeat
+      T: Repeat
+    ClearcoatRoughness:
+      Image: Imported/LiveBasis/images/1.htex
+      Min: NearestMipmapNearest
+      Mag: Nearest
+      S: Repeat
+      T: Repeat
+    ClearcoatNormal:
+      Image: Imported/LiveBasis/images/2.htex
+      Min: NearestMipmapNearest
+      Mag: Nearest
+      S: Repeat
+      T: Repeat

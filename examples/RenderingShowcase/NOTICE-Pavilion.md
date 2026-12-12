@@ -95,7 +95,7 @@ mask are original Hazel assets under Apache-2.0.
 - The architecture, exhibition lighting and camera route are Hazel-authored.
   Barn Lamp and Clearcoat Wicker reuse the imported Materials Annex assets.
 
-The [asset audit](../../docs/design/evidence/Exhibitions_v1/assets.json)
+The asset audit
 records source and imported hashes, triangle counts, extension declarations,
 texture dimensions, and independent source-to-cooked decode checks.
 

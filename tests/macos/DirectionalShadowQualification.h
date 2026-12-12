@@ -119,6 +119,8 @@ inline void DirectionalShadowQualification(const std::filesystem::path& output,
         frame.ShadowCasters=frame.Meshes;
         std::ofstream timing(output/"benchmark.csv");timing<<"width,height,resolution,enabled,sample,shadowGPUms,forwardGPUms,serializedFrameMs\n";
         for(auto extent:{glm::uvec2(1280,720),glm::uvec2(1920,1080)})for(unsigned resolution:{512u,1024u,2048u})for(bool enabled:{false,true}) {
+            const auto selected=FileSystem::GetEnvironmentPath("HAZEL_CSM_RESOLUTION");
+            if(!selected.empty() && resolution!=std::stoul(selected.string()))continue;
             target->Resize(extent.x,extent.y);frame.Presentation.Shadows.Resolution=resolution;
             frame.Camera.ViewProjection=glm::perspective(glm::radians(55.f),float(extent.x)/float(extent.y),.1f,100.f)*
                 glm::lookAt(frame.Camera.Position,glm::vec3(0),glm::vec3(0,1,0));

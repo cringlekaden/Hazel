@@ -1,7 +1,6 @@
 # Hazel documentation
 
-Build a 2D game with **Hazel**, author it in **Hazelnut**, and run it in **Nutella**.
-These guides describe the current checkout, including the runtime UI, tutorial and qualified native macOS integration. The [Mac qualification record](design/macos-port.md) distinguishes completed automated/local and owner Xcode/editor acceptance from outstanding manual hardware/input checks and public distribution signing. Download evidence always belongs to its exact source SHA.
+Build a 2D or 3D game in **Hazelnut** and run it with **Nutella**. Start with the five Alpha projects or make a new starter.
 
 ## Start here
 
@@ -10,9 +9,10 @@ These guides describe the current checkout, including the runtime UI, tutorial a
 | Try a download or build the source | [Getting started](getting-started.md) |
 | Create a project, edit a scene, save and Play | [Editor guide](editor-guide.md) |
 | Add C# behavior | [Scripting](scripting.md) |
-| Import static GLB / author native materials | [Native import](design/3d-import-stage2.md) |
+| Import models and edit surfaces | [Import assets](editor-guide.md#find-and-import-assets) · [Materials](editor-guide.md#edit-an-imported-mesh-material) |
+| Animate a character | [Pose graphs](editor-guide.md#author-an-animation-pose-graph) · [Controller and rig](editor-guide.md#drive-a-character-pose-graph) |
 | Slice sprites and animate them | [Sprite authoring](sprite-authoring.md) |
-| Build a menu or HUD | [Runtime UI](runtime-game-ui.md) · [five-page tutorial](../examples/Sandbox/README.md) |
+| Build a menu or HUD | [Runtime UI](runtime-game-ui.md) · [five-page tutorial](../tests/fixtures/Tutorial/README.md) |
 | Export a standalone game | [Packaging and downloads](packaging.md) |
 
 Read [Follow a frame](follow-a-frame.md) to navigate the shared 2D/3D renderer, resources and shutdown.
@@ -21,11 +21,10 @@ Read [Follow a frame](follow-a-frame.md) to navigate the shared 2D/3D renderer, 
 
 | Project | What to explore |
 | --- | --- |
-| [Sandbox — UI Tutorial](../examples/Sandbox/README.md) | Five authored pages: layout, typography, controls, screens and reusable compositions |
-| [The Last Lightkeeper](../examples/LastLightkeeper/README.md) | Island adventure, dialogue, puzzle progression, persistent saves and settings |
-| [MeadowRun](../examples/MeadowRun/README.md) | Three garden stages, physics, collectibles and detached prefabs |
-| [Skybound](../examples/Skybound/README.md) | Scrolling flight, fixed-step rules, animation and pooled course slots |
-| [SceneTransitions](../examples/SceneTransitions/README.md) | Small scene-transition, scripting and player-host example |
+| [Vesper Post](../examples/VesperPost/README.md) | Two moonlit courier routes, sprite animation, Box2D, menus and persistent progress |
+| [Cairn Relay](../examples/CairnRelay/README.md) | A third-person coastal relay with a V6 animation graph, character controller, ferry and checkpoints |
+| [Night Flight](../examples/NightFlight/README.md) | The Pavilion cinematic tour and High configuration |
+| [2D and 3D starters](../examples/README.md) | Minimal projects for creating your own game |
 
 ## Reference and development
 
@@ -36,8 +35,4 @@ Read [Follow a frame](follow-a-frame.md) to navigate the shared 2D/3D renderer, 
 - [Development, testing, CI and troubleshooting](development.md): fast checks, qualification coverage and native diagnostics.
 - [Contributing](../CONTRIBUTING.md): useful bug reports and scoped changes.
 
-[Historical records](history.md) retain dated designs, migration evidence and completed checkpoint reports. They describe their recorded revisions; use the guides above for current commands and behavior.
-
-- [Runtime color](color.md) — linear RGB, texture interpretation and final output.
-- [Rendering Reference](../examples/RenderingReference/README.md) — permanent Core_v1 unlit cases.
-- [Stage 1 implementation and qualification](design/3d-foundations-stage1.md) — settings, color and native 2D foundations.
+[Runtime color](color.md) · [Rendering Reference](../examples/RenderingReference/README.md)

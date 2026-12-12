@@ -1,35 +1,19 @@
 # Getting started
 
-Hazel is the engine library. Hazelnut edits projects; Nutella runs prepared games without the editor. Targets are **Windows x64, Linux x86_64 and native Apple Silicon macOS 27.0+**, with **OpenGL 4.1 core**. Master Mac integration has build, native rendering, relocated ad-hoc package and CI evidence; the [development branch M6 status](design/metal-m6.md) is separate; [recorded manual/distribution limits](design/macos-port.md) remain. Linux windows use X11/GLX, including Xwayland; this is not native Wayland support.
+Hazelnut edits projects. Nutella runs exported games. See the [support matrix](platforms-and-dependencies.md#platform-status) before choosing your machine.
 
 ## Choose a download or a source checkout
 
-Choose a matching qualified [download snapshot](packaging.md#choose-a-snapshot), or build the source below. Prepared games run without Python, a compiler or the source SDK. Downloaded editors can edit/save and play prepared content; compiling changed scripts and exporting additionally require the authoring tools.
+For a matched local archive follow [installation](packaging.md#verify-and-run-a-download). For source, install the prerequisites below and run **setup** for the configuration you intend to launch. Use the same configuration for scripts.
 
 ## Clone the source
 
 ```sh
-git clone --recurse-submodules https://github.com/cringlekaden/Hazel.git
+git clone --branch feature/3d-foundations --recurse-submodules https://github.com/cringlekaden/Hazel.git
 cd Hazel
 ```
 
-For an existing checkout missing submodules, use `git submodule update --init --recursive`. Use the committed gitlinks, not `--remote`. Preserve local changes and dependency modifications before setup; do not reset or clean them to fix a build. Master includes the accepted runtime UI, tutorial and native Mac integration; the [qualification record](design/macos-port.md) identifies exact evidence and outstanding manual checks.
-
-### Test the 3D / Metal development branch
-
-Master and the development branch have separate evidence. To reproduce this
-branch's 3D/PBR/IBL and Metal work in a new directory:
-
-```sh
-git clone --branch feature/3d-foundations --recurse-submodules https://github.com/cringlekaden/Hazel.git Hazel-3D
-cd Hazel-3D
-python3 scripts/hazel.py setup --config Debug --tests
-```
-
-Use the platform-specific Python/setup spelling below on Windows. See
-[Metal commands](development.md#experimental-metal-shader-resources) and the
-[current backend selection and qualification](backend-selection.md) before treating this branch as
-production qualified. The master badge does not certify it.
+For an existing checkout use `git submodule update --init --recursive` after checking for local dependency edits. Use the committed pins. The public branch can predate a local review revision.
 
 ## Prerequisites installed by you
 
@@ -104,7 +88,7 @@ Setup checks prerequisites, initializes pinned submodules, prepares pinned Prema
 | Command | Behavior |
 | --- | --- |
 | `setup [--config Debug\|Release] [--tests]` | Check/prepare environment and build, including optional regression targets |
-| `build --config Debug\|Release [--tests]` | Generate native/managed projects and compile SDK products; also build SceneTransitions scripts on a full build |
+| `build --config Debug\|Release [--tests]` | Generate native/managed projects and compile SDK products; also build Vesper Post scripts on a full build |
 | `run Hazelnut\|Nutella --config Debug\|Release [--project path]` | Stage resources/runtime and launch existing binaries; does not compile them or the selected project's scripts |
 | `script-build project.hproj --config Debug\|Release` | Compile that project's C# against matching ScriptCore; atomically deploy its module to the descriptor's ScriptModulePath |
 | `package --app Nutella --project project.hproj [--name Name] [--output directory]` | Validate saved content, existing Release modules/resources/native closure and create archives; does not build missing/stale application or project outputs |
@@ -114,14 +98,16 @@ Setup checks prerequisites, initializes pinned submodules, prepares pinned Prema
 
 Run these as `python3 scripts/hazel.py <command>` on Linux/macOS or `python scripts/hazel.py <command>` on Windows, from the checkout. Each subcommand has `--help`. Only Debug and Release are supported by the public CLI. A compiler, Python and source SDK are build/export requirements, not packaged-game requirements. Mac tests use `--profile native`; Mesa/software profiles are unavailable there.
 
-## Open an example and the UI Tutorial
+## Open Vesper Post
+
+Check that `examples/VesperPost/VesperPost.hproj` exists first. Older branches and snapshots, including `ff0c5f67`, predate the Alpha collection. On those revisions launch `python3 scripts/hazel.py run Hazelnut --config Debug --no-restore` after Debug setup and follow that revision’s examples. The commands below use the Alpha checkout.
 
 ```sh
-python3 scripts/hazel.py script-build examples/Sandbox/Sandbox.hproj --config Debug
-python3 scripts/hazel.py run Hazelnut --config Debug --project examples/Sandbox/Sandbox.hproj
+python3 scripts/hazel.py script-build examples/VesperPost/VesperPost.hproj --config Debug
+python3 scripts/hazel.py run Hazelnut --config Debug --project examples/VesperPost/VesperPost.hproj
 ```
 
-Open **Assets/Scenes/UI Tutorial.hazel** in Content Browser and Play; the project keeps its Start scene as startup. [The tutorial guide](../examples/Sandbox/README.md) maps its five authored pages. [Runtime UI](runtime-game-ui.md) covers layout, styles/fonts, controls, owner events and bounded Undo; [storage/audio](runtime-storage-audio.md) covers player data. Other examples: [MeadowRun](../examples/MeadowRun/README.md), [Skybound](../examples/Skybound/README.md), [The Last Lightkeeper](../examples/LastLightkeeper/README.md), and [SceneTransitions](../examples/SceneTransitions/README.md) for focused scene transitions.
+Enter Play from **PostOffice**, choose **Fly the route**, and collect the three flowers in Glasshouse. The project guide lists the controls and the scenes to edit. [Vesper Post](../examples/VesperPost/README.md) · [All five examples](../examples/README.md)
 
 Hazelnut's **File > New Project…** creates editable native content without compiling scripts. Use **Project > Build Scripts** before scripted Play. **Project > Export Game** uses saved files and the editor-export sequence. Stop returns to the retained authored scene. Prepared source tools and interpreter selection live in **Edit > Editor Preferences**.
 
@@ -131,18 +117,18 @@ After setup, this complete ladder builds the native Release products and selecte
 
 ```sh
 python3 scripts/hazel.py build --config Release
-python3 scripts/hazel.py script-build examples/Skybound/Skybound.hproj --config Release
-python3 scripts/hazel.py run Nutella --config Release --project examples/Skybound/Skybound.hproj
-python3 scripts/hazel.py package --app Nutella --project examples/Skybound/Skybound.hproj --name Skybound --output dist/games
+python3 scripts/hazel.py script-build examples/VesperPost/VesperPost.hproj --config Release
+python3 scripts/hazel.py run Nutella --config Release --project examples/VesperPost/VesperPost.hproj
+python3 scripts/hazel.py package --app Nutella --project examples/VesperPost/VesperPost.hproj --name VesperPost --output dist/games
 ```
 
 Alternatively, the targeted export sequence is:
 
 ```sh
-python3 scripts/hazel.py editor-export examples/Skybound/Skybound.hproj --name Skybound --output dist/games
+python3 scripts/hazel.py editor-export examples/VesperPost/VesperPost.hproj --name VesperPost --output dist/games
 ```
 
-`--name` and `--output` are required for editor-export. Plain `package` defaults to both applications and the SceneTransitions project if app/project are omitted. It uses saved assets and existing Release outputs; build changed scripts yourself first. Exports reject missing/external dependencies and preserve the project's declared licensed assets/notices. Existing instance trees are detached prefabs; exporting does not propagate prefab edits into authored scenes.
+`--name` and `--output` are required for editor-export. Plain `package` defaults to both applications and the Vesper Post project if app/project are omitted. It uses saved assets and existing Release outputs; build changed scripts yourself first. Exports reject missing/external dependencies and preserve the project's declared licensed assets/notices. Existing instance trees are detached prefabs; exporting does not propagate prefab edits into authored scenes.
 
 ## Outputs, settings and developer launchers
 
@@ -155,9 +141,17 @@ python3 scripts/hazel.py editor-export examples/Skybound/Skybound.hproj --name S
 | Project `Assets/Scripts/Binaries/` | Example/template deployed script modules; the descriptor's ScriptModulePath is authoritative for other projects |
 | `dist/` | Default application archives/checksums; `--output` selects another destination |
 
-Root native Makefiles and some generated VS files live beside project definitions and are ignored. Nothing needs moving to use this workflow. Local `.vscode/` is user-owned: copy the maintained `scripts/internal/vscode/linux/` or `windows/` templates only when wanted, preserving existing files. F5 builds Debug through the same CLI; Hazelnut restores its last project, while Nutella's template intentionally selects SceneTransitions. Linux cppdbg uses optional GDB; `database` supplies optional clangd/Bear integration.
+Root native Makefiles and some generated VS files live beside project definitions and are ignored. Nothing needs moving to use this workflow. Local `.vscode/` is user-owned: copy the maintained `scripts/internal/vscode/linux/` or `windows/` templates only when wanted, preserving existing files. F5 builds Debug through the same CLI; Hazelnut restores its last project, while Nutella's template intentionally selects Vesper Post. Linux cppdbg uses optional GDB; `database` supplies optional clangd/Bear integration.
 
 [Settings and resources](settings-and-resources.md) explains application profiles, player saves, caches and runtime roots. Preserve user preferences/session/workspaces/layouts; use disposable profiles/projects for tests.
+
+## Troubleshooting
+
+- **Setup stops** — Run `python3 scripts/hazel.py diagnose` and correct the first missing prerequisite. On Mac check the selected full Xcode and SDK.
+- **No window** — Try `--opengl` on the run command with a 4.1 core driver. For a stale workspace launch Hazelnut with `--no-restore`.
+- **Missing script class** — Stop Play, build scripts for the running configuration and check Console before reassigning the class.
+- **Missing mesh or texture** — Keep the source inside Assets, resolve the import error in Content Browser and reimport. Save the scene and verify its startup assignment.
+- **Export blocked** — Check the [matched tools and retry steps](packaging.md#export-from-hazelnut). Use an unused archive name outside Assets.
 
 ## Next steps
 

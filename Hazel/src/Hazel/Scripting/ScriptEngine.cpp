@@ -98,8 +98,12 @@ namespace Hazel {
 				if (std::filesystem::exists(pdbPath))
 				{
 					ScopedBuffer pdbFileData = FileSystem::ReadFileBinary(pdbPath);
-					mono_debug_open_image_from_memory(image, pdbFileData.As<const mono_byte>(), pdbFileData.Size());
-					HZ_CORE_INFO("Loaded PDB {}", pdbPath.generic_u8string());
+					if (pdbFileData && pdbFileData.Size() <= std::numeric_limits<int>::max()) {
+                        mono_debug_open_image_from_memory(image, pdbFileData.As<const mono_byte>(), static_cast<int>(pdbFileData.Size()));
+                        HZ_CORE_INFO("Loaded PDB {}", pdbPath.generic_u8string());
+                    } else {
+                        HZ_CORE_WARN("Skipping unreadable or oversized debugger symbols {}", pdbPath.generic_u8string());
+                    }
 				}
 			}
 
@@ -205,9 +209,10 @@ namespace Hazel {
 			application->SubmitToMainThread([generation]() {
 				if (!s_Data || s_Data->Generation != generation || s_Data->ShuttingDown) return;
 				try { ScriptEngine::ReloadAssembly(); }
-				catch (const std::runtime_error& error) { HZ_CORE_ERROR("Assembly reload: {}", error.what()); }
-				s_Data->AssemblyReloadPending = false;
-			});
+				catch (const std::exception& error) { HZ_CORE_ERROR("Assembly reload: {}", error.what()); }
+				if (s_Data && s_Data->Generation == generation)
+                    s_Data->AssemblyReloadPending = false;
+            });
 		else s_Data->AssemblyReloadPending = false; // Hosts without an application explicitly call ReloadAssembly.
 	}
 
@@ -414,6 +419,13 @@ namespace Hazel {
 		Scene* scene = preserveRuntime ? s_Data->SceneContext : nullptr;
 		candidate->SceneContext = scene;
 		if (scene) {
+			for (auto handle : scene->GetAllEntitiesWith<ScriptComponent>()) {
+                Entity entity{handle, scene};
+                const auto& name = entity.GetComponent<ScriptComponent>().ClassName;
+                if (scene->IsEntityValid(entity.GetUUID()) && !name.empty() && !candidate->EntityClasses.count(name))
+                    throw std::runtime_error("Cannot reload scripts for '" + entity.GetName() +
+                        "': replacement is missing " + name + ". Restore the class or stop Play and change its assignment.");
+            }
 			candidate->ReloadFields = s_Data->ReloadFields;
 			for (auto& [id, instance] : s_Data->EntityInstances)
 				for (const auto& [name, field] : instance->GetScriptClass()->GetFields()) {
@@ -438,6 +450,8 @@ namespace Hazel {
 		s_Data->ShuttingDown = false;
 		if (scene) {
             scene->m_Stopping=false;
+            scene->ClearCharacterCommands();
+            scene->ClearAnimationMarkers();
             std::vector<UUID> ids; for(auto e:scene->GetAllEntitiesWith<ScriptComponent>()) ids.push_back(Entity{e,scene}.GetUUID());
             for(auto id:ids) if(scene->IsEntityValid(id)) OnCreateEntity(scene->GetEntityByUUID(id));
         }
@@ -595,7 +609,21 @@ namespace Hazel {
 			Ref<ScriptClass> scriptClass = CreateRef<ScriptClass>();
 			scriptClass->m_ClassNamespace = nameSpace; scriptClass->m_ClassName = className;
 			scriptClass->m_MonoClass = monoClass;
-			data.EntityClasses[fullName] = scriptClass;
+			// Match the ABI of the actual method that ScriptInstance will invoke.
+            for (const char* name : {"OnCreate", "OnUpdate", "OnDestroy"}) {
+                const bool update = std::strcmp(name, "OnUpdate") == 0;
+                auto* method = scriptClass->GetMethod(name, update ? 1 : 0);
+                if (!method) continue;
+                auto* signature = mono_method_signature(method);
+                void* iterator = nullptr;
+                auto* parameter = update ? mono_signature_get_params(signature, &iterator) : nullptr;
+                if (!mono_signature_is_instance(signature) ||
+                    mono_type_get_type(mono_signature_get_return_type(signature)) != MONO_TYPE_VOID ||
+                    (update && (!parameter || mono_type_is_byref(parameter) || mono_type_get_type(parameter) != MONO_TYPE_R4)))
+                    throw std::runtime_error("Invalid managed callback " + fullName + "." + name +
+                        ". Expected an instance method void " + name + (update ? "(float)." : "()."));
+            }
+            data.EntityClasses[fullName] = scriptClass;
 
 
 			// This routine is an iterator routine for retrieving the fields in a class.
@@ -632,8 +660,8 @@ namespace Hazel {
 
 	MonoObject* ScriptEngine::GetManagedInstance(UUID uuid)
 	{
-		HZ_CORE_ASSERT(s_Data->EntityInstances.find(uuid) != s_Data->EntityInstances.end());
-		return s_Data->EntityInstances.at(uuid)->GetManagedObject();
+		const auto instance = GetEntityScriptInstance(uuid);
+		return instance ? instance->GetManagedObject() : nullptr;
 	}
 
 	MonoString* ScriptEngine::CreateString(const char* string)
@@ -703,6 +731,9 @@ namespace Hazel {
 		m_Constructor = s_Data->EntityClass.GetMethod(".ctor", 1);
 		m_OnCreateMethod = scriptClass->GetMethod("OnCreate", 0);
 		m_OnUpdateMethod = scriptClass->GetMethod("OnUpdate", 1);
+        m_BodyContactMethod = s_Data->EntityClass.GetMethod("DispatchBodyContact", 3);
+        m_SensorMethod = s_Data->EntityClass.GetMethod("DispatchSensor", 3);
+        m_AnimationMarkerMethod = s_Data->EntityClass.GetMethod("DispatchAnimationMarker", 4);
         m_OnDestroyMethod = scriptClass->GetMethod("OnDestroy", 0);
 
 		// Call Entity constructor
@@ -719,7 +750,9 @@ namespace Hazel {
 		if (m_GCHandle) mono_gchandle_free(m_GCHandle);
 		m_GCHandle = 0;
 		m_ScriptClass.reset();
+		m_Created = false;
 		m_Constructor = m_OnCreateMethod = m_OnUpdateMethod = m_OnDestroyMethod = nullptr;
+        m_BodyContactMethod = m_SensorMethod = m_AnimationMarkerMethod = nullptr;
 	}
 	MonoObject* ScriptInstance::GetManagedObject() { return m_GCHandle ? mono_gchandle_get_target(m_GCHandle) : nullptr; }
 
@@ -763,6 +796,35 @@ namespace Hazel {
 			m_ScriptClass->InvokeMethod(GetManagedObject(), m_OnUpdateMethod, &param);
 		}
 	}
+
+    void ScriptInstance::InvokeOnBodyContact(uint64_t other, uint64_t tick, bool began)
+    {
+        if (!m_Created || !m_BodyContactMethod) return;
+        ScriptInvocation invocation(m_EntityID);
+        uint8_t flag = began;
+        void* args[] = {&other, &tick, &flag};
+        m_ScriptClass->InvokeMethod(GetManagedObject(), m_BodyContactMethod, args);
+    }
+
+    void ScriptInstance::InvokeOnSensor(uint64_t actor, uint64_t tick, bool entered)
+    {
+        if (!m_Created || !m_SensorMethod) return;
+        ScriptInvocation invocation(m_EntityID);
+        uint8_t flag = entered;
+        void* args[] = {&actor, &tick, &flag};
+        m_ScriptClass->InvokeMethod(GetManagedObject(), m_SensorMethod, args);
+    }
+
+    void ScriptInstance::InvokeOnAnimationMarker(const std::string& name, const std::string& clip,
+                                                  uint64_t source, uint64_t tick)
+    {
+        if (!m_Created || !m_AnimationMarkerMethod) return;
+        ScriptInvocation invocation(m_EntityID);
+        auto* marker = ScriptEngine::CreateString(name.c_str());
+        auto* clipName = ScriptEngine::CreateString(clip.c_str());
+        void* args[] = {marker, clipName, &source, &tick};
+        m_ScriptClass->InvokeMethod(GetManagedObject(), m_AnimationMarkerMethod, args);
+    }
 
 	bool ScriptInstance::GetFieldValueInternal(const std::string& name, void* buffer)
 	{

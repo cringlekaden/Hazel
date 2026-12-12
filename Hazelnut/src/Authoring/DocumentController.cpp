@@ -1,6 +1,5 @@
 #include "AuthoringPanel.h"
 #include "EditorLayer.h"
-#include "LoadingUI.h"
 #include "Hazel/Core/Application.h"
 #include "Hazel/Scene/Prefab.h"
 #include "Hazel/Scene/SceneSerializer.h"
@@ -8,7 +7,6 @@
 #include <algorithm>
 namespace Hazel
 {
-static std::filesystem::path Path(const std::string &value) { return std::filesystem::u8path(value); }
 std::vector<DocumentInfo> AuthoringPanel::Documents() const
 {
     std::vector<DocumentInfo> docs;
@@ -29,6 +27,12 @@ std::vector<DocumentInfo> AuthoringPanel::Documents() const
     if (m_Sprites.HasDocument())
         docs.push_back({EditorDocument::Sheet, m_Sprites.Identity(), m_Sprites.Name(), m_Sprites.Dirty(),
                         canSaveAsset ? "" : canSaveAsset.Reason});
+    if (m_SpriteGraph.HasDocument())
+        docs.push_back({EditorDocument::SpriteGraph, m_SpriteGraph.Identity(), m_SpriteGraph.Name(), m_SpriteGraph.Dirty(),
+                        canSaveAsset ? m_SpriteGraph.ReadOnlyReason() : canSaveAsset.Reason});
+    if (m_SkeletalGraph.HasDocument())
+        docs.push_back({EditorDocument::SkeletalGraph, m_SkeletalGraph.Identity(),
+            m_SkeletalGraph.Name(), m_SkeletalGraph.Dirty(), canSaveAsset ? "" : canSaveAsset.Reason});
     if(m_Environments.HasDocument())docs.push_back({EditorDocument::Environment,m_Environments.Identity(),m_Environments.Name(),m_Environments.Dirty(),canSaveAsset?"":canSaveAsset.Reason});
     if(m_Materials.HasDocument())docs.push_back({EditorDocument::Material,m_Materials.Identity(),m_Materials.Name(),m_Materials.Dirty(),canSaveAsset?"":canSaveAsset.Reason});
     if(m_Styles.HasDocument())docs.push_back({EditorDocument::UIStyle,m_Styles.Identity(),m_Styles.Name(),m_Styles.Dirty(),canSaveAsset?"":canSaveAsset.Reason});
@@ -59,6 +63,22 @@ DocumentSaveResult AuthoringPanel::SaveDocument(const DocumentInfo &document)
         case EditorDocument::Sheet:
             saved = m_Sprites.Save();
             break;
+        case EditorDocument::SpriteGraph:
+            m_SpriteGraph.Save();
+            saved = true;
+            break;
+        case EditorDocument::SkeletalGraph:
+        {
+            auto target = m_Editor.m_SceneHierarchyPanel.GetSelectedEntity();
+            if (const auto pin = m_SkeletalGraph.PinnedActor(); pin && m_Editor.m_EditorScene->IsEntityValid(pin))
+                target = m_Editor.m_EditorScene->GetEntityByUUID(pin);
+            const auto mesh = target && target.HasComponent<MeshRendererComponent>() ?
+                Project::GetActive()->GetAssets()->Mesh(target.GetComponent<MeshRendererComponent>().Mesh).Accepted : m_SkeletalGraph.IsolatedRig();
+            if (!mesh) throw std::runtime_error("Choose a rig in the graph document or select a skinned scene character");
+            m_SkeletalGraph.Save(mesh);
+            saved = true;
+            break;
+        }
         case EditorDocument::Environment:
             saved=m_Environments.Save();
             break;
@@ -106,6 +126,9 @@ void AuthoringPanel::Guard(OperationIntent intent, std::function<bool()> action)
     EditorAction needed = EditorAction::OpenAsset;
     switch (intent)
     {
+    case OperationIntent::RelocateAsset:
+        needed = EditorAction::EditAsset;
+        break;
     case OperationIntent::OpenProject:
         needed = EditorAction::ReplaceProject;
         break;
@@ -135,16 +158,57 @@ void AuthoringPanel::Guard(OperationIntent intent, std::function<bool()> action)
         return;
     try
     {
-        CancelEdits();
-        m_Documents.Request(intent, Documents(), [this, needed, action = std::move(action)]
-                            {
-                                if(!Require(needed))return false;
-                                if(Application::Get().IsRenderingUI() && m_Editor.m_Loading &&
-                                   (needed==EditorAction::ReplaceProject || needed==EditorAction::ReplaceScene)) {
-                                    m_Editor.m_Loading->AfterUI(action);return true;
-                                }
-                                return action();
-                            });
+        auto identities = [this, intent] {
+            std::vector<std::pair<EditorDocument, uint64_t>> result;
+            for (const auto &doc : Documents())
+                if (EditorDocuments::Affects(intent, doc.Kind))
+                    result.emplace_back(doc.Kind, doc.Identity);
+            return result;
+        };
+        const auto focus = m_ActiveDocument;
+        auto current = [this, generation = m_ProjectGeneration, identities, expected = identities()] {
+            return generation == m_ProjectGeneration && expected == identities();
+        };
+        auto request = [this, intent, needed, focus, current, action = std::move(action)] {
+            try
+            {
+                if (!current())
+                {
+                    m_Editor.ActionFailed("The workspace or document changed. Retry the operation.");
+                    return;
+                }
+                if (!Require(needed))
+                    return;
+                m_Materials.Finish(false);
+                m_Environments.Finish(false);
+                CancelEdits();
+                m_GuardFocus = focus;
+                m_Documents.Request(intent, Documents(), [this, intent, needed, current, action] {
+                    if (!current())
+                        return m_Editor.ActionFailed("The workspace or document changed. Retry the operation.");
+                    const auto previous = m_ActiveDocument;
+                    if (!Require(needed))
+                        return false;
+                    if (!action())
+                        return false;
+                    if (needed == EditorAction::OpenAsset &&
+                        (previous != m_ActiveDocument || EditorDocuments::Affects(intent, m_ActiveDocument)))
+                        m_DocumentFocus = m_ActiveDocument;
+                    return true;
+                });
+            }
+            catch (const std::exception &error)
+            {
+                m_Editor.ActionFailed(error.what());
+            }
+        };
+        if (Application::Get().IsRenderingUI())
+        {
+            if (!m_QueuedDocumentAction)
+                m_QueuedDocumentAction = std::move(request);
+        }
+        else
+            request();
     }
     catch (const std::exception &error)
     {
@@ -227,9 +291,9 @@ void AuthoringPanel::ClosePrefab()
     m_PrefabFocused = false;
     m_PrefabInspector.SetContext(nullptr);
     m_PrefabScene.reset();
+    m_PrefabPreview.reset();
+    m_PrefabOutput.reset();
     m_PrefabHistory.Bind(0);
-    // Keep the panel-owned framebuffer: a guarded close can follow Image emission
-    // in this frame. ImGui consumes that texture after all panels have drawn.
     if (m_ActiveDocument == EditorDocument::Prefab)
         m_ActiveDocument = EditorDocument::Scene;
 }

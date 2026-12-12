@@ -26,19 +26,22 @@ void ImportWorkflowUpdate()
         m_ImportPreferences = owner.m_Preferences;
         owner.m_Preferences.SDK = (m_Directory / "missing-import-sdk").generic_u8string();
         owner.m_Preferences.Python = (m_Directory / "missing-import-python").generic_u8string();
-        owner.RefreshSDK();
         auto fixture = ImportFixture();
         m_NativeImportJSON = fixture.first;
         m_NativeImportBin = fixture.second;
-        auto file = m_Directory / "native-editor.glb";
+        auto file = assets->Root()/"Native/Input/model.glb";
+        auto duplicate = assets->Root()/"Native/Other/model.glb";
+        std::filesystem::create_directories(file.parent_path());
+        std::filesystem::create_directories(duplicate.parent_path());
+        FileSystem::WriteFileAtomically(duplicate, [](auto &out){out<<"another unimported source";});
         FileSystem::WriteFileAtomically(file, [&](auto &out) {
-            auto bytes = ImportGLB(fixture.first, fixture.second);
-            out.write(bytes.data(), bytes.size());
+            out << "invalid first import";
         });
         Check(bool(m_Editor.m_ContentBrowserPanel->ImportGLB) &&
                   bool(m_Editor.m_ContentBrowserPanel->CreateMaterial),
               "Native import/material Content Browser commands missing");
-        owner.BeginImport("Native", file);
+        m_Editor.m_ContentBrowserPanel->Reveal(file);
+        m_Editor.m_ContentBrowserPanel->SelectAsset(file);
         owner.m_ImportDestination = "Native/Imported/Diagnostic";
         Check(owner.m_ShowImport, "Native GLB import form did not open");
         m_ImportPhase = 2;
@@ -55,6 +58,19 @@ void ImportWorkflowUpdate()
     {
         if (owner.m_Tools.Busy())
             return;
+        if (!m_FirstImportRetried && owner.m_Report.Operation>m_ActivatedToolReport)
+        {
+            Check(!owner.m_Report.Success && owner.m_ShowImport,"First import failure lost its review form");
+            auto file = assets->Root()/"Native/Input/model.glb";
+            auto &browser=*m_Editor.m_ContentBrowserPanel;
+            Check(browser.m_ImportStatus.count(file) && owner.m_ImportSource==file.generic_u8string(),
+                  "Failed source lost retry status or source input");
+            auto bytes = ImportGLB(m_NativeImportJSON,m_NativeImportBin);
+            FileSystem::WriteFileAtomically(file,[&](auto& out){out.write(bytes.data(),bytes.size());});
+            m_FirstImportRetried=true;
+            m_ImportPhase=2;
+            return;
+        }
         if(!owner.m_Report.Success || owner.m_Report.Request.NativeExecutable.empty()) {
             const auto* window=ImGui::FindWindowByName("Import glTF");
             std::cerr<<"Native import activation evidence: report="<<owner.m_Report.Request.Label
@@ -76,6 +92,13 @@ void ImportWorkflowUpdate()
         m_NativeImportManifest = "Native/Imported/Diagnostic/Import.himport";
         auto manifest = ReadImport(assets->Root() / m_NativeImportManifest);
         m_NativeImportGeneration = manifest.Generation;
+        auto &browser=*m_Editor.m_ContentBrowserPanel;
+        auto listed=[&](const auto& ref){return std::any_of(browser.m_Entries.begin(),browser.m_Entries.end(),
+            [&](const auto& item){return assets->Root()/ref==item.Path;});};
+        Check(manifest.ProjectSource=="Native/Input/model.glb" && !listed(manifest.Source) &&
+              !listed(manifest.ProjectSource) && !listed(m_NativeImportManifest) &&
+              listed("Native/Other/model.glb") && browser.m_Selected==assets->Root()/manifest.Prefab,
+              "Publication did not isolate the matching original and reveal its primary prefab");
         owner.SelectAsset(assets->Root() / m_NativeImportManifest);
         Check(owner.m_ShowMesh, "Accepted import did not expose native metadata");
         m_ImportPhase = 30;
@@ -84,6 +107,11 @@ void ImportWorkflowUpdate()
     }
     if (m_ImportPhase == 30)
     {
+        if (std::getenv("HAZEL_TEST_IMPORT_RECOVERY"))
+        {
+            m_ImportPhase = 139;
+            return;
+        }
         auto available = owner.Availability(EditorAction::EditAsset);
         Check(bool(available), std::string("Native material creation unavailable: ") +
                                    (available.Reason ? available.Reason : ""));
@@ -271,6 +299,10 @@ void ImportWorkflowUpdate()
         Check(SceneSerializer(m_Editor.m_EditorScene).CaptureAuthoredState() == state,
               "Direct Play/Stop changed authored content");
         owner.m_ShowSceneSettings = false;
+        m_ImportPhase = 139;
+    }
+    if (m_ImportPhase == 139)
+    {
         m_NativeImportAuthored = SceneSerializer(m_Editor.m_EditorScene).CaptureAuthoredState();
         auto manifest = ReadImport(assets->Root() / m_NativeImportManifest);
         float two = 2;
@@ -279,9 +311,9 @@ void ImportWorkflowUpdate()
         for (int i = 0; i < 4; ++i)
             m_NativeImportBin[12 + i] = char(bits >> (8 * i));
         auto bytes = ImportGLB(m_NativeImportJSON, m_NativeImportBin);
-        FileSystem::WriteFileAtomically(assets->Root() / manifest.Source,
+        FileSystem::WriteFileAtomically(assets->Root() / manifest.ProjectSource,
                                         [&](auto &out) { out.write(bytes.data(), bytes.size()); });
-        Check(owner.StartImport(true, m_NativeImportManifest),
+        Check(owner.StartImport(true, m_NativeImportManifest,true),
               "Native explicit reimport could not start");
         m_ImportPhase = 14;
         return;
@@ -316,6 +348,52 @@ void ImportWorkflowUpdate()
                   owner.m_ImportError.find("Reimport conflict") != std::string::npos &&
                   Read(assets->Root() / m_NativeImportManifest) == m_NativeAcceptedManifest,
               "Native conflict feedback lost accepted generation");
+        Check(owner.StartImport(true,m_NativeImportManifest),"Could not start reimport cancellation check");
+        owner.m_Tools.Cancel();
+        m_ImportPhase=150;
+        return;
+    }
+    if (m_ImportPhase==150)
+    {
+        if (owner.m_Tools.Busy()) return;
+        auto manifest=ReadImport(assets->Root()/m_NativeImportManifest);
+        auto &browser=*m_Editor.m_ContentBrowserPanel;
+        Check(owner.m_Report.Outcome==ToolOutcome::Cancelled &&
+              browser.m_ImportStatus.count(std::filesystem::weakly_canonical(assets->Root()/manifest.Prefab)) &&
+              browser.m_ImportStatus.at(std::filesystem::weakly_canonical(assets->Root()/manifest.Prefab))=="Import cancelled" &&
+              Read(assets->Root()/m_NativeImportManifest)==m_NativeAcceptedManifest,
+              "Cancelled model reimport lost its primary result or operation state");
+        auto moved=assets->Root()/"Native/Input/moved.glb";
+        std::filesystem::rename(assets->Root()/manifest.ProjectSource,moved);
+        browser.Refresh();
+        Check(std::any_of(browser.m_Entries.begin(),browser.m_Entries.end(),
+              [&](const auto& item){return item.Path==std::filesystem::weakly_canonical(moved) && item.NeedsImport;}),
+              "Moved source was associated by filename or content alone");
+        Check(owner.StartImport(true,m_NativeImportManifest,true),"Missing-source reimport failed to launch");
+        m_ImportPhase=151;
+        return;
+    }
+    if (m_ImportPhase==151)
+    {
+        if (owner.m_Tools.Busy()) return;
+        Check(!owner.m_Report.Success && Read(assets->Root()/m_NativeImportManifest)==m_NativeAcceptedManifest,
+              "Missing original changed the accepted model");
+        const auto moved = assets->Root() / "Native/Input/moved.glb";
+        Check(owner.StartImport(true, m_NativeImportManifest, false, moved),
+              "Locate project source did not launch the native producer");
+        m_ImportPhase = 152;
+        return;
+    }
+    if (m_ImportPhase == 152)
+    {
+        if (owner.m_Tools.Busy()) return;
+        const auto original = ReadImportText(m_NativeAcceptedManifest);
+        const auto located = ReadImport(assets->Root() / m_NativeImportManifest);
+        Check(owner.m_Report.Success && original.Generation == located.Generation &&
+              located.ProjectSource == "Native/Input/moved.glb",
+              "Locate project source changed the accepted generation or failed to repair the original path");
+        m_NativeAcceptedManifest = Read(assets->Root() / m_NativeImportManifest);
+        std::cout<<"PASS: duplicate names, invalid first import, retry, cancelled reimport, missing and relocated original retained publication\n";
         Check(owner.m_Metadata && owner.m_MetadataAccepted,
               "Native metadata view did not pin accepted CPU resources");
         FileSystem::WriteFileAtomically(assets->Root() / m_NativeImportManifest,
@@ -352,9 +430,15 @@ void ImportWorkflowUpdate()
         owner.m_ShowImport = owner.m_ShowMesh = false;
         owner.m_ImportError.clear();
         owner.m_Preferences = m_ImportPreferences;
-        owner.RefreshSDK();
         m_Editor.m_ActionError.clear();
         Check(EditorGraphicsValid(), "Native import/material UI produced OpenGL errors");
+        if (std::getenv("HAZEL_TEST_IMPORT_RECOVERY"))
+        {
+            std::cout << "PASS: native import recovery and open metadata replacement\n";
+            m_Done = true;
+            Application::Get().Close();
+            return;
+        }
         std::cout
             << "PASS: native editor GLB form/job without Python/SDK, ImGui material "
                "create/property/texture assignment/save/duplicate, independent material history, "
@@ -433,7 +517,7 @@ void DrawImportWorkflow()
         const auto &choice = choices.front();
         auto seed = ImHashStr(choice.Path.generic_u8string().c_str(), 0, window->ID);
         if(!FocusWorkflowWindow(window))return;
-        ImGui::ActivateItem(ImHashStr(choice.Label.c_str(), 0, seed));
+        ImGui::ActivateItem(ImHashStr("##material-choice", 0, seed));
         m_ImportWait = 2;
         m_ImportPhase = 93;
     }

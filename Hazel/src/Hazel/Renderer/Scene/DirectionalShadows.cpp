@@ -100,7 +100,7 @@ DirectionalShadowData FitDirectionalShadows(const SceneSubmission& frame)
         // Include all overlapping scene casters, even beyond the camera far
         // plane or behind the eye. Bounds cannot reject a true intersection.
         for(const auto& draw:frame.ShadowCasters) {
-            const auto& bounds=draw.Geometry->Geometry.Bounds;
+            const auto& bounds=draw.GeometryForDraw().Bounds;
             glm::dvec3 minimum(std::numeric_limits<double>::max()),maximum(-minimum);
             for(unsigned i=0;i<8;++i) {
                 const glm::dvec3 p=glm::dmat4(draw.World)*glm::dvec4((i&1)?bounds.Max.x:bounds.Min.x,

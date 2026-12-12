@@ -12,6 +12,7 @@ namespace Hazel {
 		static std::string OpenFile(const char* filter);
 		static std::string SaveFile(const char* filter);
         static std::string SelectFolder();
+        static bool RevealFile(const std::string& path);
         static bool OpenPath(const std::string& path);
 	};
 

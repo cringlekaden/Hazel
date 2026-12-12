@@ -1,6 +1,9 @@
+#include "Hazel/Animation/SkeletalGraph.h"
 #include "hzpch.h"
 #include <set>
 #include "ImportedAssetAudit.h"
+#include "RelocateImport.h"
+#include "RelocationReferences.h"
 #include "CookedTexture.h"
 #include <fstream>
 #include "Hazel/Core/DocumentSchema.h"
@@ -65,6 +68,11 @@ void ImportManifest::Validate() const
 {
     AssetName(Producer);
     AssetNotice(SourceNotice);
+    if (!ProjectSource.empty())
+    {
+        AssetPath(ProjectSource);
+        Check(ProjectSource.extension() == Source.extension(), "Original source type differs from owned source");
+    }
     Key(ID);
     Key(Generation);
     Key(PrefabRoot);
@@ -173,7 +181,7 @@ ImportManifest ReadImportText(const std::string &bytes)
     DocumentSchema::Keys(n,
                          {"Version", "Recipe", "ID", "Generation", "Source", "SourceHash", "Scene",
                           "Prefab", "PrefabSource", "PrefabAcceptedHash", "Meshes", "Materials",
-                          "PrefabRoot", "Nodes", "Producer", "SourceNotice"},
+                          "PrefabRoot", "Nodes", "Producer", "SourceNotice", "ProjectSource"},
                          "Import");
     Check(n["Recipe"].as<std::string>() == "StaticMesh_v1", "Unsupported import cooking recipe");
     ImportManifest d;
@@ -184,6 +192,7 @@ ImportManifest ReadImportText(const std::string &bytes)
     d.PrefabRoot = ReadAssetKey(n["PrefabRoot"].as<std::string>());
     d.Generation = ReadAssetKey(n["Generation"].as<std::string>());
     d.Source = Path(n["Source"]);
+    if (n["ProjectSource"]) d.ProjectSource = Path(n["ProjectSource"]);
     d.SourceHash = n["SourceHash"].as<std::string>();
     d.Scene = n["Scene"].as<int>();
     d.Prefab = Path(n["Prefab"]);
@@ -251,6 +260,7 @@ std::string WriteImportText(const ImportManifest &d)
     Field(o, "Generation") << AssetKey(d.Generation);
     Field(o, "PrefabRoot") << AssetKey(d.PrefabRoot);
     Field(o, "Source") << d.Source.generic_u8string();
+    if (!d.ProjectSource.empty()) Field(o, "ProjectSource") << d.ProjectSource.generic_u8string();
     Field(o, "SourceHash") << d.SourceHash;
     Field(o, "Scene") << d.Scene;
     Field(o, "Prefab") << d.Prefab.generic_u8string();
@@ -306,6 +316,8 @@ std::string WriteImportText(const ImportManifest &d)
 void MeshBinding::Validate() const
 {
     AssetPath(Mesh, ".hmesh", true);
+    AssetPath(SkeletalGraph, ".hskgraph", true);
+    Check(SkeletalGraph.empty() || !Mesh.empty(), "A skeletal graph requires a mesh binding");
     Check(Materials.size() <= 4096 && (!Mesh.empty() || Materials.empty()),
           "Unassigned mesh cannot retain material overrides");
     for (auto &m : Materials)
@@ -316,10 +328,11 @@ void MeshBinding::Validate() const
 }
 MeshBinding ReadMeshBinding(const YAML::Node &n)
 {
-    DocumentSchema::Keys(n, {"Version", "Mesh", "Materials"}, "MeshRendererComponent");
+    DocumentSchema::Keys(n, {"Version", "Mesh", "Materials", "SkeletalGraph"}, "MeshRendererComponent");
     Check(n["Version"].as<unsigned>() == 1, "Unsupported MeshRendererComponent.Version");
     MeshBinding b;
     b.Mesh = Path(n["Mesh"]);
+    if (n["SkeletalGraph"]) b.SkeletalGraph = Path(n["SkeletalGraph"]);
     Sequence(n["Materials"], 4096);
     for (auto m : n["Materials"])
     {
@@ -337,6 +350,7 @@ void WriteMeshBinding(YAML::Emitter &o, const MeshBinding &b)
     o << YAML::BeginMap;
     Field(o, "Version") << 1;
     Field(o, "Mesh") << b.Mesh.generic_u8string();
+    if (!b.SkeletalGraph.empty()) Field(o, "SkeletalGraph") << b.SkeletalGraph.generic_u8string();
     Field(o, "Materials") << YAML::BeginSeq;
     for (auto &m : b.Materials)
     {
@@ -559,6 +573,26 @@ void ImportedAssetAudit::Binding(const MeshBinding &binding)
     binding.Validate();
     Check(!binding.Mesh.empty(), "Mesh renderer is unassigned; select a .hmesh asset");
     const auto &mesh = Mesh(binding.Mesh);
+    if (!binding.SkeletalGraph.empty())
+    {
+        const auto geometry = ReadMeshAsset(m_Root, binding.Mesh).Geometry;
+        CompileSkeletalGraph(ReadAnimationPoseGraph(Project::ResolveOwnedAsset(m_Root, binding.SkeletalGraph), binding.SkeletalGraph), geometry.Clips,
+            [&](const auto &clipMesh) {
+                if (clipMesh.extension() == ".hclips")
+                {
+                    m_Dependencies.insert(clipMesh);
+                    return ReadStandaloneClips(Project::ResolveOwnedAsset(m_Root, clipMesh));
+                }
+                Mesh(clipMesh);
+                return ReadMeshAsset(m_Root, clipMesh).Geometry.Clips;
+            }, [&](const auto& clipMesh) {
+                const auto path = ClipMarkerPath(clipMesh.empty() ? binding.Mesh : clipMesh);
+                const auto file = Project::ResolveOwnedAsset(m_Root, path);
+                if (std::filesystem::exists(file)) m_Dependencies.insert(path);
+                return ReadClipMarkers(file);
+            });
+        m_Dependencies.insert(binding.SkeletalGraph);
+    }
     for (const auto &override : binding.Materials)
     {
         const auto &primitives = mesh.Geometry->Primitives;
@@ -586,6 +620,107 @@ void ImportedAssetAudit::Import(const std::filesystem::path &reference)
     m_Dependencies.insert(manifest.Prefab);
     if (m_Stats)
         m_Stats->DocumentBytes += bytes.size();
+}
+
+std::optional<std::string> RelocateImportReferences(
+    const std::filesystem::path &root, const std::filesystem::path &manifest,
+    const std::filesystem::path &from, const std::filesystem::path &to,
+    const std::map<std::filesystem::path, std::string> &changed)
+{
+    namespace fs = std::filesystem;
+    auto data = ReadImport(Project::ResolveOwnedAsset(root, manifest));
+    const auto within = [&](const fs::path &path, const fs::path &base) {
+        return RelocationSuffix(root, path, base).has_value();
+    };
+    const auto relocate = [&](const fs::path &path) -> fs::path {
+        const auto tail = RelocationSuffix(root, path, from);
+        if (!tail) return path;
+        return *tail == "." ? to : to / *tail;
+    };
+    const auto base = manifest.parent_path();
+    if (!within(base, from))
+    {
+        const auto internal = [&](const fs::path &path) {
+            return within(path, manifest) || within(path, data.Source) || within(path, base / "source") ||
+                   within(path, base / "generations") ||
+                   path == base / fs::path("Source").replace_extension(data.Source.extension());
+        };
+        Check(!internal(from) && !internal(to),
+              "Move the import folder to relocate its manifest, source snapshot and cooked generations together");
+        for (const auto &mesh : data.Meshes)
+            Check(relocate(mesh.Geometry) == mesh.Geometry,
+                  "Move the import folder to relocate its cooked geometry");
+    }
+
+    // External resources retain their URI relative to the original glTF/GLB.
+    // The producer copied each accepted URI into the snapshot at that same
+    // relative path. Moving an original and its resources together is safe.
+    if (!data.ProjectSource.empty() && data.Source.parent_path().filename() == "source")
+    {
+        const auto snapshot = data.Source.parent_path();
+        const auto originalFolder = data.ProjectSource.parent_path();
+        if (within(from, originalFolder) || within(originalFolder, from))
+        {
+            const auto directory = Project::ResolveOwnedAsset(root, snapshot);
+            for (const auto &item : fs::recursive_directory_iterator(directory))
+            {
+                if (!item.is_regular_file())
+                    continue;
+                const auto sidecar = item.path().lexically_relative(directory);
+                if (sidecar == data.Source.filename())
+                    continue;
+                const auto original = originalFolder / sidecar;
+                Check(relocate(original) == relocate(data.ProjectSource).parent_path() / sidecar,
+                      "Move the original import source and its relative resources together");
+            }
+        }
+    }
+    bool modified = false;
+    const auto update = [&](fs::path &path) {
+        const auto next = relocate(path);
+        if (next != path)
+        {
+            path = next;
+            modified = true;
+        }
+    };
+    const auto baseline = [&](const fs::path &path, std::string &hash, size_t limit) {
+        auto replacement = changed.find(path);
+        if (replacement == changed.end())
+        {
+            replacement = std::find_if(changed.begin(), changed.end(), [&](const auto& entry) {
+                return RelocationSuffix(root, path, entry.first) == fs::path(".");
+            });
+            if (replacement == changed.end()) return;
+        }
+        const auto old = ReadAssetBytes(Project::ResolveOwnedAsset(root, path), limit);
+        if (AssetHash(old) == hash)
+        {
+            // Only pristine imported outputs acquire a new pristine baseline.
+            // Authored overrides retain the producer's original evidence.
+            hash = AssetHash(replacement->second);
+            modified = true;
+        }
+    };
+    baseline(data.Prefab, data.PrefabAcceptedHash, 64 * 1024 * 1024);
+    update(data.Prefab);
+    update(data.Source);
+    update(data.ProjectSource);
+    for (auto &material : data.Materials)
+    {
+        baseline(material.Output, material.AcceptedHash, 65536);
+        update(material.Output);
+    }
+    for (auto &mesh : data.Meshes)
+    {
+        update(mesh.Output);
+        update(mesh.Geometry);
+        for (auto &slot : mesh.Slots)
+            update(slot.Material);
+    }
+    if (!modified)
+        return std::nullopt;
+    return WriteImportText(data);
 }
 
 std::vector<std::filesystem::path> AuditMeshBinding(const std::filesystem::path &root,

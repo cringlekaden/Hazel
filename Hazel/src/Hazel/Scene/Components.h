@@ -12,6 +12,7 @@
 #include "Hazel/UI/UIScreen.h"
 // Actual target component shapes; explicit public-header prerequisites.
 #include "Hazel/Core/Base.h"
+#include "Hazel/Physics/Physics3D.h"
 #include <string>
 
 #include "SceneCamera.h"
@@ -98,10 +99,19 @@ namespace Hazel {
 		AnimationReference Current;
 		SpritePlayback Playback;
 		Ref<const ResolvedClip> Resolved;
+		Ref<const ResolvedSpriteGraph> ResolvedGraph;
+		std::filesystem::path PreparedGraph;
+		SpriteGraphInstance GraphInstance;
+        std::pair<SpriteID, size_t> LastGraphSample{};
+		std::string GraphError;
 		bool Initialized = false;
 		uint64_t PreparedEpoch = 0;
 		std::string Error;
-		void ResetRuntime() { Current={};Playback.Reset();Resolved.reset();Initialized=false;PreparedEpoch=0;Error.clear(); }
+		void ResetRuntime()
+		{
+			Current={};Playback.Reset();Resolved.reset();ResolvedGraph.reset();PreparedGraph.clear();
+			GraphInstance={};LastGraphSample={};GraphError.clear();Initialized=false;PreparedEpoch=0;Error.clear();
+		}
 	};
 
     struct AudioSourceComponent {
@@ -116,6 +126,7 @@ namespace Hazel {
     struct PointLightComponent : PointLight {};
     struct SpotLightComponent : SpotLight {};
     struct ReflectionProbeComponent : ReflectionProbe {};
+    struct JointAttachmentComponent { std::string Joint, Rig; };
     struct MeshRendererComponent : MeshBinding {}; // authored references only; no stage-2 drawing
 
 	struct CircleRendererComponent
@@ -193,6 +204,7 @@ namespace Hazel {
 
 		Rigidbody2DComponent() = default;
 		Rigidbody2DComponent(const Rigidbody2DComponent&) = default;
+		Rigidbody2DComponent& operator=(const Rigidbody2DComponent&) = default;
 	};
 
 	struct BoxCollider2DComponent
@@ -328,10 +340,11 @@ namespace Hazel {
 	};
 
     using AllComponents = ComponentGroup<
-        TransformComponent, DirectionalLightComponent, PointLightComponent, SpotLightComponent, ReflectionProbeComponent, MeshRendererComponent,
+        TransformComponent, DirectionalLightComponent, PointLightComponent, SpotLightComponent, ReflectionProbeComponent, MeshRendererComponent, JointAttachmentComponent,
         SpriteRendererComponent, SpriteAnimationComponent, AudioSourceComponent,
         CircleRendererComponent, CameraComponent, ScriptComponent, NativeScriptComponent,
         Rigidbody2DComponent, BoxCollider2DComponent, CircleCollider2DComponent, TextComponent,
+        StaticCollider3DComponent, CapsuleProbe3DComponent, CharacterControllerComponent,
         UICanvasComponent, UIRectComponent, UILayoutComponent, UITextStyleComponent,
         UINineSliceComponent, UIButtonComponent, UIRadioGroupComponent, UIProgressComponent,
         UISliderComponent, UIScrollViewComponent, UIDropdownComponent, UITabsComponent,

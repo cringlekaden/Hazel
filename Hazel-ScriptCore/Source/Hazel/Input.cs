@@ -4,6 +4,12 @@
 
     public static class Input
 	{
+        /// <summary>True for a non-repeat gameplay key press delivered for this script update.</summary>
+        public static bool WasKeyPressed(KeyCode key) => InternalCalls.Input_WasKeyPressed(key);
+        public static bool GameplayEnabled => InternalCalls.Input_IsGameplayEnabled();
+        public static bool TryGetPrimaryCameraPlanarBasis(out Vector3 forward, out Vector3 right) =>
+            InternalCalls.Input_GetPrimaryCameraPlanarBasis(out forward, out right);
+
         public static bool IsMouseButtonDown(MouseCode button) { return InternalCalls.Input_IsMouseButtonDown(button); }
         // Ray intersection with world z=0, valid only inside the active runtime viewport.
         public static bool GetMouseWorldPosition(out Vector2 position) { return InternalCalls.Input_GetMouseWorldPosition(out position); }

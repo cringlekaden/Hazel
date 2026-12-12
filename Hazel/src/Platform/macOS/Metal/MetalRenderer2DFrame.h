@@ -18,6 +18,8 @@
 #include <string>
 
 namespace Hazel {
+struct MetalSpatialScaler;
+struct MetalFXTemporal;
 class MetalShader;
 class MetalComputePipeline;
 struct MetalAOPass;
@@ -92,6 +94,7 @@ struct MetalRenderer2DDraw
     uint32_t FirstIndex = 0;
     bool IndexedMesh = false;
     std::shared_ptr<MetalShader> Shader;
+    std::shared_ptr<MetalShader> MultisampleShader;
     RasterState Raster;
     NS::SharedPtr<MTL::DepthStencilState> DepthState;
     uint32_t Count = 0;
@@ -100,6 +103,11 @@ struct MetalRenderer2DDraw
 };
 struct MetalRenderer2DFrame
 {
+    unsigned OpaqueSamples = 1;
+    size_t OpaqueDrawCount = 0;
+    bool RecordingMultisample = false;
+    std::array<NS::SharedPtr<MTL::Texture>,2> OpaqueAttachments;
+    ViewSurface Presentation;
     uint32_t Width = 0, Height = 0;
     glm::vec4 Clear{0};
     int32_t ClearEntity = -1;
@@ -108,7 +116,10 @@ struct MetalRenderer2DFrame
     NS::SharedPtr<MTL4::ArgumentTable> OutputArguments;
     bool Readback = true, EditorPicking = false, QueueOrderedProducer = false;
     uint64_t PacketBytes = 0;
-    std::shared_ptr<MetalRenderer2DFrame> World;
+    std::shared_ptr<MetalRenderer2DFrame> World, OpticalGuide;
+    const MetalFramebufferAttachments& OpticalInputs() const {
+        return *(OpticalGuide ? OpticalGuide : World)->Attachments;
+    }
     std::shared_ptr<MetalShader> PresentationShader;
     NS::SharedPtr<MTL4::ArgumentTable> PresentationArguments;
     float Exposure = 0, BloomIntensity = 0;
@@ -127,6 +138,9 @@ struct MetalRenderer2DFrame
     NS::SharedPtr<MTL4::CounterHeap> BloomCounters;
     uint64_t BloomTimestampFrequency = 0;
     std::optional<ScreenReflectionResolve> Reflections;
+    std::shared_ptr<std::atomic<bool>> SpatialReflectionSubmitted;
+    std::array<NS::SharedPtr<MTL::Texture>, 2> ReflectionSamples;
+    std::shared_ptr<MetalRenderer2DFrame> PlanarSource;
     std::shared_ptr<MetalRenderer2DFrame> AOSource;
     std::shared_ptr<MetalRenderer2DFrame> ShadowSource, SpotShadowSource, PointShadowSource;
     // Shadow producers are encoded by the opaque packet, before this lighting pass.
@@ -134,13 +148,25 @@ struct MetalRenderer2DFrame
     std::shared_ptr<MetalRenderer2DFrame> OpaqueBeforeTransmission, TransmissionLighting;
     std::shared_ptr<const MetalFramebufferAttachments> TransmissionSnapshot;
     std::shared_ptr<MetalAOPass> AO;
+    bool OpaqueCoverageSpecialization = false;
+    NS::SharedPtr<MTL::Buffer> VisibilityCounts;
+    NS::SharedPtr<MTL4::CounterHeap> ReflectionTimestamps;
+    uint64_t ReflectionTimestampFrequency = 0, ProfileSerial = 0;
     std::shared_ptr<MetalTemporalPass> Temporal;
-    std::shared_ptr<MetalRenderer2DFrame> TemporalSource, MotionSource;
+    std::shared_ptr<MetalRenderer2DFrame> TemporalSource, MotionSource, CoverageSource;
     std::shared_ptr<MetalRenderer2DFrame> ComputeSource;
     std::shared_ptr<MetalComputePipeline> Compute;
     std::vector<uint8_t> ComputeParameters;
     NS::SharedPtr<MTL4::ArgumentTable> ComputeArguments;
-    std::shared_ptr<MetalRenderer2DFrame> DisplaySource;
+    std::shared_ptr<MetalSpatialScaler> SpatialScaler;
+    std::shared_ptr<MetalFXTemporal> FXTemporal;
+    std::shared_ptr<std::atomic<bool>> FXSubmitted, FXPredecessor;
+    glm::vec2 FXSampleOffset{};
+    bool FXReset = true;
+    std::shared_ptr<MetalRenderer2DFrame> DisplaySource, SpatialSource;
+    std::shared_ptr<MetalShader> SpatialShader;
+    NS::SharedPtr<MTL4::ArgumentTable> SpatialArguments;
+    NS::SharedPtr<MTL::SamplerState> SpatialSampler;
     std::shared_ptr<MetalShader> OutlineShader;
     int OutlineEntity = -1, OutlineRadius = 0;
     glm::vec4 OutlineColor{0};

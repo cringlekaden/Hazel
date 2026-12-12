@@ -28,9 +28,9 @@ void ProjectAssets::ReloadEnvironment(const std::string &key, EnvironmentEntry &
         }
         const auto bytes = Bytes(candidate);
         auto budget = m_AssetBudget;
-        if (bytes > 64 * 1024 * 1024 || budget->Bytes.load() + bytes > 256 * 1024 * 1024 ||
-            budget->EnvironmentVersions.load() >= 128)
-            throw std::runtime_error("Environment CPU cache exceeds 256 MiB shared storage / 128 environment versions; "
+        if (bytes > 64 * 1024 * 1024 || budget->EnvironmentVersions.load() >= 128 ||
+            !MakeAssetRoom(bytes, nullptr, nullptr, &entry))
+            throw std::runtime_error("Environment CPU cache exceeds 256 MiB / 128 versions; "
                                      "release inactive views and Refresh");
         auto value = CreateScope<PreparedEnvironment>(std::move(candidate));
         budget->Bytes.fetch_add(bytes);
@@ -66,6 +66,7 @@ ProjectAssets::EnvironmentResolution ProjectAssets::Environment(const std::files
         it = m_Environments.emplace(key, EnvironmentEntry{}).first;
         ReloadEnvironment(key, it->second);
     }
+    it->second.LastUse = ++m_AssetAccess;
     return {it->second.Accepted, it->second.Error};
 }
 Ref<EnvironmentResources> ProjectAssets::RealizeEnvironment(const Ref<const PreparedEnvironment> &e)

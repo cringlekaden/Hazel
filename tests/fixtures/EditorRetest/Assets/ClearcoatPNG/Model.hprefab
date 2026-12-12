@@ -1,0 +1,33 @@
+PrefabVersion: 3
+PrefabRoot: 5965412492544700273
+SceneVersion: 3
+Scene: Imported model
+Presentation:
+  Mode: DisplayReferred
+  Background: [0.0100228256, 0.0100228256, 0.0100228256, 1]
+Entities:
+  - Entity: 5965412492544700273
+    Relationship:
+      Parent: 0
+      Order: 0
+    TagComponent:
+      Tag: Imported model
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+  - Entity: 9324574290337303507
+    Relationship:
+      Parent: 5965412492544700273
+      Order: 0
+    TagComponent:
+      Tag: Node 1
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: ClearcoatPNG/meshes/14ac78ba0ad95aad.hmesh
+      Materials:
+        []

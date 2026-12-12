@@ -28,6 +28,16 @@ void ConsolePanel::RefreshRows(bool reset)
     if (!entries.empty())
         m_LastSequence = entries.back().Sequence;
 }
+void ConsolePanel::ShowLatestOperation()
+{
+    Show();
+    const auto operations = m_Model->Operations();
+    if (!operations.empty())
+    {
+        m_Operations = true;
+        m_Operation = operations.back().ID;
+    }
+}
 void ConsolePanel::Render()
 {
     if (!Visible)
@@ -258,15 +268,7 @@ void ConsolePanel::Render()
                                    static_cast<unsigned long long>(detail->ID), detail->Stage.c_str(),
                                    elapsed.count() / 1000.0);
                 ImGui::Separator();
-                ImGui::TextWrapped("Project: %s\nSDK: %s\nPython: %s\nTool arguments: %s\nStarted: %s",
-                                   detail->Project.c_str(), detail->SDK.c_str(),
-                                   detail->EffectivePython.c_str(), detail->Command.c_str(),
-                                   ConsoleModel::Timestamp(detail->Start, true).c_str());
-                ImGui::TextWrapped("Python selection: %s | override: %s", detail->PythonSource.c_str(),
-                                   detail->Python.empty() ? "Automatic" : detail->Python.c_str());
-                if (detail->Outcome != ToolOutcome::Running)
-                    ImGui::TextWrapped("Ended: %s | exit %d",
-                                       ConsoleModel::Timestamp(detail->End, true).c_str(), detail->ExitCode);
+                if (SetupOperationLink) SetupOperationLink(*detail);
                 if (ImGui::Button("Show operation messages"))
                 {
                     m_Filter.Operation = detail->ID;
@@ -310,7 +312,20 @@ void ConsolePanel::Render()
                         PropertyUI::Help("The artifact folder is missing or unavailable; copy its recorded "
                                          "location instead.");
                 }
-                ImGui::TextWrapped("%s", detail->Diagnostic.c_str());
+                if (ImGui::TreeNode("Operation diagnostics"))
+                {
+                    ImGui::TextWrapped("Project: %s\nSDK: %s\nPython: %s\nTool arguments: %s\nStarted: %s",
+                                       detail->Project.c_str(), detail->SDK.c_str(),
+                                       detail->EffectivePython.c_str(), detail->Command.c_str(),
+                                       ConsoleModel::Timestamp(detail->Start, true).c_str());
+                    ImGui::TextWrapped("Python selection: %s | override: %s", detail->PythonSource.c_str(),
+                                       detail->Python.empty() ? "Automatic" : detail->Python.c_str());
+                    if (detail->Outcome != ToolOutcome::Running)
+                        ImGui::TextWrapped("Ended: %s | exit %d",
+                                           ConsoleModel::Timestamp(detail->End, true).c_str(), detail->ExitCode);
+                    ImGui::TextWrapped("%s", detail->Diagnostic.c_str());
+                    ImGui::TreePop();
+                }
             }
             ImGui::EndChild();
         }

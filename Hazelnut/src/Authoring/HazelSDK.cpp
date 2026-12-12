@@ -44,8 +44,9 @@ const char *HazelSDK::SetupInstructions()
            "--recurse-submodules and use a revision compatible with this editor. Install the "
            "documented prerequisites and canonical dependency setup first, then run python3 scripts/hazel.py build --config Debug "
            "(or Release for a Release editor) to prepare ScriptCore, native HazelProject, PackageAudit and pinned Premake. "
-           "Check Readiness verifies Python and host compilers; export also needs the native "
-           "build prerequisites. Native New Project uses bundled application templates and needs no SDK. Runtime application packages do not include this source SDK.";
+           "Build Scripts and Export check the required tools when started. Source-checkout export also needs "
+           "the native build prerequisites. For packaged Hazelnut, install the matching HazelAuthoringTools "
+           "component beside the application. Editing, native import and prepared Play need neither.";
 }
 SDKSelection HazelSDK::Validate(const std::filesystem::path &root, const std::string &source, const std::string &configuration)
 {
@@ -70,6 +71,33 @@ SDKSelection HazelSDK::Validate(const std::filesystem::path &root, const std::st
             return result;
         }
         result.Root = std::filesystem::weakly_canonical(root);
+        const auto installed = result.Root / "authoring-tools.json";
+        if (std::filesystem::is_regular_file(installed))
+        {
+            result.State = SDKState::Incompatible;
+            const auto manifest = Metadata(installed);
+            const auto &identity = BuildIdentity::Current();
+            const auto editor = Metadata(InstallationLayout::Current().Metadata);
+            if (manifest["version"].as<int>() != 1 ||
+                manifest["platform"].as<std::string>() != identity.System ||
+                manifest["architecture"].as<std::string>() != identity.Architecture ||
+                manifest["configuration"].as<std::string>() != identity.ToolConfiguration() ||
+                manifest["editor"].as<std::string>() != editor["authoring_identity"].as<std::string>())
+            {
+                result.Diagnostic = "Authoring tools and Hazelnut build identities differ. Install the matching component.";
+                return result;
+            }
+            result.Installed = true;
+            if (!File(result.Root / "scripts/hazel.py") || !File(result.Root / "TOOL-SHA256SUMS"))
+            {
+                result.State = SDKState::PreparationRequired;
+                result.Diagnostic = "Authoring tools are incomplete. Reinstall the matching component.";
+                return result;
+            }
+            result.State = SDKState::Ready;
+            result.Diagnostic = "Matched installed authoring tools; the requested command checks component integrity.";
+            return result;
+        }
         // These are the current canonical CLI/preflight/template inputs, not a new SDK schema.
         for (const char *file : {"premake5.lua", "scripts/hazel.py", "scripts/internal/toolchain.json",
                                  "scripts/internal/authoring.py", "scripts/internal/packaging.py",
@@ -149,10 +177,16 @@ SDKSelection HazelSDK::Discover(const std::filesystem::path &configured,
         if (!executable.is_absolute())
             return {SDKState::Incompatible, {}, "Application location", "Application location must be absolute."};
         const auto app = std::filesystem::weakly_canonical(executable).parent_path();
-        const auto metadata = InstallationLayout::FromExecutable(std::filesystem::weakly_canonical(executable)).Metadata;
+        const auto layout = InstallationLayout::FromExecutable(std::filesystem::weakly_canonical(executable));
+        const auto &metadata = layout.Metadata;
         if (std::filesystem::is_regular_file(metadata))
         {
             const auto data = Metadata(metadata);
+            if (data["authoring_identity"])
+            {
+                const auto parent = layout.Bundled ? app.parent_path().parent_path().parent_path() : app;
+                return Validate(parent / "HazelAuthoringTools", "Editor installation");
+            }
             if (data["hazel_sdk"])
             {
                 // Optional explicit package/application locator; current runtime packages omit it.

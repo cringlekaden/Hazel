@@ -6,7 +6,7 @@
     "version": "6.12.0",
     "debug_crt": "MSVCRTD",
     "release_crt": "MSVCRT",
-    "provenance": "docs/migration/evidence/stage4e-imports.json",
+    "provenance": "https://github.com/TheCherno/Hazel/tree/1feb70572fa87fa1c4ba784a2cfeada5b4a500db",
     "license": "Hazel/vendor/mono/LICENSE"
   },
   "linux_local": {

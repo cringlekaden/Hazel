@@ -5,6 +5,8 @@
 
 namespace Hazel::PropertyUI
 {
+void ApplyEditorStyle();
+
 // Optional scoped observation used by document owners, not a history system.
 // Values still belong to the caller; helpers report interaction boundaries only.
 struct EditActivity
@@ -56,6 +58,7 @@ class Row
 void Help(const char *text);
 void Validation(const char *text);
 void WrapButton(const char *label); // SameLine only when the next button fits.
+bool PrimaryButton(const char *label);
 EditResult DragFloat(const char *key, const char *label, float &value, float speed = .1f, float minimum = 0,
                      float maximum = 0, const char *format = "%.3f", const float *reset = nullptr,
                      Options options = {});

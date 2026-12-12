@@ -16,6 +16,7 @@
 namespace Hazel
 {
 class ProjectAssets;
+class PosedMeshBuffers;
 struct ReflectionProbeResources;
 using ViewReflectionProbes = std::array<Ref<ReflectionProbeResources>, MaxReflectionProbes>;
 enum class SurfaceView
@@ -37,7 +38,8 @@ enum class SurfaceView
     WorldPosition,
     GeometricNormal,
     BaseNormal,
-    NormalHorizon // Raw shading N.V, geometric N.V, effective shading N.V.
+    NormalHorizon, // Raw shading N.V, geometric N.V, effective shading N.V.
+    DirectGGX = 64 // Transient direct single-scatter diagnostic.
 };
 struct SceneCameraView
 {
@@ -58,6 +60,10 @@ struct SceneCameraView
 struct SubmittedMesh
 {
     Ref<const MeshAsset> Geometry;
+    Ref<const GeometryData> Posed, PreviousPose;
+    Ref<PosedMeshBuffers> PosedBuffers;
+    uint64_t PoseDiscontinuity = 0;
+    const GeometryData &GeometryForDraw() const { return Posed ? *Posed : Geometry->Geometry; }
     std::vector<Ref<const MaterialDefinition>> Materials;
     glm::mat4 World{1}, Normal{1};
     int Handedness = 1;
@@ -115,6 +121,9 @@ struct SceneSubmission
     float FrameSeconds = 0;
     bool CameraDiscontinuity = false;
     glm::mat4 PreviousViewProjection{1};
+    // MetalFX uses current-to-previous displacement in top-left normalized coordinates.
+    // The raster projection includes this translation (in bottom-left UV units).
+    std::optional<glm::vec2> ReconstructionMotionJitterUV;
     unsigned TemporalPhase = 0; // Zero preserves fixed AO noise; 1..64 temporal sequence.
     ScenePresentation Presentation;
     unsigned AmbientOcclusionView = 0; // 0 shaded, 1 visibility, 2 raw, 3 edges, 4 view depth.
@@ -125,6 +134,8 @@ struct SceneSubmission
     unsigned LocalLightingView = 0; // 1 local radiance, 2 tile occupancy, 3 overflow.
     SurfaceView Debug = SurfaceView::Shaded;
     bool CaptureRadiance = false; // Private FP32 mesh/sky view before display processing.
+    std::optional<float> PlanarClipHeight; // Clip only reflected-view shading, independently of shadow fitting.
+    bool MirroredWinding = false;
     bool LinearLightingInspection = false; // Scoped FP32 diagnostic readback, not authored.
     Ref<ProjectAssets> Assets;
     std::vector<SubmittedMesh> Meshes;

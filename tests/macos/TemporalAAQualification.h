@@ -2,10 +2,15 @@
 #include "Renderer3DParity.h"
 #include "Hazel/Renderer/Drawing/Renderer2D.h"
 #include <chrono>
+#include <iostream>
 inline void TemporalAAQualification(const std::filesystem::path& output,
     const std::function<Hazel::Ref<const Hazel::FramebufferReadback>(const Hazel::Ref<Hazel::Framebuffer>&)>& capture)
 {
     using namespace Hazel;
+    const auto coverageProfile = FileSystem::GetEnvironmentPath("HAZEL_TEMPORAL_COVERAGE_EIGHTHS").string();
+    const unsigned coverageEighths = coverageProfile.empty() ? 0u : unsigned(std::stoul(coverageProfile));
+    const bool layeredCoverage = !FileSystem::GetEnvironmentPath("HAZEL_TEMPORAL_LAYERED").empty();
+    const bool geometryCoverage = !FileSystem::GetEnvironmentPath("HAZEL_TEMPORAL_GEOMETRY").empty();
     const auto selected=FileSystem::GetEnvironmentPath("HAZEL_RENDERING_REFERENCE_PROJECT");
     const auto projectRoot=selected.empty()?std::filesystem::absolute("examples/RenderingReference"):selected.parent_path();
     auto project=Project::LoadCandidate(projectRoot/"RenderingReference-Direct-PerspectivePBR.hproj");
@@ -25,6 +30,9 @@ inline void TemporalAAQualification(const std::filesystem::path& output,
     SceneRenderView view,referenceView,independentView;
     std::function<void()> world2D=[]{ };
     auto render=[&](SceneRenderView& renderView,bool enabled) {
+        renderView.TemporalCoverageEighths = coverageEighths;
+        renderView.TemporalLayeredCoverage = layeredCoverage;
+        renderView.TemporalGeometryCoverage = geometryCoverage;
         frame.Presentation.TemporalAA=enabled;
         target->Bind();target->Clear(frame.Presentation.Background);
         SceneRenderer::Render(frame,renderView,target,world2D,[]{});
@@ -33,6 +41,54 @@ inline void TemporalAAQualification(const std::filesystem::path& output,
         for(auto c:image->Color)for(int i=0;i<4;++i)if(!std::isfinite(c[i]))throw std::runtime_error("Nonfinite temporal output");
         return image;
     };
+    if (std::getenv("HAZEL_F32_SIGNALS")) {
+        frame.Camera.Position={0,0,4};
+        frame.Camera.ToCamera={0,0,1};
+        frame.Camera.Orthographic=true;
+        frame.Camera.ViewProjection=glm::ortho(-2.f,2.f,-1.125f,1.125f,.1f,20.f)*
+            glm::lookAt(frame.Camera.Position,glm::vec3(0),glm::vec3(0,1,0));
+        frame.Camera.Physical=PhysicalCamera{};
+        frame.FrameSeconds=1.f/30;
+        std::ofstream log(output/"temporal-signals.csv");
+        log<<"frame,auto_exposure,source_r,reference_r,temporal_r,reference_g,temporal_g,reference_b,temporal_b,max_alpha_difference,reset\n";
+        for (unsigned i=0;i<128;++i) {
+            const bool alpha=i>=112;
+            const float light=i<24 ? .02f : i<56 ? 16.f : i<96 ? 16.f*std::exp2(-float(i-56)/5.f) : .08f;
+            frame.Presentation.Exposure.Mode=i<48 ? ExposureMode::ManualPhysical : ExposureMode::Automatic;
+            frame.Presentation.Exposure.CompensationStops=i>=80 && i<96 ? 2.f : 0.f;
+            frame.CameraDiscontinuity=i==96;
+            frame.Presentation.Background={.05f,.12f,.2f,.35f};
+            floorMaterial->BaseColor={light,light*.25f,light*.0625f,1};
+            boxMaterial->Alpha=MaterialAlpha::Blend;
+            boxMaterial->BaseColor={.1f,.8f,.2f,.4f};
+            frame.Meshes[1].SetWorld(glm::translate(glm::mat4(1),{-1.4f+float(i)*.012f,0,.5f})*
+                glm::scale(glm::mat4(1),{.3f,.8f,.1f}));
+            if(alpha) {
+                frame.Meshes.clear();
+                world2D=[]{
+                    Renderer2D::BeginScene(glm::mat4(1));
+                    Renderer2D::DrawQuad(glm::scale(glm::mat4(1),{.8f,.8f,1}),{.2f,.5f,.1f,.4f},-1234);
+                    Renderer2D::EndScene();
+                };
+            }
+            target->SetReconstruction(ReconstructionMode::Basic);
+            auto base=render(referenceView,false);
+            target->SetReconstruction(ReconstructionMode::MetalFXTemporal);
+            auto fx=render(view,false);
+            if (!view.Temporal.MetalFX || base->Entity!=fx->Entity || base->Depth!=fx->Depth)
+                throw std::runtime_error("Signal fixture lost MetalFX or stable surface correspondence");
+            float maxAlpha=0;
+            for(size_t n=0;n<fx->Color.size();++n) maxAlpha=std::max(maxAlpha,std::abs(fx->Color[n].a-base->Color[n].a));
+            if(maxAlpha>1e-5f || (alpha && (std::abs(fx->Color.front().a-.35f)>1e-5f ||
+                    std::abs(fx->Color[90*320+160].a-.61f)>1e-5f)))
+                throw std::runtime_error("MetalFX fractional background or world overlay alpha changed");
+            const auto a=base->Color[90*320+240],b=fx->Color[90*320+240];
+            log<<i<<','<<(i>=48)<<','<<light<<','<<a.r<<','<<b.r<<','<<a.g<<','<<b.g<<','<<a.b<<','<<b.b<<','
+               <<maxAlpha<<','<<view.Temporal.ResetHistory<<'\n';
+            if(alpha) frame.Meshes={floor,box};
+        }
+        return;
+    }
     auto save=[&](const std::string& name,const auto& result) {
         std::ofstream file(output/(name+".bin"),std::ios::binary);
         for(size_t i=0;i<result->Color.size();++i) {
@@ -149,6 +205,9 @@ inline void TemporalAAQualification(const std::filesystem::path& output,
         SceneRenderView temporalView,plainView;
         std::ofstream study(output/"ao-motion.csv");study<<"quality,frame,resolve_ms,history_bytes\n";
         auto draw=[&](SceneRenderView& renderView,bool enabled) {
+            renderView.TemporalCoverageEighths = coverageEighths;
+            renderView.TemporalLayeredCoverage = layeredCoverage;
+            renderView.TemporalGeometryCoverage = geometryCoverage;
             scene.Presentation().TemporalAA=enabled;
             target->Bind();target->Clear(glm::vec4(0));scene.OnUpdateRuntime(Timestep(0),&renderView,target);
             if(!scene.RenderError().empty())throw std::runtime_error(scene.RenderError());
@@ -268,9 +327,194 @@ inline void TemporalAAQualification(const std::filesystem::path& output,
             throw std::runtime_error("Temporal world-2D alpha fixture lacks fractional coverage");
         world2D=[]{ };frame.Meshes=std::move(meshes);frame.Presentation.Background=background;
     }
+    {
+        auto requireReset = [&](const char* event) {
+            render(view, true);
+            if (view.Temporal.Phase != 1)
+                throw std::runtime_error(std::string("TAA retained history after ") + event);
+            render(view, true);
+            if (view.Temporal.Phase != 2)
+                throw std::runtime_error(std::string("TAA did not resume accumulation after ") + event);
+            std::cout << "TAA_INVALIDATION " << event << " phase=1 then 2\n";
+        };
+        render(view, true);
+        const auto setCamera = [&](glm::vec3 eye, const glm::vec3& direction) {
+            frame.Camera.Position = eye;
+            frame.Camera.ToCamera = -direction;
+            frame.Camera.View = glm::lookAt(eye, eye + direction, glm::vec3(0, 1, 0));
+            frame.Camera.Projection = glm::perspective(glm::radians(45.f), 320.f / 180.f, .1f, 20.f);
+            frame.Camera.ViewProjection = frame.Camera.Projection * frame.Camera.View;
+        };
+        setCamera({0, 0, -4}, {0, 0, 1});
+        requireReset("reverse-angle cut");
+        setCamera({5, 0, -4}, {0, 0, 1});
+        requireReset("same-camera teleport");
+        ++frame.SceneIdentity;
+        requireReset("scene change");
+        view.Reset();
+        requireReset("explicit view reset");
+    }
     for(auto extent:{glm::uvec2(1,1),glm::uvec2(321,181),glm::uvec2(320,180)}) {
         target->Resize(extent.x,extent.y);render(view,true);
         if(view.Temporal.Phase!=1)throw std::runtime_error("Resize did not reset temporal history");
     }
     view.Reset();referenceView.Reset();independentView.Reset();
+}
+
+// Exercise the production scene target and history. Only the qualification
+// consumer performs the nearest-texel output transfer, after GPU completion.
+inline void ViewResolutionQualification(const std::filesystem::path& output,
+    const std::function<Hazel::Ref<const Hazel::FramebufferReadback>(const Hazel::Ref<Hazel::Framebuffer>&)>& capture)
+{
+    using namespace Hazel;
+    const auto require = [](bool ok, int line=__builtin_LINE()) { if (!ok) throw std::runtime_error("View resolution contract failed at line " + std::to_string(line)); };
+    for (auto size : {glm::uvec2{1280,720}, {1920,1080}, {2560,1440}, {3024,1964}, {321,183}})
+    {
+        const auto native = ViewResolution::Native(size);
+        const glm::dvec2 last = glm::dvec2(size) - 0.5;
+        require(native.OutputToScene(last) == last);
+    }
+    for (const auto& layout : {ViewResolution{ViewSurface::Full({1280,720}),ViewSurface::Full({2560,1440})},
+                               ViewResolution{ViewSurface::Full({1920,1080}),ViewSurface::Full({3840,2160})}})
+        require(layout.OutputToScene({1,1}) == glm::dvec2(.5));
+    auto geometry = ViewResolution::Native({320,180});
+    FramebufferSpecification spec;
+    spec.Width=320; spec.Height=180;
+    spec.Attachments={FramebufferTextureFormat::RGBA32F,FramebufferTextureFormat::RED_INTEGER,FramebufferTextureFormat::DEPTH32F};
+    auto target=Framebuffer::Create(spec);
+    SceneSubmission frame;
+    frame.SceneIdentity=1;
+    frame.Presentation.SceneReferred=true;
+    frame.Presentation.TemporalAA=true;
+    frame.Camera.Position={0,0,4};
+    frame.Camera.ToCamera={0,0,1};
+    frame.Camera.Projection=glm::perspective(glm::radians(45.f),16.f/9.f,.1f,20.f);
+    frame.Camera.View=glm::lookAt(frame.Camera.Position,glm::vec3(0),glm::vec3(0,1,0));
+    frame.Camera.ViewProjection=frame.Camera.Projection*frame.Camera.View;
+    SceneRenderView view;
+    const auto world=[] {
+        Renderer2D::BeginScene(glm::mat4(1));
+        Renderer2D::DrawQuad(glm::scale(glm::translate(glm::mat4(1),{-.35f,.25f,0}),{.7f,.8f,1}),{1,.25f,.125f,1},-1234567);
+        Renderer2D::EndScene();
+    };
+    const auto render=[&](bool reset) {
+        target->Bind(); target->Clear({0,0,0,1}); target->ClearAttachment(1,-1);
+        SceneRenderer::Render(frame,view,target,world,[]{},&geometry);
+        auto image=capture(target);
+        require(image && image->Completed && image->Error.empty() && view.Temporal.ResetHistory==reset);
+        return image;
+    };
+    auto reference=render(true);
+    render(false);
+    // Compare the production composition pass against independent pixel-center
+    // sampling of the native GPU result, including the signed ID and depth.
+    Ref<Framebuffer> storage;
+    for (glm::uvec2 size : {glm::uvec2{640,360}, {517,291}, {157,89}}) {
+        target->SetOutputSize(size);
+        target->Bind(); target->Clear({0,0,0,1}); target->ClearAttachment(1,-1);
+        SceneRenderer::Render(frame,view,target,world,[]{},&geometry);
+        const auto composed=target->BeginOutputComposition(storage);
+        const auto actual=capture(composed);
+        require(actual && actual->Error.empty());
+        const unsigned w=actual->Width, h=actual->Height;
+        const auto expectedSize=ViewResolution::Fit({320,180},size).Output.Extent;
+        require(w==expectedSize.x && h==expectedSize.y);
+        for (unsigned y=0;y<h;++y) for (unsigned x=0;x<w;++x) {
+            const double sx=(x+.5)*320/w, sy=(y+.5)*180/h;
+            const unsigned row=179-((2*(h-1-y)+1)*180/(2*h));
+            const unsigned owner=row*320+(2*x+1)*320/(2*w);
+            const auto pixel=y*w+x;
+            if (actual->Entity[pixel]!=reference->Entity[owner])
+                throw std::runtime_error("Spatial ID mismatch at "+std::to_string(x)+","+std::to_string(y)+
+                    " of "+std::to_string(w)+"x"+std::to_string(h)+" source "+std::to_string(sx)+","+std::to_string(sy)+
+                    " actual "+std::to_string(actual->Entity[pixel])+" expected "+std::to_string(reference->Entity[owner]));
+            require(std::abs(actual->Depth[pixel]-reference->Depth[owner])<1e-6f);
+            const int ix=int(std::floor(sx-.5)), iy=int(std::floor(sy-.5));
+            const auto sample=[&](int dx,int dy) {
+                return reference->Color[std::clamp(iy+dy,0,179)*320+std::clamp(ix+dx,0,319)];
+            };
+            const float fx=float(sx-.5-ix), fy=float(sy-.5-iy);
+            const auto rgb=glm::mix(glm::mix(sample(0,0),sample(1,0),fx),glm::mix(sample(0,1),sample(1,1),fx),fy);
+            require(glm::length(actual->Color[pixel]-rgb)<.009f);
+        }
+    }
+    if (RequestedReconstructionMode() == ReconstructionMode::MetalFX) {
+        geometry = ViewResolution::Fit({320,180}, {517,291});
+        target->SetOutputSize(geometry.Output.Allocation);
+        const auto checkComposition = [&](ReconstructionMode mode, bool reset) {
+            target->SetReconstruction(mode);
+            target->Bind(); target->Clear({0,0,0,1}); target->ClearAttachment(1,-1);
+            SceneRenderer::Render(frame,view,target,world,[]{},&geometry);
+            const auto image = capture(target->BeginOutputComposition(storage));
+            require(image && image->Completed && image->Error.empty() && view.Temporal.ResetHistory == reset);
+            require(image->Width == geometry.Output.Extent.x && image->Height == geometry.Output.Extent.y);
+            require(target->ReconstructionStatus() == (mode == ReconstructionMode::MetalFX ?
+                "requested=metalfx active=metalfx" : "requested=basic active=basic"));
+        };
+        checkComposition(ReconstructionMode::MetalFX, true);
+        checkComposition(ReconstructionMode::Basic, false);
+        checkComposition(ReconstructionMode::MetalFX, false);
+        ++frame.SceneIdentity;
+        checkComposition(ReconstructionMode::MetalFX, true);
+        view.Suspend();
+        checkComposition(ReconstructionMode::MetalFX, true);
+        checkComposition(ReconstructionMode::MetalFX, false);
+        target->SetReconstruction(ReconstructionMode::Basic);
+    }
+    target->SetOutputSize({320,180});
+    geometry.Output={{513,301},{7,11},{496,279}};
+    auto scaled=render(true);
+    render(false);
+    require(reference->Entity==scaled->Entity && reference->Depth==scaled->Depth);
+    unsigned covered=0;
+    std::ofstream preview(output/"scaled.ppm",std::ios::binary);
+    preview<<"P6\n513 301\n255\n";
+    for (unsigned y=0;y<301;++y) for (unsigned x=0;x<513;++x)
+    {
+        unsigned char rgb[3]{};
+        const auto point=geometry.OutputToScene({x+.5,y+.5});
+        const bool inside=x>=7 && x<503 && y>=11 && y<290;
+        require(bool(point)==inside);
+        if (inside)
+        {
+            const auto sx=((x-7)*2+1)*320/(2*496);
+            const auto sy=((y-11)*2+1)*180/(2*279);
+            require(unsigned(point->x)==sx && unsigned(point->y)==sy);
+            const auto i=(179-sy)*320+sx;
+            covered+=scaled->Entity[i]==-1234567;
+            for (int c=0;c<3;++c) rgb[c]=static_cast<unsigned char>(255*glm::clamp(scaled->Color[i][c],0.f,1.f));
+        }
+        preview.write(reinterpret_cast<const char*>(rgb),3);
+    }
+    require(covered>100 && preview.good());
+    geometry.Output.Origin.x++; render(true);
+    geometry.Output=ViewSurface::Full({160,90}); render(true);
+    geometry.Scene=ViewSurface::Full({640,360}); target->Resize(640,360); render(true);
+    geometry=ViewResolution::Native({321,183}); target->Resize(321,183); render(true);
+    view.Suspend(); view.Suspend(); require(!view.Resolution()); render(true); render(false);
+    ++frame.SceneIdentity; render(true);
+    frame.CameraDiscontinuity=true; render(true); frame.CameraDiscontinuity=false;
+    frame.Camera.Projection[0][0]=1.25f; frame.Camera.ViewProjection=frame.Camera.Projection*frame.Camera.View; render(true); render(false);
+    frame.Presentation.TemporalAA=false; render(true);
+    frame.Presentation.TemporalAA=true; render(true); render(false);
+    for (auto size : {glm::uvec2{1280,720}, {1920,1080}, {2560,1440}, {3024,1964}}) {
+        target->Resize(size.x,size.y);
+        geometry=ViewResolution::Native(size);
+        const auto image=render(true);
+        require(image->Width==size.x && image->Height==size.y);
+        if (size.y==720 || size.y==1080) {
+            geometry.Output=ViewSurface::Full(size*2u);
+            const auto doubled=render(true);
+            require(doubled->Entity==image->Entity && doubled->Depth==image->Depth);
+            render(false);
+        }
+    }
+    geometry.Output.Extent.x--; require(!geometry.Valid());
+    target->Bind();
+    bool rejected=false;
+    try { SceneRenderer::Render(frame,view,target,world,[]{},&geometry); }
+    catch (const std::invalid_argument&) { rejected=true; }
+    target->Unbind();
+    target->Cancel();
+    require(rejected);
 }

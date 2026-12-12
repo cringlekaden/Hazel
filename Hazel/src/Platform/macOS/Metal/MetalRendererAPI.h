@@ -63,7 +63,7 @@ public:
     void EndRenderer2DScene();
     std::shared_ptr<Framebuffer> CreateFramebuffer(const FramebufferSpecification& specification);
     std::shared_ptr<Texture2D> CreateTexture(const TextureSpecification& specification, const std::string& path = {});
-    std::shared_ptr<Shader> LoadShader(const std::string& name, uint32_t slots = 32);
+    std::shared_ptr<Shader> LoadShader(const std::string& name, uint32_t slots = 32, bool multisampleReflection = false);
     void CaptureLocalLights(const std::shared_ptr<LocalLightingMetrics>& metrics);
     void BindUniform(uint32_t binding, const std::shared_ptr<const std::vector<uint8_t>>& bytes);
     void BindTexture(uint32_t slot, std::shared_ptr<const MetalTextureVersion> texture);
@@ -75,6 +75,7 @@ public:
     }
     std::shared_ptr<MetalProofObserver> Observe() const;
     // Explicit native diagnostics; no production application/CLI enables these.
+    bool CaptureSlotAvailable();
     void EnableEditorReadbackForTesting();
     std::shared_ptr<MetalEditorCapture> CaptureEditorFrameForTesting();
     void EnableTransferProof();

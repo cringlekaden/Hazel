@@ -21,6 +21,10 @@ namespace Hazel {
 	{
 		std::string Name = "Untitled";
         NewSceneDefaults SceneDefaults;
+        // Entry index is the persistent bit number in authored 3D category masks.
+        std::vector<std::string> CollisionLayers;
+        static bool ValidCollisionLayers(const std::vector<std::string>& names);
+        uint32_t CollisionBit(const std::string& name) const;
         std::string ScriptProject;
         std::string SaveNamespace; // Optional stable game-owned identity, independent of project location/name.
         std::optional<RuntimeRendererRequests> Rendering;

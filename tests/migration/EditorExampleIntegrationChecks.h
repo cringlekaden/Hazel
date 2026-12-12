@@ -1,5 +1,5 @@
 // Optional repository-data qualification in a private project copy. Ordinary
-// regression fixtures remain independent of the user's Sandbox startup draft.
+// regression fixtures remain independent of the tutorial fixture.
 void ExampleIntegrationWorkflowChecks() {
     const auto source=FileSystem::GetEnvironmentPath("HAZEL_FINAL_UI_PROJECT");
     if(source.empty())return;

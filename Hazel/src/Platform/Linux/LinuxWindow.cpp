@@ -92,7 +92,18 @@ namespace Hazel {
             WindowResizeEvent event(width, height);
             data.EventCallback(event);
         });
+        glfwSetWindowIconifyCallback(m_Window, [](GLFWwindow* window, int iconified) {
+            auto& data = *static_cast<WindowData*>(glfwGetWindowUserPointer(window));
+            WindowResizeEvent event(iconified ? 0 : data.Width, iconified ? 0 : data.Height);
+            if (data.EventCallback) data.EventCallback(event);
+        });
         glfwSetWindowFocusCallback(m_Window, [](GLFWwindow* window, int focused) {if(!focused){auto& data=*(WindowData*)glfwGetWindowUserPointer(window);WindowLostFocusEvent event;data.EventCallback(event);}});
+        glfwSetDropCallback(m_Window, [](GLFWwindow* window, int count, const char** paths)
+        {
+            auto& data = *static_cast<WindowData*>(glfwGetWindowUserPointer(window));
+            WindowFileDropEvent event(count,paths);
+            if (data.EventCallback) data.EventCallback(event);
+        });
         glfwSetWindowCloseCallback(m_Window, [](GLFWwindow* window)
         {
             WindowData& data = *(WindowData*)glfwGetWindowUserPointer(window);

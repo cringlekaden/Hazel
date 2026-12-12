@@ -19,7 +19,7 @@ SHA-256 `e7a93b009565cfce55919a381437ac4db883e9da2126fa28b91d12732bc53d96`.
 No fonts or conformance corpora accompany these runtime libraries themselves.
 The CPU fixtures and complete DejaVu notice remain under
 [tests/fixtures/typography](../../../../tests/fixtures/typography/README.md).
-Sandbox's explicitly authored Corpus family independently redistributes the same
-pinned face with its [project notice](../../../../examples/Sandbox/Assets/Fonts/Corpus-NOTICE.txt);
-that project dependency is included in Sandbox exports. See the current
+The UI fixture's explicitly authored Corpus family independently redistributes the same
+pinned face with its [project notice](../../../../tests/fixtures/Tutorial/Assets/Fonts/Corpus-NOTICE.txt);
+that project dependency is included in tutorial fixture exports. See the current
 [dependency and licensing guide](../../../../docs/platforms-and-dependencies.md#licensing-and-provenance).

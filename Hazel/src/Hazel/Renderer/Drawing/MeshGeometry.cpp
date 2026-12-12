@@ -1,18 +1,27 @@
 #include "hzpch.h"
 #include "Hazel/Renderer/Drawing/MeshGeometry.h"
+#include "Hazel/Renderer/Scene/SceneSubmission.h"
 namespace Hazel
 {
-MeshGeometry::MeshGeometry(const GeometryData &data)
+MeshGeometry::MeshGeometry(const GeometryData &data, const GeometryData *previous, bool deformed)
 {
-    data.Validate();
+    static const bool traceUploads = std::getenv("HAZEL_POSE_UPLOAD_TRACE") != nullptr;
+    using Clock = std::chrono::steady_clock;
+    const auto start = deformed && traceUploads ? Clock::now() : Clock::time_point{};
+    if (!deformed)
+        data.Validate();
+    if (previous && previous->Vertices.size() != data.Vertices.size())
+        throw std::runtime_error("Skeletal motion vertex topology changed");
     std::vector<float> packed;
     packed.reserve(data.Vertices.size() * VertexStride / sizeof(float));
     for (auto &v : data.Vertices)
     {
         for (int i = 0; i < 3; ++i)
             packed.push_back(v.Position[i]);
+        // MotionPBR uses the normal slot for previous mesh-local positions.
+        const auto &auxiliary = previous ? previous->Vertices[&v - data.Vertices.data()].Position : v.Normal;
         for (int i = 0; i < 3; ++i)
-            packed.push_back(v.Normal[i]);
+            packed.push_back(auxiliary[i]);
         for (int i = 0; i < 4; ++i)
             packed.push_back(v.Tangent[i]);
         for (int i = 0; i < 2; ++i)
@@ -33,5 +42,30 @@ MeshGeometry::MeshGeometry(const GeometryData &data)
     m_Vertices->AddVertexBuffer(buffer);
     auto indices = data.Indices;
     m_Vertices->SetIndexBuffer(IndexBuffer::Create(indices.data(), uint32_t(indices.size())));
+    if (deformed && traceUploads)
+        std::printf("POSE_UPLOAD bytes=%zu buffers=2 previous=%d us=%.3f\n",
+                    packed.size()*sizeof(float) + indices.size()*sizeof(uint32_t),int(previous != nullptr),
+                    std::chrono::duration<double,std::micro>(Clock::now()-start).count());
 }
-} // namespace Hazel
+
+PosedMeshBuffers::PosedMeshBuffers(const SubmittedMesh& draw)
+    : m_Actor(draw.Identity), m_Source(draw.Geometry), m_Current(draw.Posed) {}
+
+Ref<MeshGeometry> PosedMeshBuffers::Resolve(const SubmittedMesh& draw, bool motion)
+{
+    const auto previous = motion ? draw.PreviousPose : nullptr;
+    if (draw.Identity != m_Actor || draw.Geometry != m_Source || draw.Posed != m_Current)
+        return CreateRef<MeshGeometry>(*draw.Posed,previous.get(),true);
+    if (!previous)
+    {
+        if (!m_Raster) m_Raster = CreateRef<MeshGeometry>(*m_Current,nullptr,true);
+        return m_Raster;
+    }
+    if (!m_Motion || previous != m_Previous)
+    {
+        m_Motion = CreateRef<MeshGeometry>(*m_Current,previous.get(),true);
+        m_Previous = previous;
+    }
+    return m_Motion;
+}
+}

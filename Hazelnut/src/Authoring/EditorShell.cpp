@@ -43,62 +43,46 @@ void AuthoringPanel::Toolbar()
 {
     const bool editing = m_Editor.m_SceneState == EditorLayer::SceneState::Edit;
     const bool paused = !editing && m_Editor.m_ActiveScene && m_Editor.m_ActiveScene->IsPaused();
-    const char *mode = editing ? "Edit"
-                       : m_Editor.m_SceneState == EditorLayer::SceneState::Play
-                             ? (paused ? "Play (paused)" : "Play")
-                             : (paused ? "Simulate (paused)" : "Simulate");
-    const float size = std::clamp(ImGui::GetContentRegionAvail().y - 4.f,
-                                  ImGui::GetFontSize() * .85f, ImGui::GetFontSize() * 1.25f);
-    const float spacing = ImGui::GetStyle().ItemSpacing.x;
-    const int count = editing ? 2 : (paused ? 3 : 2);
-    const float controls = count * (size + 4) + (count - 1) * spacing;
-    const float availableWidth = ImGui::GetContentRegionAvail().x;
-    const bool showMode = availableWidth >= controls + spacing + ImGui::CalcTextSize(mode).x;
-    const float group = controls + (showMode ? spacing + ImGui::CalcTextSize(mode).x : 0);
-    ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.f, (availableWidth - group) * .5f));
-    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {2, 2});
-    ImGui::PushStyleColor(ImGuiCol_Button, {0, 0, 0, 0});
-    const auto image = [&](const char *id, const Ref<Texture2D> &icon, RuntimeAction action, const char *help)
+    const int count = paused ? 3 : 2;
+    const float gap = ImGui::GetStyle().ItemSpacing.x;
+    const float width = (ImGui::GetContentRegionAvail().x - (count+1)*gap) / count;
+    const float size = ImGui::GetFontSize();
+    ImGui::SetCursorPos({gap,2.f});
+    const auto actionButton = [&](const char *label, const Ref<Texture2D> &icon, RuntimeAction action, const char *help)
     {
         const auto available = RuntimeAvailability(action);
         ImGui::BeginDisabled(!available);
-        const bool clicked = ImGui::ImageButton(id, ImGuiLayer::Texture(icon->GetEditorTexture()),
-                                                {size, size});
+        const bool primary = action==RuntimeAction::Play || action==RuntimeAction::Stop;
+        if(primary) ImGui::PushStyleColor(ImGuiCol_Button,ImVec4(.16f,.33f,.42f,1));
+        const bool clicked = width>=ImGui::CalcTextSize(label).x + 6.f
+                           ? ImGui::Button(label,{width,0})
+                           : ImGui::ImageButton(label,ImGuiLayer::Texture(icon->GetEditorTexture()),{size,size});
+        if(primary) ImGui::PopStyleColor();
         ImGui::EndDisabled();
         PropertyUI::Help(available.Reason ? available.Reason : help);
-        if (clicked) InvokeRuntime(action); // Revalidate, then use the shared guarded production action.
+        if(clicked) InvokeRuntime(action);
     };
     if (editing)
     {
-        image("play", m_Editor.m_IconPlay, RuntimeAction::Play,
+        actionButton("Play", m_Editor.m_IconPlay, RuntimeAction::Play,
               "Run the current scene draft; referenced assets use saved files. Unsaved assets prompt first.");
         ImGui::SameLine();
-        image("simulate", m_Editor.m_IconSimulate, RuntimeAction::Simulate,
+        actionButton("Simulate", m_Editor.m_IconSimulate, RuntimeAction::Simulate,
               "Preview physics without scripts; uses the scene draft and saved assets. Unsaved assets prompt first.");
     }
     else
     {
-        image("stop", m_Editor.m_IconStop, RuntimeAction::Stop,
+        actionButton("Stop", m_Editor.m_IconStop, RuntimeAction::Stop,
               "Stop runtime and return to the retained authored scene and selection.");
         ImGui::SameLine();
-        image("pause-resume", paused ? m_Editor.m_IconPlay : m_Editor.m_IconPause,
+        actionButton(paused ? "Resume" : "Pause", paused ? m_Editor.m_IconPlay : m_Editor.m_IconPause,
               RuntimeAction::TogglePause, paused ? "Resume runtime updates." : "Pause runtime updates; enables single-step.");
         if (paused)
         {
             ImGui::SameLine();
-            image("step", m_Editor.m_IconStep, RuntimeAction::Step, "Advance one update while remaining paused.");
+            actionButton("Step", m_Editor.m_IconStep, RuntimeAction::Step, "Advance one update while remaining paused.");
         }
     }
-    ImGui::PopStyleColor();
-    ImGui::PopStyleVar();
-    if (showMode)
-    {
-        ImGui::SameLine();
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextColored(editing ? ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled)
-                                  : ImVec4(.5f, .8f, .6f, 1), "%s", mode);
-    }
-    // Status/document UI retains identity, dirty state and tool progress outside this toolbar.
 }
 void AuthoringPanel::Caption() {
     auto &window = Application::Get().GetWindow();
@@ -213,22 +197,29 @@ void AuthoringPanel::Status()
     const char *mode = m_Editor.m_SceneState == EditorLayer::SceneState::Edit   ? "Edit"
                        : m_Editor.m_SceneState == EditorLayer::SceneState::Play ? "Play"
                                                                                 : "Simulate";
-    const std::string operation = m_Editor.m_Console->Status();
-    const std::string identity = project + " | Scene: " + scene + " | Active: " + ActiveName() + " | " +
-                                 mode + " | " + std::to_string(dirty) + " unsaved" +
-                                 (m_Editor.m_SceneFile.NeedsBackup() || m_Editor.m_ProjectFile.NeedsBackup() || m_Editor.m_SceneLoad.State==DocumentLoadState::EditableWithProblems || m_Editor.m_ProjectLoad.State==DocumentLoadState::EditableWithProblems?" | Recovery/migration — Console":"") +
-                                 (operation.empty() ? "" : " | " + operation);
+    const std::string operation = m_Editor.m_Console->Status(m_ProjectGeneration);
+    const auto failure = m_Editor.m_Console->FailureForProject(m_ProjectGeneration);
+    const std::string identity = scene + "  ·  " + mode +
+                                 (dirty ? "  ·  " + std::to_string(dirty) + " unsaved" : "");
     ImGui::AlignTextToFramePadding();
-    if (!operation.empty() || m_Editor.m_Console->Errors() || m_Editor.m_Console->HasFailure() || m_Editor.m_SceneFile.NeedsBackup() || m_Editor.m_ProjectFile.NeedsBackup() || m_Editor.m_SceneLoad.State==DocumentLoadState::EditableWithProblems || m_Editor.m_ProjectLoad.State==DocumentLoadState::EditableWithProblems)
+    if (!operation.empty() || m_Editor.m_Console->Errors() || failure || m_Editor.m_SceneFile.NeedsBackup() || m_Editor.m_ProjectFile.NeedsBackup() || m_Editor.m_SceneLoad.State==DocumentLoadState::EditableWithProblems || m_Editor.m_ProjectLoad.State==DocumentLoadState::EditableWithProblems)
     {
         const auto count=m_Editor.m_Console->Errors();
-        const bool failure=m_Editor.m_Console->HasFailure();
-        const auto button=count?"Console ("+std::to_string(count)+" errors)":failure?std::string("Console — failed job"):std::string("Console");
+        const auto button = m_Tools.Busy() ? m_Tools.Request().Label + "…"
+                            : failure ? std::string("Operation failed")
+                            : count ? "Console (" + std::to_string(count) + " errors)" : std::string("Console");
         if(count||failure)ImGui::PushStyleColor(ImGuiCol_Text,{1,.55f,.4f,1});
         if (ImGui::SmallButton(button.c_str()))
-            m_Console.Show();
+        {
+            if (failure && !m_Tools.Busy())
+                m_Console.ShowOperation(failure);
+            else if (!operation.empty())
+                m_Console.ShowLatestOperation();
+            else
+                m_Console.Show();
+        }
         if(count||failure)ImGui::PopStyleColor();
-        PropertyUI::Help("Open Console without interrupting the active document. Error count includes captured errors since Clear, even if filtered or dropped; a failed operation stays pinned until dismissed.");
+        PropertyUI::Help(failure && !m_Tools.Busy() ? "Inspect the failed operation" : operation.empty() ? "Open Console" : operation.c_str());
         ImGui::SameLine();
     }
     if(!RenderingRestartReason().empty()) {

@@ -6,12 +6,14 @@
 #include "Hazel/Renderer/Scene/SceneRenderer.h"
 #include "Hazel/Renderer/Cameras/NavigationCamera.h"
 #include "Hazel/UI/UIActions.h"
+#include <bitset>
 #include <filesystem>
 #include <glm/glm.hpp>
 #include <optional>
 #include <set>
 #include <string>
 #include <thread>
+#include <tuple>
 
 namespace Hazel {
     class Scene;
@@ -50,6 +52,7 @@ namespace Hazel {
         void Update(Timestep timestep);
         bool RequestSceneLoad(const std::filesystem::path& assetReference);
         const Ref<Scene>& GetScene() const { return m_Scene; }
+        const Ref<Project>& GetProject() const { return m_Project; }
         uint64_t GetIdentity() const { return m_Identity; }
         const std::string& GetError() const { return m_Error; }
         void Resize(uint32_t width, uint32_t height);
@@ -61,6 +64,7 @@ namespace Hazel {
         bool IsInputEnabled() const { return m_InputEnabled; }
         bool IsGameplayInputEnabled() const;
         bool IsGameplayMouseEnabled() const;
+        bool WasGameplayKeyPressed(KeyCode key) const;
         void SubmitUIEvent(Event& event,glm::vec2 viewportMouse,bool enabled);
 
         const GameUI::UIBindings& GetUIBindings() const {return m_UIAdapter.Bindings();}
@@ -82,6 +86,7 @@ namespace Hazel {
     private:
         void CheckThread() const;
         void CommitPendingTransition();
+        void ClearGameplayKeyPresses();
         SceneRenderView m_View;
         std::optional<NavigationCamera> m_Inspection;
         NavigationCamera m_InspectionSeed;
@@ -104,6 +109,8 @@ namespace Hazel {
         std::string m_UIBindingWarning;
         uint64_t m_UIEdgeScene=0;
         bool m_GameplayEnabled=false,m_UINeutralLatch=false;
+        bool m_PreviousGameplayInput = false;
+        std::bitset<std::tuple_size_v<decltype(GameUI::DeviceSample::Keys)>> m_NextKeyPresses, m_FrameKeyPresses;
         bool m_InputEnabled = false, m_Stopping = false, m_Updating = false;
         std::string m_Error;
         RuntimeStorage m_Storage;

@@ -152,7 +152,11 @@ namespace Hazel {
 	}
 
 	void Application::Run() { RunLoop(0); }
-    void Application::RunForSmokeTest() { RunLoop(60); }
+    void Application::RunForSmokeTest() {
+        const bool cycles = std::getenv("HAZEL_CAPTURE_TEMPORAL_CYCLES") &&
+            std::getenv("HAZEL_CAPTURE_DRAWABLE_DIR") && std::getenv("HAZEL_CAPTURE_DRAWABLE_SEQUENCE");
+        RunLoop(cycles ? 192 : 60);
+    }
 
     void Application::RunLoop(uint32_t smokeFrames)
 	{
@@ -161,6 +165,12 @@ namespace Hazel {
 		m_LastFrameTime = Time::GetTime();
         uint32_t renderedFrames = 0;
         bool smokeAccepted = false;
+        const bool fixedCaptureStep=std::getenv("HAZEL_CAPTURE_DRAWABLE_DIR") && std::getenv("HAZEL_CAPTURE_DRAWABLE_SEQUENCE");
+#ifdef HZ_PLATFORM_MACOS
+        auto* captureBackend = fixedCaptureStep && smokeFrames && m_Specification.GraphicsAPI == RendererAPI::API::Metal
+            ? &static_cast<MetalRendererAPI&>(RenderCommand::Backend()) : nullptr;
+        uint64_t captureSubmissions = captureBackend ? captureBackend->Observe()->Snapshot().Submitted : 0;
+#endif
         const bool editorTrace = m_ImGuiLayer && m_Specification.GraphicsAPI == RendererAPI::API::Metal && std::getenv("HAZEL_METAL_TRACE");
         const auto initialDraws = RenderCommand::GetDrawSubmissionCount();
 #ifdef HZ_PLATFORM_MACOS
@@ -171,8 +181,18 @@ namespace Hazel {
 		{
 			HZ_PROFILE_SCOPE("RunLoop");
 
+#ifdef HZ_PLATFORM_MACOS
+            // Fixed-step footage advances simulation once per submitted frame. Ordinary
+            // presentation can skip a busy slot and must remain nonblocking.
+            if (captureBackend && !captureBackend->CaptureSlotAvailable()) {
+                if (std::chrono::steady_clock::now() - smokeStart > std::chrono::seconds(60))
+                    throw std::runtime_error("Timed out acquiring a frame slot for the fixed-step capture");
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+                continue;
+            }
+#endif
 			float time = Time::GetTime();
-			Timestep timestep = time - m_LastFrameTime;
+			Timestep timestep = fixedCaptureStep ? 1.f/30.f : time - m_LastFrameTime;
 			m_LastFrameTime = time;
 
 			ExecuteMainThreadQueue();
@@ -209,6 +229,10 @@ namespace Hazel {
 			}
 
 			m_Window->OnUpdate();
+#ifdef HZ_PLATFORM_MACOS
+            if (captureBackend && captureBackend->Observe()->Snapshot().Submitted != ++captureSubmissions)
+                throw std::runtime_error("Fixed-step capture lost a presentation submission");
+#endif
             if (smokeFrames && renderedFrames >= smokeFrames) {
 #ifdef HZ_PLATFORM_MACOS
                 if (m_Specification.GraphicsAPI == RendererAPI::API::Metal) {

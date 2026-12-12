@@ -8,6 +8,9 @@
 #include "Hazel/Scene/Entity.h"
 #include "Hazel/Scene/RuntimeCameraTour.h"
 #include "Hazel/Scene/SceneSerializer.h"
+#ifdef HZ_PLATFORM_MACOS
+#include "Platform/macOS/Metal/MetalRendererAPI.h"
+#endif
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -18,7 +21,10 @@
 #include <numeric>
 #include <sstream>
 #include <thread>
+#include <utility>
 #include <glm/gtc/quaternion.hpp>
+
+#include "PavilionSilhouetteChecks.h"
 
 // Run the authored cameras through the same scene update as Nutella.
 inline void PavilionStudy(const std::filesystem::path& output, const Hazel::Ref<Hazel::Project>& project,
@@ -33,6 +39,17 @@ inline void PavilionStudy(const std::filesystem::path& output, const Hazel::Ref<
         throw std::runtime_error(serializer.Report().Error);
     const bool metal = RendererAPI::GetAPI() == RendererAPI::API::Metal;
     const auto selection = FileSystem::GetEnvironmentPath("HAZEL_PAVILION_STUDY").string();
+    if (selection == "bake-scene-probes") {
+        for (auto handle : scene->GetAllEntitiesWith<ReflectionProbeComponent>()) {
+            Entity entity(handle,scene.get());
+            const auto& probe=entity.GetComponent<ReflectionProbeComponent>();
+            if (!probe.Enabled) continue;
+            ReflectionProbeCapture job(scene,glm::vec3(scene->GetWorldTransform(entity)[3]),probe.BakeResolution);
+            while (!job.Advance()) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            FileSystem::WriteNewFile(output/(std::to_string(uint64_t(entity.GetUUID()))+".hlight"),EncodeLightingImage(job.Image()));
+        }
+        return;
+    }
     if (selection == "bake") {
         const auto authored = scene->Presentation();
         for (const auto* name : {"Hall", "Archive"}) {
@@ -93,8 +110,59 @@ inline void PavilionStudy(const std::filesystem::path& output, const Hazel::Ref<
         ~StopScene() { Value.OnRuntimeStop(); }
     } stop{*scene};
     scene->OnViewportResize(spec.Width, spec.Height);
+    if (!FileSystem::GetEnvironmentPath("HAZEL_PAVILION_OWNER_NAMES").empty()) {
+        std::ofstream names(output / "owners.tsv");
+        if (!names) throw std::runtime_error("Cannot create Pavilion owner metadata");
+        names << "picking\tuuid\tname\n";
+        for (auto handle : scene->GetAllEntitiesWith<TagComponent>()) {
+            Entity entity(handle, scene.get());
+            names << int(handle) << '\t' << uint64_t(entity.GetUUID()) << '\t' << entity.GetName() << '\n';
+        }
+    }
+
 
     const auto originalPresentation = scene->Presentation();
+    const auto reconstruction = FileSystem::GetEnvironmentPath("HAZEL_PAVILION_RECONSTRUCTION").string();
+    const auto profile = FileSystem::GetEnvironmentPath("HAZEL_PAVILION_PROFILE").string();
+    const bool coverageCostFloor = profile == "coverage-cost-floor";
+    if (profile == "no-ssr" || coverageCostFloor)
+        scene->Presentation().ScreenReflections.Enabled = false;
+    if (profile == "no-ibl") {
+        scene->Presentation().Environment = {};
+        for (auto handle : scene->GetAllEntitiesWith<ReflectionProbeComponent>())
+            Entity(handle, scene.get()).GetComponent<ReflectionProbeComponent>().Enabled = false;
+    }
+    if (coverageCostFloor)
+        scene->Presentation().AmbientOcclusion.Enabled = false;
+    if (profile == "no-shadows" || coverageCostFloor) {
+        scene->Presentation().Shadows.Enabled = false;
+        for (auto handle : scene->GetAllEntitiesWith<PointLightComponent>())
+            Entity(handle, scene.get()).GetComponent<PointLightComponent>().CastShadows = false;
+        for (auto handle : scene->GetAllEntitiesWith<SpotLightComponent>())
+            Entity(handle, scene.get()).GetComponent<SpotLightComponent>().CastShadows = false;
+    }
+    if (profile == "no-locals" || coverageCostFloor) {
+        for (auto handle : scene->GetAllEntitiesWith<PointLightComponent>())
+            Entity(handle, scene.get()).GetComponent<PointLightComponent>().Enabled = false;
+        for (auto handle : scene->GetAllEntitiesWith<SpotLightComponent>())
+            Entity(handle, scene.get()).GetComponent<SpotLightComponent>().Enabled = false;
+    }
+    const auto setProfile = [&](SceneRenderView& view) {
+        view.ProfileOpaqueVisibility = profile == "opaque" || profile == "opaque-half-ao" || profile == "fused" || profile == "tile";
+        view.FuseSpatialReflections = profile == "fused" || profile == "fused-normal";
+        view.TileResolveSpatialReflections = profile == "tile" || profile == "tile-normal";
+        view.TemporalCoverageEighths = profile == "coverage" || profile == "layered" ? 8u :
+            profile == "coverage-7" || profile == "layered-7" ? 7u : 0u;
+        view.TemporalGeometryCoverage = profile == "geometry-coverage";
+        view.TemporalLayeredCoverage = profile == "layered" || profile == "layered-7";
+        view.ProfileHalfRateAO = profile == "half-ao" || profile == "opaque-half-ao";
+    };
+    if (reconstruction == "center")
+        scene->Presentation().TemporalAA = false;
+    const bool halfResolutionAO = reconstruction == "spatial-coarse-ao";
+    const bool spatial = reconstruction == "spatial" || halfResolutionAO;
+    if (spatial && !metal)
+        throw std::runtime_error("Spatial reconstruction study requires Metal");
     double submissionMilliseconds = 0;
     auto draw = [&](SceneRenderView& view, GLuint query = 0, float dt = 1.f / 30) {
         const auto start = std::chrono::steady_clock::now();
@@ -133,8 +201,146 @@ inline void PavilionStudy(const std::filesystem::path& output, const Hazel::Ref<
             }
         if (!file) throw std::runtime_error("Failed writing Pavilion capture");
     };
+    auto saveFloat = [&](const std::string& name, const Ref<const FramebufferReadback>& image) {
+        std::ofstream file(output / (name + ".pfm"), std::ios::binary);
+        const uint32_t one = 1;
+        const bool littleEndian = *reinterpret_cast<const unsigned char*>(&one) == 1;
+        file << "PF\n" << spec.Width << ' ' << spec.Height
+             << (littleEndian ? "\n-1.0\n" : "\n1.0\n");
+        std::vector<float> rgb;
+        rgb.reserve(image->Color.size() * 3);
+        for (const auto& color : image->Color) {
+            for (unsigned c = 0; c < 3; ++c) {
+                if (!std::isfinite(color[c])) throw std::runtime_error("Nonfinite Pavilion output");
+                rgb.push_back(color[c]);
+            }
+        }
+        file.write(reinterpret_cast<const char*>(rgb.data()), std::streamsize(rgb.size() * sizeof(float)));
+        if (!file) throw std::runtime_error("Failed writing Pavilion FP32 capture");
+    };
+    const auto sampleRequest = FileSystem::GetEnvironmentPath("HAZEL_PAVILION_SAMPLES").string();
+    const auto samples = sampleRequest.empty() ? 1u : unsigned(std::stoul(sampleRequest));
+    auto samplePose = [&](SceneRenderView& view) -> Ref<const FramebufferReadback> {
+        if (samples == 1)
+            return draw(view);
+        if (!metal || view.TemporalDebug != 6 || !scene->Presentation().TemporalAA)
+            throw std::runtime_error("Supersampling requires Metal's unresolved jittered radiance view");
+        view.Temporal.Phase = 0;
+        auto average = CreateRef<FramebufferReadback>();
+        average->Color.resize(size_t(spec.Width) * spec.Height, glm::vec4(0));
+        for (unsigned n = 0; n < samples; ++n) {
+            const auto image = draw(view, 0, n == 0 ? 1.f / 30 : 0.f);
+            if (view.Temporal.Phase != n + 1)
+                throw std::runtime_error("Supersampling repeated a jitter phase");
+            for (size_t pixel = 0; pixel < average->Color.size(); ++pixel)
+                average->Color[pixel] += image->Color[pixel];
+        }
+        for (auto& color : average->Color)
+            color /= float(samples);
+        return average;
+    };
 
-    if (selection == "loop" || selection == "loop-check" || selection == "loop-pairs") {
+    if (selection == "f32-hotspots" || selection == "f32-reference" || selection == "silhouette-terms") {
+        if (spec.Width != 960 || spec.Height != 540)
+            throw std::runtime_error("F1 reference requires the original 960x540 pixel footprint");
+        target->SetReconstruction(RequestedReconstructionMode());
+        auto camera = scene->GetPrimaryCameraEntity();
+        const auto baseline = camera.GetComponent<CameraComponent>();
+        const RuntimeCameraTour track(Project::ResolveOwnedAsset(assets->Root(), project->GetConfig().CameraTour));
+        const PavilionSilhouetteSite sites[] = {{"arrival", 281./30, 581,219}, {"exhibit", 485./30,652,9}, {"helmet",779./30,444,176}};
+        if (selection == "silhouette-terms") {
+            auto collect = [&](double time, float dt) {
+                track.Apply(camera, baseline, time);
+                SceneRenderView sampled;
+                draw(sampled, 0, dt);
+                return sampled.Temporal.Previous;
+            };
+            for (const auto& site : sites)
+                CapturePavilionSilhouette(output, site, spec, target, collect, capture);
+            return;
+        }
+        std::ofstream report(output / "hotspots.csv");
+        report << "site,frame,phase,reset,r,g,b,luma,invalid\n" << std::setprecision(10);
+        for (const auto& site : sites) {
+            SceneRenderView view;
+            constexpr unsigned side = 64;
+            const auto left = std::min(site.X - side/2,spec.Width-side);
+            const auto top = std::min(unsigned(std::max(0,int(site.Y)-int(side/2))),spec.Height-side);
+            std::vector<glm::dvec3> mean(side*side);
+            const bool reference = selection == "f32-reference";
+            const int count = reference ? 1024 : 128;
+            std::ofstream sequence;
+            if (!reference) sequence.open(output/(std::string(site.Name)+"-sequence.rgb32f"),std::ios::binary);
+            std::vector<float> pixels(side*side*3);
+            SceneSubmission fixed;
+            if (reference) {
+                track.Apply(camera,baseline,site.Time);
+                draw(view);
+                fixed = view.Temporal.Previous;
+                if (fixed.Meshes.empty()) throw std::runtime_error("Reference has no submitted geometry");
+                fixed.Presentation.TemporalAA = false;
+                // Off-centre references use the authored optical axis and fixed AO noise.
+                fixed.TemporalPhase = 1;
+            }
+            for (int frame = reference ? 0 : -16; frame < count; ++frame) {
+                track.Apply(camera, baseline, site.Time);
+                Ref<const FramebufferReadback> image;
+                if (reference) {
+                    auto sample = fixed;
+                    glm::vec2 offset = (glm::vec2(frame % 32,frame / 32) + .5f) / 32.f - .5f;
+                    glm::mat4 shift(1);
+                    shift[3][0] = 2 * offset.x / spec.Width;
+                    shift[3][1] = 2 * offset.y / spec.Height;
+                    sample.Camera.ViewProjection = shift * fixed.Camera.ViewProjection;
+                    target->Bind();
+                    target->Clear(sample.Presentation.Background);
+                    SceneRenderer::Render(sample,view,target,[]{},[]{});
+                    image = capture(target);
+                    if (!image || !image->Completed || !image->Error.empty())
+                        throw std::runtime_error("Incomplete spatial reference");
+                } else {
+#ifdef HZ_PLATFORM_MACOS
+                    const bool trace = metal && frame == 0 && std::string_view(site.Name) == "arrival" &&
+                        std::getenv("HAZEL_PAVILION_SINGLE_TRACE");
+                    if (trace) static_cast<MetalRendererAPI&>(RenderCommand::Backend()).StartCapture(output / "arrival.gputrace");
+#endif
+                    image = draw(view);
+#ifdef HZ_PLATFORM_MACOS
+                    if (trace) static_cast<MetalRendererAPI&>(RenderCommand::Backend()).StopCapture();
+#endif
+                }
+                if (frame < 0) continue;
+                {
+                    for (unsigned y=0;y<side;++y) for (unsigned x=0;x<side;++x) {
+                        const auto index = (spec.Height-1-top-y)*spec.Width+left+x;
+                        if (reference || frame >= 64) mean[y*side+x] += glm::dvec3(image->Color[index]);
+                        if (!reference) for (unsigned c=0;c<3;++c)
+                            pixels[3*(y*side+x)+c] = image->Color[index][c];
+                    }
+                }
+                if (!reference && !sequence.write(reinterpret_cast<const char*>(pixels.data()),pixels.size()*sizeof(float)))
+                    throw std::runtime_error("Failed to record stationary HDR sequence");
+                const auto rgb = glm::vec3(image->Color[(spec.Height - 1 - site.Y) * spec.Width + site.X]);
+                size_t invalid = 0;
+                for (const auto& color : image->Color)
+                    if (!std::isfinite(color.r) || !std::isfinite(color.g) || !std::isfinite(color.b)) ++invalid;
+                report << site.Name << ',' << frame << ',' << view.Temporal.Phase << ',' << view.Temporal.ResetHistory
+                    << ',' << rgb.r << ',' << rgb.g << ',' << rgb.b << ','
+                    << glm::dot(rgb,glm::vec3(.2126f,.7152f,.0722f)) << ',' << invalid << '\n';
+                if (invalid || (!reference && view.Temporal.ResetHistory)) throw std::runtime_error("Invalid stationary HDR cycle");
+            }
+            std::ofstream patch(output/(std::string(site.Name)+"-mean.pfm"),std::ios::binary);
+            patch << "PF\n64 64\n-1.0\n";
+            for (unsigned y=side;y-->0;) for (unsigned x=0;x<side;++x) {
+                const glm::vec3 rgb(mean[y*side+x] / (reference ? 1024. : 64.));
+                patch.write(reinterpret_cast<const char*>(&rgb.x),3*sizeof(float));
+            }
+            if (!patch) throw std::runtime_error("Failed writing matched stationary HDR patch");
+        }
+        if (!report) throw std::runtime_error("Failed writing F3.2 hotspot trace");
+        return;
+    }
+    if (selection == "loop" || selection == "loop-check" || selection == "loop-pairs" || selection == "temporal") {
         auto camera = scene->GetPrimaryCameraEntity();
         const auto baseline = camera.GetComponent<CameraComponent>();
         const RuntimeCameraTour track(Project::ResolveOwnedAsset(assets->Root(), project->GetConfig().CameraTour));
@@ -153,6 +359,87 @@ inline void PavilionStudy(const std::filesystem::path& output, const Hazel::Ref<
             seam = std::max(seam, glm::length((after[column] + before[column] - 2.f*atStart[column]) / .01f));
         if (seam > .035f)
             throw std::runtime_error("Camera velocity discontinuity at the loop seam");
+        if (selection == "temporal") {
+            const auto diagnostic = FileSystem::GetEnvironmentPath("HAZEL_PAVILION_TEMPORAL_VIEW").string();
+            const auto presentation = FileSystem::GetEnvironmentPath("HAZEL_PAVILION_TEMPORAL_PRESENTATION").string();
+            const bool authored = presentation == "authored";
+            const bool captureFloat = !FileSystem::GetEnvironmentPath("HAZEL_PAVILION_FLOAT").empty();
+            const bool captureOwners = profile == "sample-owners" ||
+                !FileSystem::GetEnvironmentPath("HAZEL_PAVILION_OWNERS").empty();
+            const bool ownersOnly = !FileSystem::GetEnvironmentPath("HAZEL_PAVILION_OWNERS_ONLY").empty();
+            const auto strideRequest = FileSystem::GetEnvironmentPath("HAZEL_PAVILION_AUDIT_STRIDE").string();
+            const unsigned stride = strideRequest.empty() ? 1u : unsigned(std::stoul(strideRequest));
+            if (!stride || (ownersOnly && !captureOwners))
+                throw std::runtime_error("Invalid Pavilion owner-only capture");
+            const auto selectedClip = FileSystem::GetEnvironmentPath("HAZEL_PAVILION_CLIP").string();
+            auto& settings = camera.GetComponent<CameraComponent>();
+            if (!authored) {
+                if (presentation != "bloom")
+                    settings.BloomOverride = false;
+                settings.DepthOfField.Enabled = false;
+                settings.MotionBlur.Enabled = false;
+                settings.ColorGrade = {};
+            }
+            std::ofstream phases(output / "frames.csv");
+            phases << "clip,frame,seconds,phase,jitter_x,jitter_y,resolve_ms";
+            for (int c = 0; c < 4; ++c)
+                for (int r = 0; r < 4; ++r)
+                    phases << ",raster_vp_" << c << r;
+            phases << '\n' << std::setprecision(10);
+            // Same seconds and warmup for every backend, resolution and ablation.
+            for (const auto& [name, start] : std::array<std::pair<const char*, double>, 5>{{
+                     {"arrival", 8.5}, {"exhibit", 15.5}, {"helmet", 25.5}, {"archive", 48.5}, {"exit", 62.5}}}) {
+                if (!selectedClip.empty() && selectedClip != name)
+                    continue;
+                SceneRenderView view;
+                setProfile(view);
+                view.SpatialReconstruction = spatial;
+                view.HalfResolutionSpatialAO = halfResolutionAO;
+                view.TemporalDebug = diagnostic.empty() ? 0 : unsigned(std::stoul(diagnostic));
+                const auto fixed = FileSystem::GetEnvironmentPath("HAZEL_PAVILION_FIXED_SECONDS");
+                for (int n = -16; n < 40; ++n) {
+                    const auto time = fixed.empty() ? start + n / 30.0 : std::stod(fixed.string());
+                    track.Apply(camera, baseline, time);
+                    if (!authored && presentation != "lens")
+                        settings.LensEffects = {};
+                    if (!authored && presentation != "exposure") {
+                        CameraExposure exposure;
+                        const auto lens = *settings.Camera.GetPhysicalCamera();
+                        exposure.CompensationStops = float(lens.EV100() - PhysicalCamera::ReferenceEV100) - 1.f;
+                        settings.ExposureOverride = exposure;
+                    }
+                    const auto image = n >= 0 ? samplePose(view) : draw(view);
+                    phases << name << ',' << n << ',' << time << ',' << view.Temporal.Phase << ','
+                           << view.Temporal.Jitter.x << ',' << view.Temporal.Jitter.y << ','
+                           << view.TemporalMetrics->ResolveMilliseconds;
+                    const glm::mat4 raster = view.Temporal.Phase ? view.Temporal.JitteredViewProjection :
+                        settings.Camera.GetProjection() * glm::inverse(scene->GetWorldTransform(camera));
+                    for (int c = 0; c < 4; ++c)
+                        for (int r = 0; r < 4; ++r)
+                            phases << ',' << raster[c][r];
+                    phases << '\n';
+                    if (n >= 0 && unsigned(n) % stride == 0) {
+                        const auto frameName = std::string(name) + '-' + std::to_string(1000 + n);
+                        if (!ownersOnly) {
+                            if (captureFloat) saveFloat(frameName, image);
+                            else save(frameName, image);
+                        }
+                        if (captureOwners) {
+                            std::ofstream owners(output / (frameName + ".owners"), std::ios::binary);
+                            owners.write(reinterpret_cast<const char*>(image->Entity.data()),
+                                std::streamsize(image->Entity.size() * sizeof(int32_t)));
+                            owners.write(reinterpret_cast<const char*>(image->Depth.data()),
+                                std::streamsize(image->Depth.size() * sizeof(float)));
+                            if (!owners)
+                                throw std::runtime_error("Failed writing Pavilion owner/depth samples");
+                        }
+                    }
+                }
+            }
+            if (!phases)
+                throw std::runtime_error("Failed writing Pavilion temporal trace");
+            return;
+        }
         if (selection == "loop-pairs") {
             for (const auto* effect : {"focus", "flare", "dirt", "shutter", "exposure", "grade"}) {
                 const auto kind = std::string_view(effect);
@@ -184,6 +471,9 @@ inline void PavilionStudy(const std::filesystem::path& output, const Hazel::Ref<
             return;
         }
         SceneRenderView view;
+        setProfile(view);
+        view.SpatialReconstruction = spatial;
+        view.HalfResolutionSpatialAO = halfResolutionAO;
         unsigned resets = 0;
         bool crossedSeam = false;
         double captureStart = 0, captureEnd = track.Duration() + 1;
@@ -216,7 +506,7 @@ inline void PavilionStudy(const std::filesystem::path& output, const Hazel::Ref<
         std::cout << "PAVILION_LOOP seconds=" << track.Duration() << " seamVelocityDelta=" << seam
                   << " temporalPhase=" << view.Temporal.Phase << " historyResets=" << resets
                   << " seamHistory=" << crossedSeam << '\n';
-        if (metal && scene->Presentation().TemporalAA && !crossedSeam)
+        if (metal && !spatial && scene->Presentation().TemporalAA && !crossedSeam)
             throw std::runtime_error("Metal camera tour lost temporal history across its loop seam");
         return;
     }
@@ -235,9 +525,11 @@ inline void PavilionStudy(const std::filesystem::path& output, const Hazel::Ref<
         auto& transform = camera.GetComponent<TransformComponent>();
         const auto rest = transform.Translation;
         SceneRenderView view;
+        if (samples > 1)
+            view.TemporalDebug = 6;
         for (unsigned n = 0; n < 48; ++n) {
             transform.Translation = rest + glm::vec3(.0022f * std::sin(n * .43f), 0, 0);
-            const auto image = draw(view);
+            const auto image = n >= 16 ? samplePose(view) : draw(view);
             if (n < 16) continue;
             save("sample-" + std::to_string(n), image);
         }
@@ -314,6 +606,9 @@ inline void PavilionStudy(const std::filesystem::path& output, const Hazel::Ref<
             camera.Primary = true;
             const auto baseline = camera;
             SceneRenderView view;
+            setProfile(view);
+            view.SpatialReconstruction = spatial;
+            view.HalfResolutionSpatialAO = halfResolutionAO;
             if (metal) {
                 view.BloomMetrics = std::make_shared<BloomTiming>();
                 view.ExposureTiming = std::make_shared<ExposureMeterTiming>();

@@ -58,7 +58,7 @@ accepted CPU `.hlight` data; and runtime EnvironmentResources. The native
 EnvironmentBake producer owns decoding/filtering/publication, never the player.
 Its [radiance sampler](../tools/HazelImport/Environment/RadianceSampler.cpp) owns
 solid-angle proposals; the renderer consumes only accepted data. See the
-[quality contract](design/ibl-quality-pass.md) for recipes and measured limits.
+quality contract for recipes and measured limits.
 
 **Shutdown:** Layers stop Scene/RuntimeSession and release per-view targets while
 Mono is alive. Application stops ScriptEngine, releases project realizations, then

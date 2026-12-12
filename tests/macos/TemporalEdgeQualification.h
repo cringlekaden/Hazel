@@ -38,10 +38,12 @@ inline void TemporalEdgeQualification(const std::filesystem::path& output,
     SubmittedMesh draw;draw.Identity=1;draw.Picking=-2000000003;draw.Geometry=mesh.Accepted;draw.Materials={material};frame.Meshes={draw};
     FramebufferSpecification spec;spec.Width=320;spec.Height=180;spec.Attachments={FramebufferTextureFormat::RGBA32F,FramebufferTextureFormat::RED_INTEGER,FramebufferTextureFormat::DEPTH32F};
     auto target=Framebuffer::Create(spec);
+    const bool metalFX = std::getenv("HAZEL_F32_EDGE_MOTION") != nullptr;
     auto save=[&](const std::string& name,const auto& image){std::ofstream file(output/(name+".bin"),std::ios::binary);for(size_t p=0;p<image->Color.size();++p){file.write(reinterpret_cast<const char*>(&image->Color[p]),16);file.write(reinterpret_cast<const char*>(&image->Entity[p]),4);file.write(reinterpret_cast<const char*>(&image->Depth[p]),4);}if(!file)throw std::runtime_error("Edge capture failed");};
     std::ofstream csv(output/"edges.csv");csv<<"projection,path,frame,jitter_x,jitter_y,phase,samples,off_rmse,on_rmse,off_residual_change,on_residual_change,accepted_fraction,mean_contribution,jitter_raster_mismatches,soft_width_on,soft_width_reference,mean_history_weight\n";
     for(bool ortho:{false,true})for(unsigned path=0;path<4;++path) {
         SceneRenderView plain,temporal,weight,rejection,raw;weight.TemporalDebug=4;rejection.TemporalDebug=3;raw.TemporalDebug=6;
+        temporal.TemporalGeometryCoverage = std::getenv("HAZEL_TEMPORAL_GEOMETRY") != nullptr;
         std::vector<double> previousOff(320*180),previousOn(320*180);std::vector<bool> previousBand(320*180);
         for(unsigned index=0;index<64;++index) {
             const float t=float(index),translation=fast?std::sin(t*.16f):t;frame.Camera.Orthographic=ortho;frame.Camera.Position={path==1?translation*(fast?.24f:.003f):0,path==1?translation*(fast?.1f:.0013f):0,3};
@@ -53,9 +55,12 @@ inline void TemporalEdgeQualification(const std::filesystem::path& output,
             if(sloped)orientation=orientation*glm::rotate(glm::mat4(1),1.05f,{0,1,0})*glm::rotate(glm::mat4(1),.35f,{1,0,0});
             frame.Meshes[0].SetWorld(glm::translate(glm::mat4(1),{path==3?t*.003f:0,path==3?t*.0013f:0,0})*
                 orientation*glm::scale(glm::mat4(1),{2.6f,.63f,.02f}));
-            auto render=[&](SceneRenderView& view,bool enabled){frame.Presentation.TemporalAA=enabled;target->Bind();target->Clear(frame.Presentation.Background);SceneRenderer::Render(frame,view,target,[]{},[]{});auto image=capture(target);if(!image||!image->Completed||!image->Error.empty())throw std::runtime_error("Incomplete edge capture");return image;};
+            auto render=[&](SceneRenderView& view,bool enabled){
+                const auto method = metalFX && &view == &temporal ? ReconstructionMode::MetalFXTemporal : ReconstructionMode::Basic;
+                target->SetReconstruction(method);
+                frame.Presentation.TemporalAA=enabled;target->Bind();target->Clear(frame.Presentation.Background);SceneRenderer::Render(frame,view,target,[]{},[]{});auto image=capture(target);if(!image||!image->Completed||!image->Error.empty())throw std::runtime_error("Incomplete edge capture");return image;};
             auto off=render(plain,false),on=render(temporal,true),weights=render(weight,true),valid=render(rejection,true);
-            auto jittered=path==0?render(raw,true):Ref<const FramebufferReadback>{};
+            auto jittered=path==0 && !metalFX?render(raw,true):Ref<const FramebufferReadback>{};
             if(off->Entity!=on->Entity||off->Depth!=on->Depth)throw std::runtime_error("Edge TAA changed exact IDs/depth");
             if(temporal.Temporal.Phase!=index+1 || !temporal.Temporal.Submitted->load())throw std::runtime_error("Edge temporal history failed to advance");
             std::vector<Point> corners;

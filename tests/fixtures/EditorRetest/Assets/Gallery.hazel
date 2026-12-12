@@ -1,0 +1,550 @@
+SceneVersion: 3
+Scene: Authored Texture Compression
+Presentation:
+  Mode: SceneReferred
+  Exposure: 0
+  Background:
+  - 0.04
+  - 0.035
+  - 0.03
+  - 1
+Entities:
+- Entity: 1
+  Relationship:
+    Parent: 0
+    Order: 0
+  TagComponent:
+    Tag: Gallery camera
+  TransformComponent:
+    Translation:
+    - 0
+    - 0
+    - 10
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  CameraComponent:
+    Primary: true
+    FixedAspectRatio: false
+    Camera:
+      ProjectionType: 0
+      PerspectiveFOV: 0.55
+      PerspectiveNear: 0.1
+      PerspectiveFar: 100
+      OrthographicSize: 10
+      OrthographicNear: 0.1
+      OrthographicFar: 100
+- Entity: 2
+  Relationship:
+    Parent: 0
+    Order: 1
+  TagComponent:
+    Tag: Key light
+  TransformComponent:
+    Translation:
+    - 0
+    - 0
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+  DirectionalLightComponent:
+    Color:
+    - 1
+    - 1
+    - 1
+    Intensity: 3
+    Enabled: true
+- Entity: 3
+  Relationship:
+    Parent: 0
+    Order: 2
+  TagComponent:
+    Tag: ColorAlphaBasis size 1.0
+  TransformComponent:
+    Translation:
+    - -2.7
+    - 1.2
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1.0
+    - 1.0
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: ColorAlphaBasis/meshes/0823a1770e0ef365.hmesh
+    Materials: []
+- Entity: 4
+  Relationship:
+    Parent: 0
+    Order: 3
+  TagComponent:
+    Tag: ColorAlphaBasis size 0.45
+  TransformComponent:
+    Translation:
+    - -1.37
+    - 1.2
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 0.45
+    - 0.45
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: ColorAlphaBasis/meshes/0823a1770e0ef365.hmesh
+    Materials: []
+- Entity: 5
+  Relationship:
+    Parent: 0
+    Order: 4
+  TagComponent:
+    Tag: ColorAlphaBasis size 0.17
+  TransformComponent:
+    Translation:
+    - -1.04
+    - 1.2
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 0.17
+    - 0.17
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: ColorAlphaBasis/meshes/0823a1770e0ef365.hmesh
+    Materials: []
+- Entity: 6
+  Relationship:
+    Parent: 0
+    Order: 5
+  TagComponent:
+    Tag: ColorAlphaBasis size 0.05
+  TransformComponent:
+    Translation:
+    - -0.7100000000000002
+    - 1.2
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 0.05
+    - 0.05
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: ColorAlphaBasis/meshes/0823a1770e0ef365.hmesh
+    Materials: []
+- Entity: 7
+  Relationship:
+    Parent: 0
+    Order: 6
+  TagComponent:
+    Tag: ColorAlphaBasis size 0.016
+  TransformComponent:
+    Translation:
+    - -0.3799999999999999
+    - 1.2
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 0.016
+    - 0.016
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: ColorAlphaBasis/meshes/0823a1770e0ef365.hmesh
+    Materials: []
+- Entity: 8
+  Relationship:
+    Parent: 0
+    Order: 7
+  TagComponent:
+    Tag: ColorAlphaPNG size 1.0
+  TransformComponent:
+    Translation:
+    - 0.5
+    - 1.2
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1.0
+    - 1.0
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: ColorAlphaPNG/meshes/339e3123365ef08a.hmesh
+    Materials: []
+- Entity: 9
+  Relationship:
+    Parent: 0
+    Order: 8
+  TagComponent:
+    Tag: ColorAlphaPNG size 0.45
+  TransformComponent:
+    Translation:
+    - 1.83
+    - 1.2
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 0.45
+    - 0.45
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: ColorAlphaPNG/meshes/339e3123365ef08a.hmesh
+    Materials: []
+- Entity: 10
+  Relationship:
+    Parent: 0
+    Order: 9
+  TagComponent:
+    Tag: ColorAlphaPNG size 0.17
+  TransformComponent:
+    Translation:
+    - 2.16
+    - 1.2
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 0.17
+    - 0.17
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: ColorAlphaPNG/meshes/339e3123365ef08a.hmesh
+    Materials: []
+- Entity: 11
+  Relationship:
+    Parent: 0
+    Order: 10
+  TagComponent:
+    Tag: ColorAlphaPNG size 0.05
+  TransformComponent:
+    Translation:
+    - 2.49
+    - 1.2
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 0.05
+    - 0.05
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: ColorAlphaPNG/meshes/339e3123365ef08a.hmesh
+    Materials: []
+- Entity: 12
+  Relationship:
+    Parent: 0
+    Order: 11
+  TagComponent:
+    Tag: ColorAlphaPNG size 0.016
+  TransformComponent:
+    Translation:
+    - 2.8200000000000003
+    - 1.2
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 0.016
+    - 0.016
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: ColorAlphaPNG/meshes/339e3123365ef08a.hmesh
+    Materials: []
+- Entity: 13
+  Relationship:
+    Parent: 0
+    Order: 12
+  TagComponent:
+    Tag: ClearcoatBasis size 1.0
+  TransformComponent:
+    Translation:
+    - -2.7
+    - -1.2
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1.0
+    - 1.0
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: ClearcoatBasis/meshes/1f4ce5647429e44f.hmesh
+    Materials: []
+- Entity: 14
+  Relationship:
+    Parent: 0
+    Order: 13
+  TagComponent:
+    Tag: ClearcoatBasis size 0.45
+  TransformComponent:
+    Translation:
+    - -1.37
+    - -1.2
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 0.45
+    - 0.45
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: ClearcoatBasis/meshes/1f4ce5647429e44f.hmesh
+    Materials: []
+- Entity: 15
+  Relationship:
+    Parent: 0
+    Order: 14
+  TagComponent:
+    Tag: ClearcoatBasis size 0.17
+  TransformComponent:
+    Translation:
+    - -1.04
+    - -1.2
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 0.17
+    - 0.17
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: ClearcoatBasis/meshes/1f4ce5647429e44f.hmesh
+    Materials: []
+- Entity: 16
+  Relationship:
+    Parent: 0
+    Order: 15
+  TagComponent:
+    Tag: ClearcoatBasis size 0.05
+  TransformComponent:
+    Translation:
+    - -0.7100000000000002
+    - -1.2
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 0.05
+    - 0.05
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: ClearcoatBasis/meshes/1f4ce5647429e44f.hmesh
+    Materials: []
+- Entity: 17
+  Relationship:
+    Parent: 0
+    Order: 16
+  TagComponent:
+    Tag: ClearcoatBasis size 0.016
+  TransformComponent:
+    Translation:
+    - -0.3799999999999999
+    - -1.2
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 0.016
+    - 0.016
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: ClearcoatBasis/meshes/1f4ce5647429e44f.hmesh
+    Materials: []
+- Entity: 18
+  Relationship:
+    Parent: 0
+    Order: 17
+  TagComponent:
+    Tag: ClearcoatPNG size 1.0
+  TransformComponent:
+    Translation:
+    - 0.5
+    - -1.2
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1.0
+    - 1.0
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: ClearcoatPNG/meshes/14ac78ba0ad95aad.hmesh
+    Materials: []
+- Entity: 19
+  Relationship:
+    Parent: 0
+    Order: 18
+  TagComponent:
+    Tag: ClearcoatPNG size 0.45
+  TransformComponent:
+    Translation:
+    - 1.83
+    - -1.2
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 0.45
+    - 0.45
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: ClearcoatPNG/meshes/14ac78ba0ad95aad.hmesh
+    Materials: []
+- Entity: 20
+  Relationship:
+    Parent: 0
+    Order: 19
+  TagComponent:
+    Tag: ClearcoatPNG size 0.17
+  TransformComponent:
+    Translation:
+    - 2.16
+    - -1.2
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 0.17
+    - 0.17
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: ClearcoatPNG/meshes/14ac78ba0ad95aad.hmesh
+    Materials: []
+- Entity: 21
+  Relationship:
+    Parent: 0
+    Order: 20
+  TagComponent:
+    Tag: ClearcoatPNG size 0.05
+  TransformComponent:
+    Translation:
+    - 2.49
+    - -1.2
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 0.05
+    - 0.05
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: ClearcoatPNG/meshes/14ac78ba0ad95aad.hmesh
+    Materials: []
+- Entity: 22
+  Relationship:
+    Parent: 0
+    Order: 21
+  TagComponent:
+    Tag: ClearcoatPNG size 0.016
+  TransformComponent:
+    Translation:
+    - 2.8200000000000003
+    - -1.2
+    - 0
+    Rotation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 0.016
+    - 0.016
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: ClearcoatPNG/meshes/14ac78ba0ad95aad.hmesh
+    Materials: []
+- Entity: 100
+  Relationship:
+    Parent: 0
+    Order: 22
+  TagComponent:
+    Tag: Saved LiveBasis edit
+  TransformComponent:
+    Translation:
+    - 2.8
+    - 0
+    - 0
+    Rotation:
+    - 0.08
+    - -0.32
+    - 0
+    Scale:
+    - 0.8
+    - 0.8
+    - 1
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Imported/LiveBasis/meshes/bbebac411d1a6402.hmesh
+    Materials: []

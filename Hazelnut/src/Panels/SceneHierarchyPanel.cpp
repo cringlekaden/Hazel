@@ -1,3 +1,5 @@
+#include "Hazel/Animation/SkeletalGraph.h"
+#include "UI/MaterialPreview.h"
 #include "UI/CameraExposureUI.h"
 #include "UI/TextEmphasisUI.h"
 #include "Authoring/StructuralCommand.h"
@@ -47,6 +49,9 @@ SceneHierarchyPanel::SceneHierarchyPanel(const Ref<Scene> &context) { SetContext
 void SceneHierarchyPanel::SetContext(const Ref<Scene> &context)
 {
     FinishUIEdit();
+    m_SelectMultiple = false;
+    m_GroupSelection.clear();
+    m_GroupOffset = {};
     m_SelectionContext = {};
     m_HierarchyError.clear();m_Matches.clear();m_Reveal.clear();m_DeleteWanted=false;m_DeleteScene=m_DeleteEntity=0;m_DragHover=0;m_DragHoverSince=0;
     m_Pickers.clear();m_AssetPickers.clear();m_UIStatePickers={};m_UIFontInitialized=false;
@@ -284,36 +289,43 @@ void SceneHierarchyPanel::DrawAssetProperties(Entity entity)
 void SceneHierarchyPanel::OnImGuiRender()
 {
     m_Focused=false;
-    const auto availability = Availability ? Availability(EditOperation) : ActionAvailability{};
     if(HierarchyVisible) {
-    ImGui::Begin("Scene Hierarchy",&HierarchyVisible);
-    m_Focused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
-    DrawHierarchy();
-    ImGui::End();
+        if (ImGui::Begin("Scene Hierarchy", &HierarchyVisible))
+        {
+            m_Focused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
+            DrawHierarchy();
+        }
+        ImGui::End();
     }
     if(!PropertiesVisible){FinishUIEdit();return;}
-    ImGui::Begin("Properties",&PropertiesVisible);
+    if (!ImGui::Begin("Properties",&PropertiesVisible)) { ImGui::End(); return; }
     m_Focused |= ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
-    if (auto entity = GetSelectedEntity())
+    if (!m_GroupSelection.empty())
     {
-        ImGui::TextWrapped("Scene Entity: %s", entity.GetName().c_str());
+        ImGui::Text("%zu entities selected", m_GroupSelection.size());
         ImGui::BeginDisabled(!CanEdit());
-        if (CreatePrefab && ImGui::Button("Create Prefab..."))
-            CreatePrefab(entity);
+        ImGui::InputFloat3("World offset", &m_GroupOffset.x, "%.3f");
+        if (ImGui::Button("Move selection"))
+            TranslateSelection(m_GroupOffset);
         ImGui::EndDisabled();
-        PropertyUI::Help(availability.Reason);
+        if (!m_HierarchyError.empty())
+            ImGui::TextWrapped("%s", m_HierarchyError.c_str());
+    }
+    else if (auto entity = GetSelectedEntity())
+    {
         DrawComponents(entity);
     }
     else {
         FinishUIEdit();
-        ImGui::TextWrapped("Select a scene entity here or in the viewport. Asset editing retains that "
-                           "assignment target.");
+        ImGui::TextDisabled("Select an entity to edit its properties.");
     }
     ImGui::End();
 }
 
 bool SceneHierarchyPanel::SetSelectedEntity(Entity entity)
 {
+    m_GroupSelection.clear();
+    m_GroupOffset = {};
     if(m_SelectionContext != entity){FinishUIEdit();}
     if (!entity.BelongsTo(m_Context.get()))
     {
@@ -329,6 +341,52 @@ bool SceneHierarchyPanel::SetSelectedEntity(Entity entity)
     m_SelectionContext = entity;
     RevealSelected();
     return true;
+}
+
+void SceneHierarchyPanel::ToggleEntitySelection(Entity entity)
+{
+    if (!entity || !entity.BelongsTo(m_Context.get()))
+        return;
+    auto group = m_GroupSelection;
+    if (auto selected = GetSelectedEntity())
+        group.insert(selected.GetUUID());
+    const uint64_t id = entity.GetUUID();
+    if (!group.erase(id))
+        group.insert(id);
+    SetSelectedEntity({});
+    if (group.size() == 1)
+        SetSelectedEntity(m_Context->GetEntityByUUID(*group.begin()));
+    else
+        m_GroupSelection = std::move(group);
+}
+
+bool SceneHierarchyPanel::TranslateSelection(const glm::vec3& offset)
+{
+    if (m_GroupSelection.empty() || offset == glm::vec3(0))
+        return false;
+    const auto group = m_GroupSelection;
+    const glm::vec3 delta = offset;
+    const bool applied = Structural("Move selection", [&] {
+        for (auto id : group)
+        {
+            auto entity = m_Context->GetEntityByUUID(id);
+            if (!entity)
+                throw std::runtime_error("A selected entity has been removed");
+            auto parent = m_Context->GetRelationship(entity).Parent;
+            while (uint64_t(parent) && !group.count(parent))
+                parent = m_Context->GetRelationship(m_Context->GetEntityByUUID(parent)).Parent;
+            if (uint64_t(parent))
+                continue;
+            auto transform = m_Context->GetWorldTransform(entity);
+            transform[3] += glm::vec4(delta, 0);
+            m_Context->SetWorldTransform(entity, transform);
+        }
+        return true;
+    });
+    m_GroupSelection = group;
+    if (applied)
+        m_GroupOffset = {};
+    return applied;
 }
 
 bool SceneHierarchyPanel::AssignSpriteTexture(SpriteRendererComponent &component,
@@ -369,20 +427,18 @@ static void DrawComponentBody(const std::string &name, Entity entity, std::map<s
         bool open = ImGui::TreeNodeEx("##component", treeNodeFlags, "%s", name.c_str());
         sections[name]=open;
         ImGui::PopStyleVar();
-        ImGui::SameLine(contentRegionAvailable.x - lineHeight * 0.5f);
-        if (ImGui::Button("+", ImVec2{lineHeight, lineHeight}))
-        {
-            ImGui::OpenPopup("ComponentSettings");
-        }
-
         bool removeComponent = false;
-        if (ImGui::BeginPopup("ComponentSettings"))
+        if constexpr (!std::is_same_v<T, TransformComponent>)
         {
-            if (ImGui::MenuItem("Remove component", nullptr, false,
-                                !std::is_same_v<T, TransformComponent>))
-                removeComponent = true;
-
-            ImGui::EndPopup();
+            ImGui::SameLine(std::max(0.f, contentRegionAvailable.x - lineHeight));
+            if (ImGui::SmallButton("..."))
+                ImGui::OpenPopup("ComponentSettings");
+            PropertyUI::Help("Component actions");
+            if (ImGui::BeginPopup("ComponentSettings"))
+            {
+                removeComponent = ImGui::MenuItem("Remove component");
+                ImGui::EndPopup();
+            }
         }
 
         if (open)
@@ -418,6 +474,8 @@ void SceneHierarchyPanel::DrawComponent(const std::string &name, Entity entity,
 }
 void SceneHierarchyPanel::RestoreHistorySelection(uint64_t id)
 {
+    m_GroupSelection.clear();
+    m_GroupOffset = {};
     m_SelectionContext = {};
     m_Pickers.clear();m_AssetPickers.clear();
     m_UIStatePickers = {};
@@ -586,10 +644,20 @@ void SceneHierarchyPanel::DrawComponents(Entity entity)
         PropertyUI::Text("tag", "Name", entity.GetComponent<TagComponent>().Tag);
 
     if (ImGui::Button("Add Component"))
+    {
+        m_ComponentFilter.Clear();
         ImGui::OpenPopup("AddComponent");
+    }
 
     if (ImGui::BeginPopup("AddComponent"))
     {
+        if (ImGui::IsWindowAppearing())
+            ImGui::SetKeyboardFocusHere();
+        ImGui::SetNextItemWidth(230.f);
+        if (ImGui::InputTextWithHint("##component-search", "Find a component...", m_ComponentFilter.InputBuf, sizeof(m_ComponentFilter.InputBuf)))
+            m_ComponentFilter.Build();
+        ImGui::Separator();
+        m_ComponentMatches = false;
         DisplayAddComponentEntry<CameraComponent>("Camera");
         DisplayAddComponentEntry<ScriptComponent>("Script");
         DisplayAddComponentEntry<SpriteRendererComponent>("Sprite Renderer");
@@ -603,6 +671,9 @@ void SceneHierarchyPanel::DrawComponents(Entity entity)
         DisplayAddComponentEntry<ReflectionProbeComponent>("Reflection Probe");
         DisplayAddComponentEntry<Rigidbody2DComponent>("Rigidbody 2D");
         DisplayAddComponentEntry<BoxCollider2DComponent>("Box Collider 2D");
+        DisplayAddComponentEntry<StaticCollider3DComponent>("Collider 3D");
+        DisplayAddComponentEntry<CharacterControllerComponent>("Character Controller");
+        DisplayAddComponentEntry<CapsuleProbe3DComponent>("Capsule Probe 3D");
         DisplayAddComponentEntry<CircleCollider2DComponent>("Circle Collider 2D");
         DisplayAddComponentEntry<TextComponent>("Text Component");
         DisplayAddComponentEntry<AudioSourceComponent>("Audio Source");
@@ -625,6 +696,8 @@ void SceneHierarchyPanel::DrawComponents(Entity entity)
             if(entity.HasComponent<SpriteRendererComponent>())DisplayAddComponentEntry<UINineSliceComponent>("UI Nine Slice");
         }
 
+        if (!m_ComponentMatches)
+            ImGui::TextDisabled("No matching components");
         ImGui::EndPopup();
     }
 
@@ -637,6 +710,127 @@ void SceneHierarchyPanel::DrawComponents(Entity entity)
             changed|=bool(PropertyUI::Vector("scale","Scale",glm::value_ptr(proposed.Scale),3,.1f,glm::value_ptr(defaults.Scale)));
             if(changed && CanEdit(true))component=proposed;
         });
+
+    DrawUIComponent<MeshRendererComponent>(
+        "Mesh Renderer", entity, m_Sections, m_RestoreSections, [&](auto &c) {
+            auto assets = m_Context->GetAssets();
+            auto before = c.Mesh;
+            if (AssetPicker("mesh", "Mesh", c.Mesh, ".hmesh", assets,
+                            m_AssetPickers[ImGui::GetID("mesh-picker")], OpenAsset) &&
+                before != c.Mesh)
+                { c.Materials.clear(); c.SkeletalGraph.clear(); }
+            if (c.Mesh.empty() || !assets)
+                return;
+            auto resolution = assets->Mesh(c.Mesh);
+            PropertyUI::Validation(resolution.Error.c_str());
+            if (!resolution.Accepted)
+                return;
+            auto &mesh = *resolution.Accepted;
+            if (mesh.Geometry.Skeleton)
+            {
+                const auto &clip = mesh.Geometry.Skeleton->Info();
+                if (AssetPicker("skeletal-graph", "Graph", c.SkeletalGraph, ".hskgraph", assets,
+                                m_AssetPickers[ImGui::GetID("skeletal-graph-picker")], OpenAsset))
+                    c.Validate();
+                PropertyUI::Validation(m_Context->AnimationGraphError(entity.GetUUID()).c_str());
+                ImGui::SeparatorText("Skeletal Clip");
+                ImGui::TextUnformatted(clip.Name.c_str());
+                ImGui::TextDisabled("%u tracks · %zu joints", clip.Tracks, clip.Joints.size());
+                auto &transport = m_Context->AnimationTransport(entity);
+                double time = std::clamp(transport.Time, 0., double(clip.Duration));
+                ImGui::BeginDisabled(m_Context->IsRunning());
+                if (ImGui::Button(transport.Playing ? "Pause" : "Play"))
+                {
+                    transport.Time = time;
+                    transport.Playing = !transport.Playing;
+                }
+                ImGui::SameLine();
+                if (ImGui::Button("Step"))
+                {
+                    transport.Playing = false;
+                    transport.Time = std::min(time + 1. / 60., double(clip.Duration));
+                    ++transport.Discontinuity;
+                }
+                ImGui::SameLine();
+                if (ImGui::Button("Reset"))
+                {
+                    transport.Playing = false;
+                    transport.Time = 0;
+                    ++transport.Discontinuity;
+                }
+                ImGui::SameLine();
+                if (ImGui::Checkbox("Loop", &transport.Loop))
+                    transport.Time = time;
+                const double begin = 0, end = clip.Duration;
+                if (ImGui::SliderScalar("Time", ImGuiDataType_Double, &time, &begin, &end, "%.3f s"))
+                {
+                    transport.Playing = false;
+                    transport.Time = time;
+                    ++transport.Discontinuity;
+                }
+                ImGui::EndDisabled();
+            }
+
+            for (auto &slot : mesh.Definition.Slots)
+            {
+                ImGui::PushID(AssetKey(slot.ID).c_str());
+                auto found = c.Materials.find(slot.ID);
+                auto value = found == c.Materials.end() ? std::filesystem::path{} : found->second;
+                const auto &effective = value.empty() ? slot.Material : value;
+                const auto accepted = assets->Material(effective);
+                ImGui::SeparatorText(slot.Name.c_str());
+                const auto display = accepted.Accepted ? accepted.Accepted->Name : effective.filename().u8string();
+                MaterialPreview::Tile(assets,effective,76.f,2);
+                ImGui::SameLine();
+                ImGui::BeginGroup();
+                ImGui::TextWrapped("%s", display.empty() ? "No material" : display.c_str());
+                ImGui::TextDisabled("%s", value.empty() ? "Inherited" : "Entity Override");
+                ImGui::EndGroup();
+                PropertyUI::Help(effective.generic_u8string().c_str());
+                PropertyUI::Validation(accepted.Error.c_str());
+                ImGui::BeginDisabled(effective.empty());
+                if (PropertyUI::PrimaryButton("Edit Material") && OpenAsset)
+                    OpenAsset(assets->Root() / effective);
+                PropertyUI::WrapButton("Reveal in Assets");
+                if (ImGui::Button("Reveal in Assets") && RevealAsset)
+                    RevealAsset(assets->Root() / effective);
+                ImGui::EndDisabled();
+                if (!value.empty() && ImGui::SmallButton("Restore inheritance"))
+                    c.Materials.erase(slot.ID);
+                if (AssetPicker("material", "Replace", value, ".hmat", assets,
+                                m_AssetPickers[ImGui::GetID("slot-picker")]))
+                {
+                    if (value.empty())
+                        c.Materials.erase(slot.ID);
+                    else
+                        c.Materials[slot.ID] = value;
+                }
+                ImGui::PopID();
+            }
+        });
+    const auto rigParent = m_Context->GetRelationship(entity).Parent;
+    auto parentRig = m_Context->GetEntityByUUID(rigParent);
+    if (parentRig && parentRig.HasComponent<MeshRendererComponent>() && m_Context->GetAssets())
+    {
+        auto mesh = m_Context->GetAssets()->Mesh(parentRig.GetComponent<MeshRendererComponent>().Mesh).Accepted;
+        if (mesh && mesh->Geometry.Skeleton)
+        {
+            const bool attached = entity.HasComponent<JointAttachmentComponent>();
+            const auto selected = attached ? entity.GetComponent<JointAttachmentComponent>().Joint : "None";
+            ImGui::BeginDisabled(!CanEdit(true));
+            if (ImGui::BeginCombo("Attachment joint",selected.c_str()))
+            {
+                if (ImGui::Selectable("None",!attached) && attached) entity.RemoveComponent<JointAttachmentComponent>();
+                for (auto key : mesh->Geometry.Skeleton->NodeKeys())
+                    if (ImGui::Selectable(std::string(key).c_str(),key == selected) && !m_Context->BindJointAttachment(entity,key))
+                        m_HierarchyError = "A joint attachment requires a visual subtree.";
+                ImGui::EndCombo();
+            }
+            ImGui::EndDisabled();
+        }
+    }
+    if (entity.HasComponent<JointAttachmentComponent>())
+        PropertyUI::Validation(m_Context->JointAttachmentError(entity).c_str());
 
     // Named, document-local choices; no cross-document drag payloads or stored pointers.
     auto targetPicker=[&](const char *key,const char *label,uint64_t &id,std::function<bool(Entity)> allowed,
@@ -1520,7 +1714,7 @@ void SceneHierarchyPanel::DrawComponents(Entity entity)
             if (PropertyUI::Color("light-color", "Color", &color.x, {}, false))
                 light.Color = glm::vec3(color);
             PropertyUI::SliderFloat("intensity", "Intensity", light.Intensity, 0, 1000);
-            ImGui::TextWrapped("Linear RGB irradiance, relative units. Local -Z points along light "
+            PropertyUI::Help("Linear RGB irradiance, relative units. Local -Z points along light "
                                "travel. One enabled directional key; image lighting is selected in Scene Settings.");
         });
     auto localControls = [&](auto &light) {
@@ -1529,34 +1723,36 @@ void SceneHierarchyPanel::DrawComponents(Entity entity)
         if (PropertyUI::Color("light-color", "Color", &color.x, {}, false)) light.Color=glm::vec3(color);
         PropertyUI::DragFloat("intensity", "Intensity", light.Intensity, .1f, 0, 1000);
         PropertyUI::DragFloat("range", "Range", light.Range, .1f, .01f, 10000);
-        ImGui::TextWrapped("Linear RGB, renderer-relative intensity at unit distance. Range is in world units and ignores transform scale.");
+        PropertyUI::Help("Range is in world units and ignores transform scale.");
     };
     DrawUIComponent<PointLightComponent>("Point Light", entity, m_Sections, m_RestoreSections, [&](auto &light) {
         localControls(light);
         PropertyUI::Checkbox("cast-shadows", "Cast shadows", light.CastShadows);
-        if (light.CastShadows) {
+        if (light.CastShadows && ImGui::TreeNode("Shadow settings")) {
             int resolution = light.ShadowResolution == 256 ? 0 : 1;
             if (PropertyUI::Combo("shadow-resolution", "Shadow resolution per face", resolution, "256\0" "512\0"))
                 light.ShadowResolution = 256u << resolution;
             ImGui::TextWrapped("The first enabled, emitting point light with shadows gets a map, ordered by entity ID.");
+            ImGui::TreePop();
         }
     });
     DrawUIComponent<SpotLightComponent>("Spot Light", entity, m_Sections, m_RestoreSections, [&](auto &light) {
         localControls(light);
         float inner=glm::degrees(light.InnerCone),outer=glm::degrees(light.OuterCone);
-        if (PropertyUI::SliderFloat("outer", "Outer half angle", outer, .1f, 89)) {
+        if (PropertyUI::SliderFloat("outer", "Outer half angle (deg)", outer, .1f, 89)) {
             light.OuterCone=glm::radians(outer);
             light.InnerCone=std::min(light.InnerCone,light.OuterCone-.0011f);
         }
-        if (PropertyUI::SliderFloat("inner", "Inner half angle", inner, 0, glm::degrees(light.OuterCone-.0011f)))
+        if (PropertyUI::SliderFloat("inner", "Inner half angle (deg)", inner, 0, glm::degrees(light.OuterCone-.0011f)))
             light.InnerCone=glm::radians(inner);
-        ImGui::TextWrapped("Local -Z is the cone direction. Angles are half angles in degrees.");
+        PropertyUI::Help("Local -Z is the cone direction.");
         PropertyUI::Checkbox("cast-shadows", "Cast shadows", light.CastShadows);
-        if (light.CastShadows) {
+        if (light.CastShadows && ImGui::TreeNode("Shadow settings")) {
             int resolution = light.ShadowResolution == 256 ? 0 : light.ShadowResolution == 512 ? 1 : 2;
             if (PropertyUI::Combo("shadow-resolution", "Shadow resolution", resolution, "256\0" "512\0" "1024\0"))
                 light.ShadowResolution = 256u << resolution;
             ImGui::TextWrapped("Up to four enabled, emitting spotlights cast shadows, ordered by entity ID.");
+            ImGui::TreePop();
         }
     });
     bool requestProbeBake = false;
@@ -1601,45 +1797,6 @@ void SceneHierarchyPanel::DrawComponents(Entity entity)
         });
     if (requestProbeBake)
         BakeProbe(entity);
-    DrawUIComponent<MeshRendererComponent>(
-        "Mesh Renderer", entity, m_Sections, m_RestoreSections, [&, entity](auto &c) mutable {
-            ImGui::TextWrapped("Indexed static geometry. Lit materials require scene-referred "
-                               "presentation; slot overrides preserve stable identities.");
-            auto assets = m_Context->GetAssets();
-            auto before = c.Mesh;
-            if (AssetPicker("mesh", "Mesh", c.Mesh, ".hmesh", assets,
-                            m_AssetPickers[ImGui::GetID("mesh-picker")], OpenAsset) &&
-                before != c.Mesh)
-                c.Materials.clear();
-            if (c.Mesh.empty() || !assets)
-                return;
-            auto resolution = assets->Mesh(c.Mesh);
-            PropertyUI::Validation(resolution.Error.c_str());
-            if (!resolution.Accepted)
-                return;
-            auto &mesh = *resolution.Accepted;
-            ImGui::Text("%zu vertices | %zu primitives", mesh.Geometry.Vertices.size(),
-                        mesh.Geometry.Primitives.size());
-            for (auto &slot : mesh.Definition.Slots)
-            {
-                ImGui::PushID(AssetKey(slot.ID).c_str());
-                auto found = c.Materials.find(slot.ID);
-                auto value = found == c.Materials.end() ? std::filesystem::path{} : found->second;
-                auto accepted = assets->Material(slot.Material);
-                ImGui::TextWrapped("%s — default: %s", slot.Name.c_str(),
-                                   accepted.Accepted ? accepted.Accepted->Name.c_str()
-                                                     : slot.Material.generic_u8string().c_str());
-                if (AssetPicker("material", "Slot override", value, ".hmat", assets,
-                                m_AssetPickers[ImGui::GetID("slot-picker")], OpenAsset))
-                {
-                    if (value.empty())
-                        c.Materials.erase(slot.ID);
-                    else
-                        c.Materials[slot.ID] = value;
-                }
-                ImGui::PopID();
-            }
-        });
     DrawUIComponent<SpriteRendererComponent>(
         "Sprite Renderer", entity, m_Sections,m_RestoreSections,
         [this](auto &component)
@@ -1656,6 +1813,20 @@ void SceneHierarchyPanel::DrawComponents(Entity entity)
             if (ClipPicker("Clip", component.DefaultClip, m_Pickers[ImGui::GetID("animation-picker")],
                            OpenAsset, [this] { return CanEdit(); }))
                 component.ResetRuntime();
+            if (!component.Graph.empty())
+            {
+                ImGui::TextWrapped("Sprite graph · %s", component.Graph.generic_u8string().c_str());
+                if (ImGui::Button("Open graph") && OpenAsset && Project::GetActive())
+                    OpenAsset(Project::GetActive()->GetAssetRoot() / component.Graph);
+                ImGui::SameLine();
+                if (ImGui::Button("Clear graph"))
+                {
+                    component.Graph.clear();
+                    component.ResetRuntime();
+                }
+                if (!component.GraphError.empty()) PropertyUI::Validation(component.GraphError.c_str());
+                ImGui::TextWrapped("The direct clip is the fallback if the graph cannot resolve.");
+            }
             PropertyUI::Checkbox("Autoplay", "Autoplay", component.Autoplay);
             if (PropertyUI::Double("speed", "Speed", component.Speed, .1))
                 component.PreparedEpoch = 0;
@@ -1714,6 +1885,150 @@ void SceneHierarchyPanel::DrawComponents(Entity entity)
             PropertyUI::DragFloat("Gravity Scale", "Gravity Scale", component.GravityScale, 0.05f,
                                   -10.0f, 10.0f, "%.2f", &defaults.GravityScale);
         },[this](const std::string& error){HierarchyFailed(error);});
+
+    const auto layerBits = [](const char* label, uint32_t& bits)
+    {
+        ImGui::PushID(label);
+        ImGui::InputScalar(label, ImGuiDataType_U32, &bits);
+        const auto project = Project::GetActive();
+        if (project && !project->GetConfig().CollisionLayers.empty() && ImGui::TreeNode("Named layers"))
+        {
+            const auto& names = project->GetConfig().CollisionLayers;
+            for (size_t i = 0; i < names.size(); ++i)
+            {
+                const uint32_t bit = uint32_t(1) << i;
+                bool selected = (bits & bit) != 0;
+                if (ImGui::Checkbox(names[i].c_str(), &selected))
+                    bits = selected ? bits | bit : bits & ~bit;
+            }
+            ImGui::TreePop();
+        }
+        ImGui::PopID();
+    };
+
+    DrawComponent<StaticCollider3DComponent>(
+        "Collider 3D", entity, m_Sections, m_RestoreSections,
+        [&](auto& collider)
+        {
+            const auto diagnostic = m_Context->GetPhysics3DDiagnostic(entity);
+            if (!diagnostic.empty()) ImGui::TextWrapped("%s", diagnostic.c_str());
+            const char* motions[] = {"Static", "Kinematic", "Dynamic"};
+            int motion = collider.Translation.TravelTicks ? int(BodyMotion3D::Kinematic) : int(collider.Motion);
+            if (ImGui::Combo("Motion", &motion, motions, IM_ARRAYSIZE(motions)))
+            {
+                collider.Motion = BodyMotion3D(motion);
+                if (collider.Motion != BodyMotion3D::Kinematic) collider.Translation = {};
+                if (collider.Motion == BodyMotion3D::Dynamic) collider.Layer = CollisionLayer3D::Solid;
+            }
+            const char* shapes[] = {"Box", "Sphere", "Capsule", "Convex hull"};
+            int shape = collider.Hull.empty() ? int(collider.Primitive) : 3;
+            if (ImGui::Combo("Shape", &shape, shapes, IM_ARRAYSIZE(shapes)))
+            {
+                collider.Hull.clear();
+                collider.Primitive = shape == 3 ? Primitive3D::Box : Primitive3D(shape);
+                if (shape == 3)
+                {
+                    const auto h = collider.HalfExtents;
+                    for (float x : {-h.x,h.x}) for (float y : {-h.y,h.y}) for (float z : {-h.z,h.z})
+                        collider.Hull.emplace_back(x,y,z);
+                }
+            }
+            const bool dynamic = motion == int(BodyMotion3D::Dynamic);
+            if (shape == 0)
+            {
+                PropertyUI::Vector("Half extents", "Half extents (m)", glm::value_ptr(collider.HalfExtents), 3, .05f);
+                collider.HalfExtents = glm::max(collider.HalfExtents, glm::vec3(dynamic ? .05f : .005f));
+            }
+            else if (shape == 3)
+            {
+                if (ImGui::TreeNode("Hull points"))
+                {
+                    for (size_t i = 0; i < collider.Hull.size(); ++i)
+                    {
+                        ImGui::PushID(int(i));
+                        ImGui::DragFloat3("##point", glm::value_ptr(collider.Hull[i]), .025f);
+                        ImGui::PopID();
+                    }
+                    if (collider.Hull.size() < StaticCollider3DComponent::MaxHullPoints && ImGui::Button("Add point"))
+                        collider.Hull.emplace_back(0.f);
+                    if (collider.Hull.size() > 4 && ImGui::Button("Remove last point"))
+                        collider.Hull.pop_back();
+                    ImGui::TreePop();
+                }
+            }
+            else
+            {
+                ImGui::DragFloat("Radius (m)", &collider.Radius, .01f, dynamic ? .05f : .005f, 8192);
+                if (shape == 2) ImGui::DragFloat("Half-cylinder height (m)", &collider.HalfCylinder, .01f, .005f, 8192);
+            }
+            if (!dynamic)
+            {
+                const char* layers[] = {"Solid", "Query only", "Sensor"};
+                int layer = int(collider.Layer);
+                if (ImGui::Combo("Participation", &layer, layers, IM_ARRAYSIZE(layers))) collider.Layer = CollisionLayer3D(layer);
+            }
+            if (collider.Layer == CollisionLayer3D::Solid)
+            {
+                ImGui::DragFloat("Friction", &collider.Friction, .01f, 0, 10);
+                ImGui::DragFloat("Restitution", &collider.Restitution, .01f, 0, 1);
+            }
+            if (dynamic)
+            {
+                ImGui::DragFloat("Mass (kg)", &collider.Mass, .1f, .001f, 1000000.f);
+                ImGui::DragFloat("Linear damping", &collider.LinearDamping, .01f, 0, 100);
+                ImGui::DragFloat("Angular damping", &collider.AngularDamping, .01f, 0, 100);
+                ImGui::DragFloat("Gravity factor", &collider.GravityFactor, .05f);
+                ImGui::Checkbox("Allow sleep", &collider.AllowSleep);
+                ImGui::Checkbox("Start awake", &collider.StartAwake);
+            }
+            if (motion == int(BodyMotion3D::Kinematic))
+            {
+                if (ImGui::InputScalar("Track travel time (ticks)", ImGuiDataType_U32, &collider.Translation.TravelTicks))
+                    collider.Motion = BodyMotion3D::Kinematic;
+                if (collider.Translation.TravelTicks)
+                    PropertyUI::Vector("Translation offset", "World travel (m)", glm::value_ptr(collider.Translation.Offset), 3, .05f);
+                else ImGui::TextUnformatted("Position commands drive this body during Play.");
+            }
+            layerBits("Category bits (0 = automatic)", collider.Category);
+            layerBits("Collision mask", collider.Mask);
+            PropertyUI::Checkbox("Show shape", "Show shape in Play", collider.ShowShape);
+        });
+
+    DrawComponent<CharacterControllerComponent>(
+        "Character Controller", entity, m_Sections, m_RestoreSections,
+        [&](auto& character)
+        {
+            const auto diagnostic = m_Context->GetPhysics3DDiagnostic(entity);
+            if (!diagnostic.empty()) ImGui::TextWrapped("%s", diagnostic.c_str());
+            PropertyUI::Checkbox("Follow camera", "Follow with primary camera", character.FollowWithPrimaryCamera);
+            if (character.FollowWithPrimaryCamera)
+                PropertyUI::Checkbox("Orbit camera", "Rotate follow offset and avoid walls", character.OrbitFollowCamera);
+            if (ImGui::TreeNode("Collision filtering"))
+            {
+                layerBits("Category bits", character.Category);
+                layerBits("Collision mask", character.Mask);
+                ImGui::TreePop();
+            }
+            PropertyUI::Checkbox("Motion HUD", "Show live motion and graph", character.ShowDiagnostics);
+            Scene::CharacterMotion motion;
+            if (m_Context->GetCharacterMotion(entity, motion))
+            {
+                ImGui::Text("Planar speed %.2f m/s", std::hypot(motion.Velocity.x, motion.Velocity.z));
+                ImGui::TextUnformatted(motion.Ground == CapsuleState3D::Support::Grounded ? "Grounded" : "Airborne");
+                ImGui::Text("Jump %llu   Land %llu", static_cast<unsigned long long>(motion.JumpTick),
+                            static_cast<unsigned long long>(motion.LandTick));
+            }
+        });
+
+    DrawComponent<CapsuleProbe3DComponent>(
+        "Capsule Probe 3D", entity, m_Sections, m_RestoreSections,
+        [&](auto& probe)
+        {
+            const auto diagnostic = m_Context->GetPhysics3DDiagnostic(entity);
+            if (!diagnostic.empty()) ImGui::TextWrapped("%s", diagnostic.c_str());
+            ImGui::TextWrapped("The entity origin is at the feet. Rigid parents are supported. Live scale and shear suspend movement.");
+            PropertyUI::Checkbox("Review controls", "Enable WASD, jump and restart", probe.ReviewControls);
+        });
 
     DrawComponent<BoxCollider2DComponent>(
         "Box Collider 2D", entity, m_Sections,m_RestoreSections,
@@ -1814,8 +2129,9 @@ void SceneHierarchyPanel::DrawComponents(Entity entity)
 
 template <typename T> void SceneHierarchyPanel::DisplayAddComponentEntry(const std::string &entryName)
 {
-    if (!m_SelectionContext.HasComponent<T>())
+    if (m_ComponentFilter.PassFilter(entryName.c_str()) && !m_SelectionContext.HasComponent<T>())
     {
+        m_ComponentMatches = true;
         bool allowed=true;
         const char *unavailable="Unparent first: rigidbody and collider owners must be roots";
         if constexpr(std::is_same_v<T,Rigidbody2DComponent> || std::is_same_v<T,BoxCollider2DComponent> || std::is_same_v<T,CircleCollider2DComponent>)allowed=!uint64_t(m_Context->GetRelationship(m_SelectionContext).Parent);

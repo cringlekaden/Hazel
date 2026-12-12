@@ -1,3 +1,5 @@
+#include "Hazel/Assets/AssetRelocation.h"
+#include "Hazel/Assets/RelocationReferences.h"
 #include "Hazel/Scene/CameraPresets.h"
 // CPU checks for exact target ECS/YAML dependencies and portable camera state.
 #include "Hazel/Scene/SceneCamera.h"
@@ -468,6 +470,93 @@ static void Finite(const glm::mat4& projection)
         for (int row=0; row<4; ++row)
             Check(std::isfinite(projection[column][row]), "Camera projection is non-finite");
 }
+static void RelocationReferenceChecks()
+{
+    using namespace Hazel;
+    namespace fs = std::filesystem;
+    const auto root = fs::temp_directory_path() / ("hazel-relocation-refs-" + std::to_string(uint64_t(UUID())));
+    fs::create_directory(root);
+    struct Cleanup
+    {
+        fs::path Root;
+        ~Cleanup() { std::error_code error; fs::remove_all(Root, error); }
+    } cleanup{root};
+
+    const auto file = root / "Character.hprefab";
+    const std::string prefab = R"(Scene: Art/name
+Entities:
+- TagComponent: {Tag: Art/sub.hprefab}
+  ScriptComponent:
+    ScriptFields:
+    - {Type: Prefab, Data: Art/sub.hprefab}
+    - {Type: Sprite, Data: {Sheet: Art/a.hsprites, RegionID: a001}}
+    - {Type: SpriteAnimation, Data: {Sheet: Art/a.hsprites, ClipID: b002}}
+  SpriteRendererComponent: {TexturePath: 'Art/a.png'} # preserved legacy spelling
+)";
+    FileSystem::WriteNewFile(file, prefab);
+    const auto result = RelocateDocumentReferences(file, "Art", "New Art");
+    Check(result.has_value() && result->find("# preserved legacy spelling") != std::string::npos,
+          "Relocation lost an unrelated authored comment");
+    const auto doc = YAML::Load(*result);
+    const auto e = doc["Entities"][0];
+    const auto fields = e["ScriptComponent"]["ScriptFields"];
+    Check(doc["Scene"].as<std::string>() == "Art/name" && e["TagComponent"]["Tag"].as<std::string>() == "Art/sub.hprefab" &&
+          fields[0]["Data"].as<std::string>() == "New Art/sub.hprefab" &&
+          fields[1]["Data"]["Sheet"].as<std::string>() == "New Art/a.hsprites" &&
+          fields[1]["Data"]["RegionID"].as<std::string>() == "a001" &&
+          fields[2]["Data"]["Sheet"].as<std::string>() == "New Art/a.hsprites" &&
+          fields[2]["Data"]["ClipID"].as<std::string>() == "b002" &&
+          e["SpriteRendererComponent"]["TexturePath"].as<std::string>() == "New Art/a.png",
+          "Relocation confused a label or stable identifier with an asset reference");
+    const auto material = root / "Skin.hmat";
+    FileSystem::WriteNewFile(material, "Material: {Textures: {BaseColor: {Image: Art/a.png}, Normal: {Image: Artist/n.png}}}");
+    const auto m = YAML::Load(RelocateDocumentReferences(material, "Art", "New Art").value())["Material"]["Textures"];
+    Check(m["BaseColor"]["Image"].as<std::string>() == "New Art/a.png" &&
+          m["Normal"]["Image"].as<std::string>() == "Artist/n.png", "Material image move crossed a path boundary");
+    const auto graph = root / "Walk.hskgraph";
+    FileSystem::WriteNewFile(graph, "Version: 3\nStates: []\n");
+    bool rejected = false;
+    try { RelocateDocumentReferences(graph, "Art", "New Art", "Art/Walk.hskgraph"); }
+    catch (const std::runtime_error& error) { rejected = std::string(error.what()).find("legacy graph") != std::string::npos; }
+    Check(rejected, "Moving a graph with path-derived identity needs explicit migration");
+    const auto texture = root / "Eye.tga";
+    FileSystem::WriteNewFile(texture, "test image");
+    const auto verify = [&](const fs::path& reference, bool moves) {
+        const auto fixture = root / ("path-" + std::to_string(uint64_t(UUID())) + ".hazel");
+        YAML::Node n;
+        n["Entities"][0]["SpriteRendererComponent"]["TexturePath"] = reference.generic_u8string();
+        FileSystem::WriteNewFile(fixture, YAML::Dump(n));
+        const auto rewritten = RelocateDocumentReferences(fixture, "Eye.tga", "Coat.tga", fixture.filename(), root);
+        Check(rewritten.has_value() == moves, "Relocation did not preserve filesystem reference ownership");
+        if (rewritten)
+            Check(YAML::Load(*rewritten)["Entities"][0]["SpriteRendererComponent"]["TexturePath"].as<std::string>() ==
+                    "Coat.tga", "Legacy texture was not remapped to the project-owned asset");
+    };
+    verify(texture, true);
+    verify(root.parent_path() / texture.filename(), false);
+    if (fs::exists(root / "eye.tga")) verify("eye.tga", true);
+    else
+    {
+        fs::create_hard_link(texture, root / "eye.tga");
+        verify("eye.tga", false);
+    }
+    const auto project = root / "Control.hproj";
+    FileSystem::WriteNewFile(project, "Project: {ScriptModulePath: Bin/Game.dll}");
+    fs::create_directory(root / "Bin");
+    FileSystem::WriteNewFile(root / "Bin/Game.dll", "app");
+    FileSystem::WriteNewFile(root / "Bin/Support.dll", "sibling");
+    for (const auto& target : {"Bin/New.dll", "Elsewhere/Game.dll"})
+    {
+        bool refused = false;
+        try { RelocateDocumentReferences(project, "Bin/Game.dll", target, {}, root); }
+        catch (const std::runtime_error&) { refused = true; }
+        Check(refused, "Moving a managed assembly separated it from its producer or runtime dependencies");
+    }
+    const auto compiled = RelocateDocumentReferences(project, "Bin", "Compiled", {}, root);
+    Check(compiled && YAML::Load(*compiled)["Project"]["ScriptModulePath"].as<std::string>() == "Compiled/Game.dll",
+          "Moving the complete binary directory lost the managed module");
+    Check(FileDocument::Read(file) == prefab, "Preparing references changed the source document");
+}
 static void RecoveryContracts()
 {
     using namespace Hazel;
@@ -596,18 +685,111 @@ static void CPUFontFamilyDocument() {
      Check(!document.Dirty() && AuditFontFamily(root,"CPU.hfont").size()==3,"CPU-only family authoring/closure failed");}
     std::cout<<"PASS: font-family create/save/coverage/closure/retirement without a renderer or application\n";
 }
-int main()
+#include "SkeletalLocomotionChecks.h"
+#include "Physics3DChecks.h"
+#include "CharacterCourseChecks.h"
+#include "RootMotionChecks.h"
+#include "MovingBodyChecks.h"
+#include "RigidBodyChecks.h"
+#include "AnimationFoundationChecks.h"
+#include "ReachMarkerChecks.h"
+int main(int argc, char **argv)
 {
     try {
+        if (argc == 5 && std::string_view(argv[1]) == "--relocate")
+        {
+            Hazel::Log::Init();
+            const auto descriptor = std::filesystem::absolute(argv[2]);
+            auto project = Hazel::Project::LoadCandidate(descriptor);
+            if (!project) throw std::runtime_error("Invalid relocation test project");
+            const auto start = std::chrono::steady_clock::now();
+            Hazel::RelocateAsset(project->GetAssetRoot(), std::filesystem::u8path(argv[3]),
+                                std::filesystem::u8path(argv[4]), descriptor);
+            std::cout << "relocation_ms=" << std::chrono::duration<double, std::milli>(
+                std::chrono::steady_clock::now() - start).count() << '\n';
+            return 0;
+        }
+        if (argc == 3 && std::string_view(argv[1]) == "--recover-relocation")
+        {
+            Hazel::RecoverAssetRelocation(std::filesystem::absolute(argv[2]));
+            return 0;
+        }
+        if (argc == 2 && std::string_view(argv[1]) == "--relocation-references")
+        {
+            RelocationReferenceChecks();
+            std::cout << "PASS: typed relocation references and legacy identity guard\n";
+            return 0;
+        }
+        if (argc == 2 && std::string_view(argv[1]) == "--m2-moving-precision") {
+            Hazel::Log::Init();
+            MovingBodyPrecisionChecks();
+            return 0;
+        }
+        if (argc == 3 && std::string_view(argv[1]) == "--m2-prefab-pair") {
+            Hazel::Log::Init();
+            DirectionalCourseChecks(std::filesystem::absolute(argv[2]), true);
+            return 0;
+        }
+        if (argc == 3 && (std::string_view(argv[1]) == "--character-feet" || std::string_view(argv[1]) == "--character-stance")) {
+            Hazel::Log::Init();
+            CharacterFootPlacementChecks(std::filesystem::absolute(argv[2]),std::string_view(argv[1]) == "--character-stance");
+            return 0;
+        }
+        if (argc == 3 && std::string_view(argv[1]) == "--m2-directional") {
+            Hazel::Log::Init();
+            DirectionalCourseChecks(std::filesystem::absolute(argv[2]));
+            return 0;
+        }
+        if (argc == 3 && std::string_view(argv[1]) == "--m2-bodies") {
+            Hazel::Log::Init();
+            RigidBodyChecks();
+            MovingBodyChecks();
+            MovingBodyPrecisionChecks();
+            AnimationFoundationChecks(std::filesystem::absolute(argv[2]), true, true);
+            return 0;
+        }
+        if (argc == 3 && (std::string_view(argv[1]) == "--m2-course" || std::string_view(argv[1]) == "--m2-platform")) {
+            Hazel::Log::Init();
+            if (std::string_view(argv[1]) == "--m2-platform") MovingBodyChecks();
+            AnimationFoundationChecks(std::filesystem::absolute(argv[2]), std::string_view(argv[1]) == "--m2-platform");
+            return 0;
+        }
+        if (argc == 3 && std::string_view(argv[1]) == "--reach-markers") {
+            Hazel::Log::Init();
+            ReachMarkerChecks(std::filesystem::path(argv[2]));
+            return 0;
+        }
+        if (argc > 1 && std::string_view(argv[1]) == "--skeletal-locomotion") {
+            SkeletalLocomotionChecks(argc - 1, argv + 1);
+            return 0;
+        }
+        if (argc == 4 && std::string_view(argv[1]) == "--root-motion") {
+            Hazel::Log::Init();
+            RootMotionChecks(std::filesystem::path(argv[2]), std::filesystem::path(argv[3]));
+            return 0;
+        }
+        if (argc == 3 && std::string_view(argv[1]) == "--character-course") {
+            Hazel::Log::Init();
+            CharacterCourseChecks(std::filesystem::path(argv[2]));
+            return 0;
+        }
+        if (argc > 1 && std::string_view(argv[1]) == "--physics3d") {
+            Hazel::Log::Init();
+            Physics3DChecks(argc > 2 ? std::filesystem::path(argv[2]) : std::filesystem::path{});
+            return 0;
+        }
         EnvironmentBakeChecks();
         StorageChecks();
         AssetCookingChecks();ImportCookingChecks();
         Hazel::Log::Init();
         PhysicalCameraContracts();CameraDefocusContracts();CameraShutterContracts();CameraLensContracts();CameraGradeContracts();CameraExposureMigration();LocalLightContracts();AuthoredComparisonContracts();ImportPublicationChecks();
         CPUFontFamilyDocument();
+        const std::filesystem::path course = "CapsuleCourse/Assets/CapsuleCourse.hazel";
+        Physics3DChecks(std::filesystem::exists(course) ? course : std::filesystem::path{});
         Hazel::EditorDocumentChecks();
         Hazel::EditorStateChecks();
         ScriptRequirementContracts();Hazel::ProjectCreationChecks();Hazel::RendererPolicyChecks(); Hazel::HierarchyChecks(); Hazel::SubtreePrefabChecks();AuthoredReferenceChecks();
+        RelocationReferenceChecks();
         RecoveryContracts();
         Hazel::SceneCamera camera;
         Finite(camera.GetProjection());

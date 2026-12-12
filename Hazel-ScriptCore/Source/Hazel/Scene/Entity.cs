@@ -12,6 +12,30 @@ namespace Hazel
 			ID = id; SceneIdentity = InternalCalls.Entity_GetSceneIdentity();
 		}
 
+        protected virtual void OnBodyContactBegin(ulong other, ulong tick) { }
+        protected virtual void OnBodyContactEnd(ulong other, ulong tick) { }
+        private void DispatchBodyContact(ulong other, ulong tick, bool began)
+        {
+            if (began) OnBodyContactBegin(other, tick);
+            else OnBodyContactEnd(other, tick);
+        }
+
+        protected virtual void OnSensorEnter(ulong actor, ulong tick) { }
+        protected virtual void OnSensorExit(ulong actor, ulong tick) { }
+        private void DispatchSensor(ulong actor, ulong tick, bool entered)
+        {
+            if (entered) OnSensorEnter(actor, tick);
+            else OnSensorExit(actor, tick);
+        }
+
+        // Delivered on the scene thread before OnUpdate, with the fixed tick that crossed the marker.
+        protected virtual void OnAnimationMarker(string marker, string clip, ulong sourceEntity, ulong tick) { }
+
+        private void DispatchAnimationMarker(string marker, string clip, ulong sourceEntity, ulong tick)
+        {
+            OnAnimationMarker(marker, clip, sourceEntity, tick);
+        }
+
 		public readonly ulong ID;
         private readonly ulong SceneIdentity;
         public bool IsValid { get { return InternalCalls.Entity_IsValid(ID, SceneIdentity); } }
@@ -30,6 +54,11 @@ namespace Hazel
         // Invalid immediately, OnDestroy/physics cleanup at a safe callback boundary. Repeated Destroy is harmless.
         public void Destroy() { InternalCalls.Entity_Destroy(ID, SceneIdentity); }
         public Entity Parent { get { ulong id=InternalCalls.Hierarchy_GetParent(CheckedID); return id==0?null:new Entity(id); } }
+        /// <summary>Bind this entity's local transform to a joint on its immediate skinned parent.</summary>
+        public bool BindJointAttachment(string joint) => InternalCalls.Entity_BindJointAttachment(CheckedID, joint);
+        /// <summary>Read the socket position from the most recently presented character pose.</summary>
+        public bool TryGetJointAttachmentPosition(out Vector3 position) => InternalCalls.Entity_GetJointAttachmentPosition(CheckedID, out position);
+
         public Entity[] Children { get { var ids=InternalCalls.Hierarchy_GetChildren(CheckedID); var result=new Entity[ids.Length]; for(int i=0;i<ids.Length;++i)result[i]=new Entity(ids[i]);return result; } }
         // Queued during runtime. Check Status/Reason after a lifecycle boundary; rejected requests do not change the graph.
         public ParentingRequest SetParent(Entity parent, ParentingMode mode = ParentingMode.KeepWorld) {

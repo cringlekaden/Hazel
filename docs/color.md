@@ -51,7 +51,7 @@ is rejected. Prepared Radiance HDR environments remain linear Rec.709/D65 float 
 background, diffuse and specular lookups share inverse yaw and radiance gain.
 Cubemaps have explicit prepared mips; the BRDF LUT is linear A/B data. No source
 image, sRGB transfer or convolution runs during runtime loading. See
-[environment preparation](design/3d-environment-stage4.md).
+environment preparation.
 
 The primary runtime Camera Inspector offers optional physical aperture, shutter
 duration and ISO. These set EV100. The reference camera is f/4, 1/64 s and
@@ -68,7 +68,7 @@ holds the current gain until a cut or view reset, and compensation remains
 editable. **Manual physical** uses EV100 from the active camera. A camera
 without authored lens settings uses the reference combination above. Existing
 scene files with the earlier signed exposure field retain their manual gain.
-[Camera and image formation](design/camera-image-formation.md)
+Camera and image formation
 
 For a perspective shot, enable **Depth of field** on its Camera Inspector.
 Use the lens focus distance for manual focus or choose a scene entity as the
@@ -76,28 +76,28 @@ Use the lens focus distance for manual focus or choose a scene entity as the
 authored lens distance as its fallback. **Balanced** uses narrower blur
 support and fewer samples than **Cinematic**. The optional aperture polygon
 controls highlight shape. The effect uses HDR world color before bloom and
-leaves screen UI sharp. [Depth of field](design/camera-depth-of-field.md)
+leaves screen UI sharp. Depth of field
 
 **Motion blur** is an independent Camera Inspector control. **Physical
 duration** uses the lens shutter in seconds. **Angle** uses a fraction of
 the elapsed frame time for blur and keeps the lens exposure settings.
 Balanced and Cinematic bound the shutter gather and its maximum spread.
 Motion blur resets on camera cuts and precedes depth of field and bloom.
-[Camera motion blur](design/camera-motion-blur.md)
+Camera motion blur
 
 **Lens effects** offers visible-highlight ghosts, halos, starbursts and
 anamorphic streaks. An optional image from the project’s Assets folder
 modulates only glare, including bloom. Vignette, chromatic separation,
 radial distortion and grain start at zero. Lens effects apply to the
 camera’s world image before screen UI.
-[Lens effects and qualification](design/camera-lens-effects.md)
+Lens effects and qualification
 
 **Apply preset** writes editable exposure, lens and blur settings. Under
 **Bloom**, a camera can inherit the scene policy or override enablement.
 **Color grade** offers white balance in kelvin, tint, saturation, contrast,
 shadow and highlight adjustments and a linear Rec.709 `.cube` LUT. The
 grade applies to the world before screen UI.
-[Camera presets and grading](design/camera-color-presentation.md)
+Camera presets and grading
 
 A final pass applies the piecewise sRGB transfer into RGBA8, or into Nutella's
 window with `GL_FRAMEBUFFER_SRGB` disabled. Alpha is copied. The editor's output

@@ -1,0 +1,28 @@
+name: Windows x64 CI
+on:
+  push:
+    branches: [master, feature/3d-foundations]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      configuration:
+        type: choice
+        options: [Release, Debug]
+        default: Release
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  validate:
+    runs-on: windows-2022
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: ./.github/actions/validate
+        with:
+          configuration: ${{ inputs.configuration || 'Release' }}

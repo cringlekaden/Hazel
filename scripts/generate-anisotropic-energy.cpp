@@ -1,4 +1,4 @@
-// Standalone offline generator. See docs/design/anisotropic-materials.md.
+// Standalone offline generator.
 #include <algorithm>
 #include <array>
 #include <atomic>

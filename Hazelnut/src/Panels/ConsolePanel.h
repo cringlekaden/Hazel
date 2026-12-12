@@ -7,6 +7,7 @@ class ConsolePanel
 {
   public:
     std::function<void()> DocumentProblems; // Main-thread presentation owned by the controller.
+    std::function<void(const ConsoleOperation &)> SetupOperationLink;
     explicit ConsolePanel(std::shared_ptr<ConsoleModel> model) : m_Model(std::move(model))
     {
     }
@@ -21,6 +22,15 @@ class ConsolePanel
         Visible = true;
         m_RevealRequested = true;
     } // Explicit user request, never a log/failure callback.
+    void ShowLatestOperation();
+    void ShowOperation(uint64_t id)
+    {
+        Show();
+        m_Operations=true;
+        m_Operation=id;
+        m_Filter.Operation=id;
+        m_Revision=UINT64_MAX;
+    }
     bool Visible = false, ExitRequested = false, CancelExit = false, SaveCapture = false;
     bool CapturePreferenceAvailable = true;
     int CaptureLevel = spdlog::level::info;

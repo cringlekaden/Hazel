@@ -1,4 +1,5 @@
 #include "EditorState.h"
+#include "Hazel/Assets/AssetData.h"
 #include "Hazel/Core/DocumentSchema.h"
 #include "Hazel/Core/FileSystem.h"
 #include "Hazel/Core/Resources.h"
@@ -61,10 +62,16 @@ namespace Hazel {
         }
         void Validate(const ProjectWorkspace &s) {
             if(s.Navigation!=EditorNavigation::Planar && s.Navigation!=EditorNavigation::Orbit)throw std::runtime_error("Invalid workspace navigation");
-            for (const auto *text : {&s.Scene, &s.BrowserFolder, &s.BrowserSearch, &s.Sheet,
-                                     &s.Prefab, &s.ExportFolder, &s.ExportName})
+            for (const auto *text : {&s.Scene, &s.BrowserFolder, &s.BrowserSearch, &s.Sheet, &s.SpriteGraph, &s.SkeletalGraph,
+                                     &s.Prefab, &s.Material, &s.Environment, &s.ActiveAsset,
+                                     &s.ExportFolder, &s.ExportName})
                 ValidateStateText(*text);
-            if (s.BrowserType < 0 || s.BrowserType > 13 || !std::isfinite(s.Thumbnail) ||
+            for (const auto& [reference,status] : s.ImportFailures)
+            {
+                AssetPath(std::filesystem::u8path(reference));
+                ValidateStateText(status);
+            }
+            if (s.BrowserType < 0 || s.BrowserType > 17 || !std::isfinite(s.Thumbnail) ||
                 s.Thumbnail < 32 || s.Thumbnail > 160 || !std::isfinite(s.Pitch) ||
                 !std::isfinite(s.Yaw) || !std::isfinite(s.Distance) || s.Distance < .1f ||
                 s.Distance > 100000)
@@ -231,24 +238,31 @@ namespace Hazel {
             Version(n);
             DocumentSchema::Keys(
                 n, {"Version",      "Scene",       "BrowserFolder", "BrowserSearch", "BrowserType",
-                    "Thumbnail",    "Entity",      "Sheet",         "Region",        "Clip",
+                    "Thumbnail", "BrowserList", "ImportFailures", "Entity",      "Sheet",         "Region",        "Clip",
                     "SheetVisible", "Prefab",      "PrefabVisible", "Sections",      "Focus",
-                    "Pitch",        "Navigation",  "PlanarFocus",   "PlanarSize",    "Gizmo",
+                    "Pitch",        "Navigation",  "PlanarFocus",   "PlanarSize",    "Gizmo", "WorldGizmo",
                     "Grid",         "SurfaceView", "Yaw",           "Distance",      "ExportFolder",
-                    "ExportName"},
+                    "ExportName", "Material", "Environment", "SpriteGraph", "SkeletalGraph", "ActiveAsset"},
                 "Project workspace");
             Field(n, "Scene", s.Scene);
             Field(n, "BrowserFolder", s.BrowserFolder);
             Field(n, "BrowserSearch", s.BrowserSearch);
             Field(n, "BrowserType", s.BrowserType);
             Field(n, "Thumbnail", s.Thumbnail);
+            Field(n, "BrowserList", s.BrowserList);
+            Field(n, "ImportFailures", s.ImportFailures);
             Field(n, "Entity", s.Entity);
             Field(n, "Sheet", s.Sheet);
+            Field(n, "SpriteGraph", s.SpriteGraph);
+            Field(n, "SkeletalGraph", s.SkeletalGraph);
             Field(n, "Region", s.Region);
             Field(n, "Clip", s.Clip);
             Field(n, "SheetVisible", s.SheetVisible);
             Field(n, "Prefab", s.Prefab);
             Field(n, "PrefabVisible", s.PrefabVisible);
+            Field(n, "Material", s.Material);
+            Field(n, "Environment", s.Environment);
+            Field(n, "ActiveAsset", s.ActiveAsset);
             if (n["Sections"]) {
                 if (!n["Sections"].IsMap() || n["Sections"].size() > 16)
                     throw std::runtime_error("Invalid component section settings");
@@ -265,6 +279,7 @@ namespace Hazel {
             if(n["PlanarFocus"]) {auto f=n["PlanarFocus"].as<std::vector<float>>();if(f.size()!=2)throw std::runtime_error("Invalid planar focus");s.PlanarFocus={f[0],f[1]};}
             Field(n, "PlanarSize", s.PlanarSize);
             Field(n, "Gizmo", s.Gizmo);
+            Field(n, "WorldGizmo", s.WorldGizmo);
             Field(n, "Grid", s.Grid);
             Field(n, "SurfaceView", s.SurfaceView);
             Field(n, "Pitch", s.Pitch);
@@ -315,13 +330,20 @@ namespace Hazel {
         n["BrowserSearch"] = s.BrowserSearch;
         n["BrowserType"] = s.BrowserType;
         n["Thumbnail"] = s.Thumbnail;
+        n["BrowserList"] = s.BrowserList;
+        if (!s.ImportFailures.empty()) n["ImportFailures"]=s.ImportFailures;
         n["Entity"] = s.Entity;
         n["Sheet"] = s.Sheet;
+        if (!s.SpriteGraph.empty()) n["SpriteGraph"] = s.SpriteGraph;
+        if (!s.SkeletalGraph.empty()) n["SkeletalGraph"] = s.SkeletalGraph;
         n["Region"] = s.Region;
         n["Clip"] = s.Clip;
         n["SheetVisible"] = s.SheetVisible;
         n["Prefab"] = s.Prefab;
         n["PrefabVisible"] = s.PrefabVisible;
+        if (!s.Material.empty()) n["Material"] = s.Material;
+        if (!s.Environment.empty()) n["Environment"] = s.Environment;
+        if (!s.ActiveAsset.empty()) n["ActiveAsset"] = s.ActiveAsset;
         for (const auto &section : s.Sections)
             n["Sections"][section.first] = section.second;
         n["Focus"] = std::vector<float>{s.Focus.x, s.Focus.y, s.Focus.z};
@@ -329,6 +351,7 @@ namespace Hazel {
         n["PlanarFocus"] = std::vector<float>{s.PlanarFocus.x, s.PlanarFocus.y};
         n["PlanarSize"] = s.PlanarSize;
         n["Gizmo"] = s.Gizmo;
+        n["WorldGizmo"] = s.WorldGizmo;
         n["Grid"] = s.Grid;
         n["SurfaceView"] = s.SurfaceView;
         n["Pitch"] = s.Pitch;

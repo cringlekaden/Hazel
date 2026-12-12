@@ -33,7 +33,7 @@ public:
     MTL::Device* NativeDevice() const { return m_Device.get(); }
     MTL4::CommandQueue* Queue() const { return m_Queue.get(); }
     std::shared_ptr<MetalProofObserver> Observer() const { return m_Observer; }
-    void Present(CA::MetalLayer* layer, uint32_t width, uint32_t height, uint32_t logicalWidth, uint32_t logicalHeight, double scale, bool visible);
+    void Present(CA::MetalLayer* layer, uint32_t width, uint32_t height, uint32_t logicalWidth, uint32_t logicalHeight, double scale, bool visible, bool limitTo30FPS = false);
     void EnableEditorReadback();
     std::shared_ptr<MetalEditorCapture> CaptureEditorFrame();
     void InitEditor();
@@ -87,7 +87,7 @@ private:
     void PrepareRenderer2DFrame(const std::shared_ptr<MetalRenderer2DFrame>& frame);
     void EncodeRenderer2DFrame(const std::shared_ptr<MetalRenderer2DFrame>& frame);
     std::shared_ptr<MetalRenderer2DFrame> m_PresentFrame;
-    std::shared_ptr<MetalShader> m_OutputShader, m_OutlineShader;
+    std::shared_ptr<MetalShader> m_OutputShader, m_OutlineShader, m_SpatialShader;
     std::vector<std::weak_ptr<const MetalFramebufferAttachments>> m_AttachmentGenerations;
     std::shared_ptr<const FramebufferReadback> SubmitRenderer2DFrame(const std::shared_ptr<MetalRenderer2DFrame>& frame);
     struct Receipt { bool GPU=false, Presented=false; };
@@ -105,7 +105,8 @@ private:
         std::shared_ptr<MetalEditorCapture> EditorCapture;
         std::vector<NS::SharedPtr<MTL::Buffer>> EditorCaptureBuffers;
         std::shared_ptr<std::atomic<bool>> EditorFeedback;
-        NS::SharedPtr<MTL4::CounterHeap> EditorCounters;
+        NS::SharedPtr<MTL4::CounterHeap> EditorCounters, PresentationCounters;
+        std::vector<const char*> TimedRasterPasses;
         std::vector<NS::SharedPtr<CA::MetalDrawable>> EditorDrawables;
         std::vector<NS::SharedPtr<CA::MetalLayer>> EditorLayers;
         NS::SharedPtr<MTL::ResidencySet> EditorResidency;
@@ -128,6 +129,10 @@ private:
     uint64_t m_Serial=0;
     size_t m_Next=0;
     MTL::ClearColor m_Clear{0.08,0.18,0.3,1};
+    bool CapturePresentationFrame() const;
+    std::filesystem::path m_DrawableCaptureDirectory;
+    bool m_CaptureSequence=false, m_CaptureTemporalCycles=false;
+    uint64_t m_PresentationFrequency=0;
     bool m_Trace=false;
     bool m_Transfers=false, m_Stopped=false, m_Capturing=false, m_SkipDrawable=false, m_Override=false;
     uint32_t m_Width=0,m_Height=0;

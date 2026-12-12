@@ -2,7 +2,6 @@
 bin/
 bin-int/
 __pycache__/
-/docs/migration/evidence/*.log
 
 # Premake generated GNU Make files
 /Makefile
@@ -58,3 +57,6 @@ compile_commands.json
 # Native environment preparation owns leases and unaccepted temporary stages.
 *.henv.prepare.lock
 **/*.henv.prepared/.stage-*/
+
+# Finder metadata
+.DS_Store

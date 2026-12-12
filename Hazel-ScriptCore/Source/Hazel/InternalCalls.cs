@@ -48,7 +48,33 @@ namespace Hazel
         [MethodImpl(MethodImplOptions.InternalCall)] internal extern static void UI_SetSizing(ulong id,int axis,int mode,float size,float minimum,int hasMaximum,float maximum);
 
         [MethodImpl(MethodImplOptions.InternalCall)] internal extern static void SpriteRendererComponent_SetSprite(ulong id,string sheet,ulong region);
+        [MethodImpl(MethodImplOptions.InternalCall)] internal extern static uint Physics3D_Layer(string name);
+        [MethodImpl(MethodImplOptions.InternalCall)] internal extern static bool Physics3D_Cast(bool sphere, float radius,
+            ref Vector3 origin, ref Vector3 displacement, uint categories, uint layers, ulong ignore,
+            out ulong entity, out Vector3 point, out Vector3 normal, out float fraction);
+        [MethodImpl(MethodImplOptions.InternalCall)] internal extern static bool Body3D_Command(ulong id, int command, ref Vector3 value);
+        [MethodImpl(MethodImplOptions.InternalCall)] internal extern static bool Body3D_MoveKinematic(ulong id, ref Vector3 position);
+        [MethodImpl(MethodImplOptions.InternalCall)] internal extern static bool Body3D_Velocity(ulong id, out Vector3 linear, out Vector3 angular, out int active);
+        [MethodImpl(MethodImplOptions.InternalCall)] internal extern static bool CharacterControllerComponent_SetMoveIntent(ulong id, ref Vector3 direction, float speed);
+        [MethodImpl(MethodImplOptions.InternalCall)] internal extern static bool CharacterControllerComponent_SetFacingIntent(ulong id, ref Vector3 direction);
+        [MethodImpl(MethodImplOptions.InternalCall)] internal extern static bool CharacterControllerComponent_SetRootMotion(ulong id, bool enabled);
+        [MethodImpl(MethodImplOptions.InternalCall)] internal extern static bool CharacterControllerComponent_TryGetRootMotion(ulong id, out int enabled);
+        [MethodImpl(MethodImplOptions.InternalCall)] internal extern static bool CharacterControllerComponent_RequestTurn(ulong id, int direction);
+        [MethodImpl(MethodImplOptions.InternalCall)] internal extern static bool CharacterControllerComponent_RequestJump(ulong id);
+        [MethodImpl(MethodImplOptions.InternalCall)] internal extern static bool CharacterControllerComponent_Teleport(ulong id, ref Vector3 feet, float yaw);
+        [MethodImpl(MethodImplOptions.InternalCall)] internal extern static bool CharacterControllerComponent_RequestRestart(ulong id);
+        [MethodImpl(MethodImplOptions.InternalCall)] internal extern static bool CharacterControllerComponent_GetDisplacements(ulong id, out Vector3 requested, out Vector3 actor, out Vector3 support, out Vector3 external, out Vector3 relative);
+        [MethodImpl(MethodImplOptions.InternalCall)] internal extern static bool CharacterControllerComponent_GetMotion(ulong id, out Vector3 velocity, out Vector3 facing, out int support, out ulong jumpTick, out ulong landTick);
+        [MethodImpl(MethodImplOptions.InternalCall)] internal extern static bool Input_IsGameplayEnabled();
+        [MethodImpl(MethodImplOptions.InternalCall)] internal extern static bool Input_WasKeyPressed(KeyCode key);
+        [MethodImpl(MethodImplOptions.InternalCall)] internal extern static bool Input_GetPrimaryCameraPlanarBasis(out Vector3 forward, out Vector3 right);
+        [MethodImpl(MethodImplOptions.InternalCall)] internal extern static bool MeshRendererComponent_SetModelReach(ulong id, ref Vector3 target, ref Vector3 pole, bool clear);
+        [MethodImpl(MethodImplOptions.InternalCall)] internal extern static bool Entity_BindJointAttachment(ulong id, string joint);
+        [MethodImpl(MethodImplOptions.InternalCall)] internal extern static bool Entity_GetJointAttachmentPosition(ulong id, out Vector3 position);
+        [MethodImpl(MethodImplOptions.InternalCall)] internal extern static bool MeshRendererComponent_SetAnimationFloat(ulong id, string name, float value);
+        [MethodImpl(MethodImplOptions.InternalCall)] internal extern static bool MeshRendererComponent_SetAnimationParameter(ulong id, string name, int type, double value);
         [MethodImpl(MethodImplOptions.InternalCall)] internal extern static void SpriteAnimationComponent_Play(ulong id,string sheet,ulong clip);
+        [MethodImpl(MethodImplOptions.InternalCall)] internal extern static bool SpriteAnimationComponent_SetGraphBool(ulong id,string name,bool value);
         [MethodImpl(MethodImplOptions.InternalCall)] internal extern static void SpriteAnimationComponent_Control(ulong id,int action);
         [MethodImpl(MethodImplOptions.InternalCall)] internal extern static bool SpriteAnimationComponent_State(ulong id,bool finished);
 		#region Entity

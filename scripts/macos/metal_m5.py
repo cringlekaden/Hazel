@@ -168,8 +168,8 @@ def main():
                     raise RuntimeError('Metal editor workflow lacks native execution/retirement evidence')
                 report['gates']['workflow'] = native_result(text)
             if args.only in (None, 'editor'):
-                for name, project in [('authored-2d', 'Sandbox/Sandbox-Renderer2D.hproj'), ('authored-3d', 'RenderingReference/RenderingReference-Direct-PerspectiveUnlit.hproj'), ('authored-pbr', 'RenderingReference/RenderingReference-IBLQuality-Photo.hproj')]:
-                    run([binaries/'Hazelnut/Hazelnut', '--smoke-test', '--metal', '--no-restore', '--project', hz.ROOT/'examples'/project], output/name, 'SMOKE PASS: application teardown completed', native=True)
+                for name, project in [('authored-2d', 'tests/fixtures/Renderer2D/Renderer2D.hproj'), ('authored-3d', 'examples/RenderingReference/RenderingReference-Direct-PerspectiveUnlit.hproj'), ('authored-pbr', 'examples/RenderingReference/RenderingReference-IBLQuality-Photo.hproj')]:
+                    run([binaries/'Hazelnut/Hazelnut', '--smoke-test', '--metal', '--no-restore', '--project', hz.ROOT/project], output/name, 'SMOKE PASS: application teardown completed', native=True)
     except Exception as error:
         report['error'] = str(error)
         raise

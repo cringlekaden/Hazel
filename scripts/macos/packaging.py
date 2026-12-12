@@ -11,6 +11,29 @@ import tempfile
 import hazel as hz
 
 
+def copy_managed_profile(sdk, destination, *, compiler=False):
+    """Keep the runtime and mcs profile, excluding unrelated SDK tools and third-party assemblies."""
+    base = sdk/'lib/mono'
+    for profile in (('4.5', '4.7.2-api') if compiler else ('4.5',)):
+        for source in (base/profile).rglob('*'):
+            relative = source.relative_to(base/profile)
+            if len(relative.parts) > 1 and relative.parts[0] != 'Facades':
+                continue
+            if not source.is_file() or 'RabbitMQ' in source.name:
+                continue
+            assembly = source.name.endswith(('.dll', '.dll.config')) and source.name.startswith(
+                    ('mscorlib.', 'System.', 'Mono.', 'Microsoft.CSharp.', 'I18N.', 'netstandard.',
+                     'WindowsBase.', 'Accessibility.', 'SMDiagnostics.', 'CustomMarshalers.'))
+            if not assembly and not (compiler and source.name == 'mcs.exe'):
+                continue
+            hz.copy_changed(source, destination/'lib/mono'/profile/relative)
+            # Strong-name resolution in the relocated Mono CLI probes the GAC.
+            if profile == '4.5' and source.is_symlink():
+                target = source.resolve(strict=True)
+                path = target.relative_to((base/'gac').resolve())
+                hz.copy_changed(target, destination/'lib/mono/gac'/path)
+
+
 def output(*args):
     return subprocess.check_output(list(map(str,args)),text=True).strip()
 
@@ -51,9 +74,13 @@ def relocate_executable(executable):
 
 
 def package(app, project, destination, archive_name=None):
-    from internal.packaging import load_project,validate_project,validate_engine_fonts,copy_project,licenses
-    descriptor,config,assets=load_project(project)
-    validate_project(descriptor,config,assets,include_import_sources=app == 'Hazelnut')
+    from internal.packaging import (authoring_identity, copy_engine_resources, copy_project, licenses, load_project,
+                                    validate_engine_fonts, validate_project, write_archive)
+    names = ('Hazelnut','Nutella') if app == 'all' else (app,)
+    if project is not None:
+        descriptor,config,assets=load_project(project, 'Release')
+        inventories = {name: validate_project(descriptor,config,assets,include_import_sources=name == 'Hazelnut')
+                       for name in names}
     validate_engine_fonts(hz.ROOT/'Hazel/Resources')
     destination=destination.resolve();destination.mkdir(parents=True,exist_ok=True)
     sdk=hz.mono_prefix();commit=hz.output(['git','-C',hz.ROOT,'rev-parse','HEAD'])
@@ -62,7 +89,7 @@ def package(app, project, destination, archive_name=None):
     shaders = hz.ROOT/'build/metal-shaders/Release'
     produced = produce('Release', shaders)
     artifacts = [shaders/(name+('.metallib' if name in ('ImGui','XeGTAO','TemporalAA','LocalLightCull','ExposureMeter') else '.hzmetal')) for name in produced]
-    for name in (('Hazelnut','Nutella') if app=='all' else (app,)):
+    for name in names:
         tag=f'{archive_name or name}-macos-arm64-Release'
         with tempfile.TemporaryDirectory(prefix='.package-',dir=destination) as temporary:
             root=Path(temporary)/tag;root.mkdir()
@@ -70,7 +97,7 @@ def package(app, project, destination, archive_name=None):
             binary=contents/'MacOS'/name;binary.parent.mkdir(parents=True)
             hz.copy_changed(hz.binaries('Release')/name/name,binary)
             resources=contents/'Resources';native=contents/'Frameworks';mono=resources/'Mono'
-            hz.copy_tree(hz.ROOT/'Hazel/Resources',resources)
+            copy_engine_resources(resources,name)
             # Never ship untracked/stale developer artifacts copied from Resources.
             shutil.rmtree(resources/'shaders/metal', ignore_errors=True)
             for shader in artifacts:
@@ -85,11 +112,7 @@ def package(app, project, destination, archive_name=None):
                 hz.copy_tree(hz.ROOT/'Hazelnut/Resources/Icons',resources/'Icons')
                 hz.copy_changed(hz.ROOT/'Hazelnut/Resources/imgui.ini',resources/'imgui.ini')
             hz.copy_changed(hz.binaries('Release')/'Hazel-ScriptCore/Hazel-ScriptCore.dll',resources/'Scripts/Hazel-ScriptCore.dll')
-            # Include only the runtime profile/GAC, not mcs, reference packs,
-            # embedding headers or native static archives from the source SDK.
-            for source in (sdk/'lib/mono').rglob('*'):
-                if source.is_file() and source.suffix.lower() in ('.dll','.config') and not any(p.endswith('-api') for p in source.parts):
-                    hz.copy_changed(source,mono/'lib/mono'/source.relative_to(sdk/'lib/mono'))
+            copy_managed_profile(sdk, mono)
             hz.copy_tree(sdk/'etc/mono',mono/'etc/mono')
             # Profiles/config are resources; Frameworks contains native code
             # only. Mono's dynamic helper mappings use the same audited rpath
@@ -104,8 +127,12 @@ def package(app, project, destination, archive_name=None):
                 hz.copy_changed(hz.binaries('Release')/'HazelProject/HazelProject',helper)
                 relocate_executable(helper);native_tools.append(helper)
             relocate_executable(binary)
-            copy_project(descriptor,assets,resources/'Project',include_import_sources=name == 'Hazelnut')
+            if project is not None:
+                copy_project(descriptor,assets,resources/'Project',inventories[name])
             licenses(resources)
+            if name == 'Hazelnut':
+                hz.copy_changed(hz.ROOT/'Hazelnut/vendor/imgui-node-editor/LICENSE',
+                                resources/'licenses/imgui-node-editor/LICENSE')
             for notice in ('LICENSE','COPYING.LIB'):
                 hz.copy_changed(sdk/notice,resources/'licenses/Mono-candidate'/notice)
             (resources/'licenses/Mono-candidate/provenance.json').write_text(json.dumps(provenance,indent=2)+'\n')
@@ -120,7 +147,7 @@ def package(app, project, destination, archive_name=None):
                     'NSPrincipalClass':'NSApplication'},stream)
             closure={str(p.relative_to(contents)):audit_binary(p,native) for p in [binary,*native_tools,*sorted(native.glob('*.dylib'))]}
             metadata={'commit':commit,'configuration':'Release','platform':'macos','architecture':'arm64',
-                      'minimum_macos':'27.0','project':descriptor.name,'signing':'local ad-hoc',
+                      'minimum_macos':'27.0','project':descriptor.name if project is not None else None,'signing':'local ad-hoc',
                       'native_dependencies':closure,'mono_source':provenance['source'],
                       'mono_producer':provenance['producer'],
                       'metal_shaders': {p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(artifacts)},
@@ -130,10 +157,13 @@ def package(app, project, destination, archive_name=None):
                                                 'temporal_aa':json.loads((shaders/'TemporalAA.json').read_text())},
                       'source_dirty':bool(hz.output(['git','-C',hz.ROOT,'status','--porcelain'])),
                       'shader_tools':json.loads((hz.ROOT/'build/dependencies/install/Release-macos-arm64/shader-tools.json').read_text())}
+            if name == 'Hazelnut':
+                metadata['authoring_identity'] = authoring_identity()
             (resources/'build.json').write_text(json.dumps(metadata,indent=2)+'\n')
-            (root/'LAUNCH.txt').write_text(f'{name}: macOS 27.0+, Apple Silicon, OpenGL 4.1 (default) or Metal 4 (--metal).\n'
+            (root/'LAUNCH.txt').write_text(f'{name}: macOS 27.0+, Apple Silicon, Automatic prefers Metal 4 when available. Override with --metal or --opengl (4.1).\n'
                 f'Open {name}.app in Finder, or run its Contents/MacOS/{name} executable from any working directory.\n'
-                'Prepared project and Mono runtime are included. Script authoring/export requires a separately prepared source SDK.\n'
+                'Mono runtime and prepared content are included.\n'
+                + ('For Build Scripts or Export, place the matching HazelAuthoringTools directory beside Hazelnut.app.\n' if name=='Hazelnut' else '') +
                 f'For Metal run {name}.app/Contents/MacOS/{name} --metal; offline shader libraries are included.\n'
                 'Settings/cache/save data use writable platform user locations outside the bundle.\n'
                 'Locally ad-hoc signed; no Developer ID, notarization or fresh-download Gatekeeper acceptance is claimed.\n',encoding='utf-8')
@@ -142,8 +172,5 @@ def package(app, project, destination, archive_name=None):
             for helper in native_tools:sign(helper)
             sign(binary);sign(bundle)
             hz.run(['codesign','--verify','--deep','--strict',bundle])
-            (root/'SHA256SUMS').write_text(''.join(hashlib.sha256(p.read_bytes()).hexdigest()+'  '+p.relative_to(root).as_posix()+'\n' for p in sorted(root.rglob('*')) if p.is_file()))
-            archive=Path(shutil.make_archive(str(Path(temporary)/tag),'zip',temporary,tag))
-            target=destination/archive.name;os.replace(archive,target)
-            target.with_name(target.name+'.sha256').write_text(hashlib.sha256(target.read_bytes()).hexdigest()+'  '+target.name+'\n')
-            print('Packaged',target,flush=True)
+            target = write_archive(root, destination)
+    return target

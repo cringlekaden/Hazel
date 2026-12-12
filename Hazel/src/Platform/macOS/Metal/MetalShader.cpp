@@ -143,7 +143,7 @@ std::string ValidateReflection(MTL::RenderPipelineState* pipeline, const MetalSh
     return output.str();
 }
 }
-MetalShader::MetalShader(std::shared_ptr<MetalDevice> deviceOwner, const std::string& shaderName, uint32_t slots, bool drawableOutput, const RasterState* raster, bool reflectionSurface, bool clearcoat, bool anisotropy, bool diffuseTransmission, bool sheen, bool iridescence)
+MetalShader::MetalShader(std::shared_ptr<MetalDevice> deviceOwner, const std::string& shaderName, uint32_t slots, bool drawableOutput, const RasterState* raster, bool reflectionSurface, bool opaqueCoverage, bool multisampleReflection, bool coverageRaster, bool clearcoat, bool anisotropy, bool diffuseTransmission, bool sheen, bool iridescence, unsigned samples, bool centerGuides)
     : m_Device(std::move(deviceOwner))
 {
     auto pool = NS::TransferPtr(NS::AutoreleasePool::alloc()->init());
@@ -201,16 +201,18 @@ MetalShader::MetalShader(std::shared_ptr<MetalDevice> deviceOwner, const std::st
         {
             spirv_cross::Compiler reflection(m_Artifact.Stages[1].Spirv);
             const auto reflected = reflection.get_specialization_constants();
-            constexpr NS::UInteger clearcoatIndex = 1;
-            constexpr NS::UInteger anisotropyIndex = 2;
-            const auto hasConstant = [&](NS::UInteger index) {
-                return std::any_of(reflected.begin(), reflected.end(), [index](const auto& constant) {
+            const auto hasConstant = [&](uint32_t index) {
+                return std::any_of(reflected.begin(), reflected.end(), [&](const auto& constant) {
                     return constant.constant_id == index;
                 });
             };
+            constexpr NS::UInteger clearcoatIndex = 1;
             const bool canSelectClearcoat = hasConstant(clearcoatIndex);
-            const bool canSelectAnisotropy = hasConstant(anisotropyIndex);
             Check(!clearcoat || canSelectClearcoat, "Clearcoat shader constant is unavailable");
+            const bool hasCoverage = hasConstant(0);
+            Check(!opaqueCoverage || hasCoverage, "Opaque coverage shader constant is unavailable");
+            constexpr NS::UInteger anisotropyIndex = 2;
+            const bool canSelectAnisotropy = hasConstant(anisotropyIndex);
             Check(!anisotropy || canSelectAnisotropy, "Anisotropy shader constant is unavailable");
             constexpr NS::UInteger diffuseTransmissionIndex = 3;
             const bool canSelectDiffuseTransmission = hasConstant(diffuseTransmissionIndex);
@@ -221,9 +223,12 @@ MetalShader::MetalShader(std::shared_ptr<MetalDevice> deviceOwner, const std::st
             constexpr NS::UInteger filmIndex = 5;
             const bool canSelectFilm = hasConstant(filmIndex);
             Check(!iridescence || canSelectFilm, "Iridescence shader constant is unavailable");
-            if (canSelectClearcoat || canSelectAnisotropy || canSelectDiffuseTransmission || canSelectSheen || canSelectFilm)
+            Check(!centerGuides || hasConstant(6), "Center guide specialization is unavailable");
+            if (canSelectClearcoat || hasCoverage || canSelectAnisotropy || canSelectDiffuseTransmission || canSelectSheen || canSelectFilm)
             {
                 auto constants = NS::TransferPtr(MTL::FunctionConstantValues::alloc()->init());
+                if (hasConstant(6))
+                    constants->setConstantValue(&centerGuides, MTL::DataTypeBool, NS::UInteger(6));
                 if (canSelectClearcoat)
                     constants->setConstantValue(&clearcoat, MTL::DataTypeBool, clearcoatIndex);
                 if (canSelectAnisotropy)
@@ -234,22 +239,29 @@ MetalShader::MetalShader(std::shared_ptr<MetalDevice> deviceOwner, const std::st
                     constants->setConstantValue(&sheen, MTL::DataTypeBool, sheenIndex);
                 if (canSelectFilm)
                     constants->setConstantValue(&iridescence, MTL::DataTypeBool, filmIndex);
+                if (hasCoverage)
+                {
+                    const bool allowDiscard = !opaqueCoverage;
+                    constants->setConstantValue(&allowDiscard, MTL::DataTypeBool, NS::UInteger(0));
+                }
                 auto specialized = NS::TransferPtr(MTL4::SpecializedFunctionDescriptor::alloc()->init());
                 specialized->setFunctionDescriptor(fs.get());
                 specialized->setConstantValues(constants.get());
                 descriptor->setFragmentFunctionDescriptor(specialized.get());
             }
         }
-        descriptor->setRasterSampleCount(1);
+        Check(!multisampleReflection || shaderName == "ScreenReflections", "Multisample resolve requires ScreenReflections");
+        descriptor->setRasterSampleCount(multisampleReflection ? 4 : samples);
         auto pipelineOptions = NS::TransferPtr(MTL4::PipelineOptions::alloc()->init());
         pipelineOptions->setShaderReflection(MTL4::ShaderReflectionBindingInfo | MTL4::ShaderReflectionBufferTypeInfo);
         descriptor->setOptions(pipelineOptions.get());
         Check(!drawableOutput || (shaderName == "DisplayOutput" || shaderName == "EntityOutline"), "Only DisplayOutput supports BGRA8 drawable format");
-        if(shaderName!="DepthPBR")descriptor->colorAttachments()->object(0)->setPixelFormat(drawableOutput ? MTL::PixelFormatBGRA8Unorm :
+        Check(!coverageRaster || shaderName == "MotionPBR", "Coverage raster requires MotionPBR");
+        if(shaderName!="DepthPBR" && !coverageRaster)descriptor->colorAttachments()->object(0)->setPixelFormat(drawableOutput ? MTL::PixelFormatBGRA8Unorm :
             (shaderName == "BloomFilter" || shaderName == "LensFlare") ? MTL::PixelFormatRGBA16Float : MTL::PixelFormatRGBA32Float);
         spirv_cross::Compiler reflection(m_Artifact.Stages[1].Spirv);
         for (const auto& resource : reflection.get_shader_resources().stage_outputs)
-            if (reflection.get_decoration(resource.id, spv::DecorationLocation) == 1)
+            if (samples == 1 && reflection.get_decoration(resource.id, spv::DecorationLocation) == 1)
             {
                 const auto& type = reflection.get_type(resource.type_id);
                 if (shaderName == "DefocusGather") {
@@ -261,7 +273,7 @@ MetalShader::MetalShader(std::shared_ptr<MetalDevice> deviceOwner, const std::st
                     descriptor->colorAttachments()->object(1)->setPixelFormat(MTL::PixelFormatR32Sint);
                 }
             }
-        if (shaderName == "EnvironmentSky")
+        if (shaderName == "EnvironmentSky" && samples == 1)
         {
             descriptor->colorAttachments()->object(1)->setPixelFormat(MTL::PixelFormatR32Sint);
             descriptor->colorAttachments()->object(1)->setWriteMask(MTL::ColorWriteMaskNone);
@@ -270,14 +282,14 @@ MetalShader::MetalShader(std::shared_ptr<MetalDevice> deviceOwner, const std::st
             descriptor->colorAttachments()->object(2)->setPixelFormat(MTL::PixelFormatRGBA16Float);
             descriptor->colorAttachments()->object(3)->setPixelFormat(MTL::PixelFormatRGBA16Float);
             descriptor->colorAttachments()->object(4)->setPixelFormat(MTL::PixelFormatRGBA32Float);
-            if (shaderName == "EnvironmentSky")
+            if (shaderName == "EnvironmentSky" && samples == 1)
                 for (unsigned slot=2; slot<=4; ++slot)
                     descriptor->colorAttachments()->object(slot)->setWriteMask(MTL::ColorWriteMaskNone);
         }
         if (raster && shaderName!="DepthPBR")
         {
             auto* color = descriptor->colorAttachments()->object(0);
-            color->setBlendingState(raster->Blend ? MTL4::BlendStateEnabled : MTL4::BlendStateDisabled);
+            color->setBlendingState(!coverageRaster && raster->Blend ? MTL4::BlendStateEnabled : MTL4::BlendStateDisabled);
             color->setSourceRGBBlendFactor(MTL::BlendFactorSourceAlpha);
             color->setDestinationRGBBlendFactor(MTL::BlendFactorOneMinusSourceAlpha);
             color->setSourceAlphaBlendFactor(MTL::BlendFactorOne);
@@ -287,7 +299,7 @@ MetalShader::MetalShader(std::shared_ptr<MetalDevice> deviceOwner, const std::st
                     (value.g ? MTL::ColorWriteMaskGreen : 0) | (value.b ? MTL::ColorWriteMaskBlue : 0) |
                     (value.a ? MTL::ColorWriteMaskAlpha : 0));
             };
-            color->setWriteMask(mask(raster->ColorMask));
+            color->setWriteMask(centerGuides ? MTL::ColorWriteMaskNone : mask(raster->ColorMask));
             descriptor->colorAttachments()->object(1)->setWriteMask(mask(raster->PickingMask));
         }
         auto vertices = NS::TransferPtr(MTL::VertexDescriptor::alloc()->init());

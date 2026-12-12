@@ -413,7 +413,7 @@ inline void ImportCookingChecks()
     primitive.Vertices.insert(primitive.Vertices.end(), repeated.begin(), repeated.end());
     primitive.Vertices[4].UV.x = -1;
     primitive.Indices = {0, 1, 2, 3, 4, 5};
-    ImportedMeshData mirrored{"mirrored", "Mirrored corners", {primitive}};
+    ImportedMeshData mirrored{"mirrored", "Mirrored corners", {primitive}, {}};
     auto split = CookMesh(mirrored, data.Materials, 71, {72});
     bool positive = false, negative = false;
     for (auto &vertex : split.Vertices)
@@ -432,17 +432,17 @@ inline void ImportCookingChecks()
         vertex.Normal={1,0,0};
         vertex.UV={0,0};
     }
-    const auto fallback=CookMesh({"collapsed", "Collapsed UV chart", {collapsed}},data.Materials,73,{74});
+    const auto fallback=CookMesh({"collapsed", "Collapsed UV chart", {collapsed}, {}},data.Materials,73,{74});
     for (const auto& vertex : fallback.Vertices)
         Check(std::abs(glm::dot(vertex.Normal,glm::vec3(vertex.Tangent)))<=.0001f,
               "Unmapped degenerate UVs did not receive a valid tangent frame");
     auto mapped = data.Materials;
     mapped.at(size_t(collapsed.Material)).Images[unsigned(MaterialTexture::Normal)] = 0;
-    rejects([&] { CookMesh({"collapsed", "Collapsed normal chart", {collapsed}}, mapped, 73, {74}); });
+    rejects([&] { CookMesh({"collapsed", "Collapsed normal chart", {collapsed}, {}}, mapped, 73, {74}); });
     collapsed.Tangents = true;
     for (auto& vertex : collapsed.Vertices)
         vertex.Tangent = {0, 1, 0, -1};
-    const auto authored = CookMesh({"collapsed", "Authored normal chart", {collapsed}}, mapped, 73, {74});
+    const auto authored = CookMesh({"collapsed", "Authored normal chart", {collapsed}, {}}, mapped, 73, {74});
     for (const auto& vertex : authored.Vertices)
         Check(vertex.Tangent == glm::vec4(0, 1, 0, -1),
               "Cooking changed the authored frame at a collapsed UV chart");

@@ -4,16 +4,21 @@
 #include "Hazel/Core/FileSystem.h"
 #include "Hazel/Project/Project.h"
 #include "Hazel/Scene/RuntimeSession.h"
+#include "Hazel/Scene/RuntimeCameraTour.h"
 #include "Hazel/Scene/Scene.h"
 #include "Hazel/Scene/Entity.h"
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <array>
+#include <algorithm>
+#include <deque>
 #include <set>
 #include <utility>
 #include "Hazel/Events/ApplicationEvent.h"
 #include "Platform/macOS/Metal/MetalRendererAPI.h"
 #include <GLFW/glfw3.h>
+#include <QuartzCore/CABase.h>
 #include <glad/glad.h>
 #include <chrono>
 #include <thread>
@@ -23,6 +28,8 @@
 using namespace Hazel;
 using Clock=std::chrono::steady_clock;
 void MetalM1Environment(GLFWwindow* window,const char* output);
+void MetalM1UseTwoDrawables(GLFWwindow* window);
+void MetalM1CheckDisplaySizedWindow(Hazel::Window& window);
 bool MetalM1ClipboardRoundTrip();
 static void Check(bool value,const char* text) { if(!value) throw std::runtime_error(text); }
 static MetalRendererAPI& Backend() { return static_cast<MetalRendererAPI&>(RenderCommand::Backend()); }
@@ -33,6 +40,10 @@ static ApplicationSpecification Specification(const std::filesystem::path& outpu
     return s;
 }
 #include "MetalEditorConsumers.h"
+#include "SkeletalMetalChecks.h"
+#include "SkeletalFixedMetalChecks.h"
+#include "CharacterSilhouetteChecks.h"
+#include "ExhibitionWalkChecks.h"
 #include "TemporalEditorViews.h"
 class EventProof final : public Layer {
 public:
@@ -40,6 +51,14 @@ public:
     Ref<Project> QuadProject;
     RuntimeSession Session;
     Ref<Framebuffer> Display, Retirement;
+    SceneRenderView StudyView;
+    std::optional<RuntimeCameraTour> StudyTour;
+    std::optional<CameraComponent> StudyCamera;
+    std::pair<uint32_t, uint32_t> StudyExtent{};
+    unsigned StudyFrame = 0;
+    double StudyStart = 15.5;
+    bool Audit = false, AuditTour = false;
+    Clock::time_point TourStart;
     uint64_t Frames=0;
     bool Benchmark=false, FP32Display=false, TemporalAA=false;
     int AOQuality=-2; // -2 authored, -1 disabled, 0..3 explicit benchmark preset.
@@ -47,11 +66,51 @@ public:
     std::array<Query,16> Queries{};
     size_t NextQuery=0;
     bool QueryActive=false;
+    std::deque<GLsync> GLPendingFrames;
+    size_t GLPeakOutstanding = 0;
     void OnAttach() override {
         if (!QuadProject) return;
         Project::SetActive(QuadProject);
         Session.Resize(1280,720);
         Session.Start(QuadProject, QuadProject->LoadScene(QuadProject->GetConfig().StartScene));
+        const auto study = FileSystem::GetEnvironmentPath("HAZEL_PRESENT_PAVILION").string();
+        if (!study.empty()) {
+            Check(Benchmark && (study == "authored" || study == "spatial" || study == "spatial-coarse-ao" ||
+                study == "opaque-spatial" || study == "opaque-half-ao" || study == "fused" || study == "tile" ||
+                study == "coverage" || study == "coverage-7" || study == "layered" || study == "layered-7" || study == "geometry-coverage"),
+                "Invalid Pavilion presentation study mode");
+            StudyTour.emplace(Project::ResolveOwnedAsset(QuadProject->GetAssetRoot(), QuadProject->GetConfig().CameraTour));
+            StudyCamera = Session.GetScene()->GetPrimaryCameraEntity().GetComponent<CameraComponent>();
+            StudyView.SpatialReconstruction = study == "spatial" || study == "spatial-coarse-ao" || study == "opaque-spatial" || study == "fused" || study == "tile";
+            StudyView.ProfileOpaqueVisibility = study == "opaque-spatial" || study == "opaque-half-ao" || study == "fused" || study == "tile";
+            StudyView.FuseSpatialReflections = study == "fused";
+            StudyView.TileResolveSpatialReflections = study == "tile";
+            StudyView.TemporalCoverageEighths = study == "coverage" || study == "layered" ? 8u :
+                study == "coverage-7" || study == "layered-7" ? 7u : 0u;
+            StudyView.TemporalGeometryCoverage = study == "geometry-coverage";
+            StudyView.TemporalLayeredCoverage = study == "layered" || study == "layered-7";
+            StudyView.ProfileHalfRateAO = study == "opaque-half-ao";
+            StudyView.HalfResolutionSpatialAO = study == "spatial-coarse-ao" || study == "opaque-spatial" || study == "fused" || study == "tile";
+            const auto clip = FileSystem::GetEnvironmentPath("HAZEL_PAVILION_AUDIT").string();
+            Audit = !clip.empty();
+            AuditTour = clip == "tour";
+            if (!FileSystem::GetEnvironmentPath("HAZEL_PAVILION_PASS_TIMING").empty()) {
+                StudyView.BloomMetrics = std::make_shared<BloomTiming>();
+                StudyView.ExposureTiming = std::make_shared<ExposureMeterTiming>();
+                StudyView.DefocusTiming = std::make_shared<DepthOfFieldTiming>();
+                StudyView.ShutterTiming = std::make_shared<CameraMotionTiming>();
+                StudyView.LensTiming = std::make_shared<LensEffectsTiming>();
+            }
+            if (Audit && !AuditTour) {
+                const std::pair<const char*, double> poses[] = {{"arrival",8.5},{"exhibit",15.5},
+                    {"helmet",25.5},{"archive",48.5},{"exit",62.5}};
+                const auto* match = std::find_if(std::begin(poses),std::end(poses),[&](const auto& pose) {
+                    return clip == pose.first;
+                });
+                Check(match != std::end(poses),"Unknown Pavilion audit clip");
+                StudyStart = match->second;
+            }
+        }
         if(TemporalAA)Session.GetScene()->Presentation().TemporalAA=true;
         if(AOQuality>=-1) {
             auto& ao=Session.GetScene()->Presentation().AmbientOcclusion;
@@ -65,7 +124,9 @@ public:
         }
     }
     std::set<std::pair<unsigned,unsigned>> FramebufferExtents;
-    void OnDetach() override { for(auto& q:Queries)if(q.ID)glDeleteQueries(1,&q.ID); Session.Stop(); Display.reset(); Retirement.reset(); if(QuadProject) Project::SetActive(nullptr); }
+    void OnDetach() override { for(auto& q:Queries)if(q.ID)glDeleteQueries(1,&q.ID);
+        for (auto fence : GLPendingFrames) glDeleteSync(fence);
+        StudyView.Reset(); Session.Stop(); Display.reset(); Retirement.reset(); if(QuadProject) Project::SetActive(nullptr); }
     void OnUpdate(Timestep dt) override {
         if (!QuadProject) return;
         auto& window=Application::Get().GetWindow(); auto size=window.GetFramebufferSize();
@@ -74,9 +135,17 @@ public:
         Session.Resize(window.GetWidth(),window.GetHeight()); Session.ResizeFramebuffer(size.first,size.second);
         Session.SetInput(Benchmark ? glm::vec2(-1,-1) : Input::GetMousePosition(),!Benchmark && window.IsFocused());
         const auto begin=Clock::now();
+        const double mediaBegin = Audit ? CACurrentMediaTime() : 0;
         const bool metal=Renderer::GetAPI()==RendererAPI::API::Metal;
         const auto serial=Frames+1;
         if(Benchmark && !metal) {
+            while (!GLPendingFrames.empty()) {
+                const auto status=glClientWaitSync(GLPendingFrames.front(),0,0);
+                Check(status != GL_WAIT_FAILED,"Cannot inspect native GL frame fence");
+                if (status == GL_TIMEOUT_EXPIRED) break;
+                glDeleteSync(GLPendingFrames.front());
+                GLPendingFrames.pop_front();
+            }
             for(auto& query:Queries)if(query.Pending) {
                 GLint ready=0;glGetQueryObjectiv(query.ID,GL_QUERY_RESULT_AVAILABLE,&ready);
                 if(ready){GLuint64 elapsed=0;glGetQueryObjectui64v(query.ID,GL_QUERY_RESULT,&elapsed);
@@ -100,12 +169,40 @@ public:
         Display->ClearAttachment(1,-1);
         const auto draws=RenderCommand::GetDrawSubmissionCount();
         const auto sceneStart=Clock::now();
-        Session.SetRenderTarget(Display);Session.Update(dt);
+        double cameraSeconds = -1;
+        if (StudyTour) {
+            const auto extent = std::pair<uint32_t, uint32_t>{size.first, size.second};
+            if (extent != StudyExtent) {
+                StudyExtent = extent;
+                StudyFrame = 0;
+                StudyView.Reset();
+                TourStart = Clock::now();
+            }
+            cameraSeconds = AuditTour ? std::chrono::duration<double>(sceneStart - TourStart).count()
+                : StudyStart + (Audit ? (int(StudyFrame) - 30) / 30.0 : StudyFrame / 30.0);
+            ++StudyFrame;
+            StudyTour->Apply(camera, *StudyCamera, cameraSeconds);
+            Session.GetScene()->OnUpdateRuntime(AuditTour ? dt : Timestep(1.f / 30), &StudyView, Display);
+        } else {
+            Session.SetRenderTarget(Display);Session.Update(dt);
+        }
         const auto sceneEnd=Clock::now();
         Check(Session.GetScene()->RenderError().empty(),"Production benchmark scene failed");
         Display->Unbind();Display->EncodeOutput();
         if(QueryActive) {glEndQuery(GL_TIME_ELAPSED);Queries[NextQuery].Pending=true;NextQuery=(NextQuery+1)%Queries.size();QueryActive=false;}
+        if (Audit && !metal) {
+            auto fence = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE,0);
+            Check(fence != nullptr,"Cannot fence native GL frame");
+            GLPendingFrames.push_back(fence);
+            GLPeakOutstanding=std::max(GLPeakOutstanding,GLPendingFrames.size());
+            std::printf("PAV_GL_QUEUE tick=%llu submitted_not_observed_complete=%zu\n",
+                (unsigned long long)serial,GLPendingFrames.size());
+        }
         if(Benchmark) {
+            if (Audit) {
+                std::printf("PAV_CPU tick=%llu start=%.9f end=%.9f pose=%.6f\n",
+                    (unsigned long long)serial,mediaBegin,CACurrentMediaTime(),cameraSeconds);
+            }
             std::printf("M4_BENCH_CPU frame=%llu pixels=%ux%u scene_ms=%.6f layer_ms=%.6f draws=%llu\n",
                 (unsigned long long)serial,size.first,size.second,
                 std::chrono::duration<double,std::milli>(sceneEnd-sceneStart).count(),
@@ -139,23 +236,39 @@ static int Benchmark(const std::filesystem::path& output,const std::filesystem::
     spec.Rendering.TextureSlots=4;spec.WindowVSync=false;
     std::shared_ptr<MetalProofObserver> observer;
     const bool localBenchmark=!FileSystem::GetEnvironmentPath("HAZEL_LOCAL_PRESENT_BENCHMARK").empty();
+    const auto audit = FileSystem::GetEnvironmentPath("HAZEL_PAVILION_AUDIT").string();
+    const bool sync = !audit.empty() && !FileSystem::GetEnvironmentPath("HAZEL_PAVILION_VSYNC").empty();
+    spec.WindowVSync = sync;
+    const bool capture = !audit.empty() && !FileSystem::GetEnvironmentPath("HAZEL_PAVILION_GPU_CAPTURE").empty();
     const bool include1440 = localBenchmark && !FileSystem::GetEnvironmentPath("HAZEL_PRESENT_1440").empty();
     const auto startup=Clock::now();
     {
         Application app(spec);if(metal)observer=Backend().Observe();
         auto* window=static_cast<GLFWwindow*>(app.GetWindow().GetNativeWindow());
+        if (!audit.empty() && metal && std::getenv("HAZEL_PAVILION_TWO_DRAWABLES"))
+            MetalM1UseTwoDrawables(window);
+        if (!audit.empty() && metal && std::getenv("HAZEL_PAVILION_PACE")) {
+            const auto* mode = glfwGetVideoMode(glfwGetPrimaryMonitor());
+            Check(mode && mode->refreshRate > 0, "Pavilion pacing study requires the display refresh rate");
+            const double interval = std::ceil(mode->refreshRate / 30.) / mode->refreshRate;
+            const auto value = std::to_string(interval);
+            Check(setenv("HAZEL_PAVILION_PRESENT_MIN_SECONDS",value.c_str(),1) == 0,"Cannot set test pacing interval");
+            std::printf("PAV_PACE desktop_hz=%d requested_minimum_ms=%.6f\n",mode->refreshRate,interval*1000);
+        }
         const auto initialPixels=app.GetWindow().GetFramebufferSize();
         const double physicalScale=double(initialPixels.first)/app.GetWindow().GetWidth();
-        if(localBenchmark)glfwSetWindowSize(window,int(1280/physicalScale),int(720/physicalScale));
+        if(!audit.empty())glfwSetWindowSize(window,int(1920/physicalScale),int(1080/physicalScale));
+        else if(localBenchmark)glfwSetWindowSize(window,int(1280/physicalScale),int(720/physicalScale));
         MetalM1Environment(window,(output/"environment.json").c_str());
         auto layer=CreateScope<EventProof>();auto* proof=layer.get();layer->Benchmark=true;layer->FP32Display=fp32;layer->AOQuality=aoQuality;layer->TemporalAA=temporal;
         layer->QuadProject=Project::LoadCandidate(project.empty()?std::filesystem::absolute("examples/RenderingReference/RenderingReference-IBLQuality-Photo.hproj"):project);
-        auto requests=layer->QuadProject->GetRendererRequests();requests.TextureSlots=4;requests.VSync=false;
+        auto requests=layer->QuadProject->GetRendererRequests();requests.TextureSlots=4;requests.VSync=sync;
         layer->QuadProject->GetConfig().Rendering=requests;
         app.PushLayer(std::move(layer));
         std::printf("M6_BENCH_STARTUP ms=%.6f\n",std::chrono::duration<double,std::milli>(Clock::now()-startup).count());
         uint64_t phaseStart=0,lastSubmitted=0;unsigned phase=0;auto start=Clock::now();
         auto previousTick=start;
+        bool startedCapture = false, finishedCapture = false;
         app.SetBackgroundTick([&]{
             const auto now=Clock::now();
             if(proof->Frames) {
@@ -170,6 +283,37 @@ static int Benchmark(const std::filesystem::path& output,const std::filesystem::
                 lastSubmitted=done.Submitted;std::printf("M4_BENCH_JOIN cpu_frame=%llu submission=%llu\n",
                     (unsigned long long)proof->Frames,(unsigned long long)done.Submitted);
             }}
+            if (!audit.empty()) {
+                if (!metal) {
+                    if (proof->Frames >= 120) {
+                        std::printf("PAV_GL_FINAL peak_fences=%zu\n", proof->GLPeakOutstanding);
+                        app.GetWindow().RequestClose();
+                    }
+                    return;
+                }
+                if (capture && !startedCapture && lastSubmitted >= 40) {
+                    Backend().StartCapture(output/"pavilion.gputrace");
+                    startedCapture = true;
+                }
+                if (startedCapture && !finishedCapture && lastSubmitted >= 41) {
+                    Backend().StopCapture();
+                    finishedCapture = true;
+                }
+                const auto state = observer->Snapshot();
+                if ((audit == "tour" && now-start >= std::chrono::seconds(81)) ||
+                    (audit != "tour" && state.CompletedPresented >= (capture ? 48u : 100u))) {
+                    Print("PAV_QUEUE",state);
+                    std::printf("PAV_ADMISSION busy=%llu unavailable=%llu hidden=%llu\n",
+                        (unsigned long long)state.SkippedBusy,(unsigned long long)state.SkippedUnavailable,
+                        (unsigned long long)state.SkippedHidden);
+                    std::printf("PAV_MEMORY peak_native_bytes=%llu peak_tracked_bytes=%llu attachment_allocations=%llu attachment_reuses=%llu buffer_allocations=%llu buffer_reuses=%llu\n",
+                        (unsigned long long)state.PeakNativeBytes,(unsigned long long)state.PeakTrackedBytes,
+                        (unsigned long long)state.AttachmentAllocations,(unsigned long long)state.AttachmentReuses,
+                        (unsigned long long)state.BufferAllocations,(unsigned long long)state.BufferReuses);
+                    app.GetWindow().RequestClose();
+                }
+                return;
+            }
             const auto completed=localBenchmark&&observer?observer->Snapshot().CompletedPresented:proof->Frames;
             if(completed-phaseStart>=(localBenchmark?120u:720u)) {
                 if (phase == 0) {
@@ -192,11 +336,22 @@ static int Benchmark(const std::filesystem::path& output,const std::filesystem::
         app.Run();
     }
     if(observer) {auto done=observer->Snapshot();Check(done.Errors==0 && done.InFlight==0 && done.ResourceBytes==0 && done.AttachmentGenerations==0,"Production benchmark shutdown/lifetime failed");}
-    std::cout<<"PASS production window benchmark, authored camera/assets, four texture slots, VSync-off request, "<<(localBenchmark?"120 positive presentations":"720 CPU frames")<<" per extent\n";
+    if (!audit.empty())
+        std::cout<<"PASS Pavilion audit window and retirement\n";
+    else
+        std::cout<<"PASS production window benchmark, authored camera/assets, four texture slots, VSync-off request, "<<(localBenchmark?"120 positive presentations":"720 CPU frames")<<" per extent\n";
     return 0;
 }
 int main(int argc,char** argv) {
     try {
+        if (argc == 4 && std::string(argv[2]) == "--exhibition-walk")
+            return ExhibitionWalkChecks(std::filesystem::absolute(argv[1]), std::filesystem::absolute(argv[3]));
+        if (argc == 4 && std::string(argv[2]) == "--character-silhouette")
+            return CharacterSilhouetteChecks(std::filesystem::absolute(argv[1]),std::filesystem::absolute(argv[3]));
+        if (argc == 4 && std::string(argv[2]) == "--skeletal-fixed")
+            return SkeletalFixedMetalChecks(std::filesystem::absolute(argv[1]), std::filesystem::absolute(argv[3]));
+        if (argc == 4 && std::string(argv[2]) == "--skeletal")
+            return SkeletalMetalChecks(std::filesystem::absolute(argv[1]), std::filesystem::absolute(argv[3]));
         if (argc == 4 && std::string(argv[2]) == "--point-shadow-editor-settings")
             return ShadowEditorSettingsProof(std::filesystem::absolute(argv[1]), std::filesystem::absolute(argv[3]), true);
         if(argc==4 && std::string(argv[2])=="--shadow-editor-settings")return ShadowEditorSettingsProof(std::filesystem::absolute(argv[1]),std::filesystem::absolute(argv[3]));
@@ -207,9 +362,11 @@ int main(int argc,char** argv) {
         if (argc == 4 && std::string(argv[2]) == "--editor-pending-shutdown") return EditorConsumerProof(std::filesystem::absolute(argv[1]),std::filesystem::absolute(argv[3]),900,true);
         if (argc == 4 && std::string(argv[2]) == "--editor-encode-recovery") return EditorConsumerProof(std::filesystem::absolute(argv[1]),std::filesystem::absolute(argv[3]),900,false,true,true);
         if (argc == 4 && std::string(argv[2]) == "--editor-encode-abort") return EditorConsumerProof(std::filesystem::absolute(argv[1]),std::filesystem::absolute(argv[3]),900,false,true);
-        if((argc==6 || argc==7) && std::string(argv[2])=="--benchmark-metal") {
-            const int quality=std::stoi(argv[5]);Check(quality>=-1 && quality<=3,"AO benchmark preset requires -1..3");
-            return Benchmark(std::filesystem::absolute(argv[1]),std::filesystem::absolute(argv[3]),true,false,std::filesystem::absolute(argv[4]),quality,argc==7 && std::string(argv[6])=="--taa");
+        if((argc==6 || argc==7) && (std::string(argv[2])=="--benchmark-metal" || std::string(argv[2])=="--benchmark-opengl")) {
+            const int quality=std::stoi(argv[5]);Check(quality>=-2 && quality<=3,"AO benchmark preset requires -2..3");
+            return Benchmark(std::filesystem::absolute(argv[1]),std::filesystem::absolute(argv[3]),
+                std::string(argv[2])=="--benchmark-metal",false,std::filesystem::absolute(argv[4]),quality,
+                argc==7 && std::string(argv[6])=="--taa");
         }
         if(argc==4 && (std::string(argv[2])=="--benchmark-metal" || std::string(argv[2])=="--benchmark-opengl" || std::string(argv[2])=="--benchmark-opengl-fp32"))
             return Benchmark(std::filesystem::absolute(argv[1]),std::filesystem::absolute(argv[3]),std::string(argv[2])=="--benchmark-metal",std::string(argv[2])=="--benchmark-opengl-fp32");
@@ -217,10 +374,12 @@ int main(int argc,char** argv) {
         const bool xegtao=temporalScene || (argc==4 && std::string(argv[2])=="--xegtao");
         const bool renderer3D=xegtao || (argc==4 && std::string(argv[2])=="--renderer3d");
         const bool runtime=renderer3D || (argc==4 && std::string(argv[2])=="--renderer2d");
-        const bool quads=runtime || (argc==4 && std::string(argv[2])=="--quads");
+        const bool limited=argc==4 && std::string(argv[2])=="--quads-30fps";
+        const bool quads=limited || runtime || (argc==4 && std::string(argv[2])=="--quads");
         Check(argc==2||argc==3||quads,"Usage: MetalM1Smoke <private-output-directory> [capture.gputrace]");
         Log::Init(); auto output=std::filesystem::absolute(argv[1]); std::filesystem::create_directories(output);
         auto spec=Specification(output);
+        spec.Rendering.LimitPresentationTo30FPS = limited;
         if (quads) { spec.RendererMode=RendererInitialization::Drawing; spec.Resources.Root=std::filesystem::absolute(argv[3]); }
         Check(!RenderCommand::IsConfigured()&&glad_glGetString==nullptr,"Implicit OpenGL initialization before Metal startup");
         for(auto point:{MetalStartupFailure::AfterDevice,MetalStartupFailure::AfterQueue,MetalStartupFailure::AfterSurface}) {
@@ -228,7 +387,12 @@ int main(int argc,char** argv) {
             bool failed=false; try { Application rejected(spec); } catch(const std::runtime_error& e) { failed=std::string(e.what())=="Injected Metal startup failure"; }
             Check(failed&&!Application::TryGet()&&!RenderCommand::IsConfigured(),"Injected startup failure did not cleanly unwind");
             std::shared_ptr<MetalProofObserver> observer;
-            { Application recovery(spec); observer=Backend().Observe(); }
+            {
+                Application recovery(spec);
+                observer=Backend().Observe();
+                if (limited && point==MetalStartupFailure::AfterSurface)
+                    MetalM1CheckDisplaySizedWindow(recovery.GetWindow());
+            }
             Check(observer->Snapshot().DeviceReleased&&observer->Snapshot().SurfaceDetached,"Recovery startup did not retire native owners");
         }
         std::cout<<"PASS: device/queue/attached-surface startup failures each followed by successful Application recovery\n";
@@ -248,15 +412,24 @@ int main(int argc,char** argv) {
             auto eventLayer=CreateScope<EventProof>(); auto* eventProof=eventLayer.get();eventLayer->TemporalAA=temporalScene;
             if(quads) {
                 const auto selected=FileSystem::GetEnvironmentPath("HAZEL_RENDERING_REFERENCE_PROJECT");
-                auto projectPath=std::filesystem::absolute(xegtao ? "examples/RenderingReference/RenderingReference-XeGTAO.hproj" : renderer3D ? "examples/RenderingReference/RenderingReference-IBLQuality-Photo.hproj" : runtime ? "examples/Sandbox/Sandbox-Renderer2D.hproj" : "examples/Sandbox/Sandbox-Quads.hproj");
+                auto projectPath=std::filesystem::absolute(xegtao ? "examples/RenderingReference/RenderingReference-XeGTAO.hproj" : renderer3D ? "examples/RenderingReference/RenderingReference-IBLQuality-Photo.hproj" : runtime ? "tests/fixtures/Renderer2D/Renderer2D.hproj" : "tests/fixtures/Renderer2D/Quads.hproj");
                 if(renderer3D && !selected.empty())projectPath=selected.parent_path()/projectPath.filename();
                 eventLayer->QuadProject=Project::LoadCandidate(projectPath);
             }
             application.PushLayer(std::move(eventLayer));
             bool immutable=false; try { RenderCommand::Configure(RendererAPI::API::OpenGL); } catch(const std::logic_error&) { immutable=true; }
             Check(immutable&&Renderer::GetAPI()==RendererAPI::API::Metal,"Backend changed during a live graphics lifetime");
+            double firstPresentTime = 0;
+            uint64_t firstPresentCount = 0;
             application.SetBackgroundTick([&] {
                 auto s=observer->Snapshot(); const auto now=Clock::now();
+                if (limited && s.Presented >= 5 && !firstPresentCount) {
+                    firstPresentCount = s.Presented;
+                    firstPresentTime = s.LastPresentedTime;
+                }
+                if (limited && s.Presented >= firstPresentCount + 20 && !minimized)
+                    Check(s.LastPresentedTime - firstPresentTime >= (s.Presented - firstPresentCount) / 30.0 - .01,
+                          "Player frame-rate limit exceeded before minimization");
                 if(now-lastReport>std::chrono::seconds(2)) { Print("M1_PROGRESS",s); lastReport=now; }
                 Check(now-start<std::chrono::seconds(30),"M1 native presentation timed out");
                 Check(s.Errors==0,"Metal 4 reported a GPU/transfer error");

@@ -43,14 +43,14 @@ void MetalRendererAPI::Shutdown() {
     m_Shaders.clear(); m_Textures = {}; m_Uniforms = {}; m_BoundShader.clear();
     m_Stopped=true;
 }
-std::shared_ptr<Shader> MetalRendererAPI::LoadShader(const std::string& name, uint32_t slots) {
+std::shared_ptr<Shader> MetalRendererAPI::LoadShader(const std::string& name, uint32_t slots, bool multisampleReflection) {
     MetalShaderArtifact::ValidateName(name, slots);
     std::lock_guard<std::mutex> lock(m_ShaderMutex);
     if(m_Stopped) throw std::logic_error("Cannot load Metal shaders after backend shutdown");
-    const auto key=name+"-"+std::to_string(slots);
+    const auto key=name+"-"+std::to_string(slots)+(multisampleReflection ? "/msaa4" : "");
     auto found=m_Shaders.find(key);
     if(found!=m_Shaders.end()) return found->second;
-    auto shader=std::make_shared<MetalShader>(m_Device,name,slots);
+    auto shader=std::make_shared<MetalShader>(m_Device,name,slots,false,nullptr,false,false,multisampleReflection);
     m_Shaders.emplace(key,shader); // Publish only after library/pipeline/reflection validation.
     return shader;
 }
@@ -110,7 +110,7 @@ void MetalRendererAPI::BindTexture(uint32_t slot, std::shared_ptr<const MetalTex
 void MetalRendererAPI::BindShader(const std::string& name)
 {
     if (m_Stopped) throw std::logic_error("Cannot bind Metal shader after backend shutdown");
-    if (name != "ForwardPBR" && name != "DepthPBR" && name != "MotionPBR" && name != "EnvironmentSky" &&
+    if (name != "ForwardPBR" && name != "DepthPBR" && name != "MotionPBR" && name != "SkyMotion" && name != "EnvironmentSky" &&
         name != "TransmissionResolve") throw std::logic_error("Metal indexed drawing does not support this shader");
     m_BoundShader = name;
 }
@@ -165,7 +165,11 @@ void MetalRendererAPI::DrawIndexed(const Ref<VertexArray>& array, uint32_t count
         for (size_t i=1; i<draw.Textures.size(); ++i)
             if (i!=8 && i!=10 && i!=11) draw.Textures[i].reset();
     }
-    if (m_BoundShader != "EnvironmentSky") {
+    if (m_BoundShader == "SkyMotion") {
+        for (size_t i=0; i<draw.Uniforms.size(); ++i) if (i!=5) draw.Uniforms[i].clear();
+        draw.Textures = {};
+    }
+    if (m_BoundShader != "EnvironmentSky" && m_BoundShader != "SkyMotion") {
         if (array->GetVertexBuffers().size() != 1) throw std::invalid_argument("PBR requires one native vertex stream");
         auto vertices = std::dynamic_pointer_cast<MetalVertexBuffer>(array->GetVertexBuffers()[0]);
         if (!vertices || vertices->GetLayout().GetStride() != MeshGeometry::VertexStride)
@@ -201,8 +205,21 @@ void MetalRendererAPI::DrawIndexed(const Ref<VertexArray>& array, uint32_t count
         iridescence = filmWeight > 0;
     }
     const bool reflectionSurface=bool(frame->Attachments->Targets[3]);
-    const auto key = m_BoundShader + "/raster/" + std::to_string(state) + (reflectionSurface ? "/ssr" : "") + (clearcoat ? "/clearcoat" : "") +
-        (anisotropy ? "/anisotropy" : "") + (diffuseTransmission ? "/diffuse-transmission" : "") + (sheen ? "/sheen" : "") + (iridescence ? "/iridescence" : "");
+    bool opaqueCoverage = false;
+    if (frame->OpaqueCoverageSpecialization && m_BoundShader == "ForwardPBR") {
+        Renderer3DUniforms::ViewData view{};
+        Renderer3DUniforms::MaterialData material{};
+        if (draw.Uniforms[2].size() != sizeof(view) || draw.Uniforms[4].size() != sizeof(material))
+            throw std::logic_error("Opaque visibility requires captured view and material constants");
+        std::memcpy(&view, draw.Uniforms[2].data(), sizeof(view));
+        std::memcpy(&material, draw.Uniforms[4].data(), sizeof(material));
+        opaqueCoverage = view.LightDirection.w == 0.f && material.Options.y == 0.f;
+    }
+    const bool coverageRaster = !frame->Attachments->Targets[0] && bool(frame->Attachments->Targets[1]);
+    const bool centerGuides = frame->RecordingMultisample && m_BoundShader == "ForwardPBR";
+    const auto key = m_BoundShader + (centerGuides ? "/center-guides" : "") + "/raster/" + std::to_string(state) + (reflectionSurface ? "/ssr" : "") + (clearcoat ? "/clearcoat" : "") +
+        (anisotropy ? "/anisotropy" : "") + (diffuseTransmission ? "/diffuse-transmission" : "") + (sheen ? "/sheen" : "") + (iridescence ? "/iridescence" : "") +
+        (opaqueCoverage ? "/opaque-coverage" : "") + (coverageRaster ? "/coverage-raster" : "");
     {
         std::lock_guard<std::mutex> lock(m_ShaderMutex);
         auto found = m_Shaders.find(key);
@@ -211,13 +228,21 @@ void MetalRendererAPI::DrawIndexed(const Ref<VertexArray>& array, uint32_t count
             static const bool reportVariants = std::getenv("HAZEL_FORWARD_VARIANT_REPORT") != nullptr;
             const bool report = reportVariants && m_BoundShader == "ForwardPBR";
             const auto start = report ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
-            found = m_Shaders.emplace(key, std::make_shared<MetalShader>(m_Device, m_BoundShader, 32, false, &draw.Raster, reflectionSurface, clearcoat, anisotropy, diffuseTransmission, sheen, iridescence)).first;
+            found = m_Shaders.emplace(key, std::make_shared<MetalShader>(m_Device, m_BoundShader, 32, false, &draw.Raster, reflectionSurface, opaqueCoverage, false, coverageRaster, clearcoat, anisotropy, diffuseTransmission, sheen, iridescence, 1, centerGuides)).first;
             if (report)
                 HZ_CORE_INFO("Metal forward variant {}: {} material roles, {} ms pipeline creation", key,
                     ForwardMaterialTextureCount,
                     std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
         }
         draw.Shader = std::static_pointer_cast<MetalShader>(found->second);
+        if (frame->RecordingMultisample) {
+            const auto msKey=key+"/opaque-msaa-"+std::to_string(frame->OpaqueSamples);
+            auto variant=m_Shaders.find(msKey);
+            if (variant==m_Shaders.end())
+                variant=m_Shaders.emplace(msKey,std::make_shared<MetalShader>(m_Device,m_BoundShader,32,false,&draw.Raster,
+                    false,opaqueCoverage,false,false,clearcoat,anisotropy,diffuseTransmission,sheen,iridescence,frame->OpaqueSamples)).first;
+            draw.MultisampleShader=std::static_pointer_cast<MetalShader>(variant->second);
+        }
     }
     if (frame->Draws.size() >= 65536) throw std::runtime_error("Metal frame exceeds 65536 draws");
     uint64_t bytes = sizeof(draw);
@@ -230,6 +255,10 @@ void MetalRendererAPI::DrawLines(const Ref<VertexArray>&,uint32_t,uint32_t) { Un
 void MetalRendererAPI::SetLineWidth(float width) {
     if(!std::isfinite(width)||width<=0)throw std::invalid_argument("Line width must be finite and positive");
     m_Raster.LineWidth=std::clamp(width,m_Caps.MinLineWidth,m_Caps.MaxLineWidth);
+}
+bool MetalRendererAPI::CaptureSlotAvailable() {
+    m_Device->Poll();
+    return !m_Device->m_Frames[m_Device->m_Next].Pending;
 }
 std::shared_ptr<MetalProofObserver> MetalRendererAPI::Observe() const { return m_Device->Observer(); }
 void MetalRendererAPI::EnableTransferProof() { m_Device->EnableTransferProof(); }

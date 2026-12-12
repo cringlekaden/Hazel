@@ -16,7 +16,7 @@ namespace Hazel {
 namespace {
 void Check(bool ok,const char* message) { if(!ok) throw std::runtime_error(message); }
 }
-MetalAOPipelines::MetalAOPipelines(MetalDevice& device)
+MetalAOPipelines::MetalAOPipelines(MetalDevice& device, bool upsample)
 {
     auto pool=NS::TransferPtr(NS::AutoreleasePool::alloc()->init());
     ScopedBuffer file(FileSystem::ReadFileBinary(Resources::Resolve("shaders/metal/XeGTAO.metallib")));
@@ -28,8 +28,9 @@ MetalAOPipelines::MetalAOPipelines(MetalDevice& device)
     auto descriptor=NS::TransferPtr(MTL4::CompilerDescriptor::alloc()->init());
     auto compiler=NS::TransferPtr(device.NativeDevice()->newCompiler(descriptor.get(),&error));
     Check(bool(compiler),"Cannot create XeGTAO Metal 4 compiler");
-    const char* names[]={"aoDepth","aoMip","aoMainLow","aoMainMedium","aoMainHigh","aoMainUltra","aoDenoise"};
-    for(size_t i=0;i<States.size();++i) {
+    const char* names[]={"aoDepth","aoMip","aoMainLow","aoMainMedium","aoMainHigh","aoMainUltra","aoDenoise","aoDepthHalf","aoUpsample"};
+    const size_t count = States.size() - (upsample ? 0 : 2);
+    for(size_t i=0;i<count;++i) {
         auto function=NS::TransferPtr(MTL4::LibraryFunctionDescriptor::alloc()->init());
         function->setLibrary(Library.get());function->setName(NS::String::string(names[i],NS::UTF8StringEncoding));
         auto pipeline=NS::TransferPtr(MTL4::ComputePipelineDescriptor::alloc()->init());
@@ -52,16 +53,17 @@ MetalAOPipelines::MetalAOPipelines(MetalDevice& device)
             } else if(binding->type()==MTL::BindingTypeTexture) {
                 const auto* texture=static_cast<const MTL::TextureBinding*>(binding);
                 const auto index=texture->index();
-                Check(index<(i<2?2u:3u) && texture->textureType()==MTL::TextureType2D && texture->textureDataType()==MTL::DataTypeFloat && texture->arrayLength()==1 &&
-                    texture->access()==((index==1 || (i>=2 && i<=5 && index==2))?MTL::BindingAccessWriteOnly:MTL::BindingAccessReadOnly),"XeGTAO texture ABI differs");
+                const unsigned outputs = i == 8 ? 4 : ((i < 2 || i == 7) ? 2 : 3);
+                Check(index<outputs && texture->textureType()==MTL::TextureType2D && texture->textureDataType()==MTL::DataTypeFloat && texture->arrayLength()==1 &&
+                    texture->access()==(((i == 8 ? index == 3 : index == 1) || (i>=2 && i<=5 && index==2))?MTL::BindingAccessWriteOnly:MTL::BindingAccessReadOnly),"XeGTAO texture ABI differs");
                 ++textures;
             } else throw std::runtime_error("Unexpected XeGTAO binding");
         }
-        Check(buffers==1 && textures==(i<2?2u:3u),"XeGTAO binding count differs");
+        Check(buffers==1 && textures==(i == 8 ? 4u : ((i < 2 || i == 7) ? 2u : 3u)),"XeGTAO binding count differs");
         Check(States[i]->maxTotalThreadsPerThreadgroup()>=64,"XeGTAO requires 8x8 threadgroups");
     }
 }
-MetalAOResources::MetalAOResources(MetalDevice& device,std::shared_ptr<MetalAOPipelines> pipelines,uint32_t width,uint32_t height)
+MetalAOResources::MetalAOResources(MetalDevice& device,std::shared_ptr<MetalAOPipelines> pipelines,uint32_t width,uint32_t height,bool upsample)
     : Width(width),Height(height),Pipelines(std::move(pipelines))
 {
     auto descriptor=NS::TransferPtr(MTL::TextureDescriptor::alloc()->init());
@@ -82,6 +84,13 @@ MetalAOResources::MetalAOResources(MetalDevice& device,std::shared_ptr<MetalAOPi
     }
     descriptor->setPixelFormat(MTL::PixelFormatRGBA8Unorm);
     Edges=NS::TransferPtr(device.NativeDevice()->newTexture(descriptor.get()));Check(bool(Edges),"Cannot allocate XeGTAO edges");
+    if (upsample) {
+        descriptor->setWidth(width * 2);
+        descriptor->setHeight(height * 2);
+        descriptor->setPixelFormat(MTL::PixelFormatR16Float);
+        Upsampled = NS::TransferPtr(device.NativeDevice()->newTexture(descriptor.get()));
+        Check(bool(Upsampled), "Cannot allocate dense XeGTAO visibility");
+    }
 }
 MetalAOCounters::MetalAOCounters(MetalDevice& device)
 {
@@ -130,7 +139,7 @@ void MetalDevice::PrepareAmbientOcclusion(const std::shared_ptr<MetalRenderer2DF
     pass.TimestampFrequency=pass.CounterOwner->TimestampFrequency;pass.Counters=pass.CounterOwner->Counters;
     pass.Trace=m_Trace;pass.Serial=m_Serial+1;
     if(pass.Counters)pass.Counters->invalidateCounterRange(NS::Range::Make(0,6));
-    for(auto texture:{r.Depth,r.Raw,r.Edges,r.Scratch,r.Visibility})frame->Residency->addAllocation(texture.get());
+    for (auto* texture : r.Textures()) if (texture) frame->Residency->addAllocation(texture);
     auto table=NS::TransferPtr(MTL4::ArgumentTableDescriptor::alloc()->init());
     table->setInitializeBindings(true);table->setMaxBufferBindCount(1);table->setMaxTextureBindCount(3);
     auto add=[&](MTL::Texture* input,MTL::Texture* output,MTL::Texture* edges,bool final) {
@@ -150,6 +159,21 @@ void MetalDevice::PrepareAmbientOcclusion(const std::shared_ptr<MetalRenderer2DF
         add(r.Visibility.get(),r.Scratch.get(),r.Edges.get(),false);
     } else add(r.Raw.get(),r.Scratch.get(),r.Edges.get(),false);
     add(r.Scratch.get(),r.Visibility.get(),r.Edges.get(),true);
+    if (r.Upsampled) {
+        table->setMaxTextureBindCount(4);
+        NS::Error* error = nullptr;
+        auto args = NS::TransferPtr(m_Device->newArgumentTable(table.get(), &error));
+        Check(bool(args), "Cannot allocate XeGTAO upsample arguments");
+        auto buffer = AcquireRenderer2DBuffer(sizeof(pass.Constants), &pass.Constants);
+        args->setAddress(buffer->gpuAddress(), 0);
+        frame->Residency->addAllocation(buffer.get());
+        frame->Buffers.push_back(std::move(buffer));
+        args->setTexture(frame->AOSource->Attachments->Targets[2]->gpuResourceID(), 0);
+        args->setTexture(r.Depth->gpuResourceID(), 1);
+        args->setTexture(r.Visibility->gpuResourceID(), 2);
+        args->setTexture(r.Upsampled->gpuResourceID(), 3);
+        pass.Arguments.push_back(std::move(args));
+    }
 }
 void MetalDevice::EncodeAmbientOcclusion(const std::shared_ptr<MetalRenderer2DFrame>& frame)
 {
@@ -165,9 +189,11 @@ void MetalDevice::EncodeAmbientOcclusion(const std::shared_ptr<MetalRenderer2DFr
             compute->writeTimestamp(MTL4::TimestampGranularityPrecise,pass.Counters.get(),i==r.DepthMips.size()?2:3);
         const auto slices=pass.Constants.Quality.x;
         const size_t preset=slices==1?0:slices==2?1:slices==3?2:3;
-        const size_t kind=i==0?0:i<r.DepthMips.size()?1:i==r.DepthMips.size()?2+preset:6;
+        const bool upsample = r.Upsampled && i + 1 == pass.Arguments.size();
+        const size_t kind = upsample ? 8 : i==0?(r.Upsampled?7:0):i<r.DepthMips.size()?1:i==r.DepthMips.size()?2+preset:6;
         compute->setComputePipelineState(r.Pipelines->States[kind].get());compute->setArgumentTable(pass.Arguments[i].get());
-        uint32_t width=r.Width,height=r.Height;
+        uint32_t width=r.Width, height=r.Height;
+        if (upsample) { width *= 2; height *= 2; }
         if(i<r.DepthMips.size()){width=uint32_t(r.DepthMips[i]->width());height=uint32_t(r.DepthMips[i]->height());}
         compute->dispatchThreads({width,height,1},{8,8,1});
         compute->barrierAfterEncoderStages(MTL::StageDispatch,MTL::StageDispatch,MTL4::VisibilityOptionDevice);
@@ -186,7 +212,7 @@ void MetalAOPass::ResolveTimings()
     for(unsigned i=0;i<5;++i)if(!entries[i].timestamp || entries[i+1].timestamp<entries[i].timestamp)return;
     for(unsigned i=0;i<5;++i)Timing->Milliseconds[i]=double(entries[i+1].timestamp-entries[i].timestamp)*1000/double(TimestampFrequency);
     Timing->WorkingBytes=0;const auto& r=*Resources;
-    for(auto texture:{r.Depth,r.Raw,r.Edges,r.Scratch,r.Visibility})Timing->WorkingBytes+=texture->allocatedSize();
+    for (auto* texture : r.Textures()) if (texture) Timing->WorkingBytes += texture->allocatedSize();
     Timing->Valid=true;
     if(Trace)std::printf("XEGTAO_GPU frame=%llu pixels=%ux%u depth_ms=%.6f prefilter_ms=%.6f main_ms=%.6f denoise_ms=%.6f forward_world_ms=%.6f working_bytes=%llu\n",
         (unsigned long long)Serial,r.Width,r.Height,Timing->Milliseconds[0],Timing->Milliseconds[1],Timing->Milliseconds[2],

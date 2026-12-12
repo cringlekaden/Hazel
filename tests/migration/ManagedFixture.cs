@@ -42,6 +42,8 @@ namespace Migration {
         public bool HasTransform;
         public bool HasBody;
         public bool HasText;
+        public bool MissingInstanceIsNull;
+        public void ObserveUnscriptedTarget() { MissingInstanceIsNull = Target.As<SceneProbe>() == null; }
         protected int ProtectedField = 17;
         private int PrivateField = 19;
         public static int StaticField = 23;

@@ -32,8 +32,8 @@ save/conflict and value-history ownership.
 The accepted import manifest selects immutable cooked geometry. Reimport preserves
 edited materials, mesh defaults and detached prefabs, and rejects ambiguous source
 mappings instead of guessing by name/index. Native package audit requires the
-cooked dependency closure, not the original GLB or parser. See [import contracts](design/3d-import-stage2.md).
-Mesh components are metadata authoring only until stage 3; Play rejects them.
+cooked dependency closure, not the original GLB or parser. See import contracts.
+Play resolves the accepted mesh generation and validates its authored bindings.
 
 ## Authored fields and script replacement
 
@@ -96,6 +96,12 @@ durability guarantee is implemented. Owned documents compare accepted bytes and 
 files before replacement. Original recovery copies and explicit conflict handling
 remain document-owned; there is no automatic multi-writer merge.
 
+### Versions, defaults and rejected saves
+
+The current scene and detached prefab versions are both 3. Earlier records within this version can omit the entity name (defaults to `Entity`), local transform (identity), 2D gravity scale (1) and sprite animation speed/autoplay/default clip (1, true, unassigned). An old 3D box body with omitted motion, layer and material settings uses static solid motion, mass 1, friction 0.2 and restitution 0. Malformed motion, layer or boolean settings require correction. Older pre-linear scene and prefab versions require deliberate color conversion before opening. For a newer version or unknown field, reopen the original with a compatible editor. Keep a copy of the original throughout migration. [Color contract](color.md)
+
+A native C++ script factory has no portable scene representation. Assign a managed script before saving that entity. Portable scene saves check the emitted document against the reader's schema before publishing. Correct an invalid value in the open scene and retry. The save failure leaves the accepted file available for reopening. A detached prefab additionally validates its single root, internal references and hierarchy before publication.
+
 ## Scene foundations
 
 Native New Project and New Scene share a CPU-only content factory. Project defaults
@@ -127,6 +133,5 @@ relocate it; change a live script value, reload and Stop/restart; select immedia
 after New/Open/Play/Simulate/Stop; try a missing/corrupt project, scene and assembly;
 and try saving to an inaccessible destination. Prior valid work must remain usable.
 
-Current runtime/project deployment is covered by [Packaging](packaging.md); the [Nutella milestone](nutella-runtime.md) retains historical evidence.
+Current runtime/project deployment is covered by [Packaging](packaging.md).
 Current `.hfont` ownership/reload behavior is documented in [runtime UI resources](runtime-game-ui.md#font-families-and-declared-coverage).
-macOS/ARM64, Metal and larger feature systems remain deferred.

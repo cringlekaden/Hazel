@@ -92,6 +92,7 @@ class MaterialPanel
     MaterialDefinition m_CreateValues;
     std::string m_Destination, m_Error;
     uint64_t m_Identity = 0;
+    bool m_ShowInactive = false;
     bool m_Open = false, m_Focused = false, m_Create = false;
 };
 } // namespace Hazel

@@ -1,0 +1,104 @@
+name: Hazel validation
+description: Build once, test, and qualify Release downloads
+inputs:
+  configuration:
+    description: Premake configuration
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y build-essential git pkg-config mono-devel uuid-dev libgtk-3-dev libx11-dev libxext-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev libegl1-mesa-dev libxtst6 xvfb xauth mesa-utils
+        xvfb-run -a glxinfo -B
+    - uses: actions/cache@v4
+      with:
+        path: |
+          build/dependencies/install
+          build/tools/premake-core
+          build/dependencies/mono/macos-arm64/sdk
+        key: hazel-2-${{ runner.os }}-${{ runner.arch }}-${{ inputs.configuration }}-${{ hashFiles('scripts/dependencies/**', 'scripts/internal/toolchain.json', 'scripts/macos/prepare-mono-sdk.py', 'scripts/hazel.py') }}
+    - name: Configure and compile
+      shell: bash
+      run: python -u scripts/ci.py build "${{ inputs.configuration }}"
+    - name: Engine, scripting and graphics
+      shell: bash
+      run: python -u scripts/ci.py test "${{ inputs.configuration }}"
+    - name: Package and relocate
+      if: inputs.configuration == 'Release' && runner.os != 'macOS'
+      shell: bash
+      run: python -u scripts/ci.py package Release
+    - name: Select trusted previews
+      id: previews
+      if: success() && inputs.configuration == 'Release' && runner.os != 'macOS' && github.event_name != 'pull_request' && github.repository == 'cringlekaden/Hazel' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/feature/3d-foundations')
+      shell: bash
+      run: echo "publish=true" >> "$GITHUB_OUTPUT"
+    - uses: actions/upload-artifact@v4
+      if: steps.previews.outputs.publish == 'true'
+      with:
+        name: Hazelnut-${{ runner.os }}-x64-${{ github.sha }}
+        path: dist/downloads/Hazelnut-*
+        compression-level: 0
+        retention-days: 14
+        if-no-files-found: error
+    - uses: actions/upload-artifact@v4
+      if: steps.previews.outputs.publish == 'true'
+      with:
+        name: Nutella-${{ runner.os }}-x64-${{ github.sha }}
+        path: dist/downloads/Nutella-*
+        compression-level: 0
+        retention-days: 14
+        if-no-files-found: error
+    - uses: actions/upload-artifact@v4
+      if: steps.previews.outputs.publish == 'true'
+      with:
+        name: VesperPost-${{ runner.os }}-x64-${{ github.sha }}
+        path: dist/downloads/VesperPost-*
+        compression-level: 0
+        retention-days: 14
+        if-no-files-found: error
+    - uses: actions/upload-artifact@v4
+      if: steps.previews.outputs.publish == 'true'
+      with:
+        name: CairnRelay-${{ runner.os }}-x64-${{ github.sha }}
+        path: dist/downloads/CairnRelay-*
+        compression-level: 0
+        retention-days: 14
+        if-no-files-found: error
+    - uses: actions/upload-artifact@v4
+      if: steps.previews.outputs.publish == 'true'
+      with:
+        name: NightFlight-${{ runner.os }}-x64-${{ github.sha }}
+        path: dist/downloads/NightFlight-*
+        compression-level: 0
+        retention-days: 14
+        if-no-files-found: error
+    - uses: actions/upload-artifact@v4
+      if: steps.previews.outputs.publish == 'true' && runner.os == 'Windows'
+      with:
+        name: HazelSDK-${{ runner.os }}-x64-${{ github.sha }}
+        path: dist/downloads/HazelSDK-*
+        compression-level: 0
+        retention-days: 14
+        if-no-files-found: error
+    - uses: actions/upload-artifact@v4
+      if: steps.previews.outputs.publish == 'true' && runner.os == 'Windows'
+      with:
+        name: Projects-${{ runner.os }}-x64-${{ github.sha }}
+        path: dist/downloads/Projects-*
+        compression-level: 0
+        retention-days: 14
+        if-no-files-found: error
+    - uses: actions/upload-artifact@v4
+      if: steps.previews.outputs.publish == 'true' && runner.os == 'Windows'
+      with:
+        name: HazelAuthoringTools-${{ runner.os }}-x64-${{ github.sha }}
+        path: dist/downloads/HazelAuthoringTools-*
+        compression-level: 0
+        retention-days: 14
+        if-no-files-found: error

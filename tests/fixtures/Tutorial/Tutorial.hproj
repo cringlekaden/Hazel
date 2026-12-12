@@ -1,0 +1,14 @@
+Project:
+  Version: 1
+  ScriptProject: Tutorial
+  AuthoringVersion: 1
+  SaveNamespace: cringlekaden.HazelTutorial
+  Name: Tutorial
+  StartScene: Scenes/UI Tutorial.hazel
+  AssetDirectory: Assets
+  ScriptModulePath: Scripts/Binaries/Tutorial.dll
+
+  NewSceneDefaults:
+    Projection: Orthographic
+    Navigation: Planar
+    Presentation: {Mode: DisplayReferred, Background: [0.010022826, 0.010022826, 0.010022826, 1]}

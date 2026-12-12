@@ -39,7 +39,7 @@
             "program": "${workspaceFolder}/bin/Debug-linux-x86_64/Nutella/Nutella",
             "args": [
                 "--project",
-                "${workspaceFolder}/examples/SceneTransitions/SceneTransitions.hproj"
+                "${workspaceFolder}/examples/VesperPost/VesperPost.hproj"
             ],
             "stopAtEntry": false,
             "cwd": "${workspaceFolder}",

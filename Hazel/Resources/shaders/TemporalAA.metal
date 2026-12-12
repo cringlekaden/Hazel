@@ -177,6 +177,455 @@ kernel void temporalResolve(constant TemporalConstants& c [[buffer(0)]],
     if(c.options.y==3)debug=valid?float3(0,1,0):float3(1,0,0);
     if(c.options.y==4)debug=float3(contribution);
     if(c.options.y==5)debug=min(resolved,1.f);
-    if(c.options.y==6)debug=current.read(p).rgb;
+    if(c.options.y==6 || c.options.y==7)debug=current.read(p).rgb;
     display.write(float4(debug,alpha),p);
+}
+
+// The source contains four independently lit subpixels. Integrate
+// scene-linear RGBA before any nonlinear camera or display operation.
+kernel void spatialResolve(texture2d<float, access::read> current [[texture(0)]],
+                           texture2d<float, access::write> output [[texture(1)]],
+                           uint2 pixel [[thread_position_in_grid]])
+{
+    if (pixel.x >= output.get_width() || pixel.y >= output.get_height())
+        return;
+    const uint2 origin = pixel * 2;
+    output.write(current.read(origin) * .25f +
+                 current.read(origin + uint2(1, 0)) * .25f +
+                 current.read(origin + uint2(0, 1)) * .25f +
+                 current.read(origin + uint2(1, 1)) * .25f, pixel);
+}
+
+// Single shaded raster with independent temporal support for two visible
+// contributors. History stores an uncomposited sample for the center owner.
+struct CoverageSurface {
+    float3 radiance;
+    float3 minimum;
+    float3 maximum;
+    float weight;
+    float depth;
+    int identity;
+    float alpha;
+};
+
+bool sameCoverageSurface(int a, float az, int b, float bz)
+{
+    return a == b && (az >= 1) == (bz >= 1);
+}
+
+bool sameFootprintSurface(int a, float az, int b, float bz)
+{
+    return sameCoverageSurface(a,az,b,bz) &&
+        abs(az-bz) <= max(4e-5f,.008f * (1.f-min(az,bz)));
+}
+
+void addCoverageSample(thread CoverageSurface& surface, float3 color, float weight, float alpha)
+{
+    surface.radiance += color * weight;
+    surface.minimum = min(surface.minimum, color);
+    surface.maximum = max(surface.maximum, color);
+    surface.weight += weight;
+    surface.alpha += alpha * weight;
+}
+
+bool reprojectCoverage(CoverageSurface surface, float2 uv, uint2 p, uint2 size,
+    constant TemporalConstants& c, texture2d<float,access::read> motion,
+    texture2d<float,access::read> depth, texture2d<int,access::read> ids,
+    thread float4& previous, thread float& depthTolerance)
+{
+    const bool sky = surface.depth >= 1;
+    depthTolerance = max(2e-5f, .002f * (1 - surface.depth));
+    if (sky) {
+        if (!c.options.z) return false;
+        const float4 h=c.skyMotion*float4(uv*2-1,1,1);
+        previous = c.options.z == 2 ? float4(uv,1,1) :
+            float4(h.xy/max(h.w,1e-10f)*.5f+.5f,1,h.w>0 ? 1.f : 0.f);
+    } else {
+        uint2 anchor = p;
+        float anchorDepth = depth.read(p).x;
+        if (!sameCoverageSurface(surface.identity,surface.depth,ids.read(p).x,anchorDepth)) {
+            float difference = 1e30f;
+            for (int y=-1; y<=1; ++y) for (int x=-1; x<=1; ++x) {
+                const uint2 q = boundPixel(int2(p)+int2(x,y),size);
+                const float d = depth.read(q).x;
+                const float error = abs(d-surface.depth);
+                if (error < difference && sameCoverageSurface(surface.identity,surface.depth,ids.read(q).x,d)) {
+                    difference = error;
+                    anchorDepth = d;
+                    anchor = q;
+                }
+            }
+            if (difference > depthTolerance * 6) return false;
+        }
+        previous = motion.read(anchor);
+        previous.xy += (float2(p)-float2(anchor))/float2(size);
+        // Neighboring taps on the same sloped surface may differ in depth.
+        const int2 axes[4] = {int2(-1,0),int2(1,0),int2(0,-1),int2(0,1)};
+        for (int j=0; j<4; ++j) {
+            const uint2 q=boundPixel(int2(anchor)+axes[j],size);
+            const float z=depth.read(q).x;
+            if (sameCoverageSurface(surface.identity,surface.depth,ids.read(q).x,z))
+                depthTolerance=max(depthTolerance,min(abs(z-anchorDepth)*2,depthTolerance*4));
+        }
+    }
+    if (previous.w < .5f || previous.z < 0 || (!sky && previous.z >= 1) ||
+        any(previous.xy < 0) || any(previous.xy >= 1)) return false;
+
+    return true;
+}
+
+float3 accumulateSurface(CoverageSurface surface, float2 uv, uint2 p, uint2 size,
+    constant TemporalConstants& c, texture2d<float,access::read> motion,
+    texture2d<float,access::read> depth, texture2d<int,access::read> ids,
+    texture2d<float,access::read> history, texture2d<int,access::read> oldIDs,
+    thread float& feedback)
+{
+    const float3 now = surface.radiance / max(surface.weight, 1e-6f);
+    feedback = 0;
+    if (!c.options.x || surface.weight <= 1e-6f) return now;
+    float4 previous;
+    float depthTolerance;
+    if (!reprojectCoverage(surface,uv,p,size,c,motion,depth,ids,previous,depthTolerance)) return now;
+
+    const float2 oldPosition = previous.xy * float2(size) - .5f;
+    const int2 origin = int2(floor(oldPosition));
+    const float2 t = fract(oldPosition);
+    float accepted = 0;
+    float3 past = 0;
+    for (int y=0; y<2; ++y) for (int x=0; x<2; ++x) {
+        const int2 q=origin+int2(x,y);
+        if (any(q<0) || any(q>=int2(size))) continue;
+        const float4 h=history.read(uint2(q));
+        if (h.a<0 || !sameCoverageSurface(surface.identity,surface.depth,oldIDs.read(uint2(q)).x,h.a) ||
+            abs(h.a-previous.z)>depthTolerance || !all(isfinite(h.rgb))) continue;
+        const float w=(x?t.x:1-t.x)*(y?t.y:1-t.y);
+        past+=h.rgb*w;
+        accepted+=w;
+    }
+    if (accepted < .33f) return now;
+    past /= accepted;
+
+    // Shading agreement uses radiance from this owner only. A change in
+    // coverage of another sample must never grant this history permission.
+    const float3 luma=float3(.2126f,.7152f,.0722f);
+    const float lower=dot(surface.minimum,luma), upper=dot(surface.maximum,luma);
+    const float oldLuma=dot(past,luma), nowLuma=dot(now,luma);
+    const float luminanceError=max(max(lower-oldLuma,oldLuma-upper),0.f)/max(max(oldLuma,nowLuma),.05f);
+    const float3 range=surface.maximum-surface.minimum;
+    const float3 padding=.04f * surface.maximum + .15f * range + .002f;
+    const float3 bounded=clamp(past,max(surface.minimum-padding,0.f),surface.maximum+padding);
+    const float3 chromaDelta=toYCoCg(compressHDR(past))-toYCoCg(compressHDR(bounded));
+    const float chromaError=length(chromaDelta.yz);
+    const float speed=length((uv-previous.xy)*float2(size));
+    feedback=clamp(.86f-.07f*speed,.52f,.86f)*accepted*
+        (1-saturate(luminanceError*1.8f+chromaError*4));
+    return mix(now,bounded,feedback);
+}
+
+kernel void temporalCoverageResolve(constant TemporalConstants& c [[buffer(0)]],
+    texture2d<float,access::read> current [[texture(0)]],
+    texture2d<float,access::read> motion [[texture(1)]],
+    texture2d<float,access::read> depth [[texture(2)]],
+    texture2d<float,access::read> history [[texture(3)]],
+    texture2d<int,access::read> ids [[texture(5)]],
+    texture2d<int,access::read> oldIDs [[texture(6)]],
+    texture2d<float,access::write> result [[texture(7)]],
+    texture2d<float,access::write> display [[texture(8)]],
+    texture2d<float,access::read> jitterDepth [[texture(9)]],
+    texture2d<int,access::read> jitterIDs [[texture(10)]],
+    texture2d<int,access::write> resultIDs [[texture(11)]], uint2 p [[thread_position_in_grid]])
+{
+    const uint2 size=uint2(c.extentJitter.xy);
+    if (any(p>=size)) return;
+    const uint2 sourceSize(current.get_width(),current.get_height());
+    const float2 uv=(float2(p)+.5f)/float2(size);
+    const float2 pixel=uv*float2(sourceSize)-.5f+c.extentJitter.zw;
+    const int2 origin=int2(floor(pixel));
+    const float2 t=fract(pixel);
+    const float centerDepth=depth.read(p).x;
+    const int centerID=ids.read(p).x;
+    CoverageSurface center={float3(0),float3(1e30f),float3(0),0,centerDepth,centerID,0};
+    CoverageSurface other={float3(0),float3(1e30f),float3(0),0,-1,-1,0};
+    float3 residual=0;
+    float alpha=0;
+    for (int y=0; y<2; ++y) for (int x=0; x<2; ++x) {
+        const uint2 q=boundPixel(origin+int2(x,y),sourceSize);
+        const float w=(x?t.x:1-t.x)*(y?t.y:1-t.y);
+        if (w<=1e-7f) continue;
+        const float4 color=current.read(q);
+        const float3 rgb=all(isfinite(color.rgb)) ? max(color.rgb,0.f) : float3(0);
+        const float z=jitterDepth.read(q).x;
+        const int owner=jitterIDs.read(q).x;
+        alpha+=color.a*w;
+        if (sameFootprintSurface(center.identity,center.depth,owner,z)) {
+            addCoverageSample(center,rgb,w,color.a);
+        } else {
+            if (other.depth < 0) { other.depth=z; other.identity=owner; }
+            if (sameFootprintSurface(other.identity,other.depth,owner,z))
+                addCoverageSample(other,rgb,w,color.a);
+            else
+                residual+=rgb*w;
+        }
+    }
+
+    float centerFeedback=0, otherFeedback=0;
+    const float3 foreground=accumulateSurface(center,uv,p,size,c,motion,depth,ids,history,oldIDs,centerFeedback);
+    float3 radiance=foreground*center.weight+residual;
+    if (other.weight>1e-6f)
+        radiance+=accumulateSurface(other,uv,p,size,c,motion,depth,ids,history,oldIDs,otherFeedback)*other.weight;
+    result.write(float4(foreground,center.weight>1e-6f ? centerDepth : -1.f),p);
+    resultIDs.write(int4(centerID),p);
+    if(c.options.y==1)radiance=float3(.5f+(uv-motion.read(p).xy)*float2(size)/32,0);
+    if(c.options.y==2)radiance=float3(c.extentJitter.zw+.5f,0);
+    if(c.options.y==3)radiance=max(centerFeedback,otherFeedback)>0?float3(0,1,0):float3(1,0,0);
+    if(c.options.y==4)radiance=float3(centerFeedback*center.weight+otherFeedback*other.weight);
+    if(c.options.y==5)radiance=min(radiance,1.f);
+    if(c.options.y==6)radiance=current.read(boundPixel(int2(round(pixel)),sourceSize)).rgb;
+    display.write(float4(radiance,alpha),p);
+}
+
+struct CoverageReconstruction {
+    float3 radiance;
+    float weight;
+    float feedback;
+    float historyWeight;
+};
+
+CoverageReconstruction reconstructLayer(CoverageSurface surface, float2 uv, uint2 p, uint2 size,
+    constant TemporalConstants& c, texture2d<float,access::read> motion,
+    texture2d<float,access::read> depth, texture2d<int,access::read> ids,
+    texture2d<float,access::read> history, texture2d<int,access::read> oldIDs,
+    texture2d<float,access::read> secondary, texture2d<int,access::read> secondaryIDs,
+    texture2d<float,access::read> oldCoverage)
+{
+    CoverageReconstruction output={surface.radiance/max(surface.weight,1e-6f),surface.weight,0,0};
+    if (!c.options.x || surface.weight<=1e-6f) return output;
+
+    float4 previous;
+    float depthTolerance;
+    if (!reprojectCoverage(surface,uv,p,size,c,motion,depth,ids,previous,depthTolerance)) return output;
+    const float2 position=previous.xy*float2(size)-.5f;
+    const int2 origin=int2(floor(position));
+    const float2 t=fract(position);
+    float3 past=0;
+    float pastWeight=0, validWeight=0, footprintWeight=0;
+    for (int y=0; y<2; ++y) for (int x=0; x<2; ++x) {
+        const int2 q=origin+int2(x,y);
+        if (any(q<0) || any(q>=int2(size))) continue;
+        const uint2 pixel=uint2(q);
+        const float w=(x?t.x:1-t.x)*(y?t.y:1-t.y);
+        const float2 occupancy=oldCoverage.read(pixel).xy;
+        footprintWeight+=w;
+        for (int layer=0; layer<2; ++layer) {
+            const float4 h=layer ? secondary.read(pixel) : history.read(pixel);
+            if (h.a<0 || abs(h.a-previous.z)>depthTolerance || !all(isfinite(h.rgb))) continue;
+            const int owner=layer ? secondaryIDs.read(pixel).x : oldIDs.read(pixel).x;
+            if (!sameCoverageSurface(surface.identity,surface.depth,owner,h.a)) continue;
+            past+=h.rgb*(occupancy[layer]*w);
+            pastWeight+=occupancy[layer]*w;
+            validWeight+=w;
+        }
+    }
+    if (pastWeight<.04f || validWeight<.25f || footprintWeight<=0) return output;
+    past/=pastWeight;
+    output.historyWeight=saturate(pastWeight/footprintWeight);
+
+    const float3 luma=float3(.2126f,.7152f,.0722f);
+    const float oldLuma=dot(past,luma), newLuma=dot(output.radiance,luma);
+    const float3 span=surface.maximum-surface.minimum;
+    const float relativeError=max(abs(oldLuma-newLuma)-dot(span,luma),0.f)/max(max(oldLuma,newLuma),.05f);
+    const float3 padding=.10f*surface.maximum+.22f*span+.002f;
+    const float3 bounded=clamp(past,max(surface.minimum-padding,0.f),surface.maximum+padding);
+    const float speed=length((uv-previous.xy)*float2(size));
+    output.feedback=clamp(.88f-.08f*speed,.50f,.88f)*min(validWeight,1.f)*(1-saturate(relativeError*1.8f));
+    output.radiance=mix(output.radiance,bounded,output.feedback);
+    return output;
+}
+
+kernel void temporalLayeredResolve(constant TemporalConstants& c [[buffer(0)]],
+    texture2d<float,access::read> current [[texture(0)]],
+    texture2d<float,access::read> motion [[texture(1)]],
+    texture2d<float,access::read> depth [[texture(2)]],
+    texture2d<float,access::read> history [[texture(3)]],
+    texture2d<int,access::read> ids [[texture(5)]],
+    texture2d<int,access::read> oldIDs [[texture(6)]],
+    texture2d<float,access::write> result [[texture(7)]],
+    texture2d<float,access::write> display [[texture(8)]],
+    texture2d<float,access::read> jitterDepth [[texture(9)]],
+    texture2d<int,access::read> jitterIDs [[texture(10)]],
+    texture2d<int,access::write> resultIDs [[texture(11)]],
+    texture2d<float,access::read> secondary [[texture(12)]],
+    texture2d<int,access::read> secondaryIDs [[texture(13)]],
+    texture2d<float,access::read> oldCoverage [[texture(14)]],
+    texture2d<float,access::write> resultSecondary [[texture(15)]],
+    texture2d<int,access::write> resultSecondaryIDs [[texture(16)]],
+    texture2d<float,access::write> resultCoverage [[texture(17)]], uint2 p [[thread_position_in_grid]])
+{
+    const uint2 size=uint2(c.extentJitter.xy);
+    if(any(p>=size))return;
+    const uint2 sourceSize(current.get_width(),current.get_height());
+    const float2 uv=(float2(p)+.5f)/float2(size);
+    const float2 pixel=uv*float2(sourceSize)-.5f+c.extentJitter.zw;
+    const int2 origin=int2(floor(pixel));
+    const float2 t=fract(pixel);
+    const float centerDepth=depth.read(p).x;
+    const int centerID=ids.read(p).x;
+    CoverageSurface center={float3(0),float3(1e30f),float3(0),0,centerDepth,centerID,0};
+    CoverageSurface other={float3(0),float3(1e30f),float3(0),0,-1,-1,0};
+    float3 residual=0;
+    float alpha=0;
+    for (int y=0; y<2; ++y) for (int x=0; x<2; ++x) {
+        const uint2 q=boundPixel(origin+int2(x,y),sourceSize);
+        const float w=(x?t.x:1-t.x)*(y?t.y:1-t.y);
+        if (w<=1e-7f) continue;
+        const float4 color=current.read(q);
+        const float3 rgb=all(isfinite(color.rgb)) ? max(color.rgb,0.f) : float3(0);
+        const float z=jitterDepth.read(q).x;
+        const int owner=jitterIDs.read(q).x;
+        alpha+=color.a*w;
+        if (sameFootprintSurface(center.identity,center.depth,owner,z)) {
+            addCoverageSample(center,rgb,w,color.a);
+        } else {
+            if (other.depth<0) { other.depth=z; other.identity=owner; }
+            if (sameFootprintSurface(other.identity,other.depth,owner,z))
+                addCoverageSample(other,rgb,w,color.a);
+            else residual+=rgb*w;
+        }
+    }
+    // Restore the wider interior reconstruction without admitting signed
+    // negative weights across an owner boundary into temporal history.
+    if (center.weight>.9999f) {
+        float3 rgb=0;
+        float support=0;
+        for (int y=-1; y<=2; ++y) for (int x=-1; x<=2; ++x) {
+            const uint2 q=boundPixel(origin+int2(x,y),sourceSize);
+            if (!sameFootprintSurface(center.identity,center.depth,jitterIDs.read(q).x,jitterDepth.read(q).x))
+                continue;
+            const float w=cubic(float(x)-t.x)*cubic(float(y)-t.y);
+            const float3 color=current.read(q).rgb;
+            if (!all(isfinite(color))) continue;
+            rgb+=color*w;
+            support+=w;
+            center.minimum=min(center.minimum,color);
+            center.maximum=max(center.maximum,color);
+        }
+        if (abs(support)>1e-5f)
+            center.radiance=clamp(rgb/support,center.minimum,center.maximum);
+    }
+
+    const auto a=reconstructLayer(center,uv,p,size,c,motion,depth,ids,history,oldIDs,secondary,secondaryIDs,oldCoverage);
+    CoverageReconstruction b={float3(0),0,0,0};
+    if (other.weight>1e-6f)
+        b=reconstructLayer(other,uv,p,size,c,motion,depth,ids,history,oldIDs,secondary,secondaryIDs,oldCoverage);
+    float2 occupied=float2(a.weight,b.weight);
+    const float total=occupied.x+occupied.y;
+    // Reuse coverage only when both visible owners have validated histories.
+    // Keep uncovered or ambiguous work in the current-only residual.
+    if (a.historyWeight>0 && b.historyWeight>0 && total>0) {
+        const float confidence=min(a.feedback,b.feedback);
+        const float2 previous=float2(a.historyWeight,b.historyWeight);
+        occupied=mix(occupied,previous*(total/(previous.x+previous.y)),confidence);
+    }
+    float3 color=a.radiance*occupied.x+b.radiance*occupied.y+residual;
+    alpha+=center.alpha*(occupied.x/max(center.weight,1e-6f)-1.f)+
+        other.alpha*(occupied.y/max(other.weight,1e-6f)-1.f);
+    result.write(float4(a.radiance,a.weight>1e-6f?centerDepth:-1.f),p);
+    resultIDs.write(int4(centerID),p);
+    resultSecondary.write(float4(b.radiance,b.weight>1e-6f?other.depth:-1.f),p);
+    resultSecondaryIDs.write(int4(other.identity),p);
+    resultCoverage.write(float4(occupied,0,0),p);
+    if(c.options.y==1)color=float3(.5f+(uv-motion.read(p).xy)*float2(size)/32,0);
+    if(c.options.y==2)color=float3(c.extentJitter.zw+.5f,0);
+    if(c.options.y==3)color=max(a.feedback,b.feedback)>0?float3(0,1,0):float3(1,0,0);
+    if(c.options.y==4)color=float3(a.feedback*occupied.x+b.feedback*occupied.y);
+    if(c.options.y==5)color=min(color,1.f);
+    if(c.options.y==6)color=current.read(boundPixel(int2(round(pixel)),sourceSize)).rgb;
+    display.write(float4(color,saturate(alpha)),p);
+}
+
+// Exact occupancy and current-frame shading have independent sampling rates.
+// A resolved mixture is for the camera input only. It never becomes an
+// opaque owner's temporal history.
+struct GeometryLayer {
+    int id;
+    float depth;
+    uint samples;
+    float3 sum;
+    float3 minimum;
+    float3 maximum;
+    uint shaded;
+};
+
+bool sameGeometry(int id, float z, thread const GeometryLayer& layer)
+{
+    if (z >= 1 || layer.depth >= 1)
+        return z >= 1 && layer.depth >= 1;
+    return id == layer.id && abs(z - layer.depth) <= max(2e-5f, .006f * (1 - layer.depth));
+}
+
+kernel void geometryComposite(constant TemporalConstants& c [[buffer(0)]],
+    texture2d<float, access::read> current [[texture(0)]],
+    texture2d<float, access::read> currentDepth [[texture(1)]],
+    texture2d<int, access::read> currentIDs [[texture(2)]],
+    texture2d<float, access::read> coverageDepth [[texture(3)]],
+    texture2d<int, access::read> coverageIDs [[texture(4)]],
+    texture2d<float, access::read_write> display [[texture(5)]],
+    uint2 pixel [[thread_position_in_grid]])
+{
+    const uint2 extent = uint2(c.extentJitter.xy);
+    if (any(pixel >= extent))
+        return;
+    GeometryLayer layers[2] = {};
+    uint owners = 0;
+    for (uint i = 0; i < 4; ++i) {
+        const uint2 site = pixel * 2 + uint2(i % 2, i / 2);
+        const float depth = coverageDepth.read(site).x;
+        const int id = coverageIDs.read(site).x;
+        uint index = 0;
+        while (index < owners && !sameGeometry(id, depth, layers[index]))
+            ++index;
+        if (index == owners) {
+            if (owners == 2)
+                return;
+            layers[index].id = id;
+            layers[index].depth = depth;
+            layers[index].minimum = float3(INFINITY);
+            ++owners;
+        }
+        ++layers[index].samples;
+    }
+    if (owners != 2)
+        return;
+    for (int y = -1; y <= 1; ++y) {
+        for (int x = -1; x <= 1; ++x) {
+            const int2 site = int2(pixel) + int2(x,y);
+            if (any(site < 0) || any(site >= int2(extent)))
+                continue;
+            const uint2 sample = uint2(site);
+            const float depth = currentDepth.read(sample).x;
+            const int id = currentIDs.read(sample).x;
+            for (uint i = 0; i < 2; ++i) {
+                if (!sameGeometry(id, depth, layers[i]))
+                    continue;
+                const float3 color = current.read(sample).rgb;
+                if (!all(isfinite(color)))
+                    break;
+                layers[i].sum += color;
+                layers[i].minimum = min(layers[i].minimum, color);
+                layers[i].maximum = max(layers[i].maximum, color);
+                ++layers[i].shaded;
+                break;
+            }
+        }
+    }
+    float3 integrated = 0;
+    for (uint i = 0; i < 2; ++i) {
+        const auto layer = layers[i];
+        // Equivalent ownership cannot certify equivalent shading. A glint,
+        // textured normal or lighting boundary can veto spatial borrowing.
+        if (layer.shaded < 2 || any(layer.maximum - layer.minimum > .04f + .22f * layer.maximum))
+            return;
+        integrated += layer.sum * (float(layer.samples) / (4 * float(layer.shaded)));
+    }
+    display.write(float4(integrated, display.read(pixel).a), pixel);
 }

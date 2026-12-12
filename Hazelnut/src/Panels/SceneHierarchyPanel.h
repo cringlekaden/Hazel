@@ -7,6 +7,7 @@
 #include "SpriteWidgets.h"
 #include "UI/AssetPicker.h"
 #include "Authoring/UIInspectorEditing.h"
+#include <imgui.h>
 #include <functional>
 #include <unordered_map>
 #include <map>
@@ -44,6 +45,7 @@ class SceneHierarchyPanel
     std::function<void(const std::string &)> ReportError;
     std::function<void(const std::string &)> EditScript;
     OpenAssetAction OpenAsset;
+    OpenAssetAction RevealAsset;
     std::function<void(Entity)> BakeProbe;
     std::function<std::string()> ProbeBakeStatus;
     std::function<void()> CancelProbeBake;
@@ -66,6 +68,8 @@ class SceneHierarchyPanel
         return m_Context && e.BelongsTo(m_Context.get()) && e && m_Context->IsEntityValid(e.GetUUID())?e:Entity{};
     }
     bool SetSelectedEntity(Entity entity);
+    void ToggleEntitySelection(Entity entity);
+    bool TranslateSelection(const glm::vec3& worldOffset);
     void BindHistory(DocumentHistory *history) { if(history!=m_History)FinishUIEdit();m_History = history; }
     void FinishUIEdit(bool cancel = true);
     bool Structural(const std::string& name,const std::function<bool()>& operation);
@@ -104,7 +108,12 @@ class SceneHierarchyPanel
     DocumentHistory *m_History = nullptr; // document-owned; detached on document retirement
     UIInspectorEditing m_UIInspectorEdit;
     Entity m_SelectionContext;
+    bool m_SelectMultiple = false;
+    std::set<uint64_t> m_GroupSelection;
+    glm::vec3 m_GroupOffset{0};
     std::string m_Search;
+    ImGuiTextFilter m_ComponentFilter;
+    bool m_ComponentMatches = false;
     std::vector<std::string> m_PrefabChoices;
     bool m_PrefabChoicesReady = false;
     bool m_Focused = false;

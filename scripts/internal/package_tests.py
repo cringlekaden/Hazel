@@ -33,6 +33,10 @@ def cli(executable,working,env):
         if 'Creating window' in text:raise RuntimeError('CLI validation initialized graphics')
         return text
     invoke(['--help'],True,'StartScene');invoke(['--list-projects'],True,'.hproj')
+    invoke(['--fps-limit'],False,'Use --fps-limit 30')
+    invoke(['--fps-limit','60'],False,'Use --fps-limit 30')
+    invoke(['--fps-limit','30','--fps-limit','30'],False,'Use --fps-limit 30')
+    invoke(['--fps-limit','30','--opengl'],False,'requires the Metal player')
     for args in (['--unknown'],['--project'],['--project','--help'],['--help','--list-projects'],['--project','missing.hproj'],['--help','--help'],['--list-projects','--list-projects'],['--project','one.hproj','--project','two.hproj'],['unexpected.hproj']):invoke(args,False)
     root=executable.parent;original=next(root.glob('*.hproj'));saved=original.with_suffix('.saved')
     original.rename(saved)

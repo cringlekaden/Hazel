@@ -3,6 +3,7 @@
 #include "Hazel/Project/Project.h"
 #include "Hazel/Utils/PlatformUtils.h"
 #include "UI/PropertyUI.h"
+#include "UI/MaterialPreview.h"
 #include <imgui.h>
 #include <misc/cpp/imgui_stdlib.h>
 namespace Hazel
@@ -78,6 +79,7 @@ bool Pick(const char *label, std::filesystem::path &sheet, SpriteID &id, bool cl
     auto assets = state.Assets;
     const auto root = assets->Root();
     bool changed = false;
+    if (id && !clip) MaterialPreview::Tile(assets,sheet,56,2,nullptr,id);
     auto edit = PropertyUI::Text("sheet-path", "Sheet path", state.Path,
                                  {"Assets-relative .hsprites path. Choose a "
                                   "region/clip to accept the reference.",
@@ -126,6 +128,11 @@ bool Pick(const char *label, std::filesystem::path &sheet, SpriteID &id, bool cl
                 const auto choose = [&](SpriteID candidate, const std::string &name)
                 {
                     ImGui::PushID(SpriteIDText(candidate).c_str());
+                    if (!clip)
+                    {
+                        MaterialPreview::Tile(assets,ref,36,1,nullptr,candidate);
+                        ImGui::SameLine();
+                    }
                     if (ImGui::Selectable(name.c_str(), sheet == ref && id == candidate) &&
                         (!canEdit || canEdit()))
                     {

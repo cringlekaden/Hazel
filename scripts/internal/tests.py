@@ -20,7 +20,7 @@ def launcher_checks():
         runtime = next(c for c in configs if c['name'].startswith('Nutella'))
         if editor['args']:
             raise RuntimeError(platform + ' default Hazelnut F5 overrides the remembered project')
-        if runtime['args'] != ['--project', '${workspaceFolder}/examples/SceneTransitions/SceneTransitions.hproj']:
+        if runtime['args'] != ['--project', '${workspaceFolder}/examples/VesperPost/VesperPost.hproj']:
             raise RuntimeError(platform + ' Nutella development example launch changed')
     print('PASS: Linux/Windows F5 leaves editor project selection to session restore; runtime example remains explicit', flush=True)
 
@@ -103,16 +103,16 @@ def sdk_readiness_checks(working, configuration):
         resolver=hz.mono_prefix
         with patch.dict(os.environ,{'HAZEL_MONO_SDK':str(selected)}), patch.object(Path,'is_file',controlled):
             with patch.object(hz,'mono_prefix',wraps=resolver) as resolve:
-                preflight('scripts')
+                preflight('scripts',configuration)
                 assert resolve.call_count==1, 'Readiness resolved a second SDK'
             assert resolver()==selected and not consulted, 'Custom SDK ignored or default SDK consulted'
             from internal.authoring import create_project
             descriptor=create_project('Custom SDK é','CustomSDKProbe',working/'custom compiler project é')
-            hz.script_build(descriptor,'Debug')
+            hz.script_build(descriptor,configuration)
             assert (descriptor.parent/'Assets/Scripts/Binaries/CustomSDKProbe.dll').is_file()
             for name in ('lib/mono/4.5/mcs.exe','lib/mono/4.7.2-api/mscorlib.dll'):
                 unavailable.add(selected/name)
-                try:preflight('scripts')
+                try:preflight('scripts',configuration)
                 except RuntimeError as error:
                     assert str(selected) in str(error) and name in str(error), str(error)
                 else:raise RuntimeError('Incomplete explicitly selected SDK was accepted')
@@ -130,10 +130,10 @@ def sdk_readiness_checks(working, configuration):
         with patch.dict(os.environ,{'ProgramFiles(x86)':str(pack)}), \
              patch.object(authoring,'native_contract',return_value=hz.mono_prefix()), \
              patch.object(hz,'vs_toolchain') as compiler, patch.object(hz,'diagnose') as diagnose:
-            preflight('scripts');compiler.assert_called_with(False)
-            preflight('export');compiler.assert_called_with(True);diagnose.assert_called_once()
+            preflight('scripts',configuration);compiler.assert_called_with(False)
+            preflight('export',configuration);compiler.assert_called_with(True);diagnose.assert_called_once()
             reference.unlink()
-            try:preflight('scripts')
+            try:preflight('scripts',configuration)
             except RuntimeError as error:assert '.NET Framework 4.7.2' in str(error)
             else:raise RuntimeError('Missing Windows targeting pack accepted')
         print('PASS: Windows script/export compiler selection and missing managed targeting-pack diagnostics',flush=True)
@@ -143,7 +143,7 @@ def sdk_readiness_checks(working, configuration):
         hz.run([hz.binaries(configuration)/'MacOSPlatformServices/MacOSPlatformServices'],env=env)
 
 
-def authoring_checks(working):
+def authoring_checks(working,configuration):
     """Exercise the same transactional project service invoked by editor jobs."""
     import yaml
     from internal.authoring import create_project
@@ -155,7 +155,7 @@ def authoring_checks(working):
         prepare(['git','cmd'] if hz.SYSTEM=='windows' else ['git','make'])
         create_project('A portable garden é','GardenProbe',destination)
         assert not (destination/'Assets/Scripts/Binaries/GardenProbe.dll').exists()
-        hz.script_build(destination/'GardenProbe.hproj','Debug')
+        hz.script_build(destination/'GardenProbe.hproj',configuration)
     finally:os.environ['PATH']=saved_path
     descriptor=destination/'GardenProbe.hproj'
     config=yaml.safe_load(descriptor.read_text(encoding='utf-8'))['Project']
@@ -210,7 +210,7 @@ def test(configuration, profile='native', suite='all', only=None):
         working=Path(temporary)
         hz.yaml_tools()
         if global_checks:
-            sdk_readiness_checks(working,configuration);authoring_checks(working)
+            sdk_readiness_checks(working,configuration);authoring_checks(working,configuration)
         hz.copy_tree(hz.ROOT/'Hazel/Resources',working/'assets')
         if os.environ.get('HAZEL_TEST_METAL_EDITOR'):
             hz.copy_tree(base/'Hazelnut/Resources/shaders/metal',working/'assets/shaders/metal')
@@ -219,11 +219,15 @@ def test(configuration, profile='native', suite='all', only=None):
         hz.copy_tree(hz.ROOT/'tests/fixtures/assets',working/'assets')
         typography_inputs(working)
         hz.copy_tree(hz.ROOT/'tests/fixtures/AuthoringProject',working/'AuthoringProject')
+        if 'SceneFoundationSmoke' in names:
+            hz.copy_tree(hz.ROOT/'tests/fixtures/CapsuleCourse',working/'CapsuleCourse')
         hz.copy_changed(base/'MigrationManagedFixture/MigrationManagedFixture.dll',working/'AuthoringProject/Assets/Scripts/Binaries/Regression.dll')
-        if hz.SYSTEM=='macos' and 'EditorSmoke' in names:
+        focused_editor = (os.environ.get('HAZEL_TEST_EDITOR_CLOSE_PROJECT') or
+                          os.environ.get('HAZEL_TEST_EDITOR_SWITCH_PROJECT'))
+        if hz.SYSTEM=='macos' and 'EditorSmoke' in names and not focused_editor:
             # Test the committed tutorial, never an owner's in-progress project.
             from internal.testing.projects import snapshot
-            tutorial=snapshot('Sandbox',working/'tutorial','Sandbox.hproj')
+            tutorial=snapshot('Tutorial',working/'tutorial','Tutorial.hproj')
             hz.script_build(tutorial,configuration)
         from internal.testing.projects import snapshot, snapshot_studio
         reference=snapshot('RenderingReference',working/'rendering-reference','RenderingReference.hproj')
@@ -238,7 +242,8 @@ def test(configuration, profile='native', suite='all', only=None):
         env['HAZEL_SAVE_ROOT']=str(working/'saves')
         if hz.SYSTEM=='macos':
             env['DYLD_LIBRARY_PATH']=str(hz.mono_prefix()/'lib')
-            if 'EditorSmoke' in names:env['HAZEL_FINAL_UI_PROJECT']=str(tutorial)
+            if 'EditorSmoke' in names and not focused_editor:
+                env['HAZEL_FINAL_UI_PROJECT']=str(tutorial)
         if hz.SYSTEM=='linux':env['LD_LIBRARY_PATH']=str(hz.mono_prefix()/'lib')
         private=working/'executables';private.mkdir()
         if hz.SYSTEM=='windows' and profile in ('software','gl41') and any(r['graphics'] and r['name'] in names for r in records):
@@ -329,6 +334,9 @@ def test(configuration, profile='native', suite='all', only=None):
                     if product.returncode or 'SMOKE: 60 rendered frames' not in product_text or 'SMOKE PASS: application teardown completed' not in product_text:
                         raise RuntimeError('Rendering Reference content-only player failed: '+str(product_log)+'\n'+product_text)
                 print('PASS: actual Nutella Core_v1 orthographic/perspective startup, 60 rendered frames and teardown without a script module',flush=True)
+            if name=='EditorSmoke' and env.get('HAZEL_TEST_EDITOR_SWITCH_PROJECT'):
+                if 'PASS: switched projects in the native editor and rendered the new scene' not in evidence:
+                    raise RuntimeError('Selected editor project switch did not complete: '+str(log))
             if name=='EditorSmoke' and env.get('HAZEL_FINAL_UI_PROJECT'):
                 tutorial='PASS: native tutorial Inspector, composed creation/duplicate/delete/property undo, prefab instantiate, save/reopen and repeated Play/Stop in a private project'
                 if tutorial not in evidence:raise RuntimeError('Selected tutorial authoring did not execute: '+str(log))

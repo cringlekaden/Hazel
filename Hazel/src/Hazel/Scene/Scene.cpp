@@ -1,4 +1,5 @@
 #include "hzpch.h"
+#include "Hazel/Core/FileSystem.h"
 #include "Scene.h"
 #include "AuthoredEntityReferences.h"
 #include "Entity.h"
@@ -49,6 +50,11 @@ namespace Hazel {
         CancelPendingLifecycle(); // Cleanup callbacks may retire gameplay-owned instances.
         m_Audio.reset();
         m_IsRunning = false;
+        m_SkeletalInstances.clear();
+        m_JointAttachments.clear();
+        m_SkeletalClocks.clear();
+        ClearAnimationMarkers();
+        StopPhysics3D();
 		OnPhysics2DStop();
 	}
 
@@ -373,6 +379,7 @@ namespace Hazel {
         FlushParenting();
         auto starts=std::move(m_PendingStart);m_PendingStart.clear();
         SynchronizePhysics2D();
+        SynchronizePhysics3D();
         for(auto id:starts) {auto entity=GetEntityByUUID(id);
             if(entity && IsEntityValid(id)) {
                 if(entity.HasComponent<AudioSourceComponent>() && entity.GetComponent<AudioSourceComponent>().PlayOnStart)PlayAudio(entity);
@@ -502,7 +509,13 @@ namespace Hazel {
         StopAudio(entity);
         DestroyNativeScript(entity);
         DestroyPhysicsBody(entity);
+        RemovePhysics3D(id, false);
+        RemovePhysics3D(id, true);
 		RemoveRelationship(id);
+        m_SkeletalInstances.erase(id);
+        m_JointAttachments.erase(id);
+        ClearAnimationMarkers(id);
+        m_SkeletalClocks.erase(id);
         m_EntityMap.erase(entity.GetUUID());
         m_AuthoringStructureVersions.erase(id);
         m_AuthoringLifetimes.erase(id);
@@ -537,10 +550,16 @@ namespace Hazel {
                 if (!m_Registry.get<ScriptComponent>(handle).ClassName.empty())
                     throw std::logic_error("Managed scene scripts require an initialized project script engine");
 		m_IsRunning = true; m_Stopping = false;
+        m_SkeletalInstances.clear();
+        m_JointAttachments.clear();
+        m_SkeletalClocks.clear();
+        ClearAnimationMarkers();
+        m_StandaloneAnimationClock = {};
         for(auto e:m_Registry.view<SpriteAnimationComponent>())m_Registry.get<SpriteAnimationComponent>(e).ResetRuntime();
         PrepareSprites(true);
 
 		OnPhysics2DStart();
+        StartPhysics3D();
 
 
 
@@ -564,6 +583,11 @@ namespace Hazel {
         CancelPendingLifecycle(); // Cleanup callbacks may retire gameplay-owned instances.
         m_Audio.reset();
         m_IsRunning = false;
+        m_SkeletalInstances.clear();
+        m_JointAttachments.clear();
+        m_SkeletalClocks.clear();
+        ClearAnimationMarkers();
+        StopPhysics3D();
 		OnPhysics2DStop();
         m_Stopping=false;
 	}
@@ -571,18 +595,20 @@ namespace Hazel {
 	void Scene::OnSimulationStart()
 	{
 		OnPhysics2DStart();
+        StartPhysics3D();
         for(auto e:m_Registry.view<SpriteAnimationComponent>()) m_Registry.get<SpriteAnimationComponent>(e).ResetRuntime();
         PrepareSprites(true);
 	}
 
 	void Scene::OnSimulationStop()
 	{
+        StopPhysics3D();
 		OnPhysics2DStop();
         for(auto e:m_Registry.view<SpriteAnimationComponent>()) m_Registry.get<SpriteAnimationComponent>(e).ResetRuntime();
 	}
 
     void Scene::OnUpdateRuntime(Timestep ts, SceneRenderView *renderView,
-                                const Ref<Framebuffer> &display, const SceneCameraView* inspection)
+                                const Ref<Framebuffer> &display, const SceneCameraView* inspection, bool reviewInput)
     {
         FlushLifecycle(); // Administrative work commits even while simulation is paused.
 		if (!m_IsPaused || m_StepFrames > 0)
@@ -592,6 +618,7 @@ namespace Hazel {
 			// Update scripts
 			{
                 struct CallbackPhase {bool &Active;explicit CallbackPhase(bool &value):Active(value){Active=true;}~CallbackPhase(){Active=false;}} callbackPhase(m_UIScriptCallbacks);
+                DispatchAnimationMarkers();
 				// C# Entity OnUpdate
                 std::vector<UUID> updates;
                 for(auto root:GetChildren())for(auto id:GetSubtree(GetEntityByUUID(root)))if(GetEntityByUUID(id).HasComponent<ScriptComponent>())updates.push_back(id);
@@ -614,6 +641,7 @@ namespace Hazel {
 			}
 
             AdvanceAnimations(ts);
+            AdvanceSkeletalAnimations(ts);
 			// Physics
 			{
 				SynchronizePhysics2D(); // Native callbacks may add entities/components too.
@@ -638,8 +666,20 @@ namespace Hazel {
 					transform.Rotation.z = body->GetAngle();
 				}
 			}
+            AdvancePhysics3D(ts.GetSeconds(), reviewInput);
+            if (!m_Physics3D)
+            {
+                const auto ticks = m_StandaloneAnimationClock.Advance(ts.GetSeconds(), m_IsPaused);
+                for (unsigned step = 0; step < ticks; ++step)
+                    TickSkeletalOutputs(m_StandaloneAnimationClock.Ticks - ticks + step + 1);
+                m_CharacterPresentationAlpha = m_IsPaused ? 1.f : m_StandaloneAnimationClock.PresentationAlpha();
+            }
+            if (UpdateCharacterCamera() && renderView)
+                renderView->Reset();
 		}
+        else SynchronizePhysics3D();
 
+        UpdateJointAttachments();
         CommitUIScreens(); // Requests from script callbacks commit after all callbacks have returned.
         m_UI->Advance(ts.GetSeconds());
         PrepareSprites();
@@ -692,9 +732,9 @@ namespace Hazel {
             frame.SceneIdentity = GetIdentity();
             frame.Presentation.Validate();
             SceneRenderer::Render(
-                frame, renderView ? *renderView : local, display, [] {}, [this] { RenderUI(); });
+                frame, renderView ? *renderView : local, display, [] {}, [this, &display] { RenderUI(display); });
         }
-        else RenderUI(); // CPU-only updates and lightweight UI need no graphics pass.
+        else RenderUI(display); // CPU-only updates and lightweight UI need no graphics pass.
     }
 
     void Scene::OnUpdateSimulation(Timestep ts, NavigationCamera &camera, SceneRenderView *view,
@@ -704,6 +744,7 @@ namespace Hazel {
 		{
 			if (m_IsPaused) --m_StepFrames;
             AdvanceAnimations(ts);
+            AdvanceSkeletalAnimations(ts);
 			SynchronizePhysics2D();
 			// Physics
 			{
@@ -727,16 +768,20 @@ namespace Hazel {
 					transform.Rotation.z = body->GetAngle();
 				}
 			}
+            AdvancePhysics3D(ts.GetSeconds());
 		}
+        else SynchronizePhysics3D();
 
 		// Render
+        UpdateJointAttachments();
         RenderScene(camera, view, display, ts);
     }
 
     void Scene::OnUpdateEditor(Timestep ts, NavigationCamera &camera, SceneRenderView *view,
                                const Ref<Framebuffer> &display)
     {
-		// Render
+        AdvanceSkeletalAnimations(ts);
+        UpdateJointAttachments();
         RenderScene(camera, view, display, ts);
     }
 
@@ -925,7 +970,7 @@ namespace Hazel {
         {
             SceneCameraView cameraView{camera.GetViewProjection(),camera.GetPosition(),-camera.GetForwardDirection(),camera.Navigation()==EditorNavigation::Planar};
             cameraView.View=camera.GetViewMatrix();cameraView.Projection=camera.GetProjection();
-            DrawView(cameraView,view,display, ts);
+            DrawView(cameraView, view, display, ts, &m_RenderError);
         }
         catch (const std::exception &e)
         {
@@ -937,16 +982,21 @@ namespace Hazel {
                 display->Cancel();display->Bind();display->ClearEditor(m_Presentation.Background);
                 display->ClearAttachment(1,-1);
             }
-            RenderUI();
+            RenderUI(display);
         }
     }
     void Scene::DrawView(const SceneCameraView &camera, SceneRenderView *view,
-                         const Ref<Framebuffer> &display, Timestep ts)
+                         const Ref<Framebuffer> &display, Timestep ts, std::string *bindingErrors)
     {
         PrepareSprites();
         SceneRenderView local;
-        auto frame = SceneRenderer::Collect(*this, camera,display?glm::uvec2(display->GetSpecification().Width,display->GetSpecification().Height):glm::uvec2(0));
+        auto rasterExtent = display
+            ? glm::uvec2(display->GetSpecification().Width, display->GetSpecification().Height) : glm::uvec2(0);
+        if (view && view->TemporalCoverageEighths == 7 && display)
+            rasterExtent = glm::max(glm::uvec2(1), (rasterExtent * 7u + 4u) / 8u);
+        auto frame = SceneRenderer::Collect(*this, camera, rasterExtent, false, bindingErrors);
         frame.FrameSeconds = ts.GetSeconds();
+        TraceCharacterView(frame, rasterExtent);
         if (view) {
             frame.Debug = view->Debug;
             frame.LocalLightingView = view->LocalLightingView;
@@ -956,11 +1006,13 @@ namespace Hazel {
         }
         SceneRenderer::Render(
             frame, view ? *view : local, display,
-            [this, camera] { DrawWorld2D(camera.ViewProjection); }, [this] { RenderUI(); });
+            [this, camera] { DrawWorld2D(camera.ViewProjection); },
+            [this, &display] { RenderUI(display); DrawPhysics3DHUD(); }, nullptr, this);
     }
     void Scene::DrawWorld2D(const glm::mat4 &matrix)
     {
         Renderer2D::BeginScene(matrix);
+        DrawPhysics3D();
 
         // Draw sprites
 		{
@@ -971,8 +1023,8 @@ namespace Hazel {
                     if(!IsEntityValid(m_Registry.get<IDComponent>(entity).ID) || m_Registry.has<UIRectComponent>(entity))continue;
 
                 auto* draw=RenderedSprite(Entity(entity,this));
-                if(draw) Renderer2D::DrawSprite(GetWorldTransform({entity,this}),*draw,sprite.Color,(int)entity);
-                else Renderer2D::DrawQuad(GetWorldTransform({entity,this}),glm::vec4(1,0,1,1),(int)entity);
+                if(draw) Renderer2D::DrawSprite(GetRenderWorldTransform({entity,this}),*draw,sprite.Color,(int)entity);
+                else Renderer2D::DrawQuad(GetRenderWorldTransform({entity,this}),glm::vec4(1,0,1,1),(int)entity);
 			}
 		}
 
@@ -984,7 +1036,7 @@ namespace Hazel {
 				auto [transform, circle] = view.get<TransformComponent, CircleRendererComponent>(entity);
                     if(!IsEntityValid(m_Registry.get<IDComponent>(entity).ID) || m_Registry.has<UIRectComponent>(entity))continue;
 
-				Renderer2D::DrawCircle(GetWorldTransform({entity,this}), circle.Color, circle.Thickness, circle.Fade, (int)entity);
+				Renderer2D::DrawCircle(GetRenderWorldTransform({entity,this}), circle.Color, circle.Thickness, circle.Fade, (int)entity);
 			}
 		}
 
@@ -997,7 +1049,7 @@ namespace Hazel {
                     if(!IsEntityValid(m_Registry.get<IDComponent>(entity).ID) || m_Registry.has<UIRectComponent>(entity))continue;
 
 				ResolveTextFonts(text,m_Assets,text.Spans);
-                    Renderer2D::DrawString(text.TextString, GetWorldTransform({entity,this}), text, (int)entity);
+                    Renderer2D::DrawString(text.TextString, GetRenderWorldTransform({entity,this}), text, (int)entity);
 			}
 		}
 
@@ -1048,22 +1100,47 @@ namespace Hazel {
         for(auto e:m_Registry.view<SpriteAnimationComponent>()) {
             auto& a=m_Registry.get<SpriteAnimationComponent>(e);
             const bool runtime=m_IsRunning || static_cast<bool>(m_PhysicsWorld);
-            if(!a.Initialized || (!runtime && !(a.Current==a.DefaultClip))) {
-                a.ResetRuntime();a.Current=a.DefaultClip;a.Initialized=true;a.Playback.Reset(runtime && a.Autoplay && a.DefaultClip.Clip!=0);
+            if(!a.Initialized || a.PreparedGraph!=a.Graph || (!runtime && !(a.Current==a.DefaultClip))) {
+                a.ResetRuntime();a.Current=a.DefaultClip;a.PreparedGraph=a.Graph;a.Initialized=true;a.Playback.Reset(runtime && a.Autoplay && a.DefaultClip.Clip!=0);
             }
             if(a.PreparedEpoch!=epoch) {
-                a.PreparedEpoch=epoch;a.Resolved.reset();a.Error.clear();
+                a.PreparedEpoch=epoch;
+                a.Resolved.reset();
+                a.Error.clear();
+                a.GraphError.clear();
                 try {
                     if(!Entity(e,this).HasComponent<SpriteRendererComponent>()) throw std::runtime_error("Animation requires Sprite Renderer");
                     if(!std::isfinite(a.Speed) || a.Speed<0) throw std::runtime_error("Animation speed must be finite and nonnegative");
-                    if(a.Current.Clip) {
-                        if(!m_Assets) throw std::runtime_error("Animation needs a project asset root");
-                        a.Resolved=m_Assets->Clip(a.Current);a.Playback.Scrub(a.Resolved->Definition(),a.Playback.Time);
+                    auto previous = std::move(a.ResolvedGraph);
+                    if(!a.Graph.empty()) {
+                        try {
+                            if(!m_Assets) throw std::runtime_error("Graph needs a project asset root");
+                            a.ResolvedGraph=m_Assets->Graph(a.Graph);
+                        } catch(const std::exception& error) {
+                            a.GraphError=error.what();
+                            HZ_CORE_WARN("Sprite graph '{}' on '{}': {}. Using sprite fallback.", a.Graph.generic_u8string(),
+                                         m_Registry.get<TagComponent>(e).Tag, a.GraphError);
+                        }
+                    }
+                    if(a.ResolvedGraph) {
+                        if(previous!=a.ResolvedGraph)
+                            a.GraphInstance.Reset(a.ResolvedGraph->Definition,a.Playback,runtime && a.Autoplay);
+                        a.Resolved=a.ResolvedGraph->Clips.at(a.GraphInstance.Active);
+                    } else {
+                        if(previous) {
+                            a.GraphInstance={};
+                            a.Playback.Reset(runtime && a.Autoplay && a.Current.Clip!=0);
+                        }
+                        if(a.Current.Clip) {
+                            if(!m_Assets) throw std::runtime_error("Animation needs a project asset root");
+                            a.Resolved=m_Assets->Clip(a.Current);
+                            a.Playback.Scrub(a.Resolved->Definition(),a.Playback.Time);
+                        }
                     }
                 } catch(const std::exception& error) {a.Error=error.what();HZ_CORE_ERROR("Animation '{}': {}",m_Registry.get<TagComponent>(e).Tag,a.Error);}
             }
             if(!std::isfinite(a.Speed) || a.Speed<0)a.Error="Animation speed must be finite and nonnegative";
-            if(strict && !a.Error.empty()) throw std::runtime_error(a.Error);
+            if(strict && !a.Error.empty() && (a.Graph.empty() || a.GraphError.empty())) throw std::runtime_error(a.Error);
         }
     }
     void Scene::ValidateSprites() {
@@ -1079,10 +1156,22 @@ namespace Hazel {
         try {
             if(!entity || !entity.BelongsTo(this) || !entity.HasComponent<SpriteAnimationComponent>()) throw std::runtime_error("Animation component is missing");
             if(!entity.HasComponent<SpriteRendererComponent>() || !m_Assets || !reference.Clip) throw std::runtime_error("Animation requires a valid clip and Sprite Renderer");
-            auto resolved=m_Assets->Clip(reference);
             auto& a=entity.GetComponent<SpriteAnimationComponent>();
+            if(!a.Graph.empty()) throw std::runtime_error("Use SetGraphBool to control a graph-bound sprite");
+            auto resolved=m_Assets->Clip(reference);
             a.Current=reference;a.Resolved=resolved;a.PreparedEpoch=m_Assets->Epoch();a.Initialized=true;a.Error.clear();a.Playback.Reset(true);return true;
         } catch(const std::exception& error) {HZ_CORE_ERROR("Play animation: {}",error.what());return false;}
+    }
+    bool Scene::SetSpriteGraphBool(Entity entity, const std::string& parameter, bool value)
+    {
+        CheckThread();
+        if (!m_IsRunning || !entity || !entity.BelongsTo(this) || !entity.HasComponent<SpriteAnimationComponent>())
+            return false;
+        auto& animation = entity.GetComponent<SpriteAnimationComponent>();
+        if (!animation.Initialized || (m_Assets && animation.PreparedEpoch != m_Assets->Epoch()))
+            PrepareSprites();
+        return animation.ResolvedGraph &&
+               animation.GraphInstance.SetBool(animation.ResolvedGraph->Definition, parameter, value);
     }
     void Scene::AdvanceAnimations(double timestep)
     {
@@ -1090,8 +1179,14 @@ namespace Hazel {
         for(auto e:m_Registry.view<SpriteAnimationComponent>()) {
             auto& a=m_Registry.get<SpriteAnimationComponent>(e);
             if(a.Resolved) {
-                try {a.Playback.Advance(a.Resolved->Definition(),timestep,a.Speed);}
-                catch(const std::exception& error) {a.Error=error.what();a.Playback.Playing=false;}
+                try {
+                    if (a.ResolvedGraph) {
+                        if (a.GraphInstance.Advance(a.ResolvedGraph->Definition,a.Resolved->Definition(),a.Playback,timestep,a.Speed))
+                            a.Resolved=a.ResolvedGraph->Clips.at(a.GraphInstance.Active);
+                    } else a.Playback.Advance(a.Resolved->Definition(),timestep,a.Speed);
+                } catch(const std::exception& error) {
+                    a.Error=error.what();a.Playback.Playing=false;a.GraphInstance.Running=false;
+                }
             }
         }
     }
@@ -1100,8 +1195,19 @@ namespace Hazel {
         if(!entity || !entity.HasComponent<SpriteRendererComponent>()) return nullptr;
         if(entity.HasComponent<SpriteAnimationComponent>()) {
             auto& a=entity.GetComponent<SpriteAnimationComponent>();
-            if(!a.Error.empty()) return nullptr;
-            if(a.Resolved && a.Playback.Frame<a.Resolved->Frames.size()) return a.Resolved->Frames[a.Playback.Frame].get();
+            if(!a.Error.empty()) return a.GraphError.empty() ? nullptr : entity.GetComponent<SpriteRendererComponent>().Resolved.Data.get();
+            if(a.Resolved && a.Playback.Frame<a.Resolved->Frames.size()) {
+                static const bool traceGraphs=FileSystem::GetEnvironmentPath("HAZEL_SPRITE_GRAPH_TRACE")=="1";
+                const auto sample=std::make_pair(a.GraphInstance.Active,a.Playback.Frame);
+                if(traceGraphs && m_IsRunning && a.ResolvedGraph && a.LastGraphSample!=sample) {
+                    a.LastGraphSample=sample;
+                    const auto* state=a.ResolvedGraph->Definition.Find(sample.first);
+                    const auto region=a.Resolved->Definition().Frames[sample.second].Region;
+                    HZ_CORE_INFO("Sprite graph draw entity={} state={} frame={} region={}",uint64_t(entity.GetUUID()),
+                                 state->Name,sample.second,SpriteIDText(region));
+                }
+                return a.Resolved->Frames[a.Playback.Frame].get();
+            }
         }
         return entity.GetComponent<SpriteRendererComponent>().Resolved.Data.get();
     }
@@ -1189,7 +1295,11 @@ namespace Hazel {
     template<> void Scene::OnComponentAdded<PointLightComponent>(Entity,PointLightComponent&) {}
     template<> void Scene::OnComponentAdded<SpotLightComponent>(Entity,SpotLightComponent&) {}
     template<> void Scene::OnComponentAdded<ReflectionProbeComponent>(Entity,ReflectionProbeComponent&) {}
+    template<> void Scene::OnComponentAdded<JointAttachmentComponent>(Entity,JointAttachmentComponent&) {}
     template<> void Scene::OnComponentAdded<MeshRendererComponent>(Entity,MeshRendererComponent&) {}
+    template<> void Scene::OnComponentAdded<StaticCollider3DComponent>(Entity, StaticCollider3DComponent&) { m_Physics3DDirty = true; }
+    template<> void Scene::OnComponentAdded<CharacterControllerComponent>(Entity, CharacterControllerComponent&) { m_Physics3DDirty = true; }
+    template<> void Scene::OnComponentAdded<CapsuleProbe3DComponent>(Entity, CapsuleProbe3DComponent&) { m_Physics3DDirty = true; }
     template<> void Scene::OnComponentAdded<UICanvasComponent>(Entity,UICanvasComponent&) {}
     template<> void Scene::OnComponentAdded<UIRectComponent>(Entity,UIRectComponent&) {}
     template<> void Scene::OnComponentAdded<UILayoutComponent>(Entity,UILayoutComponent&) {}

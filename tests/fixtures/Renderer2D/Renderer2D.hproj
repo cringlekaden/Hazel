@@ -1,0 +1,13 @@
+Project:
+  Version: 1
+  AuthoringVersion: 1
+  SaveNamespace: cringlekaden.HazelRenderer2D
+  Name: Renderer2D
+  StartScene: Scenes/Renderer2D.hazel
+  AssetDirectory: Assets
+  ScriptModulePath: Scripts/Binaries/Renderer2D.dll
+
+  NewSceneDefaults:
+    Projection: Orthographic
+    Navigation: Planar
+    Presentation: {Mode: DisplayReferred, Background: [0.010022826, 0.010022826, 0.010022826, 1]}

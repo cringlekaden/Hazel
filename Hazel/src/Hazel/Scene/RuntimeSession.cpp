@@ -95,7 +95,7 @@ namespace Hazel {
         m_Stopping = true;
         m_UIAdapter.Cancel();m_UIEdgeScene=0;m_UINeutralLatch=false;
         m_ExitRequested=false;m_AudioVolume=1;
-        m_Pending.reset(); m_Identity = 0; m_InputEnabled = false;
+        m_Pending.reset(); m_Identity = 0; m_InputEnabled = m_PreviousGameplayInput = false;
         // Unbind before native OnDestroy, so retired callbacks cannot queue work.
         if (ScriptEngine::GetRuntimeSession() == this) ScriptEngine::SetRuntimeSession(nullptr);
         if (m_Scene) m_Scene->OnRuntimeStop();
@@ -137,6 +137,7 @@ namespace Hazel {
         m_Scene->OnRuntimeStop();
         auto previous = std::move(m_Scene);
         m_Scene = std::move(candidate); m_Stopping = false;
+        ClearGameplayKeyPresses();
         CancelCameraInspectionGesture();m_Inspection.reset();
         m_Scene->SetAudioMasterVolume(m_AudioVolume);
         ScriptEngine::SetRuntimeSession(this);
@@ -166,17 +167,32 @@ namespace Hazel {
         CommitPendingTransition(); // One transition at most; target OnCreate waits one more frame.
         m_Updating = true;
         try {
-            GameUI::DeviceSample sample;sample.Point=m_Mouse;sample.Pad=Input::GetGamepad();
-            for(auto b:m_UIAdapter.Bindings().Actions)for(int key:{b.Key,b.Alternate})if(key>=0)sample.Keys[size_t(key)]=Input::IsKeyPressed(KeyCode(key));
-            for(auto key:{Key::LeftShift,Key::RightShift,Key::LeftControl,Key::RightControl,Key::LeftAlt,Key::RightAlt,Key::LeftSuper,Key::RightSuper})sample.Keys[key]=Input::IsKeyPressed(key);
-            sample.Mouse[size_t(m_UIAdapter.Bindings().PointerButton)]=Input::IsMouseButtonPressed(MouseCode(m_UIAdapter.Bindings().PointerButton));
+            GameUI::DeviceSample sample;
+            sample.Point = m_Mouse;
+            if (Application::TryGet())
+            {
+                sample.Pad = Input::GetGamepad();
+                for (auto binding : m_UIAdapter.Bindings().Actions)
+                    for (int key : {binding.Key, binding.Alternate})
+                        if (key >= 0) sample.Keys[size_t(key)] = Input::IsKeyPressed(KeyCode(key));
+                for (auto key : {Key::LeftShift, Key::RightShift, Key::LeftControl, Key::RightControl,
+                                 Key::LeftAlt, Key::RightAlt, Key::LeftSuper, Key::RightSuper})
+                    sample.Keys[key] = Input::IsKeyPressed(key);
+                const auto pointerButton = m_UIAdapter.Bindings().PointerButton;
+                sample.Mouse[size_t(pointerButton)] = Input::IsMouseButtonPressed(MouseCode(pointerButton));
+            }
             RouteUIInput(sample,timestep.GetSeconds(),m_InputEnabled&&!m_Inspection);
             SceneCameraView inspection;
             if(m_Inspection) {
                 inspection={m_Inspection->GetViewProjection(),m_Inspection->GetPosition(),-m_Inspection->GetForwardDirection(),false};
                 inspection.View=m_Inspection->GetViewMatrix();inspection.Projection=m_Inspection->GetProjection();
             }
-            m_Scene->OnUpdateRuntime(timestep, &m_View, m_Display,m_Inspection?&inspection:nullptr);
+            const bool gameplay = IsGameplayInputEnabled();
+            if (m_PreviousGameplayInput && !gameplay) m_Scene->ClearCharacterCommands();
+            m_PreviousGameplayInput = gameplay;
+            m_FrameKeyPresses = gameplay ? m_NextKeyPresses : decltype(m_NextKeyPresses){};
+            m_NextKeyPresses.reset();
+            m_Scene->OnUpdateRuntime(timestep, &m_View, m_Display, m_Inspection ? &inspection : nullptr, gameplay);
             m_Updating = false;
         }
         catch (...) { m_Updating = false; throw; }
@@ -188,12 +204,24 @@ namespace Hazel {
         if(!width||!height)SetInput(m_Mouse,false);
     }
     void RuntimeSession::ResizeFramebuffer(uint32_t width,uint32_t height) {
-        CheckThread();m_FramebufferExplicit=true;m_FramebufferSize={width,height};
+        CheckThread();
+        if (!width || !height) m_View.Suspend();
+        m_FramebufferExplicit=true;m_FramebufferSize={width,height};
         if(m_Scene)m_Scene->SetUIFramebufferSize(m_FramebufferSize);
         if(!width||!height)SetInput(m_Mouse,false);
     }
     bool RuntimeSession::IsGameplayInputEnabled() const {return !m_Inspection&&m_InputEnabled&&m_GameplayEnabled&&!m_UINeutralLatch&&m_Width&&m_Height&&(!m_FramebufferExplicit||(m_FramebufferSize.x>0&&m_FramebufferSize.y>0))&&(!m_Scene||!m_Scene->IsGameplayInputBlocked());}
     bool RuntimeSession::IsGameplayMouseEnabled() const {return !m_Inspection&&m_InputEnabled&&m_GameplayEnabled&&!m_UINeutralLatch&&m_Width&&m_Height&&(!m_FramebufferExplicit||(m_FramebufferSize.x>0&&m_FramebufferSize.y>0))&&(!m_Scene||!m_Scene->IsGameplayPointerBlocked());}
+    bool RuntimeSession::WasGameplayKeyPressed(KeyCode key) const
+    {
+        const auto index = size_t(key);
+        return m_Updating && index < m_FrameKeyPresses.size() && m_FrameKeyPresses[index];
+    }
+    void RuntimeSession::ClearGameplayKeyPresses()
+    {
+        m_NextKeyPresses.reset();
+        m_FrameKeyPresses.reset();
+    }
     void RuntimeSession::SubmitUIEvent(Event& event,glm::vec2 mouse,bool enabled) {
         if(m_Inspection){
             if(event.GetEventType()==EventType::WindowLostFocus||event.GetEventType()==EventType::WindowResize||
@@ -211,6 +239,10 @@ namespace Hazel {
         const bool command=Input::IsKeyPressed(Key::LeftControl)||Input::IsKeyPressed(Key::RightControl)||Input::IsKeyPressed(Key::LeftAlt)||Input::IsKeyPressed(Key::RightAlt)||Input::IsKeyPressed(Key::LeftSuper)||Input::IsKeyPressed(Key::RightSuper);
         if(event.GetEventType()==EventType::KeyTyped){auto cp=static_cast<KeyTypedEvent&>(event).GetKeyCode();try{m_UIAdapter.TextEdge({Text::EditCommand::Insert,Text::EncodeScalar(cp)});}catch(const std::exception& e){HZ_CORE_WARN("Text input rejected: {}",e.what());}}
         if(event.GetEventType()==EventType::KeyPressed){auto& e=static_cast<KeyPressedEvent&>(event);
+            const auto keyIndex = size_t(e.GetKeyCode());
+            if (!e.IsRepeat() && keyIndex < m_NextKeyPresses.size() &&
+                IsGameplayInputEnabled() && !m_Scene->IsUITextInputOwned())
+                m_NextKeyPresses.set(keyIndex);
             if(m_Scene->IsUITextEditing()){
                 const int mods=e.GetModifiers();bool sh=mods<0?shift:(mods&1)!=0;
                 bool ctrl=mods<0?(Input::IsKeyPressed(Key::LeftControl)||Input::IsKeyPressed(Key::RightControl)):(mods&2)!=0;
@@ -226,7 +258,7 @@ namespace Hazel {
         }
         if(event.GetEventType()==EventType::KeyReleased)m_UIAdapter.KeyEdge(static_cast<KeyReleasedEvent&>(event).GetKeyCode(),false,false,shift,command);
     }
-    void RuntimeSession::CancelUIGestures(){CheckThread();if(m_Scene&&m_Scene->IsGameplayInputBlocked())m_UINeutralLatch=true;m_UIAdapter.Cancel();if(m_Scene)m_Scene->CancelUIInput();}
+    void RuntimeSession::CancelUIGestures(){CheckThread();ClearGameplayKeyPresses();if(m_Scene&&m_Scene->IsGameplayInputBlocked())m_UINeutralLatch=true;m_UIAdapter.Cancel();if(m_Scene){m_Scene->CancelUIInput();m_Scene->ClearCharacterCommands();}}
     void RuntimeSession::RouteUIInput(const GameUI::DeviceSample& sample,float seconds,bool enabled){
         CheckThread();if(!m_Scene)return;
         if(m_UIEdgeScene!=m_Scene->GetIdentity()){m_UIAdapter.Cancel();m_UIEdgeScene=m_Scene->GetIdentity();}
@@ -264,7 +296,7 @@ namespace Hazel {
         CheckThread(); m_Mouse = position;
         m_InputEnabled = enabled&&m_Width&&m_Height&&(!m_FramebufferExplicit||(m_FramebufferSize.x>0&&m_FramebufferSize.y>0));
         m_GameplayEnabled=m_InputEnabled;
-        if(!m_InputEnabled){if(m_Scene&&m_Scene->IsGameplayInputBlocked())m_UINeutralLatch=true;m_UIAdapter.Cancel();m_UIEdgeScene=0;if(m_Scene)m_Scene->CancelUIInput();}
+        if(!m_InputEnabled){ClearGameplayKeyPresses();if(m_Scene&&m_Scene->IsGameplayInputBlocked())m_UINeutralLatch=true;m_UIAdapter.Cancel();m_UIEdgeScene=0;if(m_Scene){m_Scene->CancelUIInput();m_Scene->ClearCharacterCommands();}}
     }
     bool RuntimeSession::GetMouseWorldPosition(glm::vec2& position) const {
         if (!m_Scene || !IsGameplayMouseEnabled() || !m_Width || !m_Height || m_Mouse.x < 0 || m_Mouse.y < 0 || m_Mouse.x >= m_Width || m_Mouse.y >= m_Height) return false;

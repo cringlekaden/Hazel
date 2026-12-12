@@ -21,7 +21,7 @@ archive SHA-256 `5c6e497a2f36552cb5ffb112c413a6af39c0f3c47653662b90b4fa6499822fd
 The complete archive LICENSE is retained byte-for-byte, including Bitstream Vera,
 Arev and contributed-glyph notices. Redistribution with notices is permitted;
 modified-font naming and standalone-sale restrictions apply. No face is modified,
-subsetted or installed as a system font. Sandbox’s explicitly authored UI Tutorial
+subsetted or installed as a system font. The UI tutorial fixture
 now redistributes these exact bytes as `Assets/Fonts/Corpus.ttf`, with the complete
 notice; other games and application resources do not implicitly include it. Input remains
 below Hazel's existing 4 MiB limit. Latin/Greek/Cyrillic source coverage in engine
@@ -36,7 +36,7 @@ the upstream generators. Conformance tests check dependency behavior independent
 of Hazel's selected-script/layout policy, which is tested separately.
 
 The test corpora/conformance files remain outside runtime Resources/Assets and
-are not implicitly included in application/game exports. The explicit Sandbox
+are not implicitly included in application/game exports. The explicit UI
 tutorial face above is a project-owned dependency, not a test-directory export.
 
 ## Run the CPU check

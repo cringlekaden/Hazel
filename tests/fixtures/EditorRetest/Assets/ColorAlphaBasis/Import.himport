@@ -1,0 +1,35 @@
+Import:
+  Version: 1
+  Recipe: StaticMesh_v1
+  Producer: glTF2/TinyGLTF-0d9ce1a9561688c6c6e7471430d15a50a0b15f1a/Mikk-3e895b49d05ea07e4c2133156cfa94369e19e409/HTex-1/Basis-45d5f41015eecd9570d5a3f89ab9cc0037a25063/Zstd-f8745da6ff1ad1e7bab384bd1f9d742439278e99
+  ID: 64e2f3ed9ac74774
+  Generation: 7c65b0b3c32da641
+  PrefabRoot: c4ced7310cd0e216
+  Source: ColorAlphaBasis/source/Source.gltf
+  SourceHash: b87e0eeaf141195250cb6b4685bc0b86d23ef25e8df7110c8aad447dee5d5458
+  Scene: -1
+  Prefab: ColorAlphaBasis/Model.hprefab
+  PrefabSource: c88968cf207bc07bb0ce437646e10cd9f04e0ddd59ba843d99f5ab282bac0f87
+  PrefabAcceptedHash: 99d1cf53923e259884538844faae4ce58fbc46a370bbce527c3199608bdbbb98
+  Materials:
+    - ID: 824f5b06327bc45d
+      Source: 59307b4e68384470fdf7b9e88b3d533b2557e67accd82b92507b9691f9460ebe
+      Output: ColorAlphaBasis/materials/824f5b06327bc45d.hmat
+      AcceptedHash: d7cbdb20d80f2e7fea174bb78f19f8563b11d313bf46aaddd16cc9a22f495571
+      SourceKey: material:0
+  Meshes:
+    - ID: 0823a1770e0ef365
+      Source: fd75c741489f9227138e84c326a89ae5f321999ca5eca70d9048c7ea96d483c1
+      Output: ColorAlphaBasis/meshes/0823a1770e0ef365.hmesh
+      Geometry: ColorAlphaBasis/generations/7c65b0b3c32da641/0823a1770e0ef365.hgeom
+      GeometryHash: 54d5bfd49780c643e05fdb3c6b0ff3ff13e980fe5ba190a3926bf1785ec0f58e
+      SourceKey: mesh:0
+      Slots:
+        - ID: e00951072ceac0f2
+          Source: adce3678a7a1e4739c019189809e501d0cbfb4d9d9ce0f6ca4458cc963046351
+          SourceKey: mesh:0/primitive:0
+          Material: ColorAlphaBasis/materials/824f5b06327bc45d.hmat
+  Nodes:
+    - ID: 350eb8b9aadcc956
+      Source: 6b27c328afa8810b4bb231efc8976e682bc51dc54c42cd4441a7c49d130a3c9d
+      SourceKey: node:0

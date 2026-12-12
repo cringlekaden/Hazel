@@ -9,10 +9,11 @@ struct MetalTemporalConstants {
     glm::mat4 SkyMotion{1}; // Current stable ray to previous clip, with translation removed.
 };
 static_assert(sizeof(MetalTemporalConstants)==96,"Temporal constant ABI");
+enum class MetalOpaqueResolve { Temporal, Spatial, Coverage, Layered, GeometryComposite };
 struct MetalTemporalPipeline {
     NS::SharedPtr<MTL::Library> Library;
     NS::SharedPtr<MTL::ComputePipelineState> State;
-    explicit MetalTemporalPipeline(MetalDevice& device);
+    explicit MetalTemporalPipeline(MetalDevice& device, MetalOpaqueResolve mode);
 };
 struct MetalTemporalHistory {
     std::shared_ptr<const MetalFramebufferAttachments> Color; // RGB radiance / alpha depth, separate exact R32Sint IDs.
@@ -24,10 +25,13 @@ struct MetalTemporalCounters {
     explicit MetalTemporalCounters(MetalDevice& device);
 };
 struct MetalTemporalPass {
-    std::shared_ptr<MetalTemporalPipeline> Pipeline;
+    std::shared_ptr<MetalTemporalPipeline> Pipeline, GeometryComposite;
     std::shared_ptr<MetalTemporalHistory> Current, Previous;
+    std::shared_ptr<std::atomic<bool>> Submitted;
+    bool Spatial = false;
+    bool Layered = false;
     MetalTemporalConstants Constants;
-    NS::SharedPtr<MTL4::ArgumentTable> Arguments;
+    NS::SharedPtr<MTL4::ArgumentTable> Arguments, GeometryArguments;
     NS::SharedPtr<MTL4::CounterHeap> Counters;
     std::shared_ptr<MetalTemporalCounters> CounterOwner;
     uint64_t Frequency=0, Serial=0;

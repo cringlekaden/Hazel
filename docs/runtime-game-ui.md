@@ -2,11 +2,11 @@
 
 Runtime UI is ordinary scene content; it runs in Nutella without ImGui. World and UI text share shaped CPU layout and glyph-ID pages; sprites keep their existing rendering path. Gameplay decisions belong in C#.
 
-[Documentation](README.md) · [Editor guide](editor-guide.md) · [Sandbox UI Tutorial](../examples/Sandbox/README.md)
+[Documentation](README.md) · [Editor guide](editor-guide.md) · [UI tutorial fixture](../tests/fixtures/Tutorial/README.md)
 
 Start with the five-page tutorial, then use this page as the authoring/API reference.
 
-![Sandbox tutorial controls](images/ui-tutorial-controls.png)
+![UI tutorial controls](images/ui-tutorial-controls.png)
 *Authored controls share layout, focus, styles and event ownership. Linux/Nutella capture.*
 
 **Find a subject:** [Menus and owners](#build-a-menu) · [Sizing](#canonical-sizing-and-containers) · [Inspector/history](#inspect-and-edit-ui) · [Fonts](#font-families-and-declared-coverage) · [Input](#ui-input-and-focus) · [Screens](#author-a-composed-screen-flow) · [Values](#composed-value-controls) · [Scrolling](#static-scroll-content) · [Tabs/tooltips](#tabs-static-lists-and-purpose-tooltips) · [Text entry](#runtime-text-entry) · [Styles](#shared-appearance-and-templates) · [Emphasis](#display-text-emphasis)
@@ -337,7 +337,7 @@ overwrites an existing file. Associate the correct notices yourself: an associat
 is not evidence that a font can legally be redistributed. Existing Open Sans
 faces use their shipped Apache license. The linked typography dependencies and
 notices are listed in [the typography notice ledger](../scripts/dependencies/licenses/typography/NOTICE.md);
-Sandbox explicitly imports DejaVu with its own project notice. Test-only font
+The fixture explicitly imports DejaVu with its own project notice. Test-only font
 fixtures are not automatically shipped with games.
 
 Save, Reopen/discard, Reload saved and normal Save All/unsaved-document guards
@@ -374,7 +374,7 @@ its notices, then verifies that the dependencies are included. Packages preserve
 relative structure and also ship engine Open Sans/resources/licenses. No system
 font or source-checkout fallback is used. Nonempty obsolete UI FontPath fields
 are unsupported; writers only emit Text FontFamily/FontStyle. An empty historical
-marker carries no selection and is ignored (including the preserved Sandbox draft).
+marker carries no selection and is ignored.
 
 Measurement, wrapping, family previews, ordinary world text and runtime UI now
 consume the same immutable CPU results and accepted face versions. No old/new
@@ -975,7 +975,7 @@ Controllers enter/exit/cancel; text needs a supported committed-text source.
 `GameUI.IsTextInputOwned` reports editing/rearming ownership; raw UI key queries
 are suppressed during it, along with normal gameplay input.
 Linux Xwayland evidence is not native Wayland support. See the
-[implementation contract](design/runtime-ui-integration.md#bounded-runtime-text-entry-fixed-endpoint-slice)
+implementation contract
 for source mappings, resource accounting and platform limits.
 
 
@@ -1116,40 +1116,19 @@ rich editing, cross-family fallback or expanded script guarantee is provided.
 
 ## Repository examples and tutorial
 
-Open Sandbox, Build Scripts, then open **Scenes/UI Tutorial.hazel** from Content
-Browser and Play. The protected Start scene and startup choice remain unchanged.
-[Sandbox's short tutorial guide](../examples/Sandbox/README.md) maps each page
-to the authored components, script, styles, prefab, and input workflow. To export
-it as the starting experience, choose Startup scene in Project Settings in a
-private project copy before exporting. Nutella does not accept an ad-hoc scene
-command-line override.
+Open a copy of the [UI tutorial fixture](../tests/fixtures/Tutorial/README.md),
+build scripts and press Play. The startup scene is **Scenes/UI Tutorial.hazel**.
+The fixture guide maps each page to the authored components, event owner, styles
+and prefab. Vesper Post uses a managed canvas for its title and flight menu.
 
-All applicable example menus use explicit owners and the current action stream.
-MeadowRun and SceneTransitions retain small technical/demo menus; Skybound's
-result screen belongs to Game. LastLightkeeper demonstrates title/Continue,
-New Game confirmation, pause/Resume, Settings, return-to-title/Quit confirmations,
-dialogue and HUD without an example-only input or drawing path.
-
-Lightkeeper Sound settings apply real session mute/master volume. Navigation
-settings use the existing player UI binding overrides. Changes apply immediately;
-Back keeps accepted changes. Audio persists separately in `presentation`, input
-in `engine-ui-bindings`; neither changes `journey`. Failed writes show that the
-current session is applied but not saved. Hazelnut Play keeps these memory-only.
 `Game.AudioVolume` is finite [0,1] session gain; `Game.Exit()` defers to the host
 (Stop Play in Hazelnut, close Nutella). Stop resets session gain and exit requests.
 No unsupported display option or automatic rollback-on-Back is advertised.
 
-Lightkeeper audio drag/Adjust changes are live previews until release/confirm
-(or explicit Cancel restoring the starting value). Interrupted previews remain
-visible in the current scene but are not silently saved; a new completed edit
-saves them. Scene re-entry reads the last saved sound settings. Back never rolls
-back completed edits. The settings status distinguishes preview from saved data.
-
 For repeatable repository-data checks, `python scripts/hazel.py test-games
---config Release --profile native` exercises all examples and the tutorial through
-the production scene/session APIs, including isolated save failures. To include
+--config Release --profile native` checks Vesper Post’s menu transition, Cairn Relay startup and the UI tutorial through the production scene and session APIs. To include
 the tutorial's private-copy authoring sequence in the regular editor suite, set
-`HAZEL_FINAL_UI_PROJECT` to the absolute `examples/Sandbox/Sandbox.hproj` path
+`HAZEL_FINAL_UI_PROJECT` to the absolute `tests/fixtures/Tutorial/Tutorial.hproj` path
 before `python scripts/hazel.py test --config Release --profile native`.
 These checks use synthetic input and native editor commands, not physical
 keyboard/controller, clipboard-layout or competent-reader acceptance.

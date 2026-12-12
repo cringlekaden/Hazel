@@ -1,0 +1,795 @@
+{
+  "Version": 6,
+  "ID": "cairn-surveyor",
+  "Entry": "idle",
+  "Parameters": [
+    {
+      "ID": "Side",
+      "Type": "Float",
+      "Default": 0
+    },
+    {
+      "ID": "Forward",
+      "Type": "Float",
+      "Default": 0
+    },
+    {
+      "ID": "Moving",
+      "Type": "Bool",
+      "Default": 0
+    },
+    {
+      "ID": "Run",
+      "Type": "Bool",
+      "Default": 0
+    },
+    {
+      "ID": "RequestedSpeed",
+      "Type": "Float",
+      "Default": 0
+    },
+    {
+      "ID": "ResolvedSpeed",
+      "Type": "Float",
+      "Default": 0
+    },
+    {
+      "ID": "VerticalVelocity",
+      "Type": "Float",
+      "Default": 0
+    },
+    {
+      "ID": "Grounded",
+      "Type": "Bool",
+      "Default": 0
+    },
+    {
+      "ID": "Jumped",
+      "Type": "Trigger",
+      "Default": 0
+    },
+    {
+      "ID": "Landed",
+      "Type": "Trigger",
+      "Default": 0
+    },
+    {
+      "ID": "Sprint",
+      "Type": "Bool",
+      "Default": 0
+    },
+    {
+      "ID": "FootPlacementWeight",
+      "Type": "Float",
+      "Default": 1
+    },
+    {
+      "ID": "LateralIntent",
+      "Type": "Float",
+      "Default": 0
+    },
+    {
+      "ID": "ForwardIntent",
+      "Type": "Float",
+      "Default": 0
+    },
+    {
+      "ID": "TurnIntent",
+      "Type": "Float",
+      "Default": 0
+    }
+  ],
+  "Transitions": [
+    {
+      "ID": "start",
+      "From": "idle",
+      "To": "locomotion",
+      "Priority": 4,
+      "Fade": 0.15,
+      "Conditions": [
+        {
+          "Parameter": "Moving",
+          "Op": "Equal",
+          "Value": 1
+        }
+      ]
+    },
+    {
+      "ID": "stop",
+      "From": "locomotion",
+      "To": "idle",
+      "Priority": 4,
+      "Fade": 0.15,
+      "Conditions": [
+        {
+          "Parameter": "Moving",
+          "Op": "Equal",
+          "Value": 0
+        }
+      ]
+    },
+    {
+      "ID": "locomotion-run",
+      "From": "locomotion",
+      "To": "run",
+      "Priority": 5,
+      "Fade": 0.16,
+      "Conditions": [
+        {
+          "Parameter": "Run",
+          "Op": "Equal",
+          "Value": 1
+        }
+      ],
+      "MatchPhase": true
+    },
+    {
+      "ID": "run-locomotion",
+      "From": "run",
+      "To": "locomotion",
+      "Priority": 4,
+      "Fade": 0.16,
+      "Conditions": [
+        {
+          "Parameter": "Run",
+          "Op": "Equal",
+          "Value": 0
+        }
+      ],
+      "MatchPhase": true
+    },
+    {
+      "ID": "idle-takeoff",
+      "From": "idle",
+      "To": "takeoff",
+      "Priority": 0,
+      "Fade": 0.06,
+      "Conditions": [
+        {
+          "Parameter": "Jumped",
+          "Op": "Equal",
+          "Value": 1
+        },
+        {
+          "Parameter": "Grounded",
+          "Op": "Equal",
+          "Value": 0
+        }
+      ]
+    },
+    {
+      "ID": "idle-airborne",
+      "From": "idle",
+      "To": "airborne",
+      "Priority": 1,
+      "Fade": 0.1,
+      "Conditions": [
+        {
+          "Parameter": "Grounded",
+          "Op": "Equal",
+          "Value": 0
+        }
+      ]
+    },
+    {
+      "ID": "locomotion-takeoff",
+      "From": "locomotion",
+      "To": "takeoff",
+      "Priority": 0,
+      "Fade": 0.06,
+      "Conditions": [
+        {
+          "Parameter": "Jumped",
+          "Op": "Equal",
+          "Value": 1
+        },
+        {
+          "Parameter": "Grounded",
+          "Op": "Equal",
+          "Value": 0
+        }
+      ]
+    },
+    {
+      "ID": "locomotion-airborne",
+      "From": "locomotion",
+      "To": "airborne",
+      "Priority": 1,
+      "Fade": 0.1,
+      "Conditions": [
+        {
+          "Parameter": "Grounded",
+          "Op": "Equal",
+          "Value": 0
+        }
+      ]
+    },
+    {
+      "ID": "run-takeoff",
+      "From": "run",
+      "To": "takeoff",
+      "Priority": 0,
+      "Fade": 0.06,
+      "Conditions": [
+        {
+          "Parameter": "Jumped",
+          "Op": "Equal",
+          "Value": 1
+        },
+        {
+          "Parameter": "Grounded",
+          "Op": "Equal",
+          "Value": 0
+        }
+      ]
+    },
+    {
+      "ID": "run-airborne",
+      "From": "run",
+      "To": "airborne",
+      "Priority": 1,
+      "Fade": 0.1,
+      "Conditions": [
+        {
+          "Parameter": "Grounded",
+          "Op": "Equal",
+          "Value": 0
+        }
+      ]
+    },
+    {
+      "ID": "sprint-takeoff",
+      "From": "sprint",
+      "To": "takeoff",
+      "Priority": 0,
+      "Fade": 0.06,
+      "Conditions": [
+        {
+          "Parameter": "Jumped",
+          "Op": "Equal",
+          "Value": 1
+        },
+        {
+          "Parameter": "Grounded",
+          "Op": "Equal",
+          "Value": 0
+        }
+      ]
+    },
+    {
+      "ID": "sprint-airborne",
+      "From": "sprint",
+      "To": "airborne",
+      "Priority": 1,
+      "Fade": 0.1,
+      "Conditions": [
+        {
+          "Parameter": "Grounded",
+          "Op": "Equal",
+          "Value": 0
+        }
+      ]
+    },
+    {
+      "ID": "run-sprint",
+      "From": "run",
+      "To": "sprint",
+      "Priority": 2,
+      "Fade": 0.12,
+      "Conditions": [
+        {
+          "Parameter": "Sprint",
+          "Op": "Equal",
+          "Value": 1
+        }
+      ],
+      "MatchPhase": true
+    },
+    {
+      "ID": "sprint-run",
+      "From": "sprint",
+      "To": "run",
+      "Priority": 4,
+      "Fade": 0.12,
+      "Conditions": [
+        {
+          "Parameter": "Sprint",
+          "Op": "Equal",
+          "Value": 0
+        }
+      ],
+      "MatchPhase": true
+    },
+    {
+      "ID": "takeoff-land",
+      "From": "takeoff",
+      "To": "land",
+      "Priority": 0,
+      "Fade": 0.06,
+      "Conditions": [
+        {
+          "Parameter": "Landed",
+          "Op": "Equal",
+          "Value": 1
+        },
+        {
+          "Parameter": "Grounded",
+          "Op": "Equal",
+          "Value": 1
+        }
+      ]
+    },
+    {
+      "ID": "takeoff-airborne",
+      "From": "takeoff",
+      "To": "airborne",
+      "Priority": 1,
+      "Fade": 0.1,
+      "Conditions": [],
+      "ExitTime": 0.75
+    },
+    {
+      "ID": "airborne-land",
+      "From": "airborne",
+      "To": "land",
+      "Priority": 0,
+      "Fade": 0.08,
+      "Conditions": [
+        {
+          "Parameter": "Grounded",
+          "Op": "Equal",
+          "Value": 1
+        }
+      ]
+    },
+    {
+      "ID": "land-takeoff",
+      "From": "land",
+      "To": "takeoff",
+      "Priority": 0,
+      "Fade": 0.06,
+      "Conditions": [
+        {
+          "Parameter": "Jumped",
+          "Op": "Equal",
+          "Value": 1
+        },
+        {
+          "Parameter": "Grounded",
+          "Op": "Equal",
+          "Value": 0
+        }
+      ]
+    },
+    {
+      "ID": "land-airborne",
+      "From": "land",
+      "To": "airborne",
+      "Priority": 1,
+      "Fade": 0.1,
+      "Conditions": [
+        {
+          "Parameter": "Grounded",
+          "Op": "Equal",
+          "Value": 0
+        }
+      ]
+    },
+    {
+      "ID": "land-locomotion",
+      "From": "land",
+      "To": "locomotion",
+      "Priority": 2,
+      "Fade": 0.13,
+      "Conditions": [
+        {
+          "Parameter": "Moving",
+          "Op": "Equal",
+          "Value": 1
+        }
+      ],
+      "ExitTime": 0.25
+    },
+    {
+      "ID": "land-idle",
+      "From": "land",
+      "To": "idle",
+      "Priority": 3,
+      "Fade": 0.13,
+      "Conditions": [],
+      "ExitTime": 0.65
+    }
+  ],
+  "Reach": {
+    "Joints": [
+      "node:38",
+      "node:37",
+      "node:36"
+    ],
+    "Space": "Model",
+    "TargetEntity": 0,
+    "Target": [
+      -0.32,
+      1.04,
+      0.24
+    ],
+    "Pole": [
+      -0.8,
+      1.12,
+      -0.18
+    ],
+    "MinAngle": 8,
+    "MaxAngle": 170,
+    "Weight": 1
+  },
+  "Motions": [
+    {
+      "ID": "idle",
+      "Name": "Idle Loop",
+      "Clip": "231359d309a8384a203bb6bf5150143e490b745a68656f6895a670746a854a4d",
+      "Rate": 1,
+      "Start": 0,
+      "Loop": true
+    },
+    {
+      "ID": "locomotion",
+      "Name": "Steered walk",
+      "Clip": "99e9eca501b289ded1968efa05a9950d76afd92286a0861f114291b9d7f8d65b",
+      "Rate": 1,
+      "Start": 0,
+      "Loop": true,
+      "Blend2D": {
+        "Version": 1,
+        "ParameterX": "Side",
+        "ParameterY": "Forward",
+        "Points": [
+          {
+            "ID": "outbound",
+            "ClipState": "outbound",
+            "X": 0,
+            "Y": 1
+          },
+          {
+            "ID": "return",
+            "ClipState": "return",
+            "X": 0,
+            "Y": -1
+          },
+          {
+            "ID": "port",
+            "ClipState": "port",
+            "X": -1,
+            "Y": 0
+          },
+          {
+            "ID": "starboard",
+            "ClipState": "starboard",
+            "X": 1,
+            "Y": 0
+          }
+        ]
+      }
+    },
+    {
+      "ID": "run",
+      "Name": "Jog Fwd Loop",
+      "Clip": "286abeac24736202bbfd2acb4d9c956561e8015ad6a986e0a6944bb3de4160f9",
+      "Rate": 1,
+      "Start": 0,
+      "Loop": true
+    },
+    {
+      "ID": "sprint",
+      "Name": "Sprint Loop",
+      "Clip": "e0654d81a30680bd19575d8cee585f37bed2c6d56e9dd6ddba963e29e5d99e06",
+      "Rate": 1,
+      "Start": 0,
+      "Loop": true
+    },
+    {
+      "ID": "takeoff",
+      "Name": "Jump Start",
+      "Clip": "55d3dfaab1f8ab4e990d116c5539c4e9ba31a0c6029d2dbd0df9206dcdc02e54",
+      "Rate": 1,
+      "Start": 0,
+      "Loop": false
+    },
+    {
+      "ID": "airborne",
+      "Name": "Jump Loop",
+      "Clip": "b258cd28965f103895bdb7c847945bf2ab9356d784fe17ef1bbd71c74eb89a90",
+      "Rate": 1,
+      "Start": 0,
+      "Loop": true
+    },
+    {
+      "ID": "land",
+      "Name": "Jump Land",
+      "Clip": "9640c0fced62a80eb144f1b8ade7906e2c1d700c38a3dabb5a9278c72f5884eb",
+      "Rate": 1,
+      "Start": 0,
+      "Loop": false
+    },
+    {
+      "ID": "outbound",
+      "Name": "Outbound stride",
+      "Clip": "99e9eca501b289ded1968efa05a9950d76afd92286a0861f114291b9d7f8d65b",
+      "Rate": 1,
+      "Start": 0,
+      "Loop": true
+    },
+    {
+      "ID": "return",
+      "Name": "Return stride",
+      "Clip": "2e259e7f4ce2118a7d99720f7682ed8ddb70b8465d4a39fbbd26c51223442fac",
+      "Rate": 0.95,
+      "Start": 0,
+      "Loop": true,
+      "ClipMesh": "Characters/MeasuredStep.hclips"
+    },
+    {
+      "ID": "port",
+      "Name": "Port stride",
+      "Clip": "2e259e7f4ce2118a7d99720f7682ed8ddb70b8465d4a39fbbd26c51223442fac",
+      "Rate": 1,
+      "Start": 0,
+      "Loop": true,
+      "ClipMesh": "Characters/MeasuredStep.hclips"
+    },
+    {
+      "ID": "starboard",
+      "Name": "Starboard stride",
+      "Clip": "2e259e7f4ce2118a7d99720f7682ed8ddb70b8465d4a39fbbd26c51223442fac",
+      "Rate": 1,
+      "Start": 0,
+      "Loop": true,
+      "ClipMesh": "Characters/MeasuredStep.hclips"
+    }
+  ],
+  "RootGraph": {
+    "Nodes": [
+      {
+        "ID": "output",
+        "Operation": "Output Pose"
+      },
+      {
+        "ID": "machine",
+        "Operation": "State Machine"
+      },
+      {
+        "ID": "reach",
+        "Operation": "Two-Bone IK",
+        "Defaults": {
+          "Weight": 0.42
+        }
+      },
+      {
+        "ID": "feet",
+        "Operation": "Foot Placement"
+      },
+      {
+        "ID": "foot-weight",
+        "Operation": "Input",
+        "Binding": "FootPlacementWeight",
+        "Type": "Float"
+      }
+    ],
+    "Connections": [
+      {
+        "ID": "machine-reach",
+        "From": "feet",
+        "To": "reach",
+        "Port": "Pose"
+      },
+      {
+        "ID": "final",
+        "From": "reach",
+        "To": "output",
+        "Port": "Pose"
+      },
+      {
+        "ID": "ground-pose",
+        "From": "machine",
+        "To": "feet",
+        "Port": "Pose"
+      },
+      {
+        "ID": "foot-influence",
+        "From": "foot-weight",
+        "To": "feet",
+        "Port": "Weight"
+      }
+    ]
+  },
+  "StateGraphs": {
+    "idle": {
+      "Nodes": [
+        {
+          "ID": "output",
+          "Operation": "Output Pose"
+        },
+        {
+          "ID": "motion",
+          "Operation": "Animation Player",
+          "Binding": "idle"
+        }
+      ],
+      "Connections": [
+        {
+          "ID": "final",
+          "From": "motion",
+          "To": "output",
+          "Port": "Pose"
+        }
+      ]
+    },
+    "locomotion": {
+      "Nodes": [
+        {
+          "ID": "output",
+          "Operation": "Output Pose"
+        },
+        {
+          "ID": "motion",
+          "Operation": "Blend Space 2D",
+          "Binding": "locomotion"
+        },
+        {
+          "ID": "Side",
+          "Operation": "Input",
+          "Binding": "Side",
+          "Type": "Float"
+        },
+        {
+          "ID": "Forward",
+          "Operation": "Input",
+          "Binding": "Forward",
+          "Type": "Float"
+        }
+      ],
+      "Connections": [
+        {
+          "ID": "final",
+          "From": "motion",
+          "To": "output",
+          "Port": "Pose"
+        },
+        {
+          "ID": "axis-X",
+          "From": "Side",
+          "To": "motion",
+          "Port": "X"
+        },
+        {
+          "ID": "axis-Y",
+          "From": "Forward",
+          "To": "motion",
+          "Port": "Y"
+        }
+      ]
+    },
+    "run": {
+      "Nodes": [
+        {
+          "ID": "output",
+          "Operation": "Output Pose"
+        },
+        {
+          "ID": "motion",
+          "Operation": "Animation Player",
+          "Binding": "run"
+        }
+      ],
+      "Connections": [
+        {
+          "ID": "final",
+          "From": "motion",
+          "To": "output",
+          "Port": "Pose"
+        }
+      ]
+    },
+    "sprint": {
+      "Nodes": [
+        {
+          "ID": "output",
+          "Operation": "Output Pose"
+        },
+        {
+          "ID": "motion",
+          "Operation": "Animation Player",
+          "Binding": "sprint"
+        }
+      ],
+      "Connections": [
+        {
+          "ID": "final",
+          "From": "motion",
+          "To": "output",
+          "Port": "Pose"
+        }
+      ]
+    },
+    "takeoff": {
+      "Nodes": [
+        {
+          "ID": "output",
+          "Operation": "Output Pose"
+        },
+        {
+          "ID": "motion",
+          "Operation": "Animation Player",
+          "Binding": "takeoff"
+        }
+      ],
+      "Connections": [
+        {
+          "ID": "final",
+          "From": "motion",
+          "To": "output",
+          "Port": "Pose"
+        }
+      ]
+    },
+    "airborne": {
+      "Nodes": [
+        {
+          "ID": "output",
+          "Operation": "Output Pose"
+        },
+        {
+          "ID": "motion",
+          "Operation": "Animation Player",
+          "Binding": "airborne"
+        }
+      ],
+      "Connections": [
+        {
+          "ID": "final",
+          "From": "motion",
+          "To": "output",
+          "Port": "Pose"
+        }
+      ]
+    },
+    "land": {
+      "Nodes": [
+        {
+          "ID": "output",
+          "Operation": "Output Pose"
+        },
+        {
+          "ID": "motion",
+          "Operation": "Animation Player",
+          "Binding": "land"
+        }
+      ],
+      "Connections": [
+        {
+          "ID": "final",
+          "From": "motion",
+          "To": "output",
+          "Port": "Pose"
+        }
+      ]
+    }
+  },
+  "FootPlacement": {
+    "Pelvis": "node:51",
+    "Sole": 0.085,
+    "CastHeight": 0.35,
+    "PelvisLimit": 0.14,
+    "Left": [
+      "node:46",
+      "node:45",
+      "node:44"
+    ],
+    "Right": [
+      "node:50",
+      "node:49",
+      "node:48"
+    ],
+    "PlantHeight": 0.015,
+    "ReleaseHeight": 0.045
+  }
+}

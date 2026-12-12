@@ -6,11 +6,16 @@
 #include "Hazel/Utils/PlatformUtils.h"
 #include "SpriteWidgets.h"
 #include "UI/PropertyUI.h"
+#include "UI/MaterialPreview.h"
 #include <algorithm>
-#include <cctype>
+#include <numeric>
+#include <optional>
 #include <cmath>
-#include <glm/gtc/type_ptr.hpp>
+#include <cstdio>
+#include <cstring>
+#include <utility>
 #include <imgui.h>
+#include <imgui_internal.h>
 #include <misc/cpp/imgui_stdlib.h>
 namespace Hazel
 {
@@ -22,6 +27,56 @@ bool UInt(const char *label, uint32_t &v)
 {
     return PropertyUI::Scalar(label, label, ImGuiDataType_U32, &v);
 }
+template <class Sheet>
+auto FindRegion(Sheet &sheet, SpriteID id)
+{
+    auto it = std::find_if(sheet.Regions.begin(), sheet.Regions.end(),
+                           [id](const auto &region) { return region.ID == id; });
+    return it == sheet.Regions.end() ? nullptr : &*it;
+}
+template <class Sheet>
+auto FindClip(Sheet &sheet, SpriteID id)
+{
+    auto it = std::find_if(sheet.Clips.begin(), sheet.Clips.end(),
+                           [id](const auto &clip) { return clip.ID == id; });
+    return it == sheet.Clips.end() ? nullptr : &*it;
+}
+template <class Item>
+std::string DefaultName(const char *prefix, const std::vector<Item> &items)
+{
+    for (size_t i = items.size() + 1;; ++i)
+    {
+        auto name = std::string(prefix) + std::to_string(i);
+        if (std::none_of(items.begin(), items.end(), [&](const Item &item) { return item.Name == name; }))
+            return name;
+    }
+}
+bool ValidRect(const SpriteSheetDefinition &sheet, const PixelRect &rect)
+{
+    return rect.Width && rect.Height &&
+           uint64_t(rect.X) + rect.Width <= sheet.Sampling.Width &&
+           uint64_t(rect.Y) + rect.Height <= sheet.Sampling.Height;
+}
+glm::vec2 RectEnd(const PixelRect &rect)
+{
+    return {uint64_t(rect.X) + rect.Width, uint64_t(rect.Y) + rect.Height};
+}
+bool CommitScalar(const char *label, ImGuiDataType type, void *value, const char *format = nullptr)
+{
+    PropertyUI::Row row(label, label);
+    row.Width();
+    return ImGui::InputScalar("##value", type, value, nullptr, nullptr, format, ImGuiInputTextFlags_EnterReturnsTrue);
+}
+bool CommitName(const char *label, std::string &value)
+{
+    return PropertyUI::Text(label, label, value, {}, ImGuiInputTextFlags_EnterReturnsTrue).Changed;
+}
+std::string DurationText(double time)
+{
+    char text[48]{};
+    std::snprintf(text, sizeof(text), "%.4g s", time);
+    return text;
+}
 } // namespace
 bool SpriteSheetPanel::CanEdit() const
 {
@@ -32,39 +87,55 @@ void SpriteSheetPanel::Close()
     m_Document.reset();
     m_Texture.reset();
     m_Open = m_Focused = false;
-    m_FrameKeys.clear();
-    m_Selected = m_SelectedClip = m_AddFrameRegion = 0;
+    m_Selected = m_SelectedClip = 0;
+    m_SelectedFrame = 0;
+    m_AssignedTo.clear();
+    m_RegionSearch.clear();
+    m_ClipSearch.clear();
     m_Playback.Reset();
     m_Gesture = 0;
     ++m_Identity;
 }
 bool SpriteSheetPanel::Assign(bool clip, SpriteID id)
 {
+    return Assign(clip, id, CaptureTarget ? CaptureTarget() : SceneTarget{});
+}
+bool SpriteSheetPanel::Assign(bool clip, SpriteID id, SceneTarget target)
+{
     if (!CanEdit() || !m_Document)
         return false;
-    const auto target = CaptureTarget ? CaptureTarget() : SceneTarget{};
-    if (!target.Scene || !target.Entity)
+    const auto sceneEdit = Availability ? Availability(EditorAction::EditScene) : ActionAvailability{};
+    if (!sceneEdit || !target.Entity || !TargetName || TargetName(target).empty())
     {
-        m_Error = "Select a scene entity before assigning";
+        m_Error = sceneEdit.Reason ? sceneEdit.Reason : "Select an available scene entity before assigning.";
         return false;
     }
-    // Saving precedes resource resolution and mutation. The controller validates
-    // both captured target identities again after Save completes.
+    if (clip && Dirty())
+    {
+        m_Error = "Save the sheet before assigning the clip.";
+        return false;
+    }
     if (Dirty() && !Save())
         return false;
-    if (!CanEdit())
-        return false;
-    if (clip)
-        return AssignClip && AssignClip({m_Document->Reference(), id}, target);
-    return AssignSprite && AssignSprite({m_Document->Reference(), id}, target);
+    const bool applied = clip ? AssignClip && AssignClip({m_Document->Reference(), id}, target)
+                              : AssignSprite && AssignSprite({m_Document->Reference(), id}, target);
+    if (applied)
+        m_Error.clear();
+    else
+        m_Error = "Assignment failed. Check the clip or region and select the scene entity again.";
+    return applied;
 }
 void SpriteSheetPanel::Bind(const Ref<ProjectAssets> &assets)
 {
+    m_ImagePending=m_FinishImage=false;
     m_Assets = assets;
+    m_ReplaceTexture = {};
     m_Document.reset();
     m_Texture.reset();
     m_Open = m_Focused = m_Create = m_Import = m_Recovery = m_ResumeImport = m_ResumeCreate = false;
     m_Selected = m_SelectedClip = m_DeleteID = 0;
+    m_SelectedFrame = 0;
+    m_AssignedTo.clear();
     m_GridPreview.clear();
     m_DeleteUses.clear();
     m_Playback.Reset();
@@ -73,10 +144,6 @@ void SpriteSheetPanel::Bind(const Ref<ProjectAssets> &assets)
     m_Error.clear();
     m_RecoveryPath.clear();
     m_RecoveryError.clear();
-    m_FrameKeys.clear();
-    m_AddFrameRegion = 0;
-    m_RegionSearch.clear();
-    m_ClipSearch.clear();
     ++m_Identity;
 }
 void SpriteSheetPanel::Fail(const std::exception &e)
@@ -102,6 +169,11 @@ bool SpriteSheetPanel::Open(const std::filesystem::path &path)
     }
     m_Document = std::move(doc);
     m_Selected = m_SelectedClip = 0;
+    m_SelectedFrame = 0;
+    m_AssignedTo.clear();
+    m_RegionSearch.clear();
+    m_ClipSearch.clear();
+    SelectDefaults();
     m_GridPreview.clear();
     m_Playback.Reset();
     m_Gesture = 0;
@@ -111,9 +183,7 @@ bool SpriteSheetPanel::Open(const std::filesystem::path &path)
     m_RecoveryPath.clear();
     m_RecoveryError.clear();
     m_Error.clear();
-    m_Pan = {12, 12};
-    m_FrameKeys.clear();
-    m_AddFrameRegion = 0;
+    m_Fit = true;
     ++m_Identity;
     return true;
 }
@@ -145,23 +215,46 @@ void SpriteSheetPanel::BeginCreate(const std::filesystem::path &path)
     m_CreateDestination = destination.generic_u8string();
     m_Create = true;
 }
-void SpriteSheetPanel::BeginImport()
+void SpriteSheetPanel::BeginImport(const std::filesystem::path& folder, bool sheetAsset,
+                                 const std::filesystem::path& replace,const std::filesystem::path& input)
 {
     if (!CanEdit())
         return;
-    auto source = FileDialogs::OpenFile("Images\0*.png;*.jpg;*.jpeg;*.bmp;*.tga\0");
+    auto source = input.empty() ? FileDialogs::OpenFile("Images\0*.png;*.jpg;*.jpeg;*.bmp;*.tga\0") : input.generic_u8string();
     if (source.empty())
         return;
+    m_ReplaceTexture = {};
+    if (!replace.empty())
+    {
+        try { m_ReplaceTexture.Open(Project::ResolveOwnedAsset(m_Assets->Root(),replace)); }
+        catch (const std::exception& e) { Fail(e); return; }
+    }
+    m_ImportCreateSheet = sheetAsset;
     m_ImportSource = source;
     m_ImportDestination =
-        (std::filesystem::path("Textures") / std::filesystem::u8path(source).filename())
+        (replace.empty() ? (folder / std::filesystem::u8path(source).filename()).lexically_normal() : replace)
             .generic_u8string();
     m_Import = true;
-    m_Imported = false;
+    const auto existing=Project::MakeAssetReference(m_Assets->Root(),std::filesystem::u8path(source));
+    m_ExistingImage=replace.empty() && !existing.is_absolute();
+    m_Imported=m_ExistingImage;
+    if (m_ExistingImage) m_ImportDestination=existing.generic_u8string();
     m_Error.clear();
     auto sheet = std::filesystem::u8path(m_ImportDestination);
     sheet.replace_extension(".hsprites");
     m_CreateDestination = sheet.generic_u8string();
+}
+void SpriteSheetPanel::FinishImageImport(bool success,const std::string& diagnostic)
+{
+    m_ImagePending=false;
+    m_FinishImage=success;
+    m_Imported=success;
+    m_Error=success ? "" : diagnostic;
+    if (success)
+    {
+        m_ReplaceTexture={};
+        if (RevealPublished) RevealPublished(std::filesystem::u8path(m_ImportDestination));
+    }
 }
 bool SpriteSheetPanel::Save()
 {
@@ -172,6 +265,7 @@ bool SpriteSheetPanel::Save()
         m_Error = Availability ? Availability(EditorAction::SaveAsset).Reason : "Editing unavailable";
         return false;
     }
+    CancelGesture();
     try
     {
         m_Document->Save(Resources::Get().UserData/"recovery");
@@ -195,9 +289,9 @@ bool SpriteSheetPanel::Discard()
             m_Document->Discard();
             m_PreviewStale = true;
             m_Playback.Reset();
-            m_Selected = m_SelectedClip = m_AddFrameRegion = 0;
-            m_FrameKeys.clear();
-            m_Error.clear();
+            m_Selected = m_SelectedClip = 0;
+            SelectDefaults();
+                    m_Error.clear();
         }
         catch (const std::exception &e)
         {
@@ -209,11 +303,11 @@ bool SpriteSheetPanel::Discard()
 }
 void SpriteSheetPanel::Tick(double timestep)
 {
-    if (!m_Document || !m_SelectedClip || !m_Playback.Playing)
+    if (!m_Open || !m_Document || !m_SelectedClip || !m_Playback.Playing)
         return;
     try
     {
-        m_Playback.Advance(m_Document->PreviewClip(m_SelectedClip), timestep);
+        m_Playback.Advance(m_Document->Draft().Clip(m_SelectedClip), timestep);
     }
     catch (const std::exception &e)
     {
@@ -228,17 +322,17 @@ void SpriteSheetPanel::PreviewTexture()
     m_PreviewStale = false;
     m_PreviewEpoch = m_Assets->Epoch();
     m_Texture.reset();
+    m_TextureError.clear();
     try
     {
         auto &s = m_Document->Draft();
         s.Sampling.Validate(true);
         auto preview=s.Sampling;preview.Encoding=TextureEncoding::Linear;
         m_Texture = m_Assets->Texture(s.Texture, preview);
-        m_Error.clear();
     }
     catch (const std::exception &e)
     {
-        Fail(e);
+        m_TextureError = e.what();
     }
 }
 void SpriteSheetPanel::Sampling()
@@ -335,7 +429,732 @@ void SpriteSheetPanel::Sampling()
     if (committed)
         m_PreviewStale = true;
 }
+void SpriteSheetPanel::SelectDefaults()
+{
+    const auto &sheet = m_Document->Draft();
+    if (!FindRegion(sheet, m_Selected))
+        m_Selected = sheet.Regions.empty() ? 0 : sheet.Regions.front().ID;
+    const auto *clip = FindClip(sheet, m_SelectedClip);
+    if (!clip)
+    {
+        m_SelectedClip = sheet.Clips.empty() ? 0 : sheet.Clips.front().ID;
+        m_SelectedFrame = 0;
+    }
+    else
+        m_SelectedFrame = clip->Frames.empty() ? 0 : std::min(m_SelectedFrame, clip->Frames.size() - 1);
+}
+bool SpriteSheetPanel::UndoRedo(bool redo)
+{
+    if (!CanEdit() || !m_Document || m_Gesture || !m_Document->UndoRedo(redo))
+        return false;
+    SelectDefaults();
+    m_Playback.Reset();
+    m_GridPreview.clear();
+    m_PreviewStale = true;
+    m_Error.clear();
+    return true;
+}
+void SpriteSheetPanel::DeleteItem(SpriteID id, bool clip)
+{
+    m_DeleteID = id;
+    m_DeleteClip = clip;
+    try
+    {
+        m_DeleteUses = m_Document->References(id, clip);
+    }
+    catch (const std::exception &e)
+    {
+        m_DeleteUses = {"Reference scan failed: " + std::string(e.what())};
+    }
+    m_DeleteRequested = true;
+}
+void SpriteSheetPanel::Assignment(bool editable)
+{
+    const auto target = CaptureTarget ? CaptureTarget() : SceneTarget{};
+    const auto name = TargetName ? TargetName(target) : std::string{};
+    const auto *clip = FindClip(m_Document->Draft(), m_SelectedClip);
+    const auto sceneEdit = Availability ? Availability(EditorAction::EditScene) : ActionAvailability{};
+    const auto clipLabel = std::string("Clip  ") + (clip ? clip->Name : "Choose a clip below");
+    const auto targetLabel = name.empty() ? std::string("Target  Select a scene entity")
+        : "Target  " + name + " (#" + std::to_string(target.Entity) + ")";
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextWrapped("%s", clipLabel.c_str());
+    PropertyUI::WrapButton(targetLabel.c_str());
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextWrapped("%s", targetLabel.c_str());
+    bool assignable = false;
+    if (clip && !clip->Frames.empty())
+    {
+        try { m_Document->PreviewClip(clip->ID); assignable = true; }
+        catch (const std::exception &) { }
+    }
+    const bool dirty = Dirty();
+    PropertyUI::WrapButton("Save sheet");
+    ImGui::BeginDisabled(!editable);
+    if (dirty ? PropertyUI::PrimaryButton("Save sheet") : ImGui::Button("Save sheet"))
+        Save();
+    ImGui::EndDisabled();
+    PropertyUI::WrapButton("Assign clip");
+    ImGui::BeginDisabled(!editable || !sceneEdit || !assignable || name.empty() || dirty);
+    if (dirty ? ImGui::Button("Assign clip") : PropertyUI::PrimaryButton("Assign clip"))
+        if (Assign(true, clip->ID, target))
+            m_AssignedTo = "Assigned " + clip->Name + " to " + name + ". Save the scene to keep the assignment.";
+    ImGui::EndDisabled();
+    if (sceneEdit.Reason)
+        PropertyUI::Help(sceneEdit.Reason);
+    else if (dirty)
+        PropertyUI::Help("Save the sheet to publish changes before assigning the clip.");
+    if (!m_AssignedTo.empty())
+        ImGui::TextWrapped("%s", m_AssignedTo.c_str());
+}
 void SpriteSheetPanel::Regions(bool editable)
+{
+    auto &sheet = m_Document->Draft();
+    const auto *selected = FindRegion(sheet, m_Selected);
+    ImGui::SetNextItemWidth(-1);
+    if (ImGui::BeginCombo("##selected-region", selected ? selected->Name.c_str() : "Choose region"))
+    {
+        if (sheet.Regions.size() > 8 || !m_RegionSearch.empty())
+            ImGui::InputTextWithHint("##find-region", "Find region", &m_RegionSearch);
+        for (const auto &region : sheet.Regions)
+        {
+            if (region.Name.find(m_RegionSearch) == std::string::npos) continue;
+            ImGui::PushID(SpriteIDText(region.ID).c_str());
+            if (ImGui::Selectable(region.Name.c_str(), region.ID == m_Selected))
+                m_Selected = region.ID;
+            ImGui::PopID();
+        }
+        ImGui::EndCombo();
+    }
+    selected = FindRegion(sheet, m_Selected);
+    if (!selected)
+    {
+        ImGui::TextWrapped("Draw a region on the sheet or use grid slicing.");
+        return;
+    }
+    auto &region = *FindRegion(sheet, m_Selected);
+    ImGui::PushID(SpriteIDText(region.ID).c_str());
+    ImGui::SmallButton("Drag region to scene");
+    if (ImGui::BeginDragDropSource())
+    {
+        auto text = SpriteDragText(m_Document->Reference(), region.ID);
+        ImGui::SetDragDropPayload("HAZEL_SPRITE", text.c_str(), text.size() + 1);
+        ImGui::TextUnformatted(region.Name.c_str());
+        ImGui::EndDragDropSource();
+    }
+    ImGui::BeginDisabled(!editable || m_Gesture);
+    PixelRect rect = region.Rect;
+    PropertyUI::ReadOnly("units", "Bounds", "Pixels from top left");
+    bool changed = CommitScalar("X", ImGuiDataType_U32, &rect.X);
+    changed |= CommitScalar("Y", ImGuiDataType_U32, &rect.Y);
+    changed |= CommitScalar("Width", ImGuiDataType_U32, &rect.Width);
+    changed |= CommitScalar("Height", ImGuiDataType_U32, &rect.Height);
+    if (changed)
+    {
+        if (ValidRect(sheet, rect))
+        {
+            region.Rect = rect;
+            m_Document->Changed();
+            m_Error.clear();
+        }
+        else
+            m_Error = "Enter positive bounds inside the source image.";
+    }
+    if (ImGui::TreeNode("Region details"))
+    {
+        auto name = region.Name;
+        if (CommitName("Region name", name)) Rename(region.ID, false, name);
+        const std::string id = SpriteIDText(region.ID);
+        PropertyUI::ReadOnly("id", "ID", id.c_str());
+        auto pivot = region.Pivot;
+        bool pivotChanged = CommitScalar("Pivot X", ImGuiDataType_Float, &pivot.x, "%.3f");
+        pivotChanged |= CommitScalar("Pivot Y", ImGuiDataType_Float, &pivot.y, "%.3f");
+        if (ImGui::SmallButton("Center pivot")) { pivot = {.5f, .5f}; pivotChanged = true; }
+        PropertyUI::WrapButton("Feet pivot");
+        if (ImGui::SmallButton("Feet pivot")) { pivot = {.5f, 1.f}; pivotChanged = true; }
+        if (pivotChanged)
+        {
+            if (std::isfinite(pivot.x) && std::isfinite(pivot.y) &&
+                pivot.x >= 0 && pivot.x <= 1 && pivot.y >= 0 && pivot.y <= 1)
+            {
+                region.Pivot = pivot;
+                m_Document->Changed();
+                m_Error.clear();
+            }
+            else
+                m_Error = "Pivot coordinates must be between 0 and 1.";
+        }
+        const auto target = CaptureTarget ? CaptureTarget() : SceneTarget{};
+        const auto nameOfTarget = TargetName ? TargetName(target) : std::string{};
+        ImGui::BeginDisabled(nameOfTarget.empty());
+        if (ImGui::Button(Dirty() ? "Save sheet & assign region" : "Assign region"))
+            Assign(false, region.ID, target);
+        ImGui::EndDisabled();
+        if (ImGui::SmallButton("Delete region...")) DeleteItem(region.ID, false);
+        ImGui::TreePop();
+    }
+    ImGui::EndDisabled();
+    ImGui::PopID();
+}
+void SpriteSheetPanel::SelectFrame(const SpriteClip &clip, size_t frame)
+{
+    m_SelectedFrame = frame;
+    m_RevealFrame = true;
+    m_Playback.Reset();
+    if (clip.Frames.empty())
+        return;
+    const double start = std::accumulate(clip.Frames.begin(), clip.Frames.begin() + frame, 0.0,
+        [](double time, const SpriteFrame &entry) { return time + entry.Duration; });
+    m_Playback.Scrub(clip, start);
+}
+void SpriteSheetPanel::MoveFrame(SpriteClip &clip, size_t from, size_t to)
+{
+    if (from == to || from >= clip.Frames.size() || to >= clip.Frames.size())
+        return;
+    auto &frames = clip.Frames;
+    if (from < to)
+        std::rotate(frames.begin() + from, frames.begin() + from + 1, frames.begin() + to + 1);
+    else
+        std::rotate(frames.begin() + to, frames.begin() + from, frames.begin() + from + 1);
+    m_Document->Changed();
+    SelectFrame(clip, to);
+}
+void SpriteSheetPanel::Filmstrip(SpriteClip &clip, bool editable)
+{
+    const auto &sheet = m_Document->Draft();
+    const float cardWidth = ImGui::GetFontSize() * 8.4f;
+    const float height = ImGui::GetFontSize() * 6.7f;
+    struct FrameDrag { uint64_t Document; SpriteID Clip; size_t Index; };
+    std::optional<std::pair<size_t, size_t>> move;
+    const float spacing = ImGui::GetStyle().ItemSpacing.x;
+    const float stripWidth = (cardWidth + spacing) * clip.Frames.size() - spacing;
+    const float bar = stripWidth > ImGui::GetContentRegionAvail().x ? ImGui::GetStyle().ScrollbarSize : 0.f;
+    if (ImGui::BeginChild("Filmstrip", {0, height + bar + 5}, false, ImGuiWindowFlags_HorizontalScrollbar))
+    {
+        const auto texture = m_Texture ? ImGuiLayer::Texture(m_Texture->GetEditorTexture()) : ImTextureID{};
+        for (size_t i = 0; i < clip.Frames.size(); ++i)
+        {
+            if (i != 0) ImGui::SameLine();
+            ImGui::PushID(static_cast<int>(i));
+            const auto &frame = clip.Frames[i];
+            const auto *region = FindRegion(sheet, frame.Region);
+            const bool selected = i == m_SelectedFrame;
+            const bool playhead = i == m_Playback.Frame;
+            if (ImGui::InvisibleButton("Frame", {cardWidth, height}))
+                SelectFrame(clip, i);
+            auto *draw = ImGui::GetWindowDrawList();
+            const auto min = P(ImGui::GetItemRectMin()), max = P(ImGui::GetItemRectMax());
+            if (ImGui::IsItemVisible())
+            {
+                const float line = ImGui::GetTextLineHeight();
+                const auto fill = selected ? ImGuiCol_HeaderActive : ImGui::IsItemHovered() ? ImGuiCol_HeaderHovered : ImGuiCol_FrameBg;
+                draw->AddRectFilled(V(min), V(max), ImGui::GetColorU32(fill), 5);
+                draw->AddText(V(min + glm::vec2(6, 4)), ImGui::GetColorU32(ImGuiCol_Text),
+                              std::to_string(i + 1).c_str());
+                if (playhead)
+                {
+                    draw->AddRectFilled(V(min), V({max.x, min.y + 3}), IM_COL32(104, 220, 246, 255), 4);
+                    draw->AddText(V({max.x - ImGui::CalcTextSize("Preview").x - 6, min.y + 4}),
+                                  IM_COL32(175, 236, 255, 255), "Preview");
+                }
+                const glm::vec2 cropMin{min.x + 5, min.y + line + 6};
+                const glm::vec2 cropMax{max.x - 5, max.y - line * 2 - 7};
+                draw->AddRectFilled(V(cropMin), V(cropMax), IM_COL32(24, 27, 33, 255), 3);
+                if (texture && region && ValidRect(sheet, region->Rect))
+                {
+                    const auto uv = SpriteUV(region->Rect, sheet.Sampling.Width, sheet.Sampling.Height);
+                    auto extent = glm::vec2(region->Rect.Width, region->Rect.Height);
+                    extent *= std::min((cropMax.x - cropMin.x) / extent.x, (cropMax.y - cropMin.y) / extent.y);
+                    const auto corner = (cropMin + cropMax - extent) * .5f;
+                    draw->AddImage(texture, V(corner), V(corner + extent), V(uv[3]), V(uv[1]));
+                }
+                const char *name = region ? region->Name.c_str() : "Missing region";
+                const ImVec4 clipText{min.x + 6, min.y, max.x - 6, max.y};
+                draw->AddText(nullptr, 0, V({min.x + 6, max.y - line * 2 - 4}),
+                              region ? IM_COL32_WHITE : IM_COL32(255, 193, 101, 255), name, nullptr, 0, &clipText);
+                const auto seconds = DurationText(frame.Duration);
+                draw->AddText(V({min.x + 6, max.y - line - 4}), ImGui::GetColorU32(ImGuiCol_Text), seconds.c_str());
+                if (ImGui::IsItemFocused())
+                    draw->AddRect(V(min), V(max), IM_COL32(185, 226, 255, 255), 5, 0, 2);
+            }
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("%s", region ? region->Name.c_str() : SpriteIDText(frame.Region).c_str());
+            if (editable && ImGui::BeginDragDropSource())
+            {
+                const FrameDrag source{m_Identity, clip.ID, i};
+                ImGui::SetDragDropPayload("HZ_FILMSTRIP_FRAME", &source, sizeof(source));
+                ImGui::Text("Move frame %zu", i + 1);
+                ImGui::EndDragDropSource();
+            }
+            if (editable && ImGui::BeginDragDropTarget())
+            {
+                if (const auto *payload = ImGui::AcceptDragDropPayload("HZ_FILMSTRIP_FRAME");
+                    payload && payload->DataSize == sizeof(FrameDrag))
+                {
+                    FrameDrag source;
+                    std::memcpy(&source, payload->Data, sizeof(source));
+                    if (source.Document == m_Identity && source.Clip == clip.ID)
+                        move = {source.Index, i};
+                }
+                ImGui::EndDragDropTarget();
+            }
+            if (selected && std::exchange(m_RevealFrame, false))
+                ImGui::SetScrollHereX();
+            ImGui::PopID();
+        }
+    }
+    ImGui::EndChild();
+    if (move)
+        MoveFrame(clip, move->first, move->second);
+}
+void SpriteSheetPanel::Transport(const SpriteClip &clip, bool playable, const char *reason)
+{
+    if (clip.Frames.empty())
+        return;
+    const double total = SpritePlayback::Duration(clip);
+    auto toggle = [&]
+    {
+        if (m_Playback.Time >= total) m_Playback.Reset();
+        m_Playback.Playing = !m_Playback.Playing;
+    };
+    auto scrub = [&](double time)
+    {
+        m_Playback.Playing = m_Playback.Finished = false;
+        m_Playback.Scrub(clip, time);
+        m_SelectedFrame = m_Playback.Frame;
+        m_RevealFrame = true;
+    };
+    auto step = [&](bool forward)
+    {
+        const auto frame = m_Playback.Frame;
+        if (forward && frame + 1 < clip.Frames.size()) SelectFrame(clip, frame + 1);
+        else if (!forward && frame > 0) SelectFrame(clip, frame - 1);
+        else if (clip.Loop) SelectFrame(clip, forward ? 0 : clip.Frames.size() - 1);
+        else SelectFrame(clip, frame);
+    };
+    const auto &sheet = m_Document->Draft();
+    const auto *region = FindRegion(sheet, clip.Frames[m_Playback.Frame].Region);
+    ImGui::BeginGroup();
+    ImGui::BeginDisabled(!playable);
+    if (ImGui::Button(m_Playback.Playing ? "Pause preview###preview-toggle" : "Play preview###preview-toggle"))
+        toggle();
+    const bool transportFocused = ImGui::IsItemFocused();
+    PropertyUI::Help("Space or Enter toggles playback here. Left / Right steps.");
+    PropertyUI::WrapButton("Previous");
+    if (ImGui::Button("Previous")) step(false);
+    const bool previousFocused = ImGui::IsItemFocused();
+    PropertyUI::WrapButton("Next");
+    if (ImGui::Button("Next")) step(true);
+    if (playable && (transportFocused || previousFocused || ImGui::IsItemFocused()) &&
+        !ImGui::GetIO().WantTextInput && !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId))
+    {
+        if (ImGui::Shortcut(ImGuiKey_LeftArrow)) step(false);
+        if (ImGui::Shortcut(ImGuiKey_RightArrow)) step(true);
+    }
+    ImGui::EndDisabled();
+    double time = m_Playback.Time;
+    const double zero = 0;
+    ImGui::SetNextItemWidth(std::max(1.f, ImGui::GetContentRegionAvail().x - ImGui::GetFontSize() * 6));
+    if (ImGui::SliderScalar("##preview-time", ImGuiDataType_Double, &time, &zero, &total, "%.3f s",
+                           ImGuiSliderFlags_AlwaysClamp))
+        scrub(time);
+    ImGui::TextDisabled("Frame %zu of %zu   %s / %s%s", m_Playback.Frame + 1, clip.Frames.size(),
+                        DurationText(m_Playback.Time).c_str(), DurationText(total).c_str(),
+                        m_Playback.Finished ? "  •  Finished" : "");
+    if (!playable)
+        PropertyUI::Validation(reason);
+    ImGui::EndGroup();
+    if (m_Texture && region && ValidRect(sheet, region->Rect) &&
+        ImGui::GetContentRegionAvail().x > ImGui::GetFontSize() * 29)
+    {
+        ImGui::SameLine();
+        const auto uv = SpriteUV(region->Rect, sheet.Sampling.Width, sheet.Sampling.Height);
+        const float limit = ImGui::GetFontSize() * 5;
+        auto size = glm::vec2(region->Rect.Width, region->Rect.Height);
+        size *= limit / std::max(size.x, size.y);
+        ImGui::Image(ImGuiLayer::Texture(m_Texture->GetEditorTexture()), V(size), V(uv[3]), V(uv[1]));
+    }
+}
+void SpriteSheetPanel::Clips(bool editable)
+{
+    auto &sheet = m_Document->Draft();
+    auto *clip = FindClip(sheet, m_SelectedClip);
+    ImGui::SetNextItemWidth(std::min(ImGui::GetContentRegionAvail().x, ImGui::GetFontSize() * 15));
+    if (ImGui::BeginCombo("##active-clip", clip ? clip->Name.c_str() : "Choose clip"))
+    {
+        if (sheet.Clips.size() > 8 || !m_ClipSearch.empty())
+            ImGui::InputTextWithHint("##find-clip", "Find clip", &m_ClipSearch);
+        for (const auto &entry : sheet.Clips)
+        {
+            if (entry.Name.find(m_ClipSearch) == std::string::npos) continue;
+            ImGui::PushID(SpriteIDText(entry.ID).c_str());
+            if (ImGui::Selectable(entry.Name.c_str(), entry.ID == m_SelectedClip))
+            {
+                m_SelectedClip = entry.ID;
+                SelectFrame(entry, 0);
+            }
+            if (ImGui::BeginDragDropSource())
+            {
+                auto text = SpriteDragText(m_Document->Reference(), entry.ID);
+                ImGui::SetDragDropPayload("HAZEL_CLIP", text.c_str(), text.size() + 1);
+                ImGui::TextUnformatted(entry.Name.c_str());
+                ImGui::EndDragDropSource();
+            }
+            ImGui::PopID();
+        }
+        ImGui::EndCombo();
+    }
+    PropertyUI::WrapButton("New clip");
+    ImGui::BeginDisabled(!editable);
+    if (ImGui::Button("New clip"))
+    {
+        SpriteClip entry;
+        entry.ID = sheet.NewID(true);
+        entry.Name = DefaultName("Clip ", sheet.Clips);
+        sheet.Clips.push_back(std::move(entry));
+        m_SelectedClip = sheet.Clips.back().ID;
+        SelectFrame(sheet.Clips.back(), 0);
+        m_Document->Changed();
+    }
+    ImGui::EndDisabled();
+    clip = FindClip(sheet, m_SelectedClip);
+    if (!clip)
+    {
+        ImGui::TextDisabled("Create a clip to sequence regions from this sheet.");
+        return;
+    }
+    ImGui::PushID(SpriteIDText(clip->ID).c_str());
+    const auto *region = FindRegion(sheet, m_Selected);
+    PropertyUI::WrapButton("Add selected region");
+    ImGui::BeginDisabled(!editable || !region);
+    if (ImGui::Button("Add selected region"))
+    {
+        clip->Frames.push_back({region->ID, .1});
+        m_Document->Changed();
+        SelectFrame(*clip, clip->Frames.size() - 1);
+    }
+    ImGui::EndDisabled();
+    if (!region)
+        PropertyUI::Help("Select a region on the sheet first.");
+    PropertyUI::WrapButton("Loop");
+    ImGui::BeginDisabled(!editable);
+    if (ImGui::Checkbox("Loop", &clip->Loop))
+    {
+        m_Document->Changed();
+        m_Playback.Finished = false;
+    }
+    ImGui::EndDisabled();
+    if (clip->Frames.empty())
+        ImGui::TextWrapped("This clip is empty. Select a region on the sheet and add it as the first frame.");
+    else
+    {
+        std::string reason;
+        try { m_Document->PreviewClip(clip->ID); }
+        catch (const std::exception &e) { reason = e.what(); m_Playback.Playing = false; }
+        m_SelectedFrame = std::min(m_SelectedFrame, clip->Frames.size() - 1);
+        Filmstrip(*clip, editable);
+        Transport(*clip, reason.empty(), reason.c_str());
+        ImGui::BeginDisabled(!editable);
+        auto &frame = clip->Frames[m_SelectedFrame];
+        double duration = frame.Duration;
+        if (CommitScalar("Frame duration (s)", ImGuiDataType_Double, &duration, "%.6g"))
+        {
+            const double total = SpritePlayback::Duration(*clip) - frame.Duration + duration;
+            if (std::isfinite(duration) && duration > 0 && std::isfinite(total))
+            {
+                frame.Duration = duration;
+                m_Document->Changed();
+                SelectFrame(*clip, m_SelectedFrame);
+                m_Error.clear();
+            }
+            else
+                m_Error = "Enter a positive finite duration.";
+        }
+        ImGui::BeginDisabled(m_SelectedFrame == 0);
+        if (ImGui::Button("Move left")) MoveFrame(*clip, m_SelectedFrame, m_SelectedFrame - 1);
+        ImGui::EndDisabled();
+        PropertyUI::WrapButton("Move right");
+        ImGui::BeginDisabled(m_SelectedFrame + 1 == clip->Frames.size());
+        if (ImGui::Button("Move right")) MoveFrame(*clip, m_SelectedFrame, m_SelectedFrame + 1);
+        ImGui::EndDisabled();
+        PropertyUI::WrapButton("Remove frame");
+        if (ImGui::Button("Remove frame"))
+        {
+            clip->Frames.erase(clip->Frames.begin() + m_SelectedFrame);
+            m_Document->Changed();
+            SelectFrame(*clip, clip->Frames.empty() ? 0 : std::min(m_SelectedFrame, clip->Frames.size() - 1));
+        }
+        if (!clip->Frames.empty())
+        {
+            auto &current = clip->Frames[m_SelectedFrame];
+            if (!FindRegion(sheet, current.Region))
+            {
+                ImGui::TextWrapped("Frame %zu references missing region %s.", m_SelectedFrame + 1,
+                                   SpriteIDText(current.Region).c_str());
+            }
+            const auto *currentRegion = FindRegion(sheet, current.Region);
+            PropertyUI::Row row("frame-region", "Replace frame region");
+            row.Width();
+            if (ImGui::BeginCombo("##value", currentRegion ? currentRegion->Name.c_str() : "Choose replacement"))
+            {
+                for (const auto &replacement : sheet.Regions)
+                {
+                    ImGui::PushID(SpriteIDText(replacement.ID).c_str());
+                    if (ImGui::Selectable(replacement.Name.c_str(), replacement.ID == current.Region))
+                    {
+                        current.Region = replacement.ID;
+                        m_Document->Changed();
+                        SelectFrame(*clip, m_SelectedFrame);
+                    }
+                    ImGui::PopID();
+                }
+                ImGui::EndCombo();
+            }
+        }
+        ImGui::EndDisabled();
+    }
+    if (ImGui::TreeNode("Clip details"))
+    {
+        ImGui::BeginDisabled(!editable);
+        auto name = clip->Name;
+        if (CommitName("Clip name", name)) Rename(clip->ID, true, name);
+        const auto id = SpriteIDText(clip->ID);
+        PropertyUI::ReadOnly("id", "ID", id.c_str());
+        if (ImGui::Button("Delete clip...")) DeleteItem(clip->ID, true);
+        ImGui::EndDisabled();
+        ImGui::TreePop();
+    }
+    ImGui::PopID();
+}
+void SpriteSheetPanel::Canvas(bool editable, float height)
+{
+    if (!m_Texture)
+    {
+        CancelGesture();
+        ImGui::TextWrapped("Source image unavailable. Choose a texture under Texture and grid.");
+        PropertyUI::Validation(m_TextureError.c_str());
+        if (ImGui::Button("Retry texture"))
+            m_PreviewStale = true;
+        return;
+    }
+    auto &sheet = m_Document->Draft();
+    const auto textureSize = glm::vec2(sheet.Sampling.Width, sheet.Sampling.Height);
+    if (ImGui::Button("Fit sheet"))
+        m_Fit = true;
+    PropertyUI::WrapButton("Draw region");
+    ImGui::BeginDisabled(!editable || m_Gesture);
+    bool creating = m_Tool == Tool::Create;
+    if (ImGui::Checkbox("Draw region", &creating))
+    {
+        m_Tool = creating ? Tool::Create : Tool::Select;
+        m_PivotTool = false;
+    }
+    PropertyUI::WrapButton("Move pivot");
+    if (ImGui::Checkbox("Move pivot", &m_PivotTool))
+        m_Tool = Tool::Select;
+    ImGui::EndDisabled();
+    ImGui::BeginChild("Pixel canvas", {0, height}, true,
+                      ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+    const auto origin = P(ImGui::GetCursorScreenPos());
+    const auto avail = ImGui::GetContentRegionAvail();
+    const glm::vec2 size{std::max(avail.x, 1.f), std::max(avail.y, 1.f)};
+    ImGui::InvisibleButton("Canvas", V(size),
+                           ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonMiddle);
+    const bool hovered = ImGui::IsItemHovered();
+    const bool focused = ImGui::IsItemFocused();
+    const auto mouse = P(ImGui::GetMousePos());
+    auto &io = ImGui::GetIO();
+    if (m_Fit && !m_Gesture)
+    {
+        const auto space = glm::max(size - glm::vec2(24), glm::vec2(1));
+        m_Zoom = std::min({space.x / textureSize.x, space.y / textureSize.y, 32.f});
+        m_Pan = (size - textureSize * m_Zoom) * .5f;
+    }
+    if (hovered && io.MouseWheel != 0 && !m_Gesture)
+    {
+        const float next = std::clamp(m_Zoom * std::pow(1.2f, io.MouseWheel), std::min(.125f, m_Zoom), 32.f);
+        m_Pan = mouse - origin - (mouse - origin - m_Pan) * (next / m_Zoom);
+        m_Zoom = next;
+        m_Fit = false;
+    }
+    if (!m_Gesture && ImGui::IsItemActive() && ImGui::IsMouseDragging(ImGuiMouseButton_Middle))
+    {
+        m_Pan += P(io.MouseDelta);
+        m_Fit = false;
+    }
+    const auto top = origin + m_Pan;
+    auto *draw = ImGui::GetWindowDrawList();
+    draw->AddRectFilled(V(origin), V(origin + size), IM_COL32(23, 26, 31, 255));
+    const auto imageEnd = top + textureSize * m_Zoom;
+    const auto min = glm::max(origin, top);
+    const auto max = glm::min(origin + size, imageEnd);
+    if (min.x < max.x && min.y < max.y)
+    {
+        constexpr float cell = 12.f;
+        draw->AddRectFilled(V(min), V(max), IM_COL32(55, 61, 71, 255));
+        for (float y = min.y; y < max.y; y += cell)
+            for (float x = min.x; x < max.x; x += cell)
+                if ((int((x - min.x) / cell) + int((y - min.y) / cell)) % 2)
+                    draw->AddRectFilled(V({x, y}), V(glm::min(glm::vec2(x + cell, y + cell), max)),
+                                        IM_COL32(65, 71, 81, 255));
+        draw->AddImage(ImGuiLayer::Texture(m_Texture->GetEditorTexture()), V(top), V(imageEnd));
+    }
+    const auto point = (mouse - top) / m_Zoom;
+    const bool inside = point.x >= 0 && point.y >= 0 && point.x < textureSize.x && point.y < textureSize.y;
+    const auto pixel = glm::clamp(glm::floor(point), glm::vec2(0), textureSize - 1.f);
+    auto begin = [&](const SpriteRegion &region, int gesture)
+    {
+        m_Selected = region.ID;
+        m_Original = m_GestureRect = region.Rect;
+        m_GesturePivot = region.Pivot;
+        m_Gesture = editable ? gesture : 0;
+        m_DragStart = point;
+    };
+    if (hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left))
+    {
+        m_DragStart = pixel;
+        CancelGesture();
+        if (m_Tool == Tool::Create && inside && editable)
+        {
+            m_Gesture = 1;
+            m_GestureRect = {uint32_t(pixel.x), uint32_t(pixel.y), 1, 1};
+        }
+        else if (m_Tool == Tool::Select)
+        {
+            if (const auto *selected = FindRegion(sheet, m_Selected);
+                selected && !m_PivotTool && ValidRect(sheet, selected->Rect) &&
+                glm::length(mouse - top - RectEnd(selected->Rect) * m_Zoom) <= 9.f)
+                begin(*selected, 3);
+            if (!m_Gesture && inside)
+                for (auto it = sheet.Regions.rbegin(); it != sheet.Regions.rend(); ++it)
+                {
+                    const auto end = RectEnd(it->Rect);
+                    if (pixel.x >= it->Rect.X && pixel.y >= it->Rect.Y && pixel.x < end.x && pixel.y < end.y)
+                    {
+                        begin(*it, ValidRect(sheet, it->Rect) ? (m_PivotTool ? 4 : 2) : 0);
+                        break;
+                    }
+                }
+        }
+    }
+    const bool inputLost = io.AppFocusLost || !ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
+    if (m_Gesture && (!editable || inputLost || ImGui::IsKeyPressed(ImGuiKey_Escape, false)))
+        CancelGesture();
+    auto *selected = FindRegion(sheet, m_Selected);
+    if (m_Gesture && (ImGui::IsMouseDown(ImGuiMouseButton_Left) || ImGui::IsMouseReleased(ImGuiMouseButton_Left)))
+    {
+        if (m_Gesture == 1)
+        {
+            const auto first = glm::min(pixel, m_DragStart);
+            const auto extent = glm::abs(pixel - m_DragStart) + 1.f;
+            m_GestureRect = {uint32_t(first.x), uint32_t(first.y), uint32_t(extent.x), uint32_t(extent.y)};
+        }
+        else if (m_Gesture == 2)
+        {
+            const auto extent = glm::vec2(m_Original.Width, m_Original.Height);
+            const auto first = glm::clamp(glm::vec2(m_Original.X, m_Original.Y) + glm::round(point - m_DragStart),
+                                          glm::vec2(0), textureSize - extent);
+            m_GestureRect.X = uint32_t(first.x);
+            m_GestureRect.Y = uint32_t(first.y);
+        }
+        else if (m_Gesture == 3)
+        {
+            // Use the original inclusive size plus snapped motion. Clicking a
+            // handle at the exclusive edge must not grow the selection by a pixel.
+            const auto first = glm::vec2(m_Original.X, m_Original.Y);
+            const auto extent = glm::clamp(glm::vec2(m_Original.Width, m_Original.Height) + glm::round(point - m_DragStart),
+                                           glm::vec2(1), textureSize - first);
+            m_GestureRect.Width = uint32_t(extent.x);
+            m_GestureRect.Height = uint32_t(extent.y);
+        }
+        else
+        {
+            m_GesturePivot = glm::clamp((point - glm::vec2(m_Original.X, m_Original.Y)) /
+                                           glm::vec2(m_Original.Width, m_Original.Height),
+                                       glm::vec2(0), glm::vec2(1));
+        }
+        if (ImGui::IsMouseReleased(ImGuiMouseButton_Left))
+        {
+            if (m_Gesture == 1)
+            {
+                SpriteRegion region;
+                region.ID = sheet.NewID();
+                region.Name = DefaultName("Region ", sheet.Regions);
+                region.Rect = m_GestureRect;
+                sheet.Regions.push_back(region);
+                m_Selected = region.ID;
+                m_Tool = Tool::Select;
+            }
+            else if (selected)
+            {
+                selected->Rect = m_GestureRect;
+                selected->Pivot = m_GesturePivot;
+            }
+            m_Document->Changed();
+            m_Error.clear();
+            CancelGesture();
+        }
+    }
+    else if (m_Gesture)
+        CancelGesture();
+
+    auto outline = [&](const PixelRect &rect, ImU32 color, float line)
+    {
+        const auto a = top + glm::vec2(rect.X, rect.Y) * m_Zoom;
+        const auto b = top + RectEnd(rect) * m_Zoom;
+        draw->AddRect(V(a), V(b), IM_COL32(19, 23, 30, 240), 0, 0, line + 2);
+        draw->AddRect(V(a), V(b), color, 0, 0, line);
+    };
+    for (const auto &region : sheet.Regions)
+        if (region.ID != m_Selected)
+            outline(region.Rect, IM_COL32(136, 155, 176, 225), 1);
+    if (const auto *active = FindRegion(sheet, m_Selected))
+    {
+        const PixelRect &rect = m_Gesture > 1 ? m_GestureRect : active->Rect;
+        const auto normalizedPivot = m_Gesture > 1 ? m_GesturePivot : active->Pivot;
+        const auto a = top + glm::vec2(rect.X, rect.Y) * m_Zoom;
+        const auto b = top + RectEnd(rect) * m_Zoom;
+        const auto tag = active->Name + "  ·  " + std::to_string(rect.Width) + " × " + std::to_string(rect.Height);
+        const auto label = glm::vec2(a.x, std::max(origin.y + 2, a.y - ImGui::GetTextLineHeight() - 5));
+        const auto accent = IM_COL32(140, 211, 255, 255);
+        outline(rect, accent, 2);
+        draw->AddRectFilled(V(label), V(label + P(ImGui::CalcTextSize(tag.c_str())) + glm::vec2(12, 4)),
+                            IM_COL32(25, 51, 74, 250), 3);
+        draw->AddText(V(label + glm::vec2(6, 2)), IM_COL32_WHITE, tag.c_str());
+        draw->AddRectFilled(V(b - glm::vec2(4)), V(b + glm::vec2(4)), accent);
+        const auto pivot = a + (b - a) * normalizedPivot;
+        draw->AddCircleFilled(V(pivot), 4, IM_COL32(24, 29, 34, 255));
+        draw->AddCircle(V(pivot), 4, IM_COL32(255, 203, 125, 255), 0, 1.5f);
+    }
+    for (const auto &region : m_GridPreview)
+        outline(region.Rect, IM_COL32(149, 239, 164, 255), 1);
+    if (m_Gesture == 1)
+        outline(m_GestureRect, IM_COL32_WHITE, 2);
+    if (focused)
+        draw->AddRect(V(origin), V(origin + size), IM_COL32(185, 226, 255, 255), 0, 0, 2);
+    if (!m_Gesture)
+        PropertyUI::Help("Scroll to zoom, middle-drag to pan. Drag a region to move it or pull its lower-right handle to resize. Escape cancels.");
+    ImGui::EndChild();
+}
+void SpriteSheetPanel::Rename(SpriteID id, bool clip, const std::string &name)
+{
+    try
+    {
+        auto next = m_Document->Draft();
+        auto &label = clip ? FindClip(next, id)->Name : FindRegion(next, id)->Name;
+        label = name;
+        next.Validate();
+        auto &sheet = m_Document->Draft();
+        (clip ? FindClip(sheet, id)->Name : FindRegion(sheet, id)->Name) = name;
+        m_Document->Changed();
+        m_Error.clear();
+    }
+    catch (const std::exception &error)
+    {
+        m_Error = error.what();
+    }
+}
+void SpriteSheetPanel::Grid()
 {
     auto &s = m_Document->Draft();
     if (ImGui::CollapsingHeader("Grid slicing"))
@@ -369,7 +1188,7 @@ void SpriteSheetPanel::Regions(bool editable)
                            "rectangles and skips "
                            "exact existing rectangles; identities and edits are preserved.",
                            m_GridPreview.size());
-        ImGui::BeginDisabled(!editable || m_GridPreview.empty());
+        ImGui::BeginDisabled(m_GridPreview.empty());
         if (ImGui::Button("Apply grid") && CanEdit())
         {
             AddGridRegions(s, m_GridPreview);
@@ -378,531 +1197,50 @@ void SpriteSheetPanel::Regions(bool editable)
         }
         ImGui::EndDisabled();
     }
-    PropertyUI::Text("region-search", "Find region", m_RegionSearch);
-    if (!m_RegionSearch.empty() && ImGui::SmallButton("Clear region search"))
-        m_RegionSearch.clear();
-    ImGui::BeginChild("Region list", {0, ImGui::GetTextLineHeightWithSpacing() * 6}, true);
-    for (auto &r : s.Regions)
-    {
-        if (!m_RegionSearch.empty() && r.Name.find(m_RegionSearch) == std::string::npos)
-            continue;
-        ImGui::PushID(SpriteIDText(r.ID).c_str());
-        if (ImGui::Selectable((r.Name + "###region").c_str(), m_Selected == r.ID))
-            m_Selected = r.ID;
-        if (ImGui::BeginDragDropSource())
-        {
-            auto text = SpriteDragText(m_Document->Reference(), r.ID);
-            ImGui::SetDragDropPayload("HAZEL_SPRITE", text.c_str(), text.size() + 1);
-            ImGui::TextUnformatted(r.Name.c_str());
-            ImGui::EndDragDropSource();
-        }
-        ImGui::PopID();
-    }
-    ImGui::EndChild();
-    auto it =
-        std::find_if(s.Regions.begin(), s.Regions.end(), [&](auto &r) { return r.ID == m_Selected; });
-    if (it == s.Regions.end())
-        return;
-    auto &r = *it;
-    ImGui::PushID(SpriteIDText(r.ID).c_str());
-    const auto targetName = TargetName ? TargetName() : std::string{};
-    const auto assignment =
-        Dirty() ? "Save Sheet and Assign Region to " + targetName : "Assign Region to " + targetName;
-    ImGui::BeginDisabled(!editable || targetName.empty());
-    if (ImGui::Button(assignment.c_str()))
-        Assign(false, r.ID);
-    ImGui::EndDisabled();
-    if (targetName.empty())
-        ImGui::TextWrapped("Select an entity in Scene Hierarchy to assign this region.");
-    if (ImGui::CollapsingHeader("Region identity"))
-        PropertyUI::ReadOnly("id", "ID", SpriteIDText(r.ID).c_str());
-    ImGui::BeginDisabled(!editable);
-    bool changed = PropertyUI::Text("name", "Region name", r.Name);
-    changed |= UInt("X", r.Rect.X);
-    changed |= UInt("Y", r.Rect.Y);
-    changed |= UInt("Width", r.Rect.Width);
-    changed |= UInt("Height", r.Rect.Height);
-    float pivot[2]{r.Pivot.x, r.Pivot.y};
-    const float center[2]{.5f, .5f};
-    if (PropertyUI::Vector("pivot", "Pivot (0-1)", pivot, 2, .01f, center, "%.2f",
-                          {"Top-left normalized. Center = 0.5, 0.5; feet = 0.5, 1."}, 0, 1))
-    {
-        r.Pivot = {pivot[0], pivot[1]};
-        changed = true;
-    }
-    if (ImGui::Button("Center pivot"))
-    {
-        r.Pivot = {.5f, .5f};
-        changed = true;
-    }
-    ImGui::SameLine();
-    if (ImGui::Button("Feet pivot"))
-    {
-        r.Pivot = {.5f, 1};
-        changed = true;
-    }
-    if (changed)
-        m_Document->Changed();
-    if (ImGui::Button("Delete region..."))
-    {
-        m_DeleteID = r.ID;
-        m_DeleteClip = false;
-        try
-        {
-            m_DeleteUses = m_Document->References(r.ID);
-        }
-        catch (const std::exception &e)
-        {
-            m_DeleteUses = {"Reference scan failed: " + std::string(e.what())};
-        }
-        m_DeleteRequested = true;
-    }
-    ImGui::EndDisabled();
-    if (m_Texture && r.Rect.Width && r.Rect.Height &&
-        uint64_t(r.Rect.X) + r.Rect.Width <= s.Sampling.Width &&
-        uint64_t(r.Rect.Y) + r.Rect.Height <= s.Sampling.Height)
-    {
-        const auto uv = SpriteUV(r.Rect, s.Sampling.Width, s.Sampling.Height);
-        auto anchor = P(ImGui::GetCursorScreenPos()) + glm::vec2(84, 84);
-        auto top = anchor - r.Pivot * 100.f;
-        auto *draw = ImGui::GetWindowDrawList();
-        draw->AddImage(ImGuiLayer::Texture(m_Texture->GetEditorTexture()), V(top),
-                       V(top + glm::vec2(100)), V(uv[3]), V(uv[1]));
-        draw->AddLine(V(anchor - glm::vec2(7, 0)), V(anchor + glm::vec2(7, 0)),
-                      IM_COL32(255, 190, 0, 255), 2);
-        draw->AddLine(V(anchor - glm::vec2(0, 7)), V(anchor + glm::vec2(0, 7)),
-                      IM_COL32(255, 190, 0, 255), 2);
-        ImGui::Dummy({180, 170});
-        ImGui::TextWrapped(
-            "Cross = entity origin, unit world quad. Entity scale sets world size. Colliders "
-            "keep their authored offsets.");
-    }
-    ImGui::PopID();
+    SelectDefaults();
 }
-void SpriteSheetPanel::Clips(bool editable)
+void SpriteSheetPanel::FileControls(bool editable)
 {
-    auto &s = m_Document->Draft();
+    if (ImGui::Button("Close sheet") && RequestClose)
+        RequestClose();
+    const auto &file = m_Document->File();
+    ImGui::TextWrapped("%s", m_Document->Reference().generic_u8string().c_str());
+    if (file.NeedsBackup())
+        ImGui::TextWrapped("Save preserves the original legacy metadata before writing the explicit values.");
+    if (!file.Backup().empty())
+        ImGui::TextWrapped("Original file  %s", file.Backup().generic_u8string().c_str());
     ImGui::BeginDisabled(!editable);
-    if (ImGui::Button("Create clip") && CanEdit())
+    if (ImGui::Button(Dirty() ? "Discard sheet changes..." : "Reload from disk"))
     {
-        SpriteClip c;
-        c.ID = s.NewID(true);
-        c.Name = "Clip " + std::to_string(s.Clips.size() + 1);
-        s.Clips.push_back(c);
-        m_SelectedClip = c.ID;
-        m_Playback.Reset();
-        m_Document->Changed();
-    }
-    ImGui::EndDisabled();
-    PropertyUI::Text("clip-search", "Find clip", m_ClipSearch);
-    if (!m_ClipSearch.empty() && ImGui::SmallButton("Clear clip search"))
-        m_ClipSearch.clear();
-    ImGui::BeginChild("Clips", {0, ImGui::GetTextLineHeightWithSpacing() * 4}, true);
-    for (auto &c : s.Clips)
-    {
-        if (!m_ClipSearch.empty() && c.Name.find(m_ClipSearch) == std::string::npos)
-            continue;
-        ImGui::PushID(SpriteIDText(c.ID).c_str());
-        if (ImGui::Selectable((c.Name + "###clip").c_str(), c.ID == m_SelectedClip))
-        {
-            m_SelectedClip = c.ID;
-            m_Playback.Reset();
-        }
-        if (ImGui::BeginDragDropSource())
-        {
-            auto text = SpriteDragText(m_Document->Reference(), c.ID);
-            ImGui::SetDragDropPayload("HAZEL_CLIP", text.c_str(), text.size() + 1);
-            ImGui::TextUnformatted(c.Name.c_str());
-            ImGui::EndDragDropSource();
-        }
-        ImGui::PopID();
-    }
-    ImGui::EndChild();
-    auto it =
-        std::find_if(s.Clips.begin(), s.Clips.end(), [&](auto &c) { return c.ID == m_SelectedClip; });
-    if (it == s.Clips.end())
-    {
-        ImGui::TextWrapped("Select or create a clip, then choose regions here to add frames.");
-        return;
-    }
-    auto &clip = *it;
-    ImGui::PushID(SpriteIDText(clip.ID).c_str());
-    const auto targetName = TargetName ? TargetName() : std::string{};
-    const auto assignment =
-        Dirty() ? "Save Sheet and Assign Clip to " + targetName : "Assign Clip to " + targetName;
-    ImGui::BeginDisabled(!editable || targetName.empty());
-    if (ImGui::Button(assignment.c_str()))
-        Assign(true, clip.ID);
-    ImGui::EndDisabled();
-    if (targetName.empty())
-        ImGui::TextWrapped("Select an entity in Scene Hierarchy to assign this clip.");
-    ImGui::BeginDisabled(!editable);
-    bool changed = PropertyUI::Text("name", "Clip name", clip.Name);
-    changed |= PropertyUI::Checkbox("loop", "Loop", clip.Loop);
-    if (std::none_of(s.Regions.begin(), s.Regions.end(),
-                     [&](auto &r) { return r.ID == m_AddFrameRegion; }))
-        m_AddFrameRegion = s.Regions.empty() ? 0 : s.Regions.front().ID;
-    {
-        PropertyUI::Row row("add-region", "Add frame");
-        const auto name =
-            m_AddFrameRegion ? s.Region(m_AddFrameRegion).Name : "No regions; slice a region first";
-        if (ImGui::BeginCombo("##value", name.c_str()))
-        {
-            for (auto &region : s.Regions)
-            {
-                ImGui::PushID(SpriteIDText(region.ID).c_str());
-                if (ImGui::Selectable(region.Name.c_str(), region.ID == m_AddFrameRegion))
-                    m_AddFrameRegion = region.ID;
-                ImGui::PopID();
-            }
-            ImGui::EndCombo();
-        }
-        ImGui::BeginDisabled(!m_AddFrameRegion);
-        if (ImGui::Button("Add Frame") && CanEdit())
-        {
-            clip.Frames.push_back({m_AddFrameRegion, .1});
-            changed = true;
-        }
-        ImGui::EndDisabled();
-    }
-    auto &keys = m_FrameKeys[clip.ID];
-    while (keys.size() < clip.Frames.size())
-        keys.push_back(m_NextFrameKey++);
-    keys.resize(clip.Frames.size());
-    int remove = -1, up = -1, down = -1;
-    ImGui::BeginChild("Frames", {0, ImGui::GetTextLineHeightWithSpacing() * 9}, true);
-    if (ImGui::BeginTable("Frame table", 4,
-                          ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_RowBg |
-                              ImGuiTableFlags_BordersInnerV))
-    {
-        ImGui::TableSetupColumn("#", ImGuiTableColumnFlags_WidthFixed, ImGui::GetFontSize() * 2);
-        ImGui::TableSetupColumn("Region", ImGuiTableColumnFlags_WidthStretch, 2);
-        ImGui::TableSetupColumn("Seconds", ImGuiTableColumnFlags_WidthStretch, 1);
-        ImGui::TableSetupColumn("Actions", ImGuiTableColumnFlags_WidthFixed, ImGui::GetFontSize() * 5);
-        ImGui::TableHeadersRow();
-        for (size_t i = 0; i < clip.Frames.size(); ++i)
-        {
-            auto &frame = clip.Frames[i];
-            ImGui::PushID(std::to_string(keys[i]).c_str());
-            ImGui::TableNextRow();
-            if (m_Playback.Frame == i)
-                ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg0, ImGui::GetColorU32(ImGuiCol_Header));
-            ImGui::TableSetColumnIndex(0);
-            ImGui::Text("%zu", i + 1);
-            ImGui::TableSetColumnIndex(1);
-            std::string name = "Missing " + SpriteIDText(frame.Region);
-            try
-            {
-                name = s.Region(frame.Region).Name;
-            }
-            catch (const std::exception &)
-            {
-            }
-            ImGui::SetNextItemWidth(-1);
-            if (ImGui::BeginCombo("##region", name.c_str()))
-            {
-                for (auto &r : s.Regions)
-                {
-                    ImGui::PushID(SpriteIDText(r.ID).c_str());
-                    if (ImGui::Selectable(r.Name.c_str(), r.ID == frame.Region) && CanEdit())
-                    {
-                        frame.Region = r.ID;
-                        changed = true;
-                    }
-                    ImGui::PopID();
-                }
-                ImGui::EndCombo();
-            }
-            ImGui::TableSetColumnIndex(2);
-            ImGui::SetNextItemWidth(-1);
-            changed |= ImGui::InputDouble("##seconds", &frame.Duration, 0, 0, "%.3f");
-            PropertyUI::Help("Frame duration in seconds; must be finite and greater than zero");
-            if (!std::isfinite(frame.Duration) || frame.Duration <= 0)
-                PropertyUI::Validation("Use a positive duration");
-            ImGui::TableSetColumnIndex(3);
-            ImGui::BeginDisabled(i == 0);
-            if (ImGui::SmallButton("^"))
-                up = int(i);
-            ImGui::EndDisabled();
-            PropertyUI::Help("Move frame up");
-            ImGui::SameLine();
-            ImGui::BeginDisabled(i + 1 == clip.Frames.size());
-            if (ImGui::SmallButton("v"))
-                down = int(i);
-            ImGui::EndDisabled();
-            PropertyUI::Help("Move frame down");
-            if (ImGui::SmallButton("Remove"))
-                remove = int(i);
-            ImGui::PopID();
-        }
-        ImGui::EndTable();
-    }
-    ImGui::EndChild();
-    if (CanEdit())
-    {
-        if (remove >= 0)
-        {
-            clip.Frames.erase(clip.Frames.begin() + remove);
-            keys.erase(keys.begin() + remove);
-            changed = true;
-        }
-        if (up >= 0)
-        {
-            std::swap(clip.Frames[up], clip.Frames[up - 1]);
-            std::swap(keys[up], keys[up - 1]);
-            changed = true;
-        }
-        if (down >= 0)
-        {
-            std::swap(clip.Frames[down], clip.Frames[down + 1]);
-            std::swap(keys[down], keys[down + 1]);
-            changed = true;
-        }
-    }
-    if (ImGui::Button("Delete clip...") && CanEdit())
-    {
-        m_DeleteID = clip.ID;
-        m_DeleteClip = true;
-        try
-        {
-            m_DeleteUses = m_Document->References(clip.ID, true);
-        }
-        catch (const std::exception &e)
-        {
-            m_DeleteUses = {"Reference scan failed: " + std::string(e.what())};
-        }
-        m_DeleteRequested = true;
-    }
-    if (changed)
-    {
-        m_Document->Changed();
-        m_Playback.Reset();
-    }
-    ImGui::EndDisabled();
-    ImGui::Separator();
-    ImGui::TextUnformatted("Asset preview (independent of gameplay)");
-    try
-    {
-        const double total = SpritePlayback::Duration(m_Document->PreviewClip(clip.ID));
-        if (ImGui::Button("Play preview"))
-        {
-            if (m_Playback.Finished)
-                m_Playback.Reset();
-            m_Playback.Playing = true;
-        }
-        if (ImGui::GetContentRegionAvail().x > ImGui::GetFontSize() * 18)
-            ImGui::SameLine();
-        if (ImGui::Button("Pause preview"))
-            m_Playback.Playing = false;
-        ImGui::SameLine();
-        if (ImGui::Button("Stop preview"))
-            m_Playback.Reset();
-        float progress = static_cast<float>(m_Playback.Time / total * 100);
-        if (PropertyUI::SliderFloat("scrub", "Scrub", progress, 0, 100, "%.1f%%"))
-        {
-            m_Playback.Playing = false;
-            m_Playback.Finished = false;
-            m_Playback.Scrub(clip, (double(progress) / 100) * total);
-        }
-        ImGui::Text("Frame %zu / %zu | %.3f / %.3f s%s", m_Playback.Frame + 1, clip.Frames.size(),
-                    m_Playback.Time, total, m_Playback.Finished ? " | Finished" : "");
-        const auto &r = s.Region(clip.Frames.at(m_Playback.Frame).Region);
-        auto uv = SpriteUV(r.Rect, s.Sampling.Width, s.Sampling.Height);
-        if (m_Texture)
-            ImGui::Image(ImGuiLayer::Texture(m_Texture->GetEditorTexture()), {128, 128}, V(uv[3]),
-                         V(uv[1]));
-    }
-    catch (const std::exception &e)
-    {
-        PropertyUI::Validation(("Preview unavailable: " + std::string(e.what())).c_str());
-    }
-    ImGui::PopID();
-}
-void SpriteSheetPanel::Canvas(bool editable)
-{
-    if (!m_Texture)
-    {
-        ImGui::TextWrapped(
-            "Texture preview unavailable. Repair the source texture or sampling options, then retry.");
-        if (ImGui::Button("Retry texture"))
-            m_PreviewStale = true;
-        return;
-    }
-    auto &sheet = m_Document->Draft();
-    ImGui::TextDisabled("Scroll to zoom; middle-drag to pan");
-    PropertyUI::Help("Left: select/move. Bottom-right square: resize. Create rectangle: drag. "
-                     "Pivot tool: click/drag pivot. Pixel snapping is always on.");
-    int tool = m_Tool == Tool::Create ? 1 : 0;
-    if (PropertyUI::Combo("canvas-tool", "Canvas tool", tool, "Select / move\0Create rectangle\0"))
-        m_Tool = tool ? Tool::Create : Tool::Select;
-    PropertyUI::Checkbox("pivot-tool", "Pivot tool", m_PivotTool);
-    PropertyUI::SliderFloat("zoom", "Zoom", m_Zoom, .125f, 32.f, "%.2fx", nullptr, {},
-                            ImGuiSliderFlags_Logarithmic);
-    if (ImGui::Button("Fit"))
-    {
-        auto a = ImGui::GetContentRegionAvail();
-        m_Zoom =
-            std::clamp(std::min((a.x - 24) / sheet.Sampling.Width, (a.y - 55) / sheet.Sampling.Height),
-                       .125f, 32.f);
-        m_Pan = {12, 12};
-    }
-    ImGui::BeginChild("Pixel canvas", {0, 0}, true,
-                      ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
-    auto origin = P(ImGui::GetCursorScreenPos());
-    auto size = ImGui::GetContentRegionAvail();
-    size.x = std::max(size.x, 1.f);
-    size.y = std::max(size.y, 1.f);
-    ImGui::InvisibleButton("Canvas", size,
-                           ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonMiddle);
-    const bool hovered = ImGui::IsItemHovered();
-    auto mouse = P(ImGui::GetMousePos());
-    auto &io = ImGui::GetIO();
-    if (hovered && io.MouseWheel != 0)
-    {
-        float next = std::clamp(m_Zoom * std::pow(1.2f, io.MouseWheel), .125f, 32.f);
-        m_Pan = (mouse - origin) - (mouse - origin - m_Pan) * (next / m_Zoom);
-        m_Zoom = next;
-    }
-    if (hovered && ImGui::IsMouseDragging(ImGuiMouseButton_Middle))
-        m_Pan += P(io.MouseDelta);
-    const auto top = origin + m_Pan;
-    auto *draw = ImGui::GetWindowDrawList();
-    draw->AddRectFilled(V(origin), V(origin + P(size)), IM_COL32(38, 38, 44, 255));
-    draw->AddImage(ImGuiLayer::Texture(m_Texture->GetEditorTexture()), V(top),
-                   V(top + glm::vec2(sheet.Sampling.Width, sheet.Sampling.Height) * m_Zoom), {0, 0},
-                   {1, 1});
-    auto pixel = (mouse - top) / m_Zoom;
-    const bool insideImage = pixel.x >= 0 && pixel.y >= 0 && pixel.x < sheet.Sampling.Width &&
-                             pixel.y < sheet.Sampling.Height;
-    pixel.x = std::clamp(std::floor(pixel.x), 0.f, float(sheet.Sampling.Width - 1));
-    pixel.y = std::clamp(std::floor(pixel.y), 0.f, float(sheet.Sampling.Height - 1));
-    if (editable && hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left))
-    {
-        m_DragStart = pixel;
-        m_Gesture = 0;
-        if (m_Tool == Tool::Create && !m_PivotTool)
-        {
-            if (insideImage)
-            {
-                m_Gesture = 1;
-                m_Original = {uint32_t(pixel.x), uint32_t(pixel.y), 1, 1};
-            }
-        }
+        if (Dirty())
+            ImGui::OpenPopup("Discard sprite edits");
         else
         {
-            for (auto it = sheet.Regions.rbegin(); it != sheet.Regions.rend(); ++it)
+            try
             {
-                auto &r = *it;
-                auto corner =
-                    top + glm::vec2(r.Rect.X + r.Rect.Width, r.Rect.Y + r.Rect.Height) * m_Zoom;
-                if (r.ID == m_Selected && glm::length(mouse - corner) <= 9)
-                {
-                    m_Gesture = 3;
-                    m_Original = r.Rect;
-                    break;
-                }
-                if (insideImage && pixel.x >= r.Rect.X && pixel.y >= r.Rect.Y &&
-                    pixel.x < uint64_t(r.Rect.X) + r.Rect.Width &&
-                    pixel.y < uint64_t(r.Rect.Y) + r.Rect.Height)
-                {
-                    m_Selected = r.ID;
-                    m_Original = r.Rect;
-                    m_Gesture = m_PivotTool ? 4 : 2;
-                    break;
-                }
+                m_Document->Discard();
+                SelectDefaults();
+                m_Assets->Reload(m_Document->Reference());
+                m_PreviewStale = true;
+                m_Playback.Reset();
+            }
+            catch (const std::exception &error)
+            {
+                Fail(error);
             }
         }
     }
-    auto selected = std::find_if(sheet.Regions.begin(), sheet.Regions.end(),
-                                 [&](auto &r) { return r.ID == m_Selected; });
-    if (editable && m_Gesture && ImGui::IsMouseDown(ImGuiMouseButton_Left))
+    if (ImGui::BeginPopupModal("Discard sprite edits", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
     {
-        if (m_Gesture == 1)
-        {
-            m_Original.X = uint32_t(std::min(pixel.x, m_DragStart.x));
-            m_Original.Y = uint32_t(std::min(pixel.y, m_DragStart.y));
-            m_Original.Width = uint32_t(std::abs(pixel.x - m_DragStart.x)) + 1;
-            m_Original.Height = uint32_t(std::abs(pixel.y - m_DragStart.y)) + 1;
-        }
-        else if (selected != sheet.Regions.end() && selected->Rect.Width <= sheet.Sampling.Width &&
-                 selected->Rect.Height <= sheet.Sampling.Height &&
-                 selected->Rect.X < sheet.Sampling.Width && selected->Rect.Y < sheet.Sampling.Height)
-        {
-            auto &r = *selected;
-            const auto oldRect = r.Rect;
-            const auto oldPivot = r.Pivot;
-            if (m_Gesture == 2)
-            {
-                r.Rect.X = uint32_t(std::clamp(float(m_Original.X) + pixel.x - m_DragStart.x, 0.f,
-                                               float(sheet.Sampling.Width - m_Original.Width)));
-                r.Rect.Y = uint32_t(std::clamp(float(m_Original.Y) + pixel.y - m_DragStart.y, 0.f,
-                                               float(sheet.Sampling.Height - m_Original.Height)));
-            }
-            else if (m_Gesture == 3)
-            {
-                r.Rect.Width = uint32_t(std::clamp(pixel.x - float(r.Rect.X) + 1, 1.f,
-                                                   float(sheet.Sampling.Width - r.Rect.X)));
-                r.Rect.Height = uint32_t(std::clamp(pixel.y - float(r.Rect.Y) + 1, 1.f,
-                                                    float(sheet.Sampling.Height - r.Rect.Y)));
-            }
-            else
-                r.Pivot = glm::clamp((pixel - glm::vec2(r.Rect.X, r.Rect.Y)) /
-                                         glm::vec2(r.Rect.Width, r.Rect.Height),
-                                     glm::vec2(0), glm::vec2(1));
-            if (!(r.Rect == oldRect) || r.Pivot != oldPivot)
-                m_Document->Changed();
-        }
+        ImGui::TextUnformatted("Reload the saved sheet and discard this draft?");
+        if (ImGui::Button("Discard") && CanEdit() && Discard())
+            ImGui::CloseCurrentPopup();
+        ImGui::SameLine();
+        if (ImGui::Button("Keep editing"))
+            ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
     }
-    if (m_Gesture && ImGui::IsMouseReleased(ImGuiMouseButton_Left))
-    {
-        if (m_Gesture == 1 && editable)
-        {
-            SpriteRegion r;
-            r.ID = sheet.NewID();
-            r.Name = "region_" + SpriteIDText(r.ID);
-            r.Rect = m_Original;
-            sheet.Regions.push_back(r);
-            m_Selected = r.ID;
-            m_Document->Changed();
-        }
-        m_Gesture = 0;
-    }
-    auto rectangle = [&](const PixelRect &r, ImU32 color, float thickness)
-    {
-        draw->AddRect(V(top + glm::vec2(r.X, r.Y) * m_Zoom),
-                      V(top + glm::vec2(uint64_t(r.X) + r.Width, uint64_t(r.Y) + r.Height) * m_Zoom),
-                      color, 0, 0, thickness);
-    };
-    for (auto &r : sheet.Regions)
-    {
-        const bool active = r.ID == m_Selected;
-        rectangle(r.Rect, active ? IM_COL32(255, 205, 40, 255) : IM_COL32(65, 210, 240, 255),
-                  active ? 2.f : 1.f);
-        auto at = top + glm::vec2(r.Rect.X, r.Rect.Y) * m_Zoom;
-        if (m_Zoom >= 1)
-        {
-            draw->AddRectFilled(
-                V(at),
-                V(at + glm::vec2(ImGui::CalcTextSize(r.Name.c_str()).x + 4, ImGui::GetTextLineHeight())),
-                IM_COL32(0, 0, 0, 180));
-            draw->AddText(V(at), IM_COL32_WHITE, r.Name.c_str());
-        }
-        if (active)
-        {
-            auto corner = top + glm::vec2(r.Rect.X + r.Rect.Width, r.Rect.Y + r.Rect.Height) * m_Zoom;
-            draw->AddRectFilled(V(corner - glm::vec2(4)), V(corner + glm::vec2(4)),
-                                IM_COL32(255, 205, 40, 255));
-            auto pivot = top + (glm::vec2(r.Rect.X, r.Rect.Y) +
-                                r.Pivot * glm::vec2(r.Rect.Width, r.Rect.Height)) *
-                                   m_Zoom;
-            draw->AddCircle(V(pivot), 6, IM_COL32(255, 110, 80, 255), 0, 2);
-        }
-    }
-    for (auto &r : m_GridPreview)
-        rectangle(r.Rect, IM_COL32(120, 255, 120, 200), 1);
-    if (m_Gesture == 1)
-        rectangle(m_Original, IM_COL32(255, 255, 255, 255), 2);
-    ImGui::EndChild();
+    ImGui::EndDisabled();
 }
 void SpriteSheetPanel::Render(bool editable)
 {
@@ -944,36 +1282,35 @@ void SpriteSheetPanel::Render(bool editable)
     ImGui::SetNextWindowSize({580, 0}, ImGuiCond_Appearing);
     if (ImGui::BeginPopupModal("Import project texture", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
     {
-        ImGui::BeginDisabled(!editable);
+        ImGui::BeginDisabled(!editable || m_ImagePending);
+        MaterialPreview::SourceReview(m_Assets,std::filesystem::u8path(m_ImportSource));
         PropertyUI::ReadOnly("source", "Source", m_ImportSource.c_str());
         PropertyUI::Text("destination", "Texture path", m_ImportDestination,
                          {"Assets-relative destination. Existing files are never overwritten."},
-                         m_Imported ? ImGuiInputTextFlags_ReadOnly : 0);
+                         m_Imported || !m_ReplaceTexture.Path().empty() ? ImGuiInputTextFlags_ReadOnly : 0);
+        if (!m_ReplaceTexture.Path().empty())
+            ImGui::TextWrapped("Reimport replaces the image at its existing project path. Existing references will use the new pixels.");
         PropertyUI::Checkbox("create-sheet", "Create sheet", m_ImportCreateSheet);
         if (m_ImportCreateSheet)
             PropertyUI::Text("sheet", "Sheet path", m_CreateDestination,
                              {"Assets-relative .hsprites destination"});
-        if (m_Imported)
+        if (m_ExistingImage) ImGui::TextWrapped("This project image is ready to use.");
+        else if (m_Imported)
             ImGui::TextWrapped(
                 "Texture already imported to %s. Retrying creates only the sheet; the texture "
                 "stays even if you cancel.",
                 m_ImportDestination.c_str());
-        if (ImGui::Button(m_Imported ? "Retry Create Sheet / Finish" : "Import and Open") && CanEdit())
+        const bool submit=ImGui::Button(m_ExistingImage ? (m_ImportCreateSheet ? "Create sheet" : "Use texture") : m_Imported ? "Retry Create Sheet / Finish" :
+            m_ReplaceTexture.Path().empty() ? "Import and Open" : "Reimport image");
+        if ((submit || std::exchange(m_FinishImage,false)) && CanEdit())
         {
-            if (!m_Imported)
-                try
-                {
-                    m_Assets->ImportTexture(std::filesystem::u8path(m_ImportSource),
-                                            std::filesystem::u8path(m_ImportDestination));
-                    m_Imported = true;
-                    if (AssetsChanged)
-                        AssetsChanged();
-                    m_Error.clear();
-                }
-                catch (const std::exception &e)
-                {
-                    Fail(e);
-                }
+            if (!m_Imported && ImportImage)
+            {
+                auto expected=m_ReplaceTexture.Path().empty() ? std::string{} : AssetHash(m_ReplaceTexture.Original());
+                m_ImagePending=ImportImage(std::filesystem::u8path(m_ImportSource),
+                    std::filesystem::u8path(m_ImportDestination),expected);
+                if (!m_ImagePending) m_Error="Import could not start. Check the destination and retry.";
+            }
             if (m_Imported)
             {
                 bool done = !m_ImportCreateSheet;
@@ -995,14 +1332,17 @@ void SpriteSheetPanel::Render(bool editable)
                             m_Document = std::move(doc);
                             m_Open = true;
                             m_PreviewStale = true;
-                            m_Selected = m_SelectedClip = m_AddFrameRegion = 0;
-                            m_FrameKeys.clear();
+                            m_Selected = m_SelectedClip = 0;
+                            m_SelectedFrame = 0;
+                            m_AssignedTo.clear();
+                            m_Fit = true;
                             m_GridPreview.clear();
                             m_Playback.Reset();
                             m_Gesture = 0;
                             ++m_Identity;
                             m_Error.clear();
                             m_ResumeImport = false;
+                            if (RevealPublished) RevealPublished(std::filesystem::u8path(destination));
                             if (AssetsChanged)
                                 AssetsChanged();
                             return true;
@@ -1026,13 +1366,21 @@ void SpriteSheetPanel::Render(bool editable)
                 }
                 if (done)
                 {
+                    if (m_ExistingImage && RevealPublished) RevealPublished(std::filesystem::u8path(m_ImportDestination));
                     m_Import = false;
                     ImGui::CloseCurrentPopup();
                 }
             }
         }
         ImGui::EndDisabled();
-        if (ImGui::Button(m_Imported ? "Finish with Imported Texture" : "Cancel import"))
+        if (m_ImagePending)
+        {
+            if (ImageStatus) ImGui::TextWrapped("%s",ImageStatus().c_str());
+            if (OpenImageOperation && ImGui::SmallButton("Show operation in Console")) OpenImageOperation();
+            ImGui::SameLine();
+            if (CancelImage && ImGui::SmallButton("Cancel import")) CancelImage();
+        }
+        else if (ImGui::Button(m_Imported ? "Finish with Imported Texture" : "Cancel import"))
         {
             m_Import = m_ResumeImport = false;
             ImGui::CloseCurrentPopup();
@@ -1065,14 +1413,15 @@ void SpriteSheetPanel::Render(bool editable)
                     m_Document = std::move(document);
                     m_Open = true;
                     m_PreviewStale = true;
-                    m_Selected = m_SelectedClip = m_AddFrameRegion = 0;
+                    m_Selected = m_SelectedClip = 0;
+                    m_SelectedFrame = 0;
+                    m_AssignedTo.clear();
                     m_GridPreview.clear();
                     m_Playback.Reset();
                     m_Gesture = 0;
-                    m_Pan = {12, 12};
+                    m_Fit = true;
                     m_Recovery = false;
                     m_Error.clear();
-                    m_FrameKeys.clear();
                     ++m_Identity;
                     m_ResumeCreate = false;
                     if (AssetsChanged)
@@ -1103,99 +1452,60 @@ void SpriteSheetPanel::Render(bool editable)
     }
     if (!m_Open || !m_Document)
         return;
-    ImGui::SetNextWindowSize({900, 620}, ImGuiCond_FirstUseEver);
-    // Closing hides the document; dirty state remains guarded until save/discard/project replacement.
-    const std::string title = "Sprite Sheet: " + m_Document->Reference().filename().u8string() +
+    ImGui::SetNextWindowSize({1000, 720}, ImGuiCond_FirstUseEver);
+    const std::string title = "Sprite Sheet · " + m_Document->Reference().filename().u8string() +
                               (Dirty() ? " *" : "") + "###Sprite Sheet";
-    ImGui::Begin(title.c_str(), &m_Open);
-    ImGui::PushID(std::to_string(m_Identity).c_str());
-    m_Focused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
-    ImGui::TextWrapped("%s%s", m_Document->Reference().generic_u8string().c_str(),
-                       Dirty() ? " | Unsaved" : " | Saved");
-    if(m_Document->File().NeedsBackup())
-        ImGui::TextWrapped("Known sheet defaults/legacy Filter encoding: Save writes the explicit sampling, list, pivot and loop values shown here, preserving the original first.");
-    if(!m_Document->File().Backup().empty())
-        ImGui::TextWrapped("Original: %s",m_Document->File().Backup().generic_u8string().c_str());
-    if (ImGui::Button("Close Document") && RequestClose)
-        RequestClose();
-    if (!m_Document)
+    bool open = true;
+    if (!ImGui::Begin(title.c_str(), &open))
     {
-        ImGui::PopID();
+        m_Focused = false;
+        CancelGesture();
         ImGui::End();
+        if (!open && RequestClose)
+            RequestClose();
         return;
     }
-    ImGui::BeginDisabled(!editable);
-    if (ImGui::Button("Save sheet"))
-        Save();
-    ImGui::SameLine();
-    if (ImGui::Button("Reload from disk"))
-    {
-        if (!Dirty())
-        {
-            try
-            {
-                m_Document->Discard();
-                m_Assets->Reload(m_Document->Reference());
-                m_PreviewStale = true;
-                m_Playback.Reset();
-            }
-            catch (const std::exception &e)
-            {
-                Fail(e);
-            }
-        }
-        else
-            m_Error = "Save or discard changes before reloading";
-    }
-    if (Dirty())
-    {
-        PropertyUI::WrapButton("Discard sheet changes...");
-        if (ImGui::Button("Discard sheet changes..."))
-            ImGui::OpenPopup("Discard sprite edits");
-    }
-    if (ImGui::BeginPopupModal("Discard sprite edits", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
-    {
-        ImGui::TextUnformatted("Reload the saved sheet and discard this draft?");
-        if (ImGui::Button("Discard") && CanEdit() && Discard())
-            ImGui::CloseCurrentPopup();
-        ImGui::SameLine();
-        if (ImGui::Button("Keep editing"))
-            ImGui::CloseCurrentPopup();
-        ImGui::EndPopup();
-    }
-    ImGui::EndDisabled();
+    ImGui::PushID(std::to_string(m_Identity).c_str());
+    m_Focused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
     if (!editable)
-        ImGui::TextDisabled("Asset editing is disabled during Play / Simulate or a tool job; preview "
-                            "stays independent.");
+        CancelGesture();
+
+    Assignment(editable);
     if (!m_Error.empty())
-        ImGui::TextColored({1, .4f, .3f, 1}, "%s", m_Error.c_str());
+        PropertyUI::Validation(m_Error.c_str());
+    ImGui::Separator();
     PreviewTexture();
-    const bool narrow = ImGui::GetContentRegionAvail().x < ImGui::GetFontSize() * 40;
-    const float left =
-        narrow ? 0 : std::min(ImGui::GetContentRegionAvail().x * .48f, ImGui::GetFontSize() * 30);
-    ImGui::BeginChild("Sheet controls", {left, narrow ? ImGui::GetContentRegionAvail().y * .55f : 0},
-                      true);
-    if (ImGui::BeginTabBar("Authoring"))
+    const float font = ImGui::GetFontSize();
+    const bool narrow = ImGui::GetContentRegionAvail().x < font * 51;
+    const float height = std::clamp(ImGui::GetContentRegionAvail().y * (narrow ? .38f : .45f),
+                                    font * 12, font * 29);
+    ImGui::BeginChild("Sheet workspace", {0, 0}, false);
+    if (!narrow)
     {
-        if (ImGui::BeginTabItem("Regions"))
-        {
-            Regions(editable);
-            ImGui::EndTabItem();
-        }
-        if (ImGui::BeginTabItem("Animation"))
-        {
-            Clips(editable);
-            ImGui::EndTabItem();
-        }
-        if (ImGui::BeginTabItem("Texture"))
-        {
-            ImGui::BeginDisabled(!editable);
-            Sampling();
-            ImGui::EndDisabled();
-            ImGui::EndTabItem();
-        }
-        ImGui::EndTabBar();
+        const float regionWidth = font * 18;
+        ImGui::BeginChild("Source", {-regionWidth - ImGui::GetStyle().ItemSpacing.x,
+                                    height + ImGui::GetFrameHeightWithSpacing() + 2}, false);
+        Canvas(editable, height);
+        ImGui::EndChild();
+        ImGui::SameLine();
+        ImGui::BeginChild("Region properties", {0, height + ImGui::GetFrameHeightWithSpacing() + 2}, true);
+        Regions(editable);
+        ImGui::EndChild();
     }
+    else
+        Canvas(editable, height);
+    Clips(editable && !m_Gesture);
+    if (narrow && ImGui::CollapsingHeader("Region properties", ImGuiTreeNodeFlags_DefaultOpen))
+        Regions(editable);
+    if (ImGui::CollapsingHeader("Texture and grid"))
+    {
+        ImGui::BeginDisabled(!editable || m_Gesture);
+        Sampling();
+        Grid();
+        ImGui::EndDisabled();
+    }
+    if (ImGui::CollapsingHeader("Sheet file"))
+        FileControls(editable);
     if (m_DeleteRequested)
     {
         ImGui::OpenPopup("Delete authored item");
@@ -1223,6 +1533,8 @@ void SpriteSheetPanel::Render(bool editable)
                 m_Document->DeleteRegion(m_DeleteID);
                 m_Selected = 0;
             }
+            SelectDefaults();
+            m_Playback.Reset();
             ImGui::CloseCurrentPopup();
         }
         ImGui::SameLine();
@@ -1231,12 +1543,9 @@ void SpriteSheetPanel::Render(bool editable)
         ImGui::EndPopup();
     }
     ImGui::EndChild();
-    if (!narrow)
-        ImGui::SameLine();
-    ImGui::BeginChild("Sheet preview", {0, 0}, false);
-    Canvas(editable);
-    ImGui::EndChild();
     ImGui::PopID();
     ImGui::End();
+    if (!open && RequestClose)
+        RequestClose();
 }
 } // namespace Hazel

@@ -61,6 +61,17 @@ kernel void aoDepth(constant AOConstants& c [[buffer(0)]],
     float z = d >= 1 ? 1e20f : (c.worldToView * float4(worldPosition((float2(p)+.5f)/c.extentRadius.xy, d, c), 1)).z;
     target.write(float4(z), p);
 }
+kernel void aoDepthHalf(constant AOConstants& c [[buffer(0)]],
+    texture2d<float, access::read> source [[texture(0)]],
+    texture2d<float, access::write> target [[texture(1)]], uint2 p [[thread_position_in_grid]])
+{
+    if (any(p >= uint2(target.get_width(), target.get_height()))) return;
+    const uint2 q = p * 2;
+    const float d = source.read(q).x;
+    const float2 uv = (float2(q) + .5f) / (c.extentRadius.xy * 2);
+    const float z = d >= 1 ? 1e20f : (c.worldToView * float4(worldPosition(uv, d, c), 1)).z;
+    target.write(float4(z), p);
+}
 kernel void aoMip(constant AOConstants& c [[buffer(0)]],
     texture2d<float, access::read> source [[texture(0)]],
     texture2d<float, access::write> target [[texture(1)]], uint2 p [[thread_position_in_grid]])
@@ -125,7 +136,7 @@ inline void gtaoMain(constant AOConstants& c,
         float projectedLength=length(projected);
         float cosNorm=saturate(dot(projected,view)/max(projectedLength,1e-8f));
         float n=sign(dot(ortho,projected))*fastACos(cosNorm);
-        const float sinNormal=sin(n);
+        const float sinNormal=fast::sin(n);
         float2 low=float2(-sinNormal,sinNormal), horizon=low;
         for (uint step=0;step<stepCount;++step)
         {
@@ -147,22 +158,25 @@ inline void gtaoMain(constant AOConstants& c,
                 const float2 offsetXY=rayOffset*directionSign;
                 const float2 deltaXY=c.quality.z?offsetXY:rayXY*dz+offsetXY*sampleZ;
                 const float3 delta=float3(deltaXY,dz);
-                const float distance=length(delta);
+                const float squaredDistance=dot(delta,delta);
+                // Beyond the effect radius the tap contributes its initial horizon.
+                if (squaredDistance >= radius*radius) continue;
+                const float distance=fast::sqrt(squaredDistance);
                 const float weight=saturate((radius-distance)*invFalloff);
-                const float h=dot(delta,view)/max(distance,1e-8f);
+                const float h=dot(delta,view)*fast::rsqrt(max(squaredDistance,1e-16f));
                 horizon[side]=max(horizon[side],mix(low[side],h,weight));
             }
         }
         projectedLength=mix(projectedLength,1.0f,.05f);
         float2 h=float2(-fastACos(clamp(horizon.y,-1.0f,1.0f)),fastACos(clamp(horizon.x,-1.0f,1.0f)));
-        float2 integral=(cosNorm+2*h*sinNormal-cos(2*h-n))*.25f;
+        float2 integral=(cosNorm+2*h*sinNormal-fast::cos(2*h-n))*.25f;
         visibility+=projectedLength*(integral.x+integral.y);
         // Finite angular quadrature has a view/slope-dependent DC bias, even
         // for an isolated plane. Evaluate the same analytic XeGTAO integral
         // over its unobstructed tangent hemisphere to preserve unit visibility.
         // This changes normalization only; sampled horizons still own occlusion.
         float2 openH=float2(-fastACos(clamp(low.y,-1.0f,1.0f)),fastACos(clamp(low.x,-1.0f,1.0f)));
-        float2 openIntegral=(cosNorm+2*openH*sinNormal-cos(2*openH-n))*.25f;
+        float2 openIntegral=(cosNorm+2*openH*sinNormal-fast::cos(2*openH-n))*.25f;
         unoccludedIntegral+=projectedLength*(openIntegral.x+openIntegral.y);
     }
     // Keep overshoot until denoising, as upstream's 1.5-scaled working UNORM does.
@@ -201,4 +215,40 @@ kernel void aoDenoise(constant AOConstants& c [[buffer(0)]],
     int2 offsets[8]={int2(-1,0),int2(1,0),int2(0,1),int2(0,-1),int2(-1,1),int2(1,1),int2(-1,-1),int2(1,-1)};
     for(uint i=0;i<8;++i) { float w=i<4?e[i]:diagonal[i-4]; sum+=w*source.read(bounded(q+offsets[i],size)).x; weight+=w; }
     target.write(float4(c.quality.w?saturate(sum/weight):sum/weight),p);
+}
+
+kernel void aoUpsample(constant AOConstants& c [[buffer(0)]],
+    texture2d<float, access::read> denseDepth [[texture(0)]],
+    texture2d<float, access::read> coarseDepth [[texture(1)]],
+    texture2d<float, access::read> coarseVisibility [[texture(2)]],
+    texture2d<float, access::write> target [[texture(3)]], uint2 p [[thread_position_in_grid]])
+{
+    const uint2 size(target.get_width(), target.get_height());
+    if (any(p >= size)) return;
+    const float d = denseDepth.read(p).x;
+    if (d >= 1) {
+        target.write(float4(1), p);
+        return;
+    }
+    const float2 uv = (float2(p) + .5f) / float2(size);
+    const float z = (c.worldToView * float4(worldPosition(uv, d, c), 1)).z;
+    const uint2 coarseSize(coarseDepth.get_width(), coarseDepth.get_height());
+    // The coarse depth grid used the lower-left dense sample in each cell.
+    const float2 coarsePosition = float2(p) * .5f;
+    const int2 base = int2(floor(coarsePosition));
+    const float2 fraction = fract(coarsePosition);
+    const float tolerance = min(c.extentRadius.z * .05f, max(.003f * z, .001f));
+    float weightedVisibility = 0, support = 0;
+    for (int y = 0; y < 2; ++y)
+        for (int x = 0; x < 2; ++x) {
+            const uint2 q = bounded(base + int2(x, y), coarseSize);
+            const float w = (x ? fraction.x : 1 - fraction.x) * (y ? fraction.y : 1 - fraction.y) *
+                saturate(1 - abs(coarseDepth.read(q).x - z) / tolerance);
+            support += w;
+            weightedVisibility += w * coarseVisibility.read(q).x;
+        }
+    // A thin receiver can be absent from all four taps. Keep its material AO
+    // and fade to neutral screen AO when the available support vanishes.
+    const float visibility = support > 0 ? mix(1.f, weightedVisibility / support, saturate(support * 4)) : 1.f;
+    target.write(float4(visibility), p);
 }

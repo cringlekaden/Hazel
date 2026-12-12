@@ -283,9 +283,9 @@ struct DocumentSemantics
     bool BasisRequired = false;
     std::vector<std::optional<MeshoptView>> CompressedViews;
     std::vector<std::string> FallbackBuffers;
-    bool HasAnimation = false, UsesDefaultVariants = false;
+    bool HasAnimation = false, HasSkin = false, UsesDefaultVariants = false;
 };
-inline DocumentSemantics Preflight(const JSON &root)
+inline DocumentSemantics Preflight(const JSON &root, bool clipsOnly = false)
 {
     size_t remaining = 1000000;
     Walk(root, 0, remaining);
@@ -295,11 +295,41 @@ inline DocumentSemantics Preflight(const JSON &root)
         Array(*animations, 10000);
         hasAnimation = animations->u.array.count != 0;
     }
+    bool hasSkin = false;
     if (const auto skins = Get(root, "skins"))
     {
-        Array(*skins, 10000);
-        Require(!skins->u.array.count, "skins: unsupported capability; skin deformation is deferred");
+        Array(*skins, 1);
+        hasSkin = skins->u.array.count != 0;
+        Each(root, "skins", 1, [](const auto &skin) {
+            Object(skin, {"name", "joints", "skeleton", "inverseBindMatrices"});
+            const auto *joints = Get(skin, "joints");
+            Require(joints, "skin deformation requires a joints array");
+            Array(*joints, 256);
+            Require(joints->u.array.count != 0, "skin deformation requires at least one joint");
+            Each(skin, "joints", 256, [](const auto &joint) { Integer(joint, 9999); });
+            IntField(skin, "skeleton", 9999);
+            IntField(skin, "inverseBindMatrices", 65535);
+        });
     }
+    if (hasSkin || clipsOnly)
+        Each(root, "animations", 64, [](const auto &clip) {
+            Object(clip, {"name", "channels", "samplers"});
+            Array(Need(clip, "channels"), 768);
+            Array(Need(clip, "samplers"), 768);
+            Each(clip, "samplers", 768, [](const auto &sampler) {
+                Object(sampler, {"input", "output", "interpolation"});
+                Integer(Need(sampler, "input"), 65535);
+                Integer(Need(sampler, "output"), 65535);
+            });
+            Each(clip, "channels", 768, [](const auto &channel) {
+                Object(channel, {"sampler", "target"});
+                Integer(Need(channel, "sampler"), 767);
+                const auto &target = Need(channel, "target");
+                Object(target, {"node", "path"});
+                Integer(Need(target, "node"), 9999);
+                Text(Need(target, "path"));
+            });
+        });
     Object(root, {"asset", "scene", "scenes", "nodes", "meshes", "materials", "textures", "images",
                   "samplers", "accessors", "bufferViews", "buffers", "extensionsUsed",
                   "extensionsRequired", "animations", "skins", "extensions"});
@@ -433,8 +463,9 @@ inline DocumentSemantics Preflight(const JSON &root)
                        : type == "VEC2" ? 2
                        : type == "VEC3" ? 3
                        : type == "VEC4" ? 4
+                       : type == "MAT4" ? 16
                                         : 0;
-        Require(shape, "matrix accessors are outside the static mesh subset");
+        Require(shape, "unsupported accessor shape");
         Require(shape == 1 || count <= 1000000, "accessor vector count exceeds 1 million vertices");
         auto component = Integer(Need(n, "componentType"));
         Require(component == 5120 || component == 5121 || component == 5122 || component == 5123 ||
@@ -845,15 +876,18 @@ inline DocumentSemantics Preflight(const JSON &root)
             IntField(p, "indices", 65535);
             IntField(p, "material", 4095);
             auto &a = Need(p, "attributes");
-            Object(a, {"POSITION", "NORMAL", "TANGENT", "TEXCOORD_0", "TEXCOORD_1", "COLOR_0"});
+            Object(a, {"POSITION", "NORMAL", "TANGENT", "TEXCOORD_0", "TEXCOORD_1", "COLOR_0",
+                       "JOINTS_0", "WEIGHTS_0", "JOINTS_1", "WEIGHTS_1"});
+            for (auto key : {"JOINTS_0", "WEIGHTS_0", "JOINTS_1", "WEIGHTS_1"})
+                IntField(a, key, 65535);
             Integer(Need(a, "POSITION"), 65535);
             for (auto key : {"NORMAL", "TANGENT", "TEXCOORD_0", "TEXCOORD_1", "COLOR_0"})
                 IntField(a, key, 65535);
         }
     });
     Each(root, "nodes", 10000, [](auto &n) {
-        Require(!Get(n, "skin"), "skin: unsupported capability; skin deformation is deferred");
-        Object(n, {"name", "mesh", "children", "translation", "rotation", "scale", "matrix"});
+        Object(n, {"name", "mesh", "children", "translation", "rotation", "scale", "matrix", "skin"});
+        IntField(n, "skin", 0);
         IntField(n, "mesh", 1023);
         if (auto children = Get(n, "children"))
         {
@@ -878,6 +912,6 @@ inline DocumentSemantics Preflight(const JSON &root)
     });
     return {std::move(materialSemantics), meshQuantization, std::move(webPImages), webPRequired,
             std::move(basisImages), basisRequired,
-            std::move(compressedViews), std::move(fallbackBuffers), hasAnimation, variantCount != 0};
+            std::move(compressedViews), std::move(fallbackBuffers), hasAnimation, hasSkin, variantCount != 0};
 }
 } // namespace Hazel::Import::GLBPrivate

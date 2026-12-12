@@ -391,7 +391,7 @@ int main(int argc,char** argv) {
                     }
                     Check(bool(file),"Cannot save native GL parity fixture");parity->Unbind();
                 }
-                auto project=Project::LoadCandidate(std::filesystem::absolute("examples/Sandbox/Sandbox-Renderer2D.hproj"));
+                auto project=Project::LoadCandidate(std::filesystem::absolute("tests/fixtures/Renderer2D/Renderer2D.hproj"));
                 project->GetConfig().Rendering=requests; // private candidate matches this reduced-slot host
                 RuntimeSession session;session.Start(project,project->LoadScene(project->GetConfig().StartScene));
                 SceneRenderView runtimeView;

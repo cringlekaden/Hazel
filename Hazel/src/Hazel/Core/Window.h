@@ -43,6 +43,7 @@ namespace Hazel {
         WindowPlacement GetPlacement();
         void RestorePlacement(const WindowPlacement& value);
         std::vector<DisplayArea> GetDisplayAreas() const;
+        void SetFramebufferSize(unsigned width, unsigned height);
         float GetContentScale() const;
         std::pair<unsigned int,unsigned int> GetFramebufferSize() const;
 

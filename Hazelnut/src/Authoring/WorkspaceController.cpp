@@ -1,5 +1,6 @@
 #include "AuthoringPanel.h"
 #include "EditorLayer.h"
+#include "Hazel/Assets/AssetRelocation.h"
 #include "Hazel/Core/Application.h"
 #include "Hazel/Core/Resources.h"
 #include "Hazel/Utils/PlatformUtils.h"
@@ -76,6 +77,7 @@ namespace Hazel {
             m_Editor.m_NavigationCamera.RestorePlanar(saved.PlanarFocus,saved.PlanarSize);
             m_Editor.m_NavigationCamera.SetNavigation(saved.Navigation);
             m_Editor.m_GizmoType = saved.Gizmo;
+            m_Editor.m_WorldGizmo = saved.WorldGizmo;
             m_Editor.m_ShowGrid = saved.Grid;
             m_Editor.m_RenderView.Debug = SurfaceView(saved.SurfaceView);
             m_Editor.m_NavigationCamera.RestoreOrbit(saved.Focus, saved.Pitch, saved.Yaw,
@@ -87,9 +89,10 @@ namespace Hazel {
         if (m_Editor.m_ContentBrowserPanel &&
             !m_Editor.m_ContentBrowserPanel->Restore(std::filesystem::u8path(saved.BrowserFolder),
                                                      saved.BrowserSearch, saved.BrowserType,
-                                                     saved.Thumbnail))
+                                                     saved.Thumbnail,saved.BrowserList))
             Notify("Remembered browser folder is unavailable; Assets root retained",
                    spdlog::level::warn);
+        if (m_Editor.m_ContentBrowserPanel) m_Editor.m_ContentBrowserPanel->RestoreFailures(saved.ImportFailures);
         m_ExportPath = saved.ExportFolder;
         m_PackageName = saved.ExportName;
         if (m_Documents.Pending()) {
@@ -118,6 +121,49 @@ namespace Hazel {
                 Notify(std::string("Remembered sheet not restored: ") + e.what(),
                        spdlog::level::warn);
             }
+        }
+        if (!saved.SpriteGraph.empty() && !m_SpriteGraph.HasDocument()) {
+            try {
+                m_SpriteGraph.Open(std::filesystem::u8path(saved.SpriteGraph));
+                if (saved.ActiveAsset == "SpriteGraph")
+                    m_DocumentFocus = m_ActiveDocument = EditorDocument::SpriteGraph;
+            } catch (const std::exception &error) {
+                Notify(std::string("Remembered sprite graph could not open: ") + error.what(),
+                       spdlog::level::warn);
+            }
+        }
+        if (!saved.SkeletalGraph.empty() && !m_SkeletalGraph.HasDocument())
+        {
+            try
+            {
+                m_SkeletalGraph.Open(Project::GetActive()->GetAssets(), std::filesystem::u8path(saved.SkeletalGraph));
+                if (saved.ActiveAsset == "SkeletalGraph")
+                    m_DocumentFocus = m_ActiveDocument = EditorDocument::SkeletalGraph;
+            }
+            catch (const std::exception &error)
+            {
+                Notify(std::string("Remembered skeletal graph could not open: ") + error.what(),
+                       spdlog::level::warn);
+            }
+        }
+        const auto restoreDocument = [&](auto &panel, const std::string &reference, const char *type,
+                                         EditorDocument kind) {
+            if (reference.empty() || panel.HasDocument())
+                return;
+            try {
+                const auto path = Project::ResolveOwnedAsset(Project::GetAssetDirectory(),
+                                                             std::filesystem::u8path(reference));
+                if (panel.Open(path) && saved.ActiveAsset == type)
+                    m_DocumentFocus = m_ActiveDocument = kind;
+            } catch (const std::exception &e) {
+                Notify(std::string("Remembered ") + type + " could not open: " + e.what(),
+                       spdlog::level::warn);
+            }
+        };
+        if (m_StartupRestore || m_RestoreRelocatedAssets) {
+            restoreDocument(m_Materials, saved.Material, "Material", EditorDocument::Material);
+            restoreDocument(m_Environments, saved.Environment, "Environment", EditorDocument::Environment);
+            m_RestoreRelocatedAssets = false;
         }
     }
     void AuthoringPanel::CaptureWorkspace() {
@@ -150,6 +196,7 @@ namespace Hazel {
             m_Workspace.Navigation=camera.Navigation();m_Workspace.HasNavigation=true;
             m_Workspace.PlanarFocus=camera.PlanarFocus();m_Workspace.PlanarSize=camera.PlanarSize();
             m_Workspace.Gizmo = m_Editor.m_GizmoType;
+            m_Workspace.WorldGizmo = m_Editor.m_WorldGizmo;
             m_Workspace.Grid = m_Editor.m_ShowGrid;
             m_Workspace.SurfaceView = int(m_Editor.m_RenderView.Debug);
             m_Workspace.Focus = camera.GetFocalPoint();
@@ -162,16 +209,88 @@ namespace Hazel {
             m_Workspace.BrowserSearch = browser->Search();
             m_Workspace.BrowserType = browser->TypeFilter();
             m_Workspace.Thumbnail = browser->Thumbnail();
+            m_Workspace.BrowserList = browser->ListView();
+            m_Workspace.ImportFailures = browser->ImportFailures();
         }
         m_Workspace.Prefab = m_PrefabScene ? m_PrefabReference : "";
         m_Workspace.PrefabVisible = m_ShowPrefab;
+        m_Workspace.Material = m_Materials.HasDocument() ? m_Materials.Name() : "";
+        m_Workspace.Environment = m_Environments.HasDocument() ? m_Environments.Name() : "";
+        m_Workspace.ActiveAsset = m_ActiveDocument == EditorDocument::Material ? "Material" :
+                                  m_ActiveDocument == EditorDocument::Environment ? "Environment" :
+                                  m_ActiveDocument == EditorDocument::SpriteGraph ? "SpriteGraph" :
+                                  m_ActiveDocument == EditorDocument::SkeletalGraph ? "SkeletalGraph" : "";
         m_Workspace.Sheet = m_Sprites.HasDocument() ? m_Sprites.Name() : "";
         m_Workspace.SheetVisible = m_Sprites.Visible();
+        m_Workspace.SpriteGraph = m_SpriteGraph.HasDocument() ? m_SpriteGraph.Name() : "";
+        m_Workspace.SkeletalGraph = m_SkeletalGraph.HasDocument() ? m_SkeletalGraph.Name() : "";
         m_Workspace.Region = m_Sprites.SelectedRegion();
         m_Workspace.Clip = m_Sprites.SelectedClip();
         m_Workspace.ExportFolder = m_ExportPath;
         m_Workspace.ExportName = m_PackageName;
     }
+    void AuthoringPanel::RequestAssetRelocation(const std::filesystem::path& from, const std::filesystem::path& to)
+    {
+        Guard(OperationIntent::RelocateAsset, [this, from, to = to.lexically_normal()] {
+            const auto root = Project::GetAssetDirectory();
+            m_Editor.m_ProjectFile.Check();
+            if (!m_Editor.m_SceneFile.Path().empty())
+                m_Editor.m_SceneFile.Check();
+            CaptureWorkspace();
+            auto workspace = m_Workspace;
+            workspace.Scene = m_Editor.m_EditorScenePath.empty() ? "" : SceneReference(m_Editor.m_EditorScenePath);
+            const auto relocated = [&](const std::string& value) {
+                if (value.empty()) return value;
+                const auto path = std::filesystem::u8path(value);
+                const auto suffix = path.lexically_relative(from);
+                if (suffix.empty() || *suffix.begin() == "..") return value;
+                return (suffix == "." ? to : to / suffix).generic_u8string();
+            };
+            for (auto* field : {&workspace.Scene, &workspace.Prefab, &workspace.Sheet,
+                    &workspace.SpriteGraph, &workspace.SkeletalGraph, &workspace.Material, &workspace.Environment})
+                *field = relocated(*field);
+            workspace.BrowserFolder = to.parent_path().empty() ? "." : to.parent_path().generic_u8string();
+            workspace.BrowserSearch.clear();
+            workspace.BrowserType = 0;
+            workspace.ImportFailures.clear();
+            for (const auto& [asset, message] : m_Workspace.ImportFailures)
+                workspace.ImportFailures.emplace(relocated(asset), message);
+            try
+            {
+                RelocateAsset(root, from, to, m_Editor.m_ProjectPath);
+            }
+            catch (const std::exception& error)
+            {
+                if (std::filesystem::exists(root / ".hazel-relocation"))
+                    m_RelocationNeedsReopen = true;
+                m_Editor.m_ContentBrowserPanel->ReportRelocationError(error.what());
+                return m_Editor.ActionFailed(error.what());
+            }
+            // Publish fresh path-keyed caches, scene, history and clean documents as one workspace.
+            EditorLayer::ProjectOpenOptions options;
+            options.RelocatedWorkspace = &workspace;
+            options.WithoutScene = workspace.Scene.empty();
+            const auto descriptor = m_Editor.m_ProjectPath;
+            if (!m_Editor.OpenProject(descriptor, options))
+            {
+                m_RelocationNeedsReopen = true;
+                m_Editor.m_ContentBrowserPanel->Refresh();
+                m_Editor.m_ContentBrowserPanel->ReportRelocationError("Asset moved. Reopen the project to reload documents.");
+                return m_Editor.ActionFailed("Asset moved on disk. Reopen the project: " + m_Editor.m_ActionError);
+            }
+            if (m_ShowProject)
+            {
+                m_Startup = relocated(m_Startup);
+                m_Module = relocated(m_Module);
+                auto& environment = m_SceneDefaultsDraft.Presentation.Environment.Asset;
+                environment = std::filesystem::u8path(relocated(environment.generic_u8string()));
+            }
+            m_Editor.m_ContentBrowserPanel->Reveal(root / to, false);
+            Notify("Moved " + from.generic_u8string() + " to " + to.generic_u8string());
+            return true;
+        });
+    }
+
     void AuthoringPanel::FlushWorkspace() {
         if (!m_State)
             return;
@@ -211,7 +330,6 @@ namespace Hazel {
         if (ImGui::Button("Reload saved preferences")) {
             m_Preferences = EditorPreferences::Load(m_PreferenceRecovery);
             m_Draft = m_Preferences;
-            RefreshSDK(true);
         }
         PropertyUI::WrapButton("Reset session settings");
         if (ImGui::Button("Reset session settings"))

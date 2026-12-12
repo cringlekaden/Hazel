@@ -553,15 +553,22 @@ std::vector<std::filesystem::path> AuditMaterial(const std::filesystem::path &ro
     for (unsigned i = 0; i < d.Textures.size(); ++i)
         if (const auto &t = d.Textures[i]; !t.Image.empty())
         {
-            auto spec = MaterialTextureSpecification(MaterialTexture(i), t);
-            const auto path = Project::ResolveOwnedAsset(root, t.Image);
-            if (path.extension() == ".htex")
+            try
             {
-                std::ifstream file(path, std::ios::binary);
-                ValidateCookedMaterialTexture(MaterialTexture(i), t.Image, ReadCookedTextureInfo(file));
+                auto spec = MaterialTextureSpecification(MaterialTexture(i), t);
+                const auto path = Project::ResolveOwnedAsset(root, t.Image);
+                if (path.extension() == ".htex")
+                {
+                    std::ifstream file(path, std::ios::binary);
+                    ValidateCookedMaterialTexture(MaterialTexture(i), t.Image, ReadCookedTextureInfo(file));
+                }
+                else
+                    Texture2D::ReadImage(path, spec.Format);
             }
-            else
-                Texture2D::ReadImage(path, spec.Format);
+            catch (const std::exception &error)
+            {
+                throw std::runtime_error(t.Image.generic_u8string() + ": " + error.what());
+            }
             deps.insert(t.Image);
         }
     return {deps.begin(), deps.end()};

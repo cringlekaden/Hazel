@@ -81,7 +81,7 @@ template <class A, class B, class C, class F> void Fields(A &a, B &b, C &c, F f)
         FIELD(Probe, Environment); FIELD(Probe, Enabled); FIELD(Probe, InfluenceHalfSize);
         FIELD(Probe, ProjectionOffset); FIELD(Probe, ProjectionHalfSize); FIELD(Probe, BlendDistance); FIELD(Probe, BakeResolution);
     }
-    COMPONENT(Mesh) {FIELD(Mesh,Mesh);FIELD(Mesh,Materials);}
+    COMPONENT(Mesh) {FIELD(Mesh,Mesh);FIELD(Mesh,Materials);FIELD(Mesh,SkeletalGraph);}
     COMPONENT(Circle) {FIELD(Circle,Color);FIELD(Circle,Thickness);FIELD(Circle,Fade);}
     COMPONENT(Camera) {
         FIELD(Camera,Projection);FIELD(Camera,FOV);FIELD(Camera,Near);FIELD(Camera,Far);
@@ -400,7 +400,7 @@ FIELD(Light, Enabled);
         FIELD(Probe, Environment); FIELD(Probe, Enabled); FIELD(Probe, InfluenceHalfSize);
         FIELD(Probe, ProjectionOffset); FIELD(Probe, ProjectionHalfSize); FIELD(Probe, BlendDistance); FIELD(Probe, BakeResolution);
     }
-    COMPONENT(Mesh,MeshRendererComponent) FIELD(Mesh,Mesh);FIELD(Mesh,Materials);}
+    COMPONENT(Mesh,MeshRendererComponent) FIELD(Mesh,Mesh);FIELD(Mesh,Materials);FIELD(Mesh,SkeletalGraph);}
     COMPONENT(Circle, CircleRendererComponent) FIELD(Circle,Color);FIELD(Circle,Thickness);FIELD(Circle,Fade);}
     if(old.Camera && next.Camera) {
         auto& live=e.GetComponent<CameraComponent>();auto value=UIEditValues::Capture(e).Camera.value();

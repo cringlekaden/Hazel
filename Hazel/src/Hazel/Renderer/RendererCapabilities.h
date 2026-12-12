@@ -30,5 +30,6 @@ namespace Hazel {
 #else
         bool EnableDebugOutput = false;
 #endif
+        bool LimitPresentationTo30FPS = false;
     };
 }

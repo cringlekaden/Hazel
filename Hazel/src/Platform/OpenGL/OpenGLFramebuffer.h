@@ -22,10 +22,12 @@ namespace Hazel {
         void PrepareShadowDepth(const Ref<Framebuffer>& depth, ShadowMapKind kind) override;
         void BeginTransmission(const Ref<Framebuffer>& snapshot, const Ref<Framebuffer>& lighting) override;
 
-		virtual void EncodeOutput(const Ref<Framebuffer>& destination = {}) override;
+		virtual void ReconstructTo(const Ref<Framebuffer>& destination) override;
+        void EncodeOutput(const Ref<Framebuffer>& destination = {}) override;
         virtual void Resize(uint32_t width, uint32_t height) override;
         virtual void DrawEntityOutlineTo(const Ref<Framebuffer>& destination,int entity,int radius,glm::vec4 encodedColor) override;
-        void ResolveReflectionsTo(const Ref<Framebuffer>& destination, const ScreenReflectionResolve& parameters) override;
+        void ResolveReflectionsTo(const Ref<Framebuffer>& destination, const ScreenReflectionResolve& parameters,
+                                          const Ref<Framebuffer>& planar = {}) override;
         void CompositeWorldTo(const Ref<Framebuffer> &destination, float exposure,
             const BloomPyramid* bloom = nullptr, const ExposureMeterPass* meter = nullptr,
             const DepthOfFieldPass* defocus = nullptr, const CameraMotionPass* shutter = nullptr,
@@ -49,7 +51,8 @@ namespace Hazel {
         uint32_t FilterFlare(const LensEffectsPass& optics, const BloomPyramid& pyramid);
         void BindDefocusLayers(Shader& shader, const DepthOfFieldPass* defocus) const;
         void ReadFloatColors(uint32_t attachment, int x, int y, int width, int height, glm::vec4 *pixels);
-      Ref<Shader> m_OutputShader, m_BloomShader, m_ToneShader, m_OutlineShader, m_ReflectionShader;
+      Ref<UniformBuffer> m_SpatialParameters;
+      Ref<Shader> m_SpatialShader, m_OutputShader, m_BloomShader, m_ToneShader, m_OutlineShader, m_ReflectionShader;
       Ref<Shader> m_ExposureHistogramShader, m_ExposureAdaptShader;
       Ref<UniformBuffer> m_ExposureParameters;
       Ref<Shader> m_DefocusTiles, m_DefocusPrefilter, m_DefocusGather;

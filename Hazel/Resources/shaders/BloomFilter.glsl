@@ -57,9 +57,9 @@ vec4 sampleDefocusLayer(sampler2D layer, vec2 uv, bool explicitFiltering)
     vec4 d = texelFetch(layer, clamp(base + ivec2(1, 1), ivec2(0), last), 0);
     return mix(mix(a, b, t.x), mix(c, d, t.x), t.y);
 }
-vec3 reconstructDefocus(vec3 world, ivec2 pixel, vec4 lens, bool nearInfluences)
+vec3 reconstructDefocus(vec3 world, ivec2 pixel, ivec2 depthPixel, vec4 lens, bool nearInfluences)
 {
-    float depth = texelFetch(u_DefocusDepth, pixel, 0).r;
+    float depth = texelFetch(u_DefocusDepth, depthPixel, 0).r;
     float coc = (depth - lens.x) * lens.y;
     vec2 uv = (vec2(pixel) + .5) / (2.0 * vec2(textureSize(u_DefocusNear, 0)));
     if (abs(coc) > .75) {
@@ -79,7 +79,7 @@ vec3 highlight(ivec2 p, ivec2 last, bool nearInfluences) {
     p = min(p,last);
     vec3 world = texelFetch(u_Source,p,0).rgb;
     if (u_Optics.z > .5) world = reconstructShutter(world, p, u_Optics.z);
-    if (u_Defocus.w > .5) world = reconstructDefocus(world,p,u_Defocus,nearInfluences);
+    if (u_Defocus.w > .5) world = reconstructDefocus(world,p,p,u_Defocus,nearInfluences);
     vec3 c=max(world,vec3(0.0));
     if (any(isnan(c)) || any(isinf(c))) return vec3(0.0);
     // A continuous shoulder limits the influence of exceptional peaks on the

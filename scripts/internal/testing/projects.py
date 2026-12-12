@@ -11,7 +11,7 @@ def snapshot(name, destination, descriptor=None):
     destination=Path(destination);destination.mkdir(parents=True,exist_ok=True)
     # Keep root .gitattributes in scope: subtree archives lose its exact-byte
     # rules and core.autocrlf can rewrite accepted assets on Windows.
-    prefix='examples/'+name+'/'
+    prefix=('tests/fixtures/' if name in ('Renderer2D','Tutorial') else 'examples/')+name+'/'
     revision=os.environ.get('HAZEL_TEST_EXAMPLE_REVISION','HEAD')
     commit=subprocess.check_output(['git','-C',str(hz.ROOT),'rev-parse','--verify',revision+'^{commit}'],text=True).strip()
     print('Example snapshot:',name,commit,flush=True)

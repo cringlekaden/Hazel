@@ -72,11 +72,13 @@ glm::vec4 Fallback(glm::vec3 normal)
     return {glm::normalize(glm::cross(axis, normal)), 1};
 }
 // Defined field order, excluding any compiler padding, for deterministic reindexing.
-std::array<float, 18> Fields(const MeshVertex &v)
+std::array<float, 26> Fields(const MeshVertex &v)
 {
     return {{v.Position.x, v.Position.y, v.Position.z, v.Normal.x, v.Normal.y, v.Normal.z,
              v.Tangent.x, v.Tangent.y, v.Tangent.z, v.Tangent.w, v.UV.x, v.UV.y, v.Color.r,
-             v.Color.g, v.Color.b, v.Color.a, v.UV1.x, v.UV1.y}};
+             v.Color.g, v.Color.b, v.Color.a, v.UV1.x, v.UV1.y,
+             float(v.Joints.x), float(v.Joints.y), float(v.Joints.z), float(v.Joints.w),
+             v.Weights.x, v.Weights.y, v.Weights.z, v.Weights.w}};
 }
 } // namespace
 void CheckCancelled(const Cancel &cancel)
@@ -206,6 +208,8 @@ GeometryData CookMesh(const ImportedMeshData &mesh,
     Require(mesh.Primitives.size() == slots.size(), "Cooked slot mapping mismatch");
     GeometryData output;
     output.Mesh = id;
+    output.SkeletalBytes = mesh.SkeletalBytes;
+    output.LoadSkeletalPayload();
     for (size_t pi = 0; pi < mesh.Primitives.size(); ++pi)
     {
         CheckCancelled(cancel);
@@ -335,7 +339,7 @@ GeometryData CookMesh(const ImportedMeshData &mesh,
         std::sort(order.begin(), order.end(),
                   [&](auto a, auto b) { return Fields(corners[a]) < Fields(corners[b]); });
         bool first = true;
-        std::array<float, 18> previous{};
+        std::array<float, 26> previous{};
         uint32_t index = 0;
         for (auto corner : order)
         {

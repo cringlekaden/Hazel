@@ -1,0 +1,206 @@
+Import:
+  Version: 1
+  Recipe: StaticMesh_v1
+  Producer: glTF2/TinyGLTF-0d9ce1a9561688c6c6e7471430d15a50a0b15f1a/Mikk-3e895b49d05ea07e4c2133156cfa94369e19e409/ozz-0.17.0-HZSKEL02
+  ID: c5e6261c867237e9
+  Generation: fd1a5fac24d9af37
+  PrefabRoot: 89aee4e55c7adabc
+  Source: Characters/Surveyor/source/Source.gltf
+  SourceHash: cbc2e47eec043e2b16e4bf3610c62c0f38cfb64e2754be089facd8b269e05329
+  Scene: -1
+  Prefab: Characters/Surveyor/Model.hprefab
+  PrefabSource: 1ae520194b002d09689cd1b7d3201425462568d8325b1aea9c8e1b44c29765c6
+  PrefabAcceptedHash: aac6a8a1c16094488327c26c3860c27c614927c2816137ff68d53f05818690fe
+  Materials:
+    - ID: a1ccf115fe59aab9
+      Source: db22dab2f27de64358c6928487a716f1389e90a55132d0454ca1ed3e031abb59
+      Output: Characters/Surveyor/materials/a1ccf115fe59aab9.hmat
+      AcceptedHash: 5def636f73120a2e882b3ccc747e28cf1e86a13dc73b90acf8454da84fda7a2d
+      SourceKey: material:0
+    - ID: bcdd553194745873
+      Source: 705718de16b7f7b6e074bc2b3672eee388796bcac9f50b67298be35db0b1cd04
+      Output: Characters/Surveyor/materials/bcdd553194745873.hmat
+      AcceptedHash: 8d0fa7664250fb7e436985946f06797e928ff74b238125b1aa40094c57c8b027
+      SourceKey: material:1
+  Meshes:
+    - ID: 37da783870082315
+      Source: 47f56dab4c4c608fa73b6add9da0ef1a5bcab9132a2a30a0753aa5521017c612
+      Output: Characters/Surveyor/meshes/37da783870082315.hmesh
+      Geometry: Characters/Surveyor/generations/fd1a5fac24d9af37/37da783870082315.hgeom
+      GeometryHash: 9c30455a9c48daf0ca75cfda1228f3c55397621bbc763b4fea58329ab8dd6a74
+      SourceKey: mesh:0
+      Slots:
+        - ID: d6a6c490c1d92b8e
+          Source: 64b7035b1edf5b451708abbbf56d2f7ddb8caab4b5120af408fda06cf2f528e9
+          SourceKey: mesh:0/primitive:0
+          Material: Characters/Surveyor/materials/a1ccf115fe59aab9.hmat
+        - ID: 0298e549222b87aa
+          Source: 9bf86ce0fc11044b14f57a0921884febfc80d70702e20247c13faca4eb85fabc
+          SourceKey: mesh:0/primitive:1
+          Material: Characters/Surveyor/materials/bcdd553194745873.hmat
+  Nodes:
+    - ID: 4432acd1c2be1d88
+      Source: dce0656ff21111d21a263f9ce2df540b682ce7bd60764d8364fab8001649c887
+      SourceKey: node:54
+    - ID: 4c8b872bbb619816
+      Source: 36761a9e3a9b6a930bf0635c3fae3fb1e10512490a7a1e4294caa7d18ce544a6
+      SourceKey: node:53
+    - ID: fa39b279295e773b
+      Source: a9cbe506be85c08ecec08779f1aee07eb83ba29c9d78df0e5de40d9f44c809a2
+      SourceKey: node:52
+    - ID: 1cc491a64deee905
+      Source: 1287f0eb19b0e789841d332b41a7b572a1000213cf5af2279687eae3d99c891b
+      SourceKey: node:51
+    - ID: 6e7711ce3f5826f3
+      Source: 489f6685bea3baa878ebd6b905f596dafc08330e3bfe54e6278ae9d5e0cb24d6
+      SourceKey: node:42
+    - ID: 1c25e12947a07d47
+      Source: af1ec38718f0642c68a033b759dc25693925cef40c81e8639f2779e9ebea818e
+      SourceKey: node:41
+    - ID: 9603b96748733550
+      Source: 76b690836524a2a7306b5b03d29898414b652ce5d3200e320ab72123ac6d0ad4
+      SourceKey: node:40
+    - ID: 4f95101064851a85
+      Source: b5cd115c1a9510bdb435eebe70253fe7264ca8ac07349b7f90c185cf3465cda3
+      SourceKey: node:1
+    - ID: 5a8dce7bd851e906
+      Source: fe0008e40758f898aaa9d54c6f0f34d17f74925109c6ed19b8b6b7208b71b5d1
+      SourceKey: node:0
+    - ID: 4b3df1f900e099ea
+      Source: 987587a554d7845e15d4c8d0bcd65e04931432a746f516f796f3ff755384b030
+      SourceKey: node:20
+    - ID: c4079fa8109fb71a
+      Source: 1d3b920e8f36271cb0ce35418143e9af56d467d6c7be35ad705a7ae353664d4f
+      SourceKey: node:19
+    - ID: ce9015aa47dc3e0c
+      Source: 3965c2b27692d0546df0f56f7caa6294b2635940e87e8c305bd69771e8630fd8
+      SourceKey: node:18
+    - ID: 73805e19c1d14fb8
+      Source: aceebc2583e81adbbc1c54c759f6b829a8eb1a76b41e6f0f95d1d09bfbabe214
+      SourceKey: node:17
+    - ID: 80ca25da31029d51
+      Source: 9577615fcc5a09f172da05df2484b5d74ee7da0342fd403233ae124c5fe38322
+      SourceKey: node:4
+    - ID: b3979e1b51500f2c
+      Source: d7bbf321748c1f4edeb314a78ae20f6886d62477a56e63703e62876438ad8c29
+      SourceKey: node:3
+    - ID: 382aad4d41e5244e
+      Source: 75d232a7bc7830ba7233ad605eb8a37dec0eaa74ccf009a6ed0455be626f4174
+      SourceKey: node:2
+    - ID: 7726d5232033ab74
+      Source: 85b89d8e07066230ecabc9e7e20b2f89d131c7cf558578d31c6c4bda714715fe
+      SourceKey: node:7
+    - ID: d56dcbc929733098
+      Source: a3a5ba9510975856e08146a366946ac4a1df6aff467f031abbae42b8264de903
+      SourceKey: node:6
+    - ID: 1f4632fc386c5384
+      Source: e4fd0f16b5e97caafed74ca98233049742443b5e5dcfce0601f82d9eda1b2747
+      SourceKey: node:5
+    - ID: 85692c97e4f1ba6d
+      Source: 83c4201e8d8a0d0dbb55e920826bd1ccb4a20f8905edc83d17a00e52b514a472
+      SourceKey: node:10
+    - ID: 9e8422576bee0dc9
+      Source: 7c65927cba2ecb50bd8816e2f7923be72fb8075115e361a89ce5f0b7b364eae3
+      SourceKey: node:9
+    - ID: dc261dc196f09272
+      Source: 8a7ba6d7204ef16118978eeef5783cbb9f041fb03521bbf18069fd2c59d4b869
+      SourceKey: node:8
+    - ID: 65efd1a52bbd2624
+      Source: d34c42c82910d23e6c95e7d51041c4e42d567f3c8a091d7b9d5beb2345c371e7
+      SourceKey: node:13
+    - ID: 8afb3be487312f73
+      Source: 9451eaffc9eb942dec4f88b61c8b51f33b0d6f97f8682c3e20e030a676dd2447
+      SourceKey: node:12
+    - ID: 56b6bf2186ad92fc
+      Source: 4bc0b64aa1d90cad8c076bdf252c9cac5de6d6a9145b05703f6ae2f1021aa0c2
+      SourceKey: node:11
+    - ID: bd60f6752c38e699
+      Source: cb3592399ad9c6f97db3718302ceadac5bd24f9ca2547fd24b5c625ba6a9e424
+      SourceKey: node:16
+    - ID: 33e38d79e37dbb97
+      Source: b6c0ad43434ba9d845ee58ce3bf7b31a4ed0983ff29321f33916f4d90138215a
+      SourceKey: node:15
+    - ID: 50c06bb344ae3956
+      Source: c768e286d090d2f5668e846fdae70adcecd01f935a3c5b5a0bbe4c717f94e70e
+      SourceKey: node:14
+    - ID: f3ec76bcb3d85cbf
+      Source: 66f3636c7c315a4250898563ba311ca6f25f5127863c19e36742a34a284986b1
+      SourceKey: node:39
+    - ID: a3d84748d7b9d9a5
+      Source: ec8724806b97d62f3781da5c646cee9f03bf04ca2ed1fdbc082f18e704eca7b1
+      SourceKey: node:38
+    - ID: 8a3ecfd34eee1c62
+      Source: f9ce1cc77ce3da4756f4dd462b3a82d8b5b5de1162a5f1a689510dcf8143d5e7
+      SourceKey: node:37
+    - ID: a6eca1bede305222
+      Source: 3e43852795131e0de638564cb0a3017af8bb50ccdf323887ac9046a0bd689997
+      SourceKey: node:36
+    - ID: d35e384dbf2004ad
+      Source: a3cd5cf54b1eb81d664193d5f9afdeb7f0af7a0bad82ee3af1ed37e949173c3b
+      SourceKey: node:23
+    - ID: a18b3d0cc48812cc
+      Source: ac2ef2ab7042982ba948e0f2be59918520442fb465f8b747cf96665053f1110e
+      SourceKey: node:22
+    - ID: 27837950feb072f6
+      Source: 26741a22d14c1fe87b33c56d9e5bdf200fab623b7a1fd0a9845d7339a999ef9c
+      SourceKey: node:21
+    - ID: dbfdeb68430fb882
+      Source: fa08a6864d5e1ac946a1683c83706c53f8c1571f780eed62b015aea02411b242
+      SourceKey: node:26
+    - ID: 6d06d586696e4415
+      Source: 06f03e623868f8d58a03c4ab7615bf6ed17d9e5f58238939b118a7e86f391c2e
+      SourceKey: node:25
+    - ID: ff91439a5147388e
+      Source: 888f549e66e782d12dd47743a6627d89a53397ca6474c9dcfacdd9a5b08f2b7f
+      SourceKey: node:24
+    - ID: f9217c91b395391b
+      Source: 4147c2f5d3dda1154d424e444c525e1f2b7aea271155de2071b86fe272556b73
+      SourceKey: node:29
+    - ID: e9de2d46aa6158a1
+      Source: b135a0eb3d8ddab1428c13582b5e64db93f59e7879b73d978e2e1edd7757967f
+      SourceKey: node:28
+    - ID: 603414043aeec959
+      Source: b9029ba04c8a884212d5894754b82258c6b262fedecc1c8d33002713621319fa
+      SourceKey: node:27
+    - ID: 44d3e73701a86de6
+      Source: 4f422290bc0487b1eb6a9cf9ca6ef9225e21c89d73e9a31403746c0fa0691aa4
+      SourceKey: node:32
+    - ID: 5d06db16b5f1e6d6
+      Source: 6732a9b82fc42c4ca3bf9c42abe805ee115c7e53c3c85492c9354ed423f8f7fa
+      SourceKey: node:31
+    - ID: d15ee9c7d91c36c2
+      Source: 3f443362ce06665b67c08302bbbf7857b358132747ce1d9a994b0f9c2d48772e
+      SourceKey: node:30
+    - ID: 90e25b9ea3e4409f
+      Source: 253f59405e96b3abb858642269f7dada321c325e6bbb1e29693c5d8f05a8a134
+      SourceKey: node:35
+    - ID: 7399fc31137bc7dc
+      Source: 8fd657e3dfa0206440772c33b2ee3e11000e48fc2523618a16e2e2a8a91c3b79
+      SourceKey: node:34
+    - ID: 3b6a2a625ac03aa1
+      Source: 81e2fa5a02e20f8aaac31dbc06fa54a8bcb1c9c31d31149df403c539f20be315
+      SourceKey: node:33
+    - ID: 5265b625b301bbe7
+      Source: dd16513cb77a12b67c35b4cefa0596c9c2be34d78e50a2e98062d17799aa9533
+      SourceKey: node:46
+    - ID: 5fac88458c0feeac
+      Source: e979d08c2b865eb307fc1b1222380e00894e9e8e8ed65cbbb069e98edbdcec74
+      SourceKey: node:45
+    - ID: 7dc83de977519c9d
+      Source: 82ebb4b0d336085cab8362a25f2a4378227108b0cd3467f55a70678724cbf0ad
+      SourceKey: node:44
+    - ID: db33728330a36449
+      Source: 32a92572ce7a35cbf07a13663ee9a6434d2db851e91077c85e45c087ab95c510
+      SourceKey: node:43
+    - ID: a184e3588c255e12
+      Source: 95e1e2e09583079a393847988db073d78aabb46c8afed27b18c9171dc21913cc
+      SourceKey: node:50
+    - ID: fe099d4b6fd7e96a
+      Source: 005becf154163c9c13f64d1021a591d61a5eb5f7db0682e41dfbcc7ceccb1bae
+      SourceKey: node:49
+    - ID: 6dd6e4183e6a7358
+      Source: 5058a90f86f78748b0b856626481481c5a656fcd9cb86e9c0b0ad538641e9a14
+      SourceKey: node:48
+    - ID: c0c1c29df20e2d75
+      Source: b926689f85f86a345f277925b8abd10755ee8faf36f536321bf7398d46f1b159
+      SourceKey: node:47

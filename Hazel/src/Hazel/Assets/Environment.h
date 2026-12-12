@@ -104,5 +104,7 @@ PreparedEnvironment ReadPreparedEnvironment(const std::filesystem::path &root,
 std::vector<std::filesystem::path> AuditEnvironment(const std::filesystem::path &root,
                                                     const std::filesystem::path &reference);
 std::filesystem::path EnvironmentAcceptance(const std::filesystem::path &reference);
+// Bilinear mip-zero sampling for a validated RGB background cube and a unit direction.
+glm::dvec3 SampleBackgroundCube(const LightingImage& cube,glm::dvec3 direction);
 glm::dvec3 CubeDirection(unsigned face, double s, double t);
 } // namespace Hazel

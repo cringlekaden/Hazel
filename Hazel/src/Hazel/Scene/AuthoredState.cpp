@@ -139,6 +139,7 @@ std::string SceneSerializer::CaptureAuthoredState(Entity only, const std::type_i
             state.Value(c.Rotation);
             state.Value(c.Scale);
         });
+        state.Component<JointAttachmentComponent>(e, [&](auto& c){state.Value(c.Joint);state.Value(c.Rig);});
         state.Component<CameraComponent>(e, [&](auto &c) {
             auto &a = c.Camera;
             state.Value(int(a.GetProjectionType()));
@@ -209,6 +210,7 @@ std::string SceneSerializer::CaptureAuthoredState(Entity only, const std::type_i
         state.Component<SpriteAnimationComponent>(e, [&](auto &c) {
             state.Value(c.DefaultClip.Sheet);
             state.Value(c.DefaultClip.Clip);
+            state.Value(c.Graph);
             state.Value(c.Autoplay);
             state.Value(c.Speed);
         });
@@ -237,7 +239,26 @@ std::string SceneSerializer::CaptureAuthoredState(Entity only, const std::type_i
             state.Value(c.Environment);state.Value(c.InfluenceHalfSize);state.Value(c.ProjectionOffset);
             state.Value(c.ProjectionHalfSize);state.Value(c.BlendDistance);state.Value(c.Enabled);state.Value(c.BakeResolution);
         });
-        state.Component<MeshRendererComponent>(e,[&](auto& c){state.Value(c.Mesh);state.Value(uint64_t(c.Materials.size()));for(auto& m:c.Materials){state.Value(m.first);state.Value(m.second);}});
+        state.Component<StaticCollider3DComponent>(e, [&](auto& c) {
+            state.Value(unsigned(c.Motion)); state.Value(unsigned(c.Primitive)); state.Value(c.Radius); state.Value(c.HalfCylinder);
+            state.Value(c.Mass); state.Value(c.Friction); state.Value(c.Restitution); state.Value(c.LinearDamping);
+            state.Value(c.AngularDamping); state.Value(c.GravityFactor); state.Value(c.AllowSleep); state.Value(c.StartAwake);
+            state.Value(c.HalfExtents);
+            state.Value(c.Category); state.Value(c.Mask);
+            state.Value(c.Translation.Offset); state.Value(c.Translation.TravelTicks);
+            state.Value(unsigned(c.Layer));
+            state.Value(c.ShowShape);
+            state.Value(uint64_t(c.Hull.size()));
+            for (auto point : c.Hull) state.Value(point);
+        });
+        state.Component<CharacterControllerComponent>(e, [&](auto& c) {
+            state.Value(c.Mask); state.Value(c.Category);
+            state.Value(c.FollowWithPrimaryCamera);
+            state.Value(c.OrbitFollowCamera);
+            state.Value(c.ShowDiagnostics);
+        });
+        state.Component<CapsuleProbe3DComponent>(e, [&](auto& c) { state.Value(c.ReviewControls); });
+        state.Component<MeshRendererComponent>(e,[&](auto& c){state.Value(c.Mesh);state.Value(c.SkeletalGraph);state.Value(uint64_t(c.Materials.size()));for(auto& m:c.Materials){state.Value(m.first);state.Value(m.second);}});
         state.Component<CircleRendererComponent>(e, [&](auto &c) {
             state.Value(c.Color);
             state.Value(c.Thickness);

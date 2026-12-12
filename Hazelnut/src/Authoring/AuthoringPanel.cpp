@@ -1,6 +1,6 @@
+#include "UI/MaterialPreview.h"
 #include "UI/CameraExposureUI.h"
 #include "AuthoringPanel.h"
-#include "AuthoringReadiness.h"
 #include "EditorLayer.h"
 #include "Hazel/Assets/ProjectAssets.h"
 #include "Hazel/Core/BuildIdentity.h"
@@ -15,6 +15,7 @@
 #include "Hazel/Utils/PlatformUtils.h"
 #include "Hazel/Utils/Process.h"
 #include "LoadingUI.h"
+#include "ScenePresentationCommand.h"
 #include "UI/PropertyUI.h"
 #include <ImGuizmo.h>
 #include <algorithm>
@@ -25,6 +26,7 @@
 #include <imgui_internal.h>
 #include <limits>
 #include <misc/cpp/imgui_stdlib.h>
+#include <utility>
 namespace Hazel
 {
 static std::filesystem::path Path(const std::string &value) { return std::filesystem::u8path(value); }
@@ -44,6 +46,35 @@ static void PathInput(const char *label, std::string &value, bool folder)
     ImGui::SetNextItemWidth(std::max(1.f, ImGui::GetContentRegionAvail().x - ImGui::GetFontSize() * 5));
     ImGui::InputText("##path", &value);
     Browse(value, folder);
+}
+static bool SetupPathField(const char *label, std::string &value, const char *hint)
+{
+    ImGui::PushID(label);
+    ImGui::TextUnformatted(label);
+    const float browseWidth = ImGui::CalcTextSize("Browse").x + ImGui::GetStyle().FramePadding.x * 2;
+    const float space = ImGui::GetContentRegionAvail().x;
+    const bool stack = space < ImGui::GetFontSize() * 18;
+    ImGui::SetNextItemWidth(stack ? -1.f : space - browseWidth - ImGui::GetStyle().ItemSpacing.x);
+    bool changed = ImGui::InputTextWithHint("##location", hint, &value);
+    if (!stack) ImGui::SameLine();
+    if (ImGui::Button("Browse"))
+    {
+        const auto selected = FileDialogs::SelectFolder();
+        if (!selected.empty())
+        {
+            changed |= value != selected;
+            value = selected;
+        }
+    }
+    ImGui::PopID();
+    return changed;
+}
+static void SetupWindow(const ImVec2 &size)
+{
+    const auto *viewport = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(viewport->GetWorkCenter(), ImGuiCond_FirstUseEver, {.5f, .5f});
+    ImGui::SetNextWindowSize({std::min(size.x, viewport->WorkSize.x), std::min(size.y, viewport->WorkSize.y)},
+                             ImGuiCond_FirstUseEver);
 }
 static bool Portable(const std::string &value)
 {
@@ -66,6 +97,16 @@ static bool Contained(const std::filesystem::path &root, const std::filesystem::
 AuthoringPanel::AuthoringPanel(EditorLayer &editor) : m_Editor(editor), m_Console(editor.m_Console)
 {
     m_Console.DocumentProblems=[this]{RecoveryControls();};
+    m_Console.SetupOperationLink = [this](const ConsoleOperation &op)
+    {
+        const auto match = [&](const ToolReport &report)
+        {
+            return report.Operation == op.ID && report.Request.Generation == m_ProjectGeneration;
+        };
+        if (std::any_of(m_SetupHistory.begin(), m_SetupHistory.end(), match) &&
+            ImGui::Button(op.Label == "Export Game" ? "Open export setup" : "Open build setup"))
+            RecoverSetup(op.ID);
+    };
     auto &hierarchy = m_Editor.m_SceneHierarchyPanel;
     hierarchy.BakeProbe = [this](Entity entity) { StartProbeBake(entity); };
     hierarchy.ProbeBakeStatus = [this] { return ProbeBakeStatus(); };
@@ -86,23 +127,16 @@ AuthoringPanel::AuthoringPanel(EditorLayer &editor) : m_Editor(editor), m_Consol
     m_Editor.m_ShowStats=(session.Panels&8)!=0;
     Application::Get().GetWindow().SetVSync(m_Preferences.VSync);
     if(!m_State->Diagnostic.empty())Notify(m_State->Diagnostic,spdlog::level::warn);
-    RefreshSDK();
-    RefreshSDK(true);
     ImGui::GetIO().FontGlobalScale = m_Preferences.UIScale*std::clamp(Application::Get().GetWindow().GetContentScale(),.75f,2.f);
     m_Editor.m_ShowPhysicsColliders = m_Preferences.ShowColliders;
-    auto &style = ImGui::GetStyle();
-    style.FramePadding = {6, 4};
-    style.ItemSpacing = {6, 6};
-    style.CellPadding = {4, 3};
-    style.FrameRounding = 2;
-    style.GrabRounding = 2;
-    style.Colors[ImGuiCol_HeaderActive] = {.20f, .30f, .38f, 1};
     if (!m_PreferenceRecovery.empty())
         Notify(m_PreferenceRecovery,spdlog::level::warn);
 }
 ActionAvailability AuthoringPanel::Availability(EditorAction action) const
 {
-    if(m_Editor.m_Loading && m_Editor.m_Loading->Busy() && !m_Editor.m_Loading->Running() && action!=EditorAction::Browse)
+    if (m_RelocationNeedsReopen && action != EditorAction::Browse && action != EditorAction::ReplaceProject)
+        return {"Reopen the project to finish loading relocated assets"};
+    if (m_QueuedDocumentAction && action != EditorAction::Browse)
         return {"A workspace operation is queued"};
     const auto available=EditorActionAvailability({static_cast<EditorMode>(m_Editor.m_SceneState), m_Tools.Busy() || bool(m_ProbeBake),
                                      bool(Project::GetActive()), bool(m_Editor.m_EditorScene),
@@ -146,25 +180,147 @@ void AuthoringPanel::RememberProject()
         m_Editor.ActionFailed(error.what());
     }
 }
-void AuthoringPanel::BindProject()
+void AuthoringPanel::BindProject(const ProjectWorkspace* relocatedWorkspace)
 {
+    m_RestoreRelocatedAssets = relocatedWorkspace != nullptr;
+    m_RelocationNeedsReopen = false;
     ++m_ProjectGeneration;
-    m_UIBindings.Values=Project::GetActive()?Project::GetActive()->GetUIBindings():GameUI::UIBindings::Defaults();m_UIBindings.CancelCapture();
-    m_RenderingDraft=Project::GetActive()?Project::GetActive()->GetRendererRequests():RuntimeRendererRequests{};
-    m_RenderingAuthored=Project::GetActive()&&Project::GetActive()->GetConfig().Rendering.has_value();
+    m_PinnedSetupOperation = 0;
+    m_RepairInstructions = SetupOperation::None;
+    if (!relocatedWorkspace)
+    {
+        m_UIBindings.Values=Project::GetActive()?Project::GetActive()->GetUIBindings():GameUI::UIBindings::Defaults();
+        m_UIBindings.CancelCapture();
+        m_RenderingDraft=Project::GetActive()?Project::GetActive()->GetRendererRequests():RuntimeRendererRequests{};
+        m_RenderingAuthored=Project::GetActive()&&Project::GetActive()->GetConfig().Rendering.has_value();
+    }
     if(!RenderingRestartReason().empty())Notify(RenderingRestartReason(),spdlog::level::info);
     auto availability = [this](EditorAction action) { return Availability(action); };
     m_Editor.m_SceneHierarchyPanel.Availability = availability;
     m_PrefabInspector.Availability = availability;
     m_PrefabInspector.EditOperation = EditorAction::EditAsset;
     if (m_Editor.m_ContentBrowserPanel)
+    {
         m_Editor.m_ContentBrowserPanel->Availability = availability;
+        m_Editor.m_ContentBrowserPanel->RequestRelocation = [this](const auto& from, const auto& to) {
+            RequestAssetRelocation(from, to);
+        };
+    }
     m_Editor.m_SceneHierarchyPanel.OpenAsset = [this](const auto &path) { SelectAsset(path); };
     m_PrefabInspector.OpenAsset = m_Editor.m_SceneHierarchyPanel.OpenAsset;
+    m_Editor.m_SceneHierarchyPanel.RevealAsset = [this](const auto &path) {
+        if (m_Editor.m_ContentBrowserPanel)
+            m_Editor.m_ContentBrowserPanel->Reveal(path);
+    };
+    m_PrefabInspector.RevealAsset = m_Editor.m_SceneHierarchyPanel.RevealAsset;
     if (m_Editor.m_ContentBrowserPanel)
         m_Editor.m_ContentBrowserPanel->SelectAsset = [this](auto &path) { SelectAsset(path); };
     if (Project::GetActive())
         m_Sprites.Bind(Project::GetActive()->GetAssets());
+    m_SpriteGraph.Bind(Project::GetActive() ? Project::GetActive()->GetAssets() : nullptr);
+    m_SkeletalGraph.Close();
+    m_SkeletalGraph.RequestSave = [this] {
+        m_ActiveDocument = EditorDocument::SkeletalGraph;
+        SaveActive();
+    };
+    m_SkeletalGraph.SelectSceneControl = [this](uint64_t id) {
+        auto scene = m_Editor.m_ActiveScene;
+        if (scene && scene->IsEntityValid(id)) m_Editor.m_SceneHierarchyPanel.SetSelectedEntity(scene->GetEntityByUUID(id));
+    };
+    m_SkeletalGraph.BindActor = [this](uint64_t id) {
+        if (!Require(EditorAction::EditScene)) return;
+        auto& hierarchy = m_Editor.m_SceneHierarchyPanel;
+        hierarchy.Structural("Bind animation graph",[&] {
+            auto scene = hierarchy.AuthoringScene();
+            if (!scene || !scene->IsEntityValid(id)) return false;
+            auto actor = scene->GetEntityByUUID(id);
+            if (!actor.HasComponent<MeshRendererComponent>()) return false;
+            actor.GetComponent<MeshRendererComponent>().SkeletalGraph = m_SkeletalGraph.Reference();
+            return true;
+        });
+    };
+    m_SkeletalGraph.RequestClose = [this] {
+        Guard(OperationIntent::CloseSkeletalGraph, [this] {
+            m_SkeletalGraph.Close();
+            m_ActiveDocument = EditorDocument::Scene;
+            return true;
+        });
+    };
+    m_SpriteGraph.ReportError = [this](const auto& message) { m_Editor.ActionFailed(message); };
+    m_SpriteGraph.OpenAsset = [this](const auto& path) { SelectAsset(path); };
+    m_SpriteGraph.RequestSave = [this] {
+        m_ActiveDocument = EditorDocument::SpriteGraph;
+        SaveActive(false);
+    };
+    m_SpriteGraph.RequestClose = [this] {
+        Guard(OperationIntent::CloseSpriteGraph, [this] {
+            m_SpriteGraph.Close();
+            if (m_ActiveDocument == EditorDocument::SpriteGraph) m_ActiveDocument = EditorDocument::Scene;
+            return true;
+        });
+    };
+    m_SpriteGraph.RequestCreate = [this](const auto& reference) {
+        if (!Require(EditorAction::EditAsset)) return;
+        Guard(OperationIntent::OpenSpriteGraph, [this, reference] {
+            if (!Require(EditorAction::EditAsset)) return false;
+            m_SpriteGraph.Create(reference);
+            m_ActiveDocument = EditorDocument::SpriteGraph;
+            if (m_Editor.m_ContentBrowserPanel)
+                m_Editor.m_ContentBrowserPanel->Reveal(Project::GetAssetDirectory() / reference);
+            return true;
+        });
+    };
+    m_SpriteGraph.Assign = [this](const auto& reference) {
+        const auto target = AssignmentTarget();
+        try {
+            if (!ResolveTarget(target)) return;
+            Project::GetActive()->GetAssets()->Graph(reference);
+            auto& hierarchy = m_Editor.m_SceneHierarchyPanel;
+            if (hierarchy.Structural("Assign sprite graph", [&] {
+                if (!ResolveTarget(target)) return false;
+                auto edited = hierarchy.AuthoringScene()->GetEntityByUUID(target.Entity);
+                if (!edited) return false;
+                if (!edited.HasComponent<SpriteRendererComponent>()) edited.AddComponent<SpriteRendererComponent>();
+                if (!edited.HasComponent<SpriteAnimationComponent>()) edited.AddComponent<SpriteAnimationComponent>();
+                auto& animation = edited.GetComponent<SpriteAnimationComponent>();
+                animation.Graph = reference;
+                animation.ResetRuntime();
+                return true;
+            })) m_Editor.m_ActionError.clear();
+        } catch (const std::exception& error) {
+            m_Editor.ActionFailed(error.what());
+        }
+    };
+    if (m_Editor.m_ContentBrowserPanel)
+    {
+        m_Editor.m_ContentBrowserPanel->CreateSkeletalGraph = [this](const auto &folder) {
+            if (!Require(EditorAction::EditAsset)) return;
+            auto target = m_Editor.m_SceneHierarchyPanel.GetSelectedEntity();
+            if (!target || !target.HasComponent<MeshRendererComponent>())
+            {
+                m_Editor.ActionFailed("Select a skinned character before creating a skeletal graph");
+                return;
+            }
+            const auto assets = Project::GetActive()->GetAssets();
+            auto reference = (folder / "Animation.hskgraph").lexically_normal();
+            for (unsigned number = 2; std::filesystem::exists(assets->Root()/reference); ++number)
+                reference = folder/("Animation "+std::to_string(number)+".hskgraph");
+            const auto mesh = target.GetComponent<MeshRendererComponent>().Mesh;
+            Guard(OperationIntent::OpenSkeletalGraph, [this, assets, reference, mesh] {
+                const auto resource = assets->Mesh(mesh);
+                if (!resource.Accepted) throw std::runtime_error(resource.Error);
+                m_SkeletalGraph.Create(assets, reference, *resource.Accepted);
+                m_ActiveDocument = EditorDocument::SkeletalGraph;
+                m_DocumentFocus = EditorDocument::SkeletalGraph;
+                if (m_Editor.m_ContentBrowserPanel)
+                    m_Editor.m_ContentBrowserPanel->Reveal(assets->Root() / reference);
+                return true;
+            });
+        };
+        m_Editor.m_ContentBrowserPanel->CreateSpriteGraph = [this](const auto& folder) {
+            if (Require(EditorAction::EditAsset)) m_SpriteGraph.BeginCreate(folder);
+        };
+    }
     m_Fonts.Bind(Project::GetActive()?Project::GetActive()->GetAssets():nullptr);
     m_Fonts.Availability=availability;
     m_Fonts.GuardPending=[this]{return m_Documents.Pending();};
@@ -181,6 +337,7 @@ void AuthoringPanel::BindProject()
     m_Fonts.ReplaceDocument=[this](std::function<bool()> action){Guard(OperationIntent::OpenFontFamily,std::move(action));};
     m_Fonts.RequestClose=[this]{Guard(OperationIntent::CloseFontFamily,[this]{m_Fonts.Close();if(m_ActiveDocument==EditorDocument::FontFamily)m_ActiveDocument=EditorDocument::Scene;return true;});};
     if(m_Editor.m_ContentBrowserPanel)m_Editor.m_ContentBrowserPanel->CreateFontFamily=[this](const auto& folder){if(Require(EditorAction::EditAsset))m_Fonts.BeginCreate(folder);};
+    MaterialPreview::Bind(Project::GetActive()?Project::GetActive()->GetAssets():nullptr);
     m_Materials.Bind(Project::GetActive()?Project::GetActive()->GetAssets():nullptr);
     m_Materials.Availability=availability;
     m_Materials.GuardPending=[this]{return m_Documents.Pending();};
@@ -195,8 +352,45 @@ void AuthoringPanel::BindProject()
     m_Environments.AssetsChanged=[this]{if(m_Editor.m_ContentBrowserPanel)m_Editor.m_ContentBrowserPanel->Refresh();};
     m_Environments.ReplaceDocument=[this](std::function<bool()> action){Guard(OperationIntent::OpenEnvironment,std::move(action));};
     m_Environments.RequestClose=[this]{Guard(OperationIntent::CloseEnvironment,[this]{m_Environments.Close();if(m_ActiveDocument==EditorDocument::Environment)m_ActiveDocument=EditorDocument::Scene;return true;});};
+    m_Environments.Apply=[this](const std::filesystem::path& reference,bool sky,bool lighting) {
+        if (!Require(EditorAction::EditScene) || !m_Editor.m_EditorScene) return false;
+        auto& scene = *m_Editor.m_EditorScene;
+        auto settings = scene.Presentation();
+        settings.SceneReferred = true;
+        settings.Environment.Asset = reference;
+        settings.Environment.Background = sky;
+        settings.Environment.Lighting = lighting;
+        PrepareSave();
+        if (!m_SceneHistory.Execute(scene,CreateScope<ScenePresentationCommand>(scene,settings)))
+            return m_Editor.ActionFailed(m_SceneHistory.TakeDiagnostic());
+        m_ActiveDocument = EditorDocument::Scene;
+        m_PresentationScene = 0;
+        Notify("Environment applied. Save the scene to keep this assignment.");
+        return true;
+    };
+    m_Environments.OpenOperation=[this]{
+        if (m_Tools.Busy()) m_Console.ShowLatestOperation();
+        else if (m_Environments.PreparationOperation) m_Console.ShowOperation(m_Environments.PreparationOperation);
+    };
+    m_Environments.OperationStatus=[this] {
+        auto ops = m_Editor.m_Console->Operations();
+        for (const auto& op : ops)
+            if (op.Outcome == ToolOutcome::Running && op.Generation == m_ProjectGeneration)
+            {
+                auto elapsed = std::chrono::steady_clock::now()-op.ClockStart;
+                return op.Stage + "  " + std::to_string(std::chrono::duration_cast<std::chrono::seconds>(elapsed).count()) + " s";
+            }
+        return std::string("Starting preparation");
+    };
+    if (m_Editor.m_ContentBrowserPanel)
+        m_Editor.m_ContentBrowserPanel->ImportEnvironment = [this](const auto& folder) {
+            if (Require(EditorAction::EditAsset)) m_Environments.BeginCreate(folder,false,{},true);
+        };
     m_Environments.Prepare=[this](const auto &r){PrepareEnvironment(r);};
-    m_Environments.Busy=[this]{return m_Tools.Busy();};m_Environments.Cancel=[this]{m_Tools.Cancel();};
+    m_Environments.Busy=[this]{
+        return m_Tools.Busy() && m_Environments.HasDocument() &&
+            m_Tools.Request().Artifact==Project::GetAssetDirectory()/std::filesystem::u8path(m_Environments.Name());
+    };m_Environments.Cancel=[this]{m_Tools.Cancel();};
 
     m_ShowImport=m_ShowMesh=false;m_MeshReference.clear();m_ImportError.clear();m_Metadata.reset();m_MetadataAccepted.reset();m_MetadataError.clear();m_MetadataReference.clear();m_MetadataEpoch=0;
     if(m_Editor.m_ContentBrowserPanel){m_Editor.m_ContentBrowserPanel->CreateEnvironment=[this](const auto& folder){if(Require(EditorAction::EditAsset))m_Environments.BeginCreate(folder);};m_Editor.m_ContentBrowserPanel->CreateMaterial=[this](const auto& folder){if(Require(EditorAction::EditAsset))m_Materials.BeginCreate(folder);};m_Editor.m_ContentBrowserPanel->ImportGLB=[this](const auto& folder){BeginImport(folder);};}
@@ -224,10 +418,13 @@ void AuthoringPanel::BindProject()
             m_Editor.m_ContentBrowserPanel->Refresh();
     };
     m_Sprites.CaptureTarget = [this] { return AssignmentTarget(); };
-    m_Sprites.TargetName = [this]
+    m_Sprites.TargetName = [this](SceneTarget target)
     {
-        const auto target = AssignmentTarget();
-        auto entity = target.Entity ? m_Editor.m_EditorScene->GetEntityByUUID(target.Entity) : Entity{};
+        const auto &scene = m_Editor.m_EditorScene;
+        if (!scene || scene->GetIdentity() != target.Scene || !target.Lifetime ||
+            scene->GetAuthoringLifetime(target.Entity) != target.Lifetime)
+            return std::string{};
+        auto entity = scene->GetEntityByUUID(target.Entity);
         return entity ? entity.GetName() : std::string{};
     };
     m_Sprites.RequestClose = [this]
@@ -249,11 +446,42 @@ void AuthoringPanel::BindProject()
                 m_Sprites.BeginCreate(path);
         };
     if (m_Editor.m_ContentBrowserPanel)
-        m_Editor.m_ContentBrowserPanel->ImportTexture = [this]
+        m_Editor.m_ContentBrowserPanel->ImportTexture = [this](bool sheet)
         {
             if (Require(EditorAction::EditAsset))
-                m_Sprites.BeginImport();
+                m_Sprites.BeginImport(m_Editor.m_ContentBrowserPanel->Folder(),sheet);
         };
+    if (m_Editor.m_ContentBrowserPanel)
+        m_Editor.m_ContentBrowserPanel->ReimportTexture = [this](const auto& reference) {
+            if (Require(EditorAction::EditAsset)) m_Sprites.BeginImport({},false,reference);
+        };
+    m_Sprites.ImportImage=[this](const auto& source,const auto& destination,const std::string& expected) {
+        if (!Require(EditorAction::StartTool) || !Require(EditorAction::EditAsset)) return false;
+        try
+        {
+            AssetPath(destination);
+            m_Editor.m_ProjectFile.Check();
+            ToolRequest request;
+            request.Generation=m_ProjectGeneration;
+            request.Project=m_Editor.m_ProjectPath;
+            request.NativeExecutable=ProjectTools::ImportTool();
+            request.Completion=ToolCompletion::PublishTexture;
+            request.Label=expected.empty() ? "Import image" : "Reimport image";
+            request.Artifact=Project::ResolveOwnedAsset(Project::GetAssetDirectory(),destination);
+            request.Arguments={"import-image",request.Project.generic_u8string(),source.generic_u8string(),
+                               destination.generic_u8string()};
+            if (!expected.empty()) request.Arguments.insert(request.Arguments.end(),{"--replace-hash",expected});
+            return m_Tools.Start(std::move(request));
+        }
+        catch (const std::exception& error) { return m_Editor.ActionFailed(error.what()); }
+    };
+    m_Sprites.CancelImage=[this]{m_Tools.Cancel();};
+    m_Sprites.OpenImageOperation=[this]{m_Console.ShowLatestOperation();};
+    m_Sprites.ImageStatus=m_Environments.OperationStatus;
+    m_Sprites.RevealPublished = [this](const auto& reference) {
+        if (m_Editor.m_ContentBrowserPanel)
+            m_Editor.m_ContentBrowserPanel->Reveal(Project::GetAssetDirectory()/reference);
+    };
     m_Sprites.ReplaceDocument = [this](std::function<bool()> action)
     { Guard(OperationIntent::OpenSheet, std::move(action)); };
     m_Sprites.GuardPending = [this] { return m_Documents.Pending(); };
@@ -301,14 +529,26 @@ void AuthoringPanel::BindProject()
             entity = ResolveTarget(target);
             if (!entity)
                 return false;
-            if (!entity.HasComponent<SpriteRendererComponent>())
-                entity.AddComponent<SpriteRendererComponent>();
-            if (!entity.HasComponent<SpriteAnimationComponent>())
-                entity.AddComponent<SpriteAnimationComponent>();
-            entity.GetComponent<SpriteAnimationComponent>().DefaultClip = reference;
-            entity.GetComponent<SpriteAnimationComponent>().ResetRuntime();
-            m_Editor.m_ActionError.clear();
-            return true;
+            auto &hierarchy = m_Editor.m_SceneHierarchyPanel;
+            const bool applied = hierarchy.Structural("Assign sprite clip", [&]
+            {
+                if (!ResolveTarget(target))
+                    return false;
+                auto edited = hierarchy.AuthoringScene()->GetEntityByUUID(target.Entity);
+                if (!edited)
+                    return false;
+                if (!edited.HasComponent<SpriteRendererComponent>())
+                    edited.AddComponent<SpriteRendererComponent>();
+                if (!edited.HasComponent<SpriteAnimationComponent>())
+                    edited.AddComponent<SpriteAnimationComponent>();
+                auto &animation = edited.GetComponent<SpriteAnimationComponent>();
+                animation.DefaultClip = reference;
+                animation.ResetRuntime();
+                return true;
+            });
+            if (applied)
+                m_Editor.m_ActionError.clear();
+            return applied;
         }
         catch (const std::exception &error)
         {
@@ -333,18 +573,22 @@ void AuthoringPanel::BindProject()
     m_PrefabFile={};
     m_PrefabInspector.SetContext(nullptr);
     m_PrefabScene.reset();
+    m_PrefabPreview.reset();
+    m_PrefabOutput.reset();
     m_PrefabHistory.Bind(0);
     m_ShowPrefab = false;
     m_CreatePrefab = false;
     m_PrefabSourceID = m_PrefabSourceScene = 0;
     m_ActiveDocument = EditorDocument::Scene;
-    if (m_ShowProject)
+    m_DocumentFocus.reset();
+    if (m_ShowProject && !relocatedWorkspace)
     {
         const auto &config = Project::GetActive()->GetConfig();
         m_ProjectName = config.Name;
         m_SceneDefaultsDraft=config.SceneDefaults;
         m_ScriptProject = config.ScriptProject;
         m_SaveNamespace = config.SaveNamespace;
+        m_CollisionLayers = config.CollisionLayers;
         m_Startup = config.StartScene.generic_u8string();
         m_AssetDirectory = config.AssetDirectory.generic_u8string();
         m_Module = config.ScriptModulePath.generic_u8string();
@@ -353,7 +597,7 @@ void AuthoringPanel::BindProject()
     RememberProject();
     if(!m_MissingProject.empty()){m_PreviousWorkspace=m_MissingProject;m_MissingProject.clear();}
     m_WorkspaceProject=m_Editor.m_ProjectPath;
-    m_Workspace=m_State->LoadWorkspace(m_WorkspaceProject);
+    m_Workspace=relocatedWorkspace ? *relocatedWorkspace : m_State->LoadWorkspace(m_WorkspaceProject);
     if(!m_Workspace.HasNavigation)m_Workspace.Navigation=Project::GetActive()->GetConfig().SceneDefaults.Navigation;
     if(m_Workspace.Scene.empty() && !m_Editor.m_EditorScenePath.empty())SceneOpened();
     if(m_Editor.m_ContentBrowserPanel)m_Editor.m_ContentBrowserPanel->Visible=(m_State->Session.Panels&4)!=0;
@@ -361,76 +605,35 @@ void AuthoringPanel::BindProject()
     m_State->Session.LastProject=m_WorkspaceProject.generic_u8string();
     try{m_State->SaveSession();}catch(const std::exception& error){m_PersistenceError=error.what();Notify(m_PersistenceError,spdlog::level::warn);}
 }
-void AuthoringPanel::ValidatePython()
-{
-    if (m_Tools.Busy())
-        return;
-    Start("Validate Python", {});
-}
-void AuthoringPanel::RefreshSDK(bool draft)
-{
-    if (draft)
-    {
-        m_DraftSDK = HazelSDK::Discover(Path(m_Draft.SDK));
-        m_CheckedDraftSDK = m_Draft.SDK;
-    }
-    else
-        m_SDK = HazelSDK::Discover(Path(m_Preferences.SDK));
-}
-void AuthoringPanel::UseAutomaticSDK()
-{
-    m_Draft.SDK.clear();
-    RefreshSDK(true); // Draft only; Apply and Save is the explicit persistence boundary.
-}
-void AuthoringPanel::Preflight(bool exporting)
-{
-    if (!m_Tools.Busy())
-        Start("Toolchain readiness",
-              {"authoring-preflight", "--config", BuildIdentity::Current().ToolConfiguration(), "--operation", exporting ? "export" : "scripts"});
-}
 void AuthoringPanel::Notify(const std::string &message, spdlog::level::level_enum level)
 {
     Log::GetClientLogger()->log(spdlog::source_loc{"Authoring", 0, ""}, level, "{}", message);
 }
-void AuthoringPanel::Start(std::string label, std::vector<std::string> args,
-                           ToolCompletion completion, std::filesystem::path target)
+void AuthoringPanel::DrawAnimationOverlay(glm::vec2 origin,glm::vec2 size)
 {
-    if (!args.empty() && (args[0] == "script-build" || args[0] == "editor-export") &&
-        !Require(EditorAction::StartTool))
-        return;
-    if (!args.empty() && args[0] == "new-project" && !Require(EditorAction::CreateProject))
-        return;
-    if(!args.empty() && (args[0]=="script-build" || args[0]=="editor-export" || args[0]=="authoring-preflight")) {
-        try { m_Editor.m_ProjectFile.Check(); }
-        catch(const std::exception& error){m_Editor.ActionFailed(error.what());return;}
-    }
-    RefreshSDK();
-    if (!args.empty() && !m_SDK)
+    if (!m_SkeletalGraph.ShowsSceneRig()) return;
+    const auto scene = m_Editor.m_ActiveScene;
+    if (!scene) return;
+    const auto pin = m_SkeletalGraph.PinnedActor();
+    auto rig = pin && scene->IsEntityValid(pin) ? scene->GetEntityByUUID(pin) : m_Editor.m_SceneHierarchyPanel.GetSelectedEntity();
+    if (!rig || !rig.BelongsTo(scene.get()) || !rig.HasComponent<MeshRendererComponent>()) return;
+    auto vp = m_Editor.m_NavigationCamera.GetProjection() * m_Editor.m_NavigationCamera.GetViewMatrix();
+    if (m_Editor.m_SceneState == EditorLayer::SceneState::Play)
     {
-        m_Editor.ActionFailed(m_SDK.Diagnostic + " Edit > Editor Preferences > Hazel source SDK. " +
-                              HazelSDK::SetupInstructions());
-        return;
+        auto camera = scene->GetPrimaryCameraEntity();
+        if (!camera) return;
+        vp = camera.GetComponent<CameraComponent>().Camera.GetProjection() * glm::inverse(scene->GetRenderWorldTransform(camera));
     }
-    ToolRequest request{Path(m_Preferences.Python),
-                        m_SDK.Root.is_absolute() ? m_SDK.Root : std::filesystem::path{},
-                        m_Editor.m_ProjectPath, std::move(args), std::move(label)};
-    request.Generation = m_ProjectGeneration;
-    request.Completion = completion;
-    request.Target = std::move(target);
-    if (!request.Arguments.empty() && request.Arguments[0] == "script-build" &&
-        Project::GetActive())
-        request.Artifact = std::filesystem::absolute(
-            Project::GetAssetFileSystemPath(Project::GetActive()->GetConfig().ScriptModulePath));
-    else if (completion == ToolCompletion::OpenCreatedProject)
-        request.Artifact = request.Target;
-    if (!m_Tools.Start(std::move(request)))
-        m_Editor.ActionFailed("A tool operation is already running");
+    m_SkeletalGraph.DrawSceneRig(*scene,rig,vp,origin,size);
 }
+
 void AuthoringPanel::Tick(double timestep)
 {
     if(m_RestoreAssetsPending && !m_Documents.Pending() && !m_Tools.Busy())RestoreWorkspace(false);
     AdvanceProbeBake();
     m_Sprites.Tick(timestep);
+    m_SpriteGraph.Tick(timestep);
+    m_SkeletalGraph.Tick(timestep);
     m_StateClock+=std::isfinite(timestep)?std::clamp(timestep,0.,1.):0.;
     if(m_StateClock-m_StatePolled<.5)return;
     m_StatePolled=m_StateClock;
@@ -442,12 +645,50 @@ void AuthoringPanel::Tick(double timestep)
 }
 void AuthoringPanel::PollTools()
 {
+    if (m_QueuedDocumentAction)
+    {
+        auto action = std::exchange(m_QueuedDocumentAction, {});
+        action();
+    }
     m_Editor.m_Console->Pump();
     const ToolOwner owner{m_ProjectGeneration, m_Editor.m_ProjectPath};
     if (!m_Tools.Poll(m_Report, &owner))
         return;
+    if (m_Report.Request.Completion == ToolCompletion::PublishTexture && m_Report.Outcome != ToolOutcome::Superseded)
+    {
+        if (m_Report.Success && Project::GetActive()) Project::GetActive()->GetAssets()->Refresh();
+        m_Sprites.FinishImageImport(m_Report.Success,m_Report.Output);
+    }
     if (m_Report.Request.Completion == ToolCompletion::ApplyReflectionBake && !m_Report.Success)
         FinishProbeBake(false);
+    if (m_Editor.m_ContentBrowserPanel && m_Report.Outcome != ToolOutcome::Superseded &&
+        m_Report.Request.Completion == ToolCompletion::RefreshImportedAssets)
+    {
+        const auto& args = m_Report.Request.Arguments;
+        const auto& artifact = m_Report.Request.Artifact;
+        const std::string status = m_Report.Success ? "" :
+            m_Report.Outcome == ToolOutcome::Cancelled ? "Import cancelled" :
+            m_Report.Outcome == ToolOutcome::TimedOut ? "Preparation timed out" : "Import failed";
+        auto& browser = *m_Editor.m_ContentBrowserPanel;
+        if (args.size() >= 3 && (args.front()=="import-glb" || args.front()=="import-gltf"))
+            browser.SetImportStatus(Path(args[2]),status);
+        try
+        {
+            if (artifact.extension()==".henv")
+            {
+                browser.SetImportStatus(artifact,status);
+                if (m_Environments.HasDocument() && artifact == Project::GetAssetDirectory()/std::filesystem::u8path(m_Environments.Name()))
+                {
+                    m_Environments.LastPreparation=status;
+                    m_Environments.PreparationOperation=m_Report.Operation;
+                }
+                browser.SetImportStatus(Project::GetAssetDirectory()/ReadEnvironment(artifact).Image,status);
+            }
+            else if (args.size() >= 3 && args.front()=="reimport-glb")
+                browser.SetImportStatus(Project::GetAssetDirectory()/ReadImport(artifact).Prefab,status);
+        }
+        catch (const std::exception& e) { HZ_CORE_WARN("Import status unavailable: {}",e.what()); }
+    }
     if (m_Report.Success)
     {
         try
@@ -455,23 +696,25 @@ void AuthoringPanel::PollTools()
             if(!m_Report.Request.Arguments.empty() && (m_Report.Request.Arguments[0]=="script-build" || m_Report.Request.Arguments[0]=="editor-export"))
                 m_Editor.m_ProjectFile.Check();
             if (m_Report.Request.Completion == ToolCompletion::ReloadScripts) {
-                if(!Require(EditorAction::ReloadScripts))throw std::runtime_error("Assembly follow-up is unavailable; previous domain retained");
-                ScriptEngine::Init(Project::GetAssetFileSystemPath(Project::GetActive()->GetConfig().ScriptModulePath));
+                m_Report.Stage = "Reloading project scripts";
+                m_Editor.m_Console->Stage(m_Report.Operation, m_Report.Stage);
+                if (!m_Editor.ReloadScripts())
+                    throw std::runtime_error(m_Editor.m_ActionError);
             }
             else if (m_Report.Request.Completion == ToolCompletion::ApplyReflectionBake)
                 FinishProbeBake(true);
             else if(m_Report.Request.Completion==ToolCompletion::RefreshImportedAssets){
                 if(Project::GetActive())Project::GetActive()->GetAssets()->Refresh();
-                if(m_Editor.m_ContentBrowserPanel){m_Editor.m_ContentBrowserPanel->Refresh();m_Editor.m_ContentBrowserPanel->Reveal(m_Report.Request.Artifact);}
+                if (m_Editor.m_ContentBrowserPanel)
+                {
+                    auto result = m_Report.Request.Artifact;
+                    if (result.extension() == ".himport")
+                        result = Project::ResolveOwnedAsset(Project::GetAssetDirectory(), ReadImport(result).Prefab);
+                    m_Editor.m_ContentBrowserPanel->Reveal(result);
+                }
                 m_ImportError.clear();m_ShowImport=false;
             }
-            else if (m_Report.Request.Completion == ToolCompletion::OpenCreatedProject)
-            {
-                m_ShowNew = false;
-                if (!m_Editor.OpenProject(m_Report.Request.Target))
-                    throw std::runtime_error("Project created, but opening failed: " +
-                                             m_Editor.m_ActionError);
-            }
+
         }
         catch (const std::exception &error)
         {
@@ -483,55 +726,19 @@ void AuthoringPanel::PollTools()
             m_Editor.ActionFailed(error.what());
         }
     }
+    if (m_Report.Request.Setup != SetupOperation::None && m_Report.Outcome != ToolOutcome::Superseded)
+    {
+        if (m_SetupHistory.size() == 20) m_SetupHistory.pop_front();
+        m_SetupHistory.push_back(m_Report);
+        std::string{}.swap(m_SetupHistory.back().Output); // Console owns bounded output retention.
+        m_PinnedSetupOperation = 0;
+    }
     if(!m_Report.Request.NativeExecutable.empty()&&!m_Report.Success)m_ImportError=m_Report.Output;
     if (m_ExitAfterJob)
     {
         m_ExitAfterJob = false;
         RequestClose();
     }
-}
-bool AuthoringPanel::Ready(bool exporting) const
-{
-    if (exporting && !BuildIdentity::Current().ExportSupported) return false;
-    return !m_Tools.Busy() && m_Report.Success && !m_Tools.Request().Arguments.empty() &&
-           m_Tools.Request().Arguments[0] == "authoring-preflight" &&
-           (!exporting || m_Tools.Request().Arguments.back() == "export") &&
-           m_Tools.Request().Python == Path(m_Preferences.Python) &&
-           m_Tools.Request().SDK == m_SDK.Root && m_Report.Python && bool(m_SDK);
-}
-void AuthoringPanel::ToolStatus(bool exporting)
-{
-    ImGui::TextWrapped("Python: %s", m_Report.Python.Executable.empty()
-                                         ? "Not validated"
-                                         : m_Report.Python.Executable.generic_u8string().c_str());
-    if (m_Report.Python)
-        ImGui::TextWrapped("%s | %s", m_Report.Python.Version.c_str(), m_Report.Python.Source.c_str());
-    else
-        ImGui::TextWrapped("%s", m_Report.Python.Error.empty()
-                                     ? "Python 3.9+ is required for tooling. Editing and "
-                                       "precompiled Play remain available."
-                                     : m_Report.Python.Error.c_str());
-    PropertyUI::ReadOnly("sdk-state", "Source SDK", m_SDK.Status());
-    PropertyUI::ReadOnly("sdk-effective", "Effective location", m_SDK.Root.empty() ? "None" : m_SDK.Root.generic_u8string().c_str());
-    PropertyUI::ReadOnly("sdk-source", "Discovery source", m_SDK.Source.c_str());
-    ImGui::TextWrapped("%s", m_SDK.Diagnostic.c_str());
-    if (!m_SDK)
-        ImGui::TextWrapped("%s", HazelSDK::SetupInstructions());
-    ImGui::TextWrapped("Script authoring also needs the SDK's built ScriptCore "
-                       "and Mono/.NET targeting pack. "
-                       "Export builds Release with the host C++ compiler. "
-                       "Failures appear in Console.");
-    if (ImGui::Button("Configure Python / SDK"))
-    {
-        m_Draft = m_Preferences;
-        RefreshSDK(true);
-        m_ShowPreferences = true;
-    }
-    ImGui::SameLine();
-    ImGui::BeginDisabled(m_Tools.Busy());
-    if (ImGui::Button("Check readiness"))
-        Preflight(exporting);
-    ImGui::EndDisabled();
 }
 void AuthoringPanel::RequestClose()
 {
@@ -573,8 +780,23 @@ void AuthoringPanel::Shortcuts()
     const bool prefabFocused=FocusedPanel("Prefab Inspector") && bool(m_PrefabScene);
     if (io.KeyCtrl || io.KeySuper)
     {
-        if(ImGui::IsKeyPressed(ImGuiKey_Z,false)){if(viewportFocused||sceneFocused)m_ActiveDocument=EditorDocument::Scene;else if(prefabFocused)m_ActiveDocument=EditorDocument::Prefab;UndoRedo(io.KeyShift);return;}
-        if(ImGui::IsKeyPressed(ImGuiKey_Y,false)){if(viewportFocused||sceneFocused)m_ActiveDocument=EditorDocument::Scene;else if(prefabFocused)m_ActiveDocument=EditorDocument::Prefab;UndoRedo(true);return;}
+        const bool undo = ImGui::IsKeyPressed(ImGuiKey_Z, false);
+        const bool redo = ImGui::IsKeyPressed(ImGuiKey_Y, false);
+        if (undo || redo)
+        {
+            if (viewportFocused || sceneFocused)
+                m_ActiveDocument = EditorDocument::Scene;
+            else if (prefabFocused)
+                m_ActiveDocument = EditorDocument::Prefab;
+            else if (FocusedPanel("###Sprite Sheet"))
+                m_ActiveDocument = EditorDocument::Sheet;
+            else if (FocusedPanel("###Sprite Graph"))
+                m_ActiveDocument = EditorDocument::SpriteGraph;
+            else if (m_ActiveDocument == EditorDocument::Sheet || m_ActiveDocument == EditorDocument::SpriteGraph)
+                return;
+            UndoRedo(redo || io.KeyShift);
+            return;
+        }
         if (ImGui::IsKeyPressed(ImGuiKey_O, false))
             Guard(OperationIntent::OpenProject, [this] { return m_Editor.OpenProject(); });
         if (ImGui::IsKeyPressed(ImGuiKey_N, false))
@@ -622,13 +844,60 @@ void AuthoringPanel::Shortcuts()
     if ((viewportFocused || sceneFocused) && ImGui::IsKeyPressed(ImGuiKey_Delete, false))
         m_Editor.m_SceneHierarchyPanel.RequestDelete();
 }
+void AuthoringPanel::ProjectLauncher()
+{
+    if (m_ShowNew)
+        return;
+    const auto min = ImGui::GetWindowContentRegionMin();
+    const auto max = ImGui::GetWindowContentRegionMax();
+    const float width = std::min(350.f, max.x - min.x);
+    if (width < ImGui::GetFontSize() * 8)
+        return;
+    ImGui::SetCursorPos({min.x + (max.x - min.x - width) * .5f,
+                         min.y + (max.y - min.y) * .33f});
+    const auto recent = std::min<size_t>(3, m_Preferences.RecentProjects.size());
+    const float rows = recent ? 4.f + float(recent) : 3.f;
+    ImGui::BeginChild("Project launcher", {width, ImGui::GetFrameHeightWithSpacing() * rows}, true);
+    ImGui::SeparatorText("Projects");
+    ImGui::BeginDisabled(!Availability(EditorAction::CreateProject));
+    if (PropertyUI::PrimaryButton("New Project..."))
+        m_ShowNew = true;
+    ImGui::EndDisabled();
+    PropertyUI::WrapButton("Open Project...");
+    ImGui::BeginDisabled(!Availability(EditorAction::ReplaceProject));
+    if (ImGui::Button("Open Project..."))
+        Guard(OperationIntent::OpenProject, [this] { return m_Editor.OpenProject(); });
+    if (!m_Preferences.RecentProjects.empty())
+    {
+        ImGui::Spacing();
+        ImGui::TextDisabled("Recent projects");
+        for (size_t i = 0; i < recent; ++i)
+        {
+            const auto path = Path(m_Preferences.RecentProjects[i]);
+            ImGui::PushID(int(i));
+            const bool open = ImGui::Selectable(path.stem().u8string().c_str());
+            PropertyUI::Help(m_Preferences.RecentProjects[i].c_str());
+            ImGui::PopID();
+            if (open)
+            {
+                Guard(OperationIntent::OpenProject, [this, path] { return m_Editor.OpenProject(path); });
+                break;
+            }
+        }
+    }
+    ImGui::EndDisabled();
+    ImGui::EndChild();
+}
+
 void AuthoringPanel::FileMenu()
 {
     if (ImGui::MenuItem("New Project...", nullptr, false,
                         bool(Availability(EditorAction::CreateProject))))
     {
         m_ShowNew = true;
-        if(m_Destination.empty()&&!m_Editor.m_ProjectPath.empty())m_Destination=(m_Editor.m_ProjectPath.parent_path().parent_path()/m_Identifier).generic_u8string();
+        ImGui::SetWindowFocus("New Project");
+        if (m_NewProjectParent.empty() && !m_Editor.m_ProjectPath.empty())
+            m_NewProjectParent = m_Editor.m_ProjectPath.parent_path().parent_path().generic_u8string();
     }
     if (ImGui::MenuItem("Open Project...", "Ctrl+O", false,
                         bool(Availability(EditorAction::ReplaceProject))))
@@ -725,7 +994,6 @@ void AuthoringPanel::Menus()
 {
     if (ImGui::BeginMenu("Project"))
     {
-        if(ImGui::BeginMenu("Authoring readiness")){Readiness();ImGui::EndMenu();}
         bool project = bool(Project::GetActive());
         if(ImGui::MenuItem("Scene Settings...",nullptr,false,bool(Availability(EditorAction::EditScene)))) {
             m_ShowSceneSettings=true;m_PresentationScene=0;
@@ -736,7 +1004,8 @@ void AuthoringPanel::Menus()
             m_ProjectName = config.Name;
         m_SceneDefaultsDraft=config.SceneDefaults;
             m_ScriptProject = config.ScriptProject;
-        m_SaveNamespace = config.SaveNamespace;
+            m_SaveNamespace = config.SaveNamespace;
+            m_CollisionLayers = config.CollisionLayers;
             m_Startup = config.StartScene.generic_u8string();
             m_AssetDirectory = config.AssetDirectory.generic_u8string();
             m_Module = config.ScriptModulePath.generic_u8string();
@@ -748,20 +1017,20 @@ void AuthoringPanel::Menus()
                             bool(Availability(EditorAction::EditAsset))))
             m_ShowScripts = true;
         if (ImGui::MenuItem("Build Scripts...", nullptr, false,
-                            bool(Availability(EditorAction::StartTool))))
+                            bool(Availability(EditorAction::StartTool)) ||
+                                (m_Tools.Busy() && m_Tools.Request().Setup == SetupOperation::BuildScripts)))
         {
-            m_ShowBuild = true;
-            Preflight();
+            ShowSetupOperation(SetupOperation::BuildScripts);
         }
         if (ImGui::MenuItem("Reload Scripts", "Ctrl+R", false,
                             ScriptEngine::IsInitialized() &&
                                 bool(Availability(EditorAction::ReloadScripts))))
             m_Editor.ReloadScripts();
         if (ImGui::MenuItem("Export Game...", nullptr, false,
-                            bool(Availability(EditorAction::StartTool))))
+                            bool(Availability(EditorAction::StartTool)) ||
+                                (m_Tools.Busy() && m_Tools.Request().Setup == SetupOperation::Export)))
         {
-            m_ShowExport = true;
-            Preflight(true);
+            ShowSetupOperation(SetupOperation::Export);
         }
         if (ImGui::MenuItem("Open Project Folder", nullptr, false, project))
             if (!FileDialogs::OpenPath(m_Editor.m_ProjectPath.parent_path().generic_u8string()))
@@ -808,7 +1077,6 @@ void AuthoringPanel::Menus()
         if (ImGui::MenuItem("Editor Preferences..."))
         {
             m_Draft = m_Preferences;
-            RefreshSDK(true);
             m_ShowPreferences = true;
         }
         ImGui::EndMenu();
@@ -819,6 +1087,11 @@ void AuthoringPanel::Menus()
         ImGui::MenuItem("Properties",nullptr,&m_Editor.m_SceneHierarchyPanel.PropertiesVisible);
         if(m_Editor.m_ContentBrowserPanel)ImGui::MenuItem("Content Browser",nullptr,&m_Editor.m_ContentBrowserPanel->Visible);
         ImGui::MenuItem("Statistics",nullptr,&m_Editor.m_ShowStats);
+        if (ImGui::MenuItem("Diagnostics...", nullptr, m_ShowDiagnostics))
+        {
+            m_ShowDiagnostics = true;
+            ImGui::SetWindowFocus("Diagnostics");
+        }
         ImGui::MenuItem("Runtime UI Debugger",nullptr,&m_Editor.m_ShowUIDebugger);
         if(ImGui::MenuItem("Environment",nullptr,m_Environments.Visible(),m_Environments.HasDocument()))m_Environments.Show();
         if(ImGui::MenuItem("Material",nullptr,m_Materials.Visible(),m_Materials.HasDocument()))m_Materials.Show();
@@ -827,10 +1100,28 @@ void AuthoringPanel::Menus()
         if(ImGui::MenuItem("Font Family",nullptr,m_Fonts.Visible(),m_Fonts.HasDocument()))m_Fonts.Show();
         if (ImGui::MenuItem("Sprite Sheet", nullptr, m_Sprites.Visible(), m_Sprites.HasDocument()))
             m_Sprites.Show();
+        if (ImGui::MenuItem("Sprite Graph", nullptr, m_SpriteGraph.Visible(), m_SpriteGraph.HasDocument()))
+        {
+            m_SpriteGraph.Show();
+            m_DocumentFocus = EditorDocument::SpriteGraph;
+        }
         if (ImGui::MenuItem("Prefab Inspector", nullptr, m_ShowPrefab, bool(m_PrefabScene)))
+        {
             m_ShowPrefab = !m_ShowPrefab;
+            if (!m_ShowPrefab && m_ActiveDocument == EditorDocument::Prefab)
+                m_DocumentFocus = m_ActiveDocument = EditorDocument::Scene;
+        }
         if (ImGui::MenuItem("Console", nullptr, m_Console.Visible))
             {if(m_Console.Visible)m_Console.Visible=false;else m_Console.Show();}
+        ImGui::Separator();
+        if (ImGui::MenuItem("Reset Workspace Layout"))
+        {
+            m_Editor.m_ResetWorkspaceLayout = true;
+            m_Editor.m_SceneHierarchyPanel.HierarchyVisible = true;
+            m_Editor.m_SceneHierarchyPanel.PropertiesVisible = true;
+            if (m_Editor.m_ContentBrowserPanel)
+                m_Editor.m_ContentBrowserPanel->Visible = true;
+        }
         ImGui::EndMenu();
     }
 }
@@ -851,13 +1142,13 @@ void AuthoringPanel::Preferences()
                            "replaces the preserved file with these preferences.");
         ImGui::Separator();
     }
-    ImGui::TextDisabled("User preferences: Apply and Save persists this draft");
+    ImGui::TextDisabled("Applies to this editor profile");
     if (ImGui::CollapsingHeader("Storage"))
         PropertyUI::ReadOnly("location", "Settings file",
                              EditorPreferences::Location().generic_u8string().c_str());
     PropertyUI::Text("preference-search","Find settings",m_PreferenceSearch);
     if(!m_PreferenceSearch.empty() && ImGui::SmallButton("Clear search"))m_PreferenceSearch.clear();
-    for(int category=0;category<3;++category){const char* names[]={"General","Tools","Graphics"};if(category)PropertyUI::WrapButton(names[category]);if(ImGui::Button(names[category]))m_PreferenceCategory=category;}
+    for(int category=0;category<3;++category){const char* names[]={"General","Developer Tools","Graphics"};if(category)PropertyUI::WrapButton(names[category]);if(ImGui::Button(names[category]))m_PreferenceCategory=category;}
     auto matches=[&](const char* names,int category){if(m_PreferenceSearch.empty())return m_PreferenceCategory==category;std::string query=m_PreferenceSearch;std::transform(query.begin(),query.end(),query.begin(),[](unsigned char c){return char(std::tolower(c));});return std::string(names).find(query)!=std::string::npos;};
     const bool general=matches("general startup workspace project scene layout ui scale colliders caption native window",0);
     const bool tools=matches("tools python sdk script editor executable compiler",1);
@@ -872,68 +1163,30 @@ void AuthoringPanel::Preferences()
         WorkspaceControls();
     }
     }
-    if(tools) {
-    PathInput("Python executable", m_Draft.Python, false);
-    PropertyUI::Help("Blank selects deterministic discovery. An explicit invalid "
-                     "path is an error.");
-    ImGui::BeginDisabled(m_Tools.Busy());
-    if (ImGui::Button("Auto-detect"))
+    if (tools)
     {
-        m_Draft.Python.clear();
-        RefreshSDK(true);
-        ToolRequest r{{}, m_DraftSDK.Root.is_absolute() ? m_DraftSDK.Root : std::filesystem::path{}, {}, {}, "Detect Python"};
-        r.Generation=m_ProjectGeneration;r.Project=m_Editor.m_ProjectPath;
-        m_Tools.Start(std::move(r));
-        m_Console.Show();
-    }
-    ImGui::SameLine();
-    if (ImGui::Button("Validate"))
-    {
-        RefreshSDK(true);
-        ToolRequest r{Path(m_Draft.Python), m_DraftSDK.Root.is_absolute() ? m_DraftSDK.Root : std::filesystem::path{}, {}, {}, "Validate Python"};
-        r.Generation=m_ProjectGeneration;r.Project=m_Editor.m_ProjectPath;
-        m_Tools.Start(std::move(r));
-        m_Console.Show();
-    }
-    ImGui::EndDisabled();
-    ImGui::TextWrapped("Selected: %s\n%s %s\n%s", m_Report.Python.Executable.generic_u8string().c_str(),
-                       m_Report.Python.Source.c_str(), m_Report.Python.Version.c_str(),
-                       m_Report.Python.Error.c_str());
-    ImGui::Separator();
-    ImGui::TextUnformatted("Hazel source SDK");
-    ImGui::TextWrapped("A prepared source checkout supplies Hazel's project templates, build tools "
-                       "and ScriptCore for Build Scripts and Export. Native New Project uses the editor's bundled templates. Editing, saving "
-                       "and running a prepared project do not require a source SDK.");
-    {
-        PropertyUI::Row row("sdk-override", "SDK override",
-                            {"Blank uses automatic discovery. An invalid explicit choice is retained until corrected or reset."});
-        ImGui::SetNextItemWidth(std::max(1.f, ImGui::GetContentRegionAvail().x - ImGui::GetFontSize() * 5));
-        const auto edit = row.Result(ImGui::InputText("##path", &m_Draft.SDK));
-        const auto beforeBrowse = m_Draft.SDK;
-        Browse(m_Draft.SDK, true);
-        if (edit.Committed || beforeBrowse != m_Draft.SDK)
-            RefreshSDK(true);
-    }
-    if (ImGui::Button("Validate / Refresh SDK"))
-        RefreshSDK(true);
-    PropertyUI::WrapButton("Use Automatic");
-    if (ImGui::Button("Use Automatic"))
-        UseAutomaticSDK();
-    PropertyUI::Help("Clears only this draft override; Apply and Save persists automatic selection.");
-    if (m_CheckedDraftSDK != m_Draft.SDK)
-        ImGui::TextWrapped("SDK text draft changed; finish editing or Validate to check it.");
-    else
-    {
-        PropertyUI::ReadOnly("sdk-ready", "SDK status", m_DraftSDK.Status());
-        PropertyUI::ReadOnly("sdk-root", "Effective location", m_DraftSDK.Root.empty() ? "None" : m_DraftSDK.Root.generic_u8string().c_str());
-        PropertyUI::ReadOnly("sdk-origin", "Discovery source", m_DraftSDK.Source.c_str());
-        ImGui::TextWrapped("%s", m_DraftSDK.Diagnostic.c_str());
-        if (!m_DraftSDK || ImGui::CollapsingHeader("SDK setup instructions"))
-            ImGui::TextWrapped("%s", HazelSDK::SetupInstructions());
-    }
-    PathInput("Script editor executable", m_Draft.ScriptEditor, false);
-    PropertyUI::Help("Blank uses the OS default for .cs files; a configured "
-                     "editor receives one source-file argument.");
+        const bool automatic = m_Draft.SDK.empty() && m_Draft.Python.empty();
+        ImGui::TextUnformatted(automatic ? "Automatic tool selection" : "Custom tool selection");
+        ImGui::TextWrapped("Build and Export check their tools when started. Saved changes apply to the next operation.");
+        if (ImGui::CollapsingHeader("Machine overrides", automatic ? 0 : ImGuiTreeNodeFlags_DefaultOpen))
+        {
+            PathInput("Build tools folder", m_Draft.SDK, true);
+            PathInput("Python executable", m_Draft.Python, false);
+            ImGui::BeginDisabled(automatic);
+            if (ImGui::Button("Use Automatic"))
+            {
+                m_Draft.SDK.clear();
+                m_Draft.Python.clear();
+            }
+            ImGui::EndDisabled();
+        }
+        PathInput("Script editor", m_Draft.ScriptEditor, false);
+        PropertyUI::Help("Blank uses the system's default editor for C# files.");
+        if (ImGui::Button("Open Diagnostics"))
+        {
+            m_ShowDiagnostics = true;
+            ImGui::SetWindowFocus("Diagnostics");
+        }
     }
     if(general) {
         PropertyUI::Checkbox("custom-caption","Custom editor caption",m_Draft.CustomCaption);
@@ -942,8 +1195,46 @@ void AuthoringPanel::Preferences()
         PropertyUI::ReadOnly("caption-effective","Effective caption",caption.Custom?"Custom":"Native");
         ImGui::TextWrapped("%s",caption.Reason.c_str());
     }
-    if(graphics) {
-    EditorRendering();
+    if (graphics) EditorRendering();
+    bool paths = (m_Draft.Python.empty() || Path(m_Draft.Python).is_absolute()) &&
+                 (m_Draft.SDK.empty() || Path(m_Draft.SDK).is_absolute()) &&
+                 (m_Draft.ScriptEditor.empty() || Path(m_Draft.ScriptEditor).is_absolute());
+    if (!paths)
+        ImGui::TextWrapped("Tool locations must be absolute paths.");
+    ImGui::BeginDisabled(!paths || m_Tools.Busy());
+    if (PropertyUI::PrimaryButton("Apply and Save"))
+        try
+        {
+            m_Draft.RecentProjects = m_Preferences.RecentProjects;
+            m_Draft.Save(true);
+            m_PreferenceRecovery.clear();
+            m_Preferences = m_Draft;
+            Application::Get().GetWindow().SetCustomCaption(m_Preferences.CustomCaption);
+            ImGui::GetIO().FontGlobalScale = m_Preferences.UIScale*std::clamp(Application::Get().GetWindow().GetContentScale(),.75f,2.f);
+            m_Editor.m_ShowPhysicsColliders = m_Preferences.ShowColliders;
+            if(m_Editor.m_SceneState==EditorLayer::SceneState::Edit)RestoreEditorVSync();
+            else ApplyRuntimeVSync();
+            Notify("Preferences saved.");
+            m_Console.CaptureLevel=m_Preferences.ConsoleCapture;
+        }
+        catch (const std::exception &error)
+        {
+            m_Editor.ActionFailed(error.what());
+        }
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    if(ImGui::Button("Revert draft")){m_Draft=m_Preferences;}
+    PropertyUI::WrapButton("Reset to defaults");
+    if (ImGui::Button("Reset to defaults"))
+    {
+        auto recent = m_Draft.RecentProjects;
+        m_Draft.ResetValues();
+        m_Draft.RecentProjects = recent;
+    }
+    ImGui::End();
+}
+void AuthoringPanel::DeviceDiagnostics()
+{
     auto &caps = Renderer::GetCapabilities();
     if (ImGui::CollapsingHeader("Detected renderer (read-only)",ImGuiTreeNodeFlags_DefaultOpen)) {
         PropertyUI::ReadOnly("api","Graphics API",Renderer::GetAPI()==RendererAPI::API::OpenGL?"OpenGL":"Metal 4");
@@ -962,50 +1253,10 @@ void AuthoringPanel::Preferences()
         PropertyUI::ReadOnly("debug-output","GL debug callback",caps.DebugOutput?"Supported":"Unavailable");
         PropertyUI::ReadOnly("line-range","Line width range",(std::to_string(caps.MinLineWidth)+" to "+std::to_string(caps.MaxLineWidth)).c_str());
         if(ImGui::Button("Copy device report"))CopyDeviceReport();
-        ImGui::TextWrapped("Device facts do not enable MSAA or change project settings. This editor's target remains single-sampled.");
+        ImGui::TextWrapped("Select opaque geometry MSAA in Scene Settings. Picking and UI use the native pixel grid.");
     }
-    }
-    bool paths = (m_Draft.Python.empty() || Path(m_Draft.Python).is_absolute()) &&
-                 (m_Draft.SDK.empty() || Path(m_Draft.SDK).is_absolute()) &&
-                 (m_Draft.ScriptEditor.empty() || Path(m_Draft.ScriptEditor).is_absolute());
-    if (!paths)
-        ImGui::TextWrapped("Tool locations must be absolute paths.");
-    ImGui::BeginDisabled(!paths || m_Tools.Busy());
-    if (ImGui::Button("Apply and Save"))
-        try
-        {
-            const bool toolsChanged=m_Draft.Python!=m_Preferences.Python || m_Draft.SDK!=m_Preferences.SDK;
-            m_Draft.RecentProjects = m_Preferences.RecentProjects;
-            m_Draft.Save(true);
-            m_PreferenceRecovery.clear();
-            m_Preferences = m_Draft;
-            Application::Get().GetWindow().SetCustomCaption(m_Preferences.CustomCaption);
-            RefreshSDK();
-            ImGui::GetIO().FontGlobalScale = m_Preferences.UIScale*std::clamp(Application::Get().GetWindow().GetContentScale(),.75f,2.f);
-            m_Editor.m_ShowPhysicsColliders = m_Preferences.ShowColliders;
-            if(m_Editor.m_SceneState==EditorLayer::SceneState::Edit)RestoreEditorVSync();
-            else ApplyRuntimeVSync();
-            Notify("Preferences saved.");
-            m_Console.CaptureLevel=m_Preferences.ConsoleCapture;
-            if(toolsChanged)ValidatePython();
-        }
-        catch (const std::exception &error)
-        {
-            m_Editor.ActionFailed(error.what());
-        }
-    ImGui::EndDisabled();
-    ImGui::SameLine();
-    if(ImGui::Button("Revert draft")){m_Draft=m_Preferences;RefreshSDK(true);}
-    PropertyUI::WrapButton("Reset to defaults");
-    if (ImGui::Button("Reset to defaults"))
-    {
-        auto recent = m_Draft.RecentProjects;
-        m_Draft.ResetValues();
-        m_Draft.RecentProjects = recent;
-        RefreshSDK(true);
-    }
-    ImGui::End();
 }
+
 void AuthoringPanel::RefreshProjectChoices()
 {
     m_SceneChoices.clear();
@@ -1043,11 +1294,15 @@ void AuthoringPanel::ProjectSettings()
         ImVec2(ImGui::GetMainViewport()->WorkPos.x + 40, ImGui::GetMainViewport()->WorkPos.y + 40),
         ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize({580, 500}, ImGuiCond_FirstUseEver);
-    ImGui::Begin("Project Settings", &m_ShowProject);
+    if (!ImGui::Begin("Project Settings", &m_ShowProject))
+    {
+        m_UIBindings.CancelCapture();
+        ImGui::End();
+        return;
+    }
     ImGui::PushID(m_Editor.m_ProjectPath.generic_u8string().c_str());
-    ImGui::TextWrapped("Project scope. Saved in the portable .hproj. Changes apply on the next "
-                       "open/Play. "
-                       "Machine SDK and Python paths belong in Editor Preferences.");
+    ImGui::TextDisabled("Applies to everyone who opens this project");
+    ImGui::TextWrapped("Save writes the project descriptor and reopens the project. Rendering changes that need a restart are marked below.");
     PropertyUI::Text("Display name", "Display name", m_ProjectName);
     PropertyUI::ReadOnly("script-build", "Script identifier", m_ScriptProject.c_str());
     PropertyUI::Help("Set at creation to match the Premake workspace and "
@@ -1119,12 +1374,14 @@ void AuthoringPanel::ProjectSettings()
             if (mode) m_SceneDefaultsDraft.Presentation.Exposure.Mode = ExposureMode::Automatic;
             if (!mode) {
                 m_SceneDefaultsDraft.Presentation.TemporalAA=false;
+                m_SceneDefaultsDraft.Presentation.Reconstruction=ReconstructionMode::Basic;
+                m_SceneDefaultsDraft.Presentation.OpaqueSamples=1;
                 m_SceneDefaultsDraft.Presentation.ScreenReflections.Enabled=false;
                 m_SceneDefaultsDraft.Presentation.Bloom.Enabled = false;
             }
         }
         if (mode) DrawCameraExposure(m_SceneDefaultsDraft.Presentation.Exposure);
-        if(mode)PropertyUI::Checkbox("initial-taa","HDR TAA (Metal 4)",m_SceneDefaultsDraft.Presentation.TemporalAA);
+        if(mode) DrawSceneReconstruction(m_SceneDefaultsDraft.Presentation);
         if (mode) PropertyUI::Checkbox("initial-bloom", "HDR bloom", m_SceneDefaultsDraft.Presentation.Bloom.Enabled);
         if (mode) PropertyUI::Checkbox("initial-ssr","Screen-space reflections",m_SceneDefaultsDraft.Presentation.ScreenReflections.Enabled);
         if(mode){auto &environment=m_SceneDefaultsDraft.Presentation.Environment;auto prior=environment.Asset;
@@ -1145,14 +1402,25 @@ void AuthoringPanel::ProjectSettings()
         if(ImGui::Button("Revert binding form")){m_UIBindings.Values=Project::GetActive()->GetUIBindings();m_UIBindings.CancelCapture();}
     }else m_UIBindings.CancelCapture();
     bool renderingValid=true;try{RendererPolicy::Validate(m_RenderingDraft);}catch(const std::exception&){renderingValid=false;}
-    bool valid = m_UIBindings.Valid() && renderingValid && (m_SaveNamespace.empty() || RuntimeStorage::ValidName(m_SaveNamespace)) && !m_ProjectName.empty() && Portable(m_AssetDirectory) && Portable(m_Startup) &&
+    if (ImGui::CollapsingHeader("3D collision layers"))
+    {
+        for (size_t index = 0; index < m_CollisionLayers.size(); ++index)
+        {
+            const std::string label = "Bit " + std::to_string(index);
+            PropertyUI::Text(label.c_str(), label.c_str(), m_CollisionLayers[index]);
+        }
+        if (m_CollisionLayers.size() < 32 && ImGui::Button("Add collision layer"))
+            m_CollisionLayers.emplace_back("Layer " + std::to_string(m_CollisionLayers.size()));
+        if (!ProjectConfig::ValidCollisionLayers(m_CollisionLayers)) ImGui::TextWrapped("Use a unique name of 1–64 bytes for each bit.");
+    }
+    bool valid = ProjectConfig::ValidCollisionLayers(m_CollisionLayers) && m_UIBindings.Valid() && renderingValid && (m_SaveNamespace.empty() || RuntimeStorage::ValidName(m_SaveNamespace)) && !m_ProjectName.empty() && Portable(m_AssetDirectory) && Portable(m_Startup) &&
                  Portable(m_Module);
     if (!valid)
         ImGui::TextWrapped("Choose project-relative assets, startup scene "
                            "and intended script assembly, "
                            "and a valid script build identifier.");
     ImGui::BeginDisabled(!valid || !Availability(EditorAction::EditAsset));
-    if (ImGui::Button("Save Project Settings"))
+    if (PropertyUI::PrimaryButton("Save Project Settings"))
     {
         auto config = Project::GetActive()->GetConfig();
         if(m_RenderingAuthored)config.Rendering=m_RenderingDraft;
@@ -1161,6 +1429,7 @@ void AuthoringPanel::ProjectSettings()
         config.Name = m_ProjectName;
         config.ScriptProject = m_ScriptProject;
         config.SaveNamespace = m_SaveNamespace;
+        config.CollisionLayers = m_CollisionLayers;
         config.StartScene = Path(m_Startup);
         config.AssetDirectory = Path(m_AssetDirectory);
         config.ScriptModulePath = Path(m_Module);
@@ -1199,6 +1468,7 @@ void AuthoringPanel::ProjectSettings()
                 config=Project::GetActive()->GetConfig();if(m_RenderingAuthored)config.Rendering=m_RenderingDraft;
         config.SceneDefaults=m_SceneDefaultsDraft;
         config.UIBindings=m_UIBindings.Values;config.Name=m_ProjectName;config.ScriptProject=m_ScriptProject;config.SaveNamespace=m_SaveNamespace;
+        config.CollisionLayers=m_CollisionLayers;
                 config.StartScene=Path(m_Startup);config.AssetDirectory=Path(m_AssetDirectory);config.ScriptModulePath=Path(m_Module);
                 const auto text=ProjectSerializer(candidate).SerializeText();
                 FileSystem::WriteFileAtomically(Path(path),[&](auto& out){out<<text;},WriteMode::CreateNew);
@@ -1214,49 +1484,103 @@ void AuthoringPanel::NewProject()
 {
     if (!m_ShowNew)
         return;
-    ImGui::SetNextWindowPos(
-        ImVec2(ImGui::GetMainViewport()->WorkPos.x + 40, ImGui::GetMainViewport()->WorkPos.y + 40),
-        ImGuiCond_FirstUseEver);
-    ImGui::SetNextWindowSize({570, 440}, ImGuiCond_FirstUseEver);
-    ImGui::Begin("New Project", &m_ShowNew);
-    if(PropertyUI::Text("project-name","Name",m_Name) && !m_IdentifierEdited)m_Identifier=SceneDefaults::SuggestIdentifier(m_Name);
-    PropertyUI::Text("project-location","Location",m_Destination);
-    if(ImGui::Button("Browse parent folder")) {
-        const auto dir=FileDialogs::SelectFolder();if(!dir.empty())m_Destination=(Path(dir)/m_Identifier).generic_u8string();
-    }
-    PropertyUI::Combo(
-        "starter", "Starter preset", m_NewStarter,
-        "2D — sprite, world text and UI\03D — PBR cube, light, neutral environment and UI\0");
-    ImGui::TextWrapped("Both starters are native content and support script-free Play. PBR "
-                       "uses a directional key, prepared neutral IBL, HDR/exposure and Neutral tone mapping. "
-                       "No Python, importer, baker or script SDK is needed.");
-    if(ImGui::CollapsingHeader("Advanced identity")) {
-        if(PropertyUI::Text("identifier","Technical identifier",m_Identifier))m_IdentifierEdited=true;
-        if(ImGui::SmallButton("Use suggested identifier")){m_Identifier=SceneDefaults::SuggestIdentifier(m_Name);m_IdentifierEdited=false;}
-        ImGui::TextWrapped("Used for the descriptor, assembly and C# namespace.");
-    }
-    bool valid=true;
-    if(m_Name.empty()||m_Name.size()>480||m_Name.find_first_not_of(" \t\r\n")==std::string::npos){PropertyUI::Validation("Enter a name (up to 480 UTF-8 bytes).");valid=false;}
-    if(!ScriptSource::ValidIdentifier(m_Identifier)){PropertyUI::Validation("Advanced identifier: start with a letter or underscore; avoid reserved C# names.");valid=false;}
-    const auto destination=Path(m_Destination);
-    std::error_code destinationError;
-    if(!destination.is_absolute()||destination.filename().empty()||!std::filesystem::is_directory(destination.parent_path(),destinationError)||std::filesystem::exists(destination,destinationError)) {
-        PropertyUI::Validation("Choose a new project folder beneath an existing parent. Existing folders are preserved.");valid=false;
-    }
-    const auto canCreate = Availability(EditorAction::CreateProject);
-    ImGui::BeginDisabled(!valid || !canCreate);
-    if (ImGui::Button("Create and Open"))
+    SetupWindow({528, 405});
+    if (!ImGui::Begin("New Project", &m_ShowNew))
     {
-        const auto name=m_Name, identifier=m_Identifier;const auto destination=Path(m_Destination);
-        Guard(OperationIntent::OpenProject,[this,name,identifier,destination]{return CreateProject(name,identifier,destination);});
+        ImGui::End();
+        return;
     }
-    ImGui::EndDisabled();
-    PropertyUI::Help(canCreate.Reason);
-    if(!m_CreatedProject.empty()) {
-        ImGui::TextWrapped("Created files retained: %s",m_CreatedProject.generic_u8string().c_str());
-        const auto can=Availability(EditorAction::ReplaceProject);ImGui::BeginDisabled(!can);
-        if(ImGui::Button("Open created project")){const auto path=m_CreatedProject;Guard(OperationIntent::OpenProject,[this,path]{if(!m_Editor.OpenProject(path))return false;m_ShowNew=false;m_CreatedProject.clear();return true;});}
-        ImGui::EndDisabled();PropertyUI::Help(can.Reason);
+    ImGui::TextUnformatted("Starter");
+    if (ImGui::RadioButton("2D Sprite Scene", &m_NewStarter, 0))
+        m_NewProjectError.clear();
+    PropertyUI::WrapButton("3D Lit Scene");
+    if (ImGui::RadioButton("3D Lit Scene", &m_NewStarter, 1))
+        m_NewProjectError.clear();
+    ImGui::TextWrapped("%s", m_NewStarter == 1 ? "A lit PBR scene with a neutral environment, camera and UI." :
+                                                "A sprite scene with an orthographic camera, world text and UI.");
+    ImGui::Spacing();
+
+    ImGui::TextUnformatted("Project name");
+    ImGui::SetNextItemWidth(-1);
+    if (ImGui::InputText("##project-name", &m_Name))
+    {
+        m_NewProjectError.clear();
+        if (!m_IdentifierEdited) m_Identifier = SceneDefaults::SuggestIdentifier(m_Name);
+    }
+    if (SetupPathField("Location", m_NewProjectParent, "Choose a parent folder")) m_NewProjectError.clear();
+
+    const auto parent = Path(m_NewProjectParent);
+    const auto destination = parent / m_Identifier;
+    ImGui::Spacing();
+    ImGui::TextDisabled("Project destination");
+    ImGui::TextWrapped("%s", parent.empty() ? "Choose a location to see the project folder." :
+                       (destination / (m_Identifier + ".hproj")).generic_u8string().c_str());
+    if (ImGui::TreeNode("Advanced identity"))
+    {
+        if (PropertyUI::Text("identifier", "Technical identifier", m_Identifier)) m_IdentifierEdited = true;
+        if (ImGui::SmallButton("Use suggested identifier"))
+        {
+            m_Identifier = SceneDefaults::SuggestIdentifier(m_Name);
+            m_IdentifierEdited = false;
+        }
+        ImGui::TextWrapped("Used for the folder, project file, assembly and C# namespace.");
+        ImGui::TreePop();
+    }
+
+    bool valid = false;
+    std::error_code error;
+    if (m_Name.size() > 480 || m_Name.find_first_not_of(" \t\r\n") == std::string::npos)
+        PropertyUI::Validation("Enter a project name of up to 480 UTF-8 bytes.");
+    else if (!ScriptSource::ValidIdentifier(m_Identifier))
+        PropertyUI::Validation("Choose a valid C# identifier under Advanced identity.");
+    else if (!parent.empty() && (!parent.is_absolute() || !std::filesystem::is_directory(parent, error)))
+        PropertyUI::Validation("Choose an existing folder for the project location.");
+    else if (!parent.empty() && std::filesystem::exists(std::filesystem::symlink_status(destination, error)))
+        PropertyUI::Validation("This project folder already exists. Change the name or location.");
+    else
+        valid = !parent.empty();
+    if (!m_NewProjectError.empty())
+        PropertyUI::Validation(m_NewProjectError.c_str());
+
+    ImGui::Spacing();
+    if (!m_CreatedProject.empty())
+    {
+        ImGui::TextWrapped("Created project · %s", m_CreatedProject.generic_u8string().c_str());
+        ImGui::BeginDisabled(!Availability(EditorAction::ReplaceProject));
+        if (PropertyUI::PrimaryButton("Open Created Project"))
+        {
+            const auto path = m_CreatedProject;
+            Guard(OperationIntent::OpenProject, [this, path]
+            {
+                if (!m_Editor.OpenProject(path)) return false;
+                m_ShowNew = false;
+                m_CreatedProject.clear();
+                m_NewProjectError.clear();
+                return true;
+            });
+        }
+        ImGui::EndDisabled();
+        if (ImGui::Button("Create another project"))
+        {
+            m_CreatedProject.clear();
+            m_NewProjectError.clear();
+        }
+    }
+    else
+    {
+        const auto canCreate = Availability(EditorAction::CreateProject);
+        ImGui::BeginDisabled(!valid || !canCreate);
+        if (PropertyUI::PrimaryButton("Create and Open"))
+        {
+            const auto name = m_Name;
+            const auto identifier = m_Identifier;
+            Guard(OperationIntent::OpenProject, [this, name, identifier, destination]
+            {
+                return CreateProject(name, identifier, destination);
+            });
+        }
+        ImGui::EndDisabled();
+        PropertyUI::Help(canCreate.Reason);
     }
     ImGui::End();
 }
@@ -1304,81 +1628,94 @@ void AuthoringPanel::Scripts()
         ImGui::EndDisabled();
         ImGui::End();
     }
-    if (m_ShowBuild)
+    if (m_ShowBuild && Project::GetActive())
     {
-        ImGui::SetNextWindowPos(
-            ImVec2(ImGui::GetMainViewport()->WorkPos.x + 40, ImGui::GetMainViewport()->WorkPos.y + 40),
-            ImGuiCond_FirstUseEver);
-        ImGui::SetNextWindowSize({570, 360}, ImGuiCond_FirstUseEver);
-        ImGui::Begin("Build Scripts", &m_ShowBuild);
-        Readiness();
-        ToolStatus();
-        ImGui::TextWrapped("Builds the active project's %s assembly through the "
-                           "configured SDK. Stop Play first. "
-                           "Successful compilation reloads the assembly; authored "
-                           "fields remain in the scene.", BuildIdentity::Current().ToolConfiguration().c_str());
-        ImGui::BeginDisabled(!Ready() || !Availability(EditorAction::StartTool));
-        if (ImGui::Button("Build Scripts"))
+        SetupWindow({496, 295});
+        if (ImGui::Begin("Build Scripts", &m_ShowBuild))
         {
-            auto project = m_Editor.m_ProjectPath;
-            Start("Build Scripts", {"script-build", project.generic_u8string(), "--config", BuildIdentity::Current().ToolConfiguration()},
-                  ToolCompletion::ReloadScripts);
+            ImGui::TextUnformatted(Project::GetActive()->GetConfig().Name.c_str());
+            ImGui::TextWrapped("Compile and reload the project's scripts in this editor.");
+            const auto *report = SetupReport(SetupOperation::BuildScripts);
+            ImGui::Spacing();
+            const bool recoveryPrimary = ToolStatus(SetupOperation::BuildScripts);
+            if (!(m_Tools.Busy() && m_Tools.Request().Setup == SetupOperation::BuildScripts))
+            {
+                ImGui::BeginDisabled(!Availability(EditorAction::StartTool));
+                const char *action = report && !report->Success ? "Retry" : "Build Scripts";
+                if (recoveryPrimary ? ImGui::Button(action) : PropertyUI::PrimaryButton(action))
+                    StartSetup(SetupOperation::BuildScripts);
+                ImGui::EndDisabled();
+            }
         }
-        ImGui::EndDisabled();
         ImGui::End();
     }
 }
 void AuthoringPanel::Export()
 {
-    if (!m_ShowExport)
+    if (!m_ShowExport || !Project::GetActive())
         return;
-    ImGui::SetNextWindowPos(
-        ImVec2(ImGui::GetMainViewport()->WorkPos.x + 40, ImGui::GetMainViewport()->WorkPos.y + 40),
-        ImGuiCond_FirstUseEver);
-    ImGui::SetNextWindowSize({580, 520}, ImGuiCond_FirstUseEver);
-    ImGui::Begin("Export Game", &m_ShowExport);
-    ImGui::TextWrapped("Active project: %s", m_Editor.m_ProjectPath.generic_u8string().c_str());
-    const auto identity = BuildIdentity::Current();
-    ImGui::Text("Target: %s %s | Release", identity.System.c_str(), identity.Architecture.c_str());
-    if (!identity.ExportSupported) ImGui::TextWrapped("Export/package support is not yet implemented for this target. Script readiness and Build Scripts remain available.");
-    ImGui::TextWrapped("Other targets require building on that platform; "
-                       "cross-compilation is unavailable. "
-                       "Export builds Release engine/runtime and scripts before "
-                       "packaging, using the "
-                       "canonical SDK service and two compiler jobs.");
-    PathInput("Output folder", m_ExportPath, true);
-    PropertyUI::Text("Package name", "Package name", m_PackageName);
-    Readiness();
-    ImGui::TextWrapped("Export uses the saved descriptor startup scene and saved referenced assets. Unsaved drafts are retained unless you explicitly Save and Continue.");
-    ToolStatus(true);
-    bool name = !m_PackageName.empty() &&
-                std::all_of(m_PackageName.begin(), m_PackageName.end(),
-                            [](char c)
-                            {
-                                return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
-                                       (c >= '0' && c <= '9') || c == '_' || c == '-';
-                            }) &&
-                std::isalnum(static_cast<unsigned char>(m_PackageName[0]));
-    bool valid = Path(m_ExportPath).is_absolute() && name;
-    if (!valid)
-        ImGui::TextWrapped("Select an absolute output folder and a portable "
-                           "package name (letters, digits, "
-                           "underscore or hyphen; start with a letter/digit).");
-    ImGui::BeginDisabled(!valid || !Ready(true) || !Availability(EditorAction::StartTool));
-    if (ImGui::Button("Export Release Game"))
+    SetupWindow({548, 420});
+    if (!ImGui::Begin("Export Game", &m_ShowExport))
     {
-        auto project = m_Editor.m_ProjectPath;
-        Guard(OperationIntent::Export,
-              [this, project]
-              {
-                  Start("Export Game", {"editor-export", project.generic_u8string(), "--name",
-                                        m_PackageName, "--output", m_ExportPath});
-                  return m_Tools.Busy();
-              });
+        ImGui::End();
+        return;
     }
+    const auto &identity = BuildIdentity::Current();
+    const auto *target = identity.System == "macos" ? "macOS" : identity.System == "windows" ? "Windows" : "Linux";
+    ImGui::TextUnformatted(Project::GetActive()->GetConfig().Name.c_str());
+    ImGui::TextDisabled("%s · %s · Release", target, identity.Architecture.c_str());
+    ImGui::Spacing();
+    const bool active = m_Tools.Busy() && m_Tools.Request().Setup == SetupOperation::Export;
+    ImGui::BeginDisabled(active);
+    ImGui::TextUnformatted("Package name");
+    ImGui::SetNextItemWidth(-1);
+    ImGui::InputText("##package-name", &m_PackageName);
+    SetupPathField("Destination", m_ExportPath, "Choose where to save the archive");
     ImGui::EndDisabled();
-    if (ImGui::Button("Open Output Folder"))
-        FileDialogs::OpenPath(m_ExportPath);
+
+    const auto alphanumeric = [](char c)
+    {
+        return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
+    };
+    const bool name = !m_PackageName.empty() && alphanumeric(m_PackageName.front()) &&
+                      std::all_of(m_PackageName.begin(), m_PackageName.end(),
+                                  [&](char c) { return alphanumeric(c) || c == '_' || c == '-'; });
+    const auto destination = Path(m_ExportPath);
+    const bool valid = destination.is_absolute() && name;
+    if (!identity.ExportSupported)
+        PropertyUI::Validation("Standalone export is unavailable on this target.");
+    else if (!name)
+        PropertyUI::Validation("Start with a letter or digit. Use letters, digits, hyphens or underscores.");
+    else if (!destination.is_absolute() && !m_ExportPath.empty())
+        PropertyUI::Validation("Choose an absolute destination.");
+
+    ImGui::Spacing();
+    const auto *report = SetupReport(SetupOperation::Export);
+    const bool sameInputs = report && report->Request.PackageName == m_PackageName &&
+                            report->Request.Artifact.parent_path() == destination;
+    const bool recoveryPrimary = ToolStatus(SetupOperation::Export, sameInputs);
+    if (!active && report && !sameInputs && report->Operation == m_PinnedSetupOperation)
+    {
+        if (ImGui::Button("Use attempted inputs"))
+        {
+            m_PackageName = report->Request.PackageName;
+            m_ExportPath = report->Request.Artifact.parent_path().generic_u8string();
+        }
+    }
+    if (!active && !(sameInputs && report->Success))
+    {
+        ImGui::BeginDisabled(!valid || !identity.ExportSupported || !Availability(EditorAction::StartTool));
+        const char *action = sameInputs ? "Retry" : "Export";
+        if (recoveryPrimary ? ImGui::Button(action) : PropertyUI::PrimaryButton(action))
+        {
+            const auto packageName = m_PackageName;
+            Guard(OperationIntent::Export, [this, packageName, destination]
+            {
+                return StartSetup(SetupOperation::Export, packageName, destination);
+            });
+        }
+        ImGui::EndDisabled();
+    }
     ImGui::End();
 }
 void AuthoringPanel::OpenScript(const std::filesystem::path &path)
@@ -1404,15 +1741,72 @@ void AuthoringPanel::SelectAsset(const std::filesystem::path &path)
     if(path.extension()==".ttf" || path.extension()==".otf") {
         if(Require(EditorAction::EditAsset))m_Fonts.BeginCreate(path);return;
     }
-    if(path.extension()==".glb"||path.extension()==".gltf"){BeginImport(path.parent_path().lexically_relative(Project::GetAssetDirectory()),path);return;}
+    if (path.extension() == ".glb" || path.extension() == ".gltf" || path.extension() == ".hdr")
+    {
+        const auto reference = Project::MakeAssetReference(Project::GetAssetDirectory(), path);
+        if (reference.is_absolute())
+        {
+            ImportDroppedSource(path);
+            return;
+        }
+        if (path.extension() == ".hdr")
+        {
+            if (Require(EditorAction::EditAsset))
+                m_Environments.BeginCreate(reference.parent_path(), false, reference, true);
+        }
+        else
+            BeginImport(reference.parent_path(), path);
+        return;
+    }
     if(path.extension()==".himport"){m_MeshReference=Project::MakeAssetReference(Project::GetAssetDirectory(),path);m_ShowMesh=true;return;}
     if(path.extension()==".hmesh"){m_MeshReference=Project::MakeAssetReference(Project::GetAssetDirectory(),path);m_ShowMesh=true;return;}
-    if(path.extension()==".hdr"){if(Require(EditorAction::EditAsset))m_Environments.BeginCreate(path.parent_path().lexically_relative(Project::GetAssetDirectory()),false,Project::MakeAssetReference(Project::GetAssetDirectory(),path));return;}
     if(path.extension()==".henv"){Guard(OperationIntent::OpenEnvironment,[this,path]{if(!m_Environments.Open(path))return false;m_ActiveDocument=EditorDocument::Environment;return true;});return;}
-    if(path.extension()==".hmat"){Guard(OperationIntent::OpenMaterial,[this,path]{if(!m_Materials.Open(path))return false;m_ActiveDocument=EditorDocument::Material;return true;});return;}
+    if (path.extension() == ".hmat")
+    {
+        auto assets = Project::GetActive()->GetAssets();
+        const auto reference = path.is_absolute() ? path.lexically_relative(assets->Root()) : path;
+        if (m_Materials.HasDocument() && std::filesystem::u8path(m_Materials.Name()) == reference)
+        {
+            m_Materials.Show();
+            m_DocumentFocus = m_ActiveDocument = EditorDocument::Material;
+            return;
+        }
+        Guard(OperationIntent::OpenMaterial, [this, path] {
+            if (!m_Materials.Open(path))
+                return false;
+            m_ActiveDocument = EditorDocument::Material;
+            return true;
+        });
+        return;
+    }
     if(path.extension()==".hstyle") {Guard(OperationIntent::OpenUIStyle,[this,path]{if(!m_Styles.Open(path))return false;m_ActiveDocument=EditorDocument::UIStyle;return true;});return;}
     if(path.extension()==".hfont") {
         Guard(OperationIntent::OpenFontFamily,[this,path]{if(!m_Fonts.Open(path))return false;m_ActiveDocument=EditorDocument::FontFamily;return true;});return;
+    }
+    if (path.extension() == ".hskgraph")
+    {
+        const auto reference = path.is_absolute() ? path.lexically_relative(Project::GetAssetDirectory()) : path;
+        if (m_SkeletalGraph.HasDocument() && reference == m_SkeletalGraph.Reference())
+        {
+            m_DocumentFocus = m_ActiveDocument = EditorDocument::SkeletalGraph;
+            return;
+        }
+        Guard(OperationIntent::OpenSkeletalGraph, [this, path] {
+            m_SkeletalGraph.Open(Project::GetActive()->GetAssets(), path);
+            m_ActiveDocument = EditorDocument::SkeletalGraph;
+            m_DocumentFocus = EditorDocument::SkeletalGraph;
+            return true;
+        });
+        return;
+    }
+    if (path.extension() == ".hsgraph")
+    {
+        Guard(OperationIntent::OpenSpriteGraph, [this, path] {
+            m_SpriteGraph.Open(path);
+            m_ActiveDocument = EditorDocument::SpriteGraph;
+            return true;
+        });
+        return;
     }
     if (path.extension() == ".hsprites")
     {
@@ -1640,6 +2034,7 @@ void AuthoringPanel::Render()
 {
     SaveConflictControls();
     Preferences();
+    Diagnostics();
     ProjectSettings();
     SceneSettings();
     NewProject();
@@ -1657,8 +2052,62 @@ void AuthoringPanel::Render()
     if(m_Fonts.Focused()){if(m_ActiveDocument!=EditorDocument::FontFamily)CancelEdits();m_ActiveDocument=EditorDocument::FontFamily;}
     m_Sprites.Render(bool(Availability(EditorAction::EditAsset)));
     if (m_Sprites.Focused()) {if(m_ActiveDocument!=EditorDocument::Sheet)CancelEdits();m_ActiveDocument=EditorDocument::Sheet;}
+    else if (!m_Sprites.Visible() && m_ActiveDocument == EditorDocument::Sheet)
+        m_DocumentFocus = m_ActiveDocument = EditorDocument::Scene;
+    std::optional<SpriteGraphPanel::RunningSample> graphSample;
+    auto selected = m_Editor.m_SceneHierarchyPanel.GetSelectedEntity();
+    if (m_Editor.m_SceneState == EditorLayer::SceneState::Play && selected &&
+        selected.BelongsTo(m_Editor.m_ActiveScene.get()) && selected.HasComponent<SpriteAnimationComponent>())
+    {
+        const auto& animation = selected.GetComponent<SpriteAnimationComponent>();
+        if (animation.ResolvedGraph && animation.Graph == m_SpriteGraph.Reference())
+            graphSample = SpriteGraphPanel::RunningSample{selected.GetName(), animation.GraphInstance.Active,
+                                                          animation.Resolved, animation.Playback.Frame};
+    }
+    const auto target = AssignmentTarget();
+    const std::string graphTarget = target.Lifetime && selected
+        ? selected.GetName() + " (#" + std::to_string(target.Entity) + ")" : "";
+    m_SpriteGraph.Render(bool(Availability(EditorAction::EditAsset)), bool(Availability(EditorAction::SaveAsset)),
+                         graphTarget, graphSample);
+    if (m_SkeletalGraph.HasDocument())
+    {
+        auto inspected = selected;
+        const auto pin = m_SkeletalGraph.PinnedActor();
+        if (pin) inspected = m_Editor.m_ActiveScene && m_Editor.m_ActiveScene->IsEntityValid(pin)
+            ? m_Editor.m_ActiveScene->GetEntityByUUID(pin) : Entity{};
+        Ref<const MeshAsset> character;
+        SkeletalGraphPlayback *live = nullptr;
+        Scene::CharacterMotion motion;
+        bool hasMotion = false;
+        if (inspected && inspected.BelongsTo(m_Editor.m_ActiveScene.get()) && inspected.HasComponent<MeshRendererComponent>())
+        {
+            const auto &binding = inspected.GetComponent<MeshRendererComponent>();
+            const auto scene = m_Editor.m_ActiveScene;
+            const auto assets = scene ? scene->GetAssets() : nullptr;
+            if (assets && !binding.Mesh.empty())
+            {
+                character = assets->Mesh(binding.Mesh).Accepted;
+                if (character && scene->IsRunning() && binding.SkeletalGraph == m_SkeletalGraph.Reference())
+                {
+                    live = scene->AnimationGraph(inspected, character->Geometry);
+                    const auto parent = scene->GetRelationship(inspected).Parent;
+                    hasMotion = scene->GetCharacterMotion(inspected, motion) ||
+                        (parent && scene->IsEntityValid(parent) && scene->GetCharacterMotion(scene->GetEntityByUUID(parent), motion));
+                }
+            }
+        }
+        m_SkeletalGraph.Render(character, live, bool(Availability(EditorAction::EditAsset)), hasMotion ? &motion : nullptr,
+                               m_Editor.m_ActiveScene.get(), character ? &inspected : nullptr);
+        if (m_SkeletalGraph.Focused()) m_ActiveDocument = EditorDocument::SkeletalGraph;
+    }
+    if (m_SpriteGraph.Focused())
+    {
+        if (m_ActiveDocument != EditorDocument::SpriteGraph) CancelEdits();
+        m_ActiveDocument = EditorDocument::SpriteGraph;
+    }
     HistoryFeedback(m_SceneHistory);HistoryFeedback(m_PrefabHistory);
     DocumentGuard();
+    ApplyDocumentFocus();
     m_Console.ExitRequested = m_ExitAfterJob;
     m_Console.CapturePreferenceAvailable = m_PreferenceRecovery.empty();
     m_Console.Render();

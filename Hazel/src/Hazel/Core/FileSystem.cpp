@@ -26,6 +26,11 @@ namespace Hazel {
 		};
 	}
 
+    void FileSystem::PublishFileNew(const std::filesystem::path& source, const std::filesystem::path& destination)
+    {
+        ReplaceFile(source, destination, WriteMode::CreateNew);
+    }
+
 	void FileSystem::WriteFileAtomically(const std::filesystem::path& path, const std::function<void(std::ostream&)>& writer, WriteMode mode)
 	{
 		std::filesystem::path temporary;

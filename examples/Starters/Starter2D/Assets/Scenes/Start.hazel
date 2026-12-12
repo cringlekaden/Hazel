@@ -1,0 +1,131 @@
+SceneVersion: 3
+Scene: Starter 2D
+Presentation:
+  Mode: DisplayReferred
+  Background: [0.0100228256, 0.0100228256, 0.0100228256, 1]
+Entities:
+  - Entity: 1
+    Relationship:
+      Parent: 0
+      Order: 0
+    TagComponent:
+      Tag: Camera
+    TransformComponent:
+      Translation: [0, 0, 10]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    CameraComponent:
+      Camera:
+        ProjectionType: 1
+        PerspectiveFOV: 0.785398185
+        PerspectiveNear: 0.100000001
+        PerspectiveFar: 100
+        OrthographicSize: 10
+        OrthographicNear: 0.100000001
+        OrthographicFar: 100
+      Primary: true
+      FixedAspectRatio: false
+  - Entity: 2
+    Relationship:
+      Parent: 0
+      Order: 1
+    TagComponent:
+      Tag: One meter sprite
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    SpriteRendererComponent:
+      Color: [0.214041144, 0.522521555, 1, 1]
+      Source:
+        Type: None
+  - Entity: 3
+    Relationship:
+      Parent: 0
+      Order: 2
+    TagComponent:
+      Tag: Welcome
+    TransformComponent:
+      Translation: [-3, 1.5, 0]
+      Rotation: [0, 0, 0]
+      Scale: [0.5, 0.5, 1]
+    TextComponent:
+      TextString: Starter 2D
+      FontFamily: ""
+      FontStyle: 0
+      Color: [1, 1, 1, 1]
+      Kerning: 0
+      LineSpacing: 0
+  - Entity: 4
+    Relationship:
+      Parent: 0
+      Order: 3
+    TagComponent:
+      Tag: Screen UI
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    UICanvasComponent:
+      ReferenceSize: [1280, 720]
+      SafeInsets: [16, 16, 16, 16]
+      SortOrder: 0
+      Visible: true
+      Enabled: true
+      Modal: false
+      Screen:
+        Managed: false
+        InitiallyOpen: true
+        Cancel: 1
+        InitialFocus: 0
+        DefaultAction: 0
+        CancelTarget: 0
+        ReturnFocus: 0
+        EventOwner: 0
+  - Entity: 5
+    Relationship:
+      Parent: 4
+      Order: 0
+    TagComponent:
+      Tag: Screen UI hint
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    TextComponent:
+      TextString: Screen UI — edit this text in Properties
+      FontFamily: ""
+      FontStyle: 0
+      Color: [1, 1, 1, 1]
+      Kerning: 0
+      LineSpacing: 0
+    UIRectComponent:
+      LayoutVersion: 3
+      WidthMode: 0
+      HeightMode: 0
+      FixedSize: [700, 40]
+      MaximumSize: [0, 0]
+      HasMaximum: [false, false]
+      Anchor: [0, 0]
+      GridRow: -1
+      GridColumn: -1
+      RowSpan: 1
+      ColumnSpan: 1
+      ImageFit: 0
+      ImageAlignment: [0.5, 0.5]
+      Offset: [24, 24]
+      Pivot: [0, 0]
+      MinimumSize: [0, 0]
+      Margin: [0, 0, 0, 0]
+      Padding: [0, 0, 0, 0]
+      Visible: true
+      Enabled: true
+      ClipChildren: true
+      Flex: 0
+    UITextStyleComponent:
+      Size: 24
+      Horizontal: 0
+      Vertical: 0
+      Wrap: true
+      Overflow: Clip
+      MaxLines: 0

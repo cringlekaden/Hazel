@@ -3,6 +3,8 @@
 #include "Hazel/Scene/Scene.h"
 #include "Hazel/Scene/Entity.h"
 #include "Hazel/Scene/SceneSerializer.h"
+#include "Hazel/Renderer/Scene/SceneRenderer.h"
+#include <cstdlib>
 #include "Hazel/Scripting/ScriptEngine.h"
 #include "Hazel/Project/Project.h"
 #include <glad/glad.h>
@@ -87,6 +89,69 @@ static void HierarchyPixels(const Ref<Framebuffer>& framebuffer) {
     Check(std::abs(glm::vec3(scene->GetWorldTransform(follow)[3]).x-.5f)<1e-4f && framebuffer->ReadPixel(1,96,176)==int(uint32_t(follow)),"Root Box2D motion did not propagate to visual descendant rendering");
     scene->OnRuntimeStop();std::cout<<"PASS: actual nested sprite/camera world position and picking, root physics motion/visual-child propagation\n";
 }
+static void SkeletalPixels(const char *path)
+{
+    FramebufferSpecification spec;
+    spec.Width = spec.Height = 256;
+    spec.Attachments = {FramebufferTextureFormat::RGBA16F,
+        FramebufferTextureFormat::RED_INTEGER, FramebufferTextureFormat::Depth};
+    auto framebuffer = Framebuffer::Create(spec);
+    auto project = Project::LoadCandidate(std::filesystem::u8path(path));
+    Check(bool(project), "Could not load skeletal fixture project");
+    auto scene = project->LoadScene(project->GetConfig().StartScene);
+    scene->OnViewportResize(256, 256);
+    scene->OnRuntimeStart();
+    SceneRenderView view;
+    auto first = scene->GetEntityByUUID(105), second = scene->GetEntityByUUID(205);
+    Check(first && second, "Skeletal fixture requires two analytic strips");
+    auto &firstClock = scene->AnimationTransport(first);
+    auto &secondClock = scene->AnimationTransport(second);
+    firstClock.Playing = false;
+    secondClock.Playing = false;
+    const auto draw = [&] {
+        scene->OnUpdateRuntime(0.f, &view, framebuffer);
+        Check(scene->RenderError().empty(), scene->RenderError().c_str());
+        framebuffer->Bind();
+        std::vector<int> ids(256*256);
+        glReadBuffer(GL_COLOR_ATTACHMENT1);
+        glReadPixels(0, 0, 256, 256, GL_RED_INTEGER, GL_INT, ids.data());
+        glReadBuffer(GL_COLOR_ATTACHMENT0);
+        std::vector<float> color(256*256*4), depth(256*256);
+        glReadPixels(0, 0, 256, 256, GL_RGBA, GL_FLOAT, color.data());
+        glReadPixels(0, 0, 256, 256, GL_DEPTH_COMPONENT, GL_FLOAT, depth.data());
+        Check(glGetError() == GL_NO_ERROR, "Skeletal scene draw produced an OpenGL error");
+        const int id = static_cast<int>(static_cast<uint32_t>(first));
+        size_t visible = 0;
+        for (size_t i = 0; i < ids.size(); ++i)
+            if (ids[i] == id && depth[i] < 1 && color[4*i] > color[4*i + 1])
+                ++visible;
+        Check(visible > 50, "Skeletal depth, color and signed ID coverage did not agree");
+        return ids;
+    };
+    auto a = draw();
+    firstClock.Time = .75;
+    ++firstClock.Discontinuity;
+    auto b = draw();
+    const auto firstID = static_cast<int>(static_cast<uint32_t>(first));
+    const auto secondID = static_cast<int>(static_cast<uint32_t>(second));
+    size_t moving = 0, stationary = 0;
+    for (size_t i = 0; i < a.size(); ++i)
+    {
+        if ((a[i] == firstID) != (b[i] == firstID))
+            ++moving;
+        if (a[i] == secondID)
+        {
+            Check(b[i] == secondID, "Second character changed pose with the first");
+            ++stationary;
+        }
+    }
+    Check(moving > 50 && stationary > 50, "Skeletal positions and signed picking coverage did not render");
+    scene->OnRuntimeStop();
+    framebuffer->Unbind();
+    std::cout << "PASS: skeletal OpenGL picking coverage changed " << moving
+              << " pixels; second character retained " << stationary << " pixels\n";
+}
+
 class ReloadLayer : public Layer {
 public:
     ReloadLayer(const std::filesystem::path& app,const std::filesystem::path& target,bool& detached,Ref<ScriptClass>& external)
@@ -144,6 +209,8 @@ int main(int argc,char** argv) {
             fs.Attachments={FramebufferTextureFormat::RGBA8,FramebufferTextureFormat::RED_INTEGER,FramebufferTextureFormat::Depth};
             auto framebuffer=Framebuffer::Create(fs);
             HierarchyPixels(framebuffer);
+            if (const auto *skeletal = std::getenv("HAZEL_TEST_SKELETAL_PROJECT"))
+                SkeletalPixels(skeletal);
             auto source=MakeScene(fixture.Directory);
             const auto file=fixture.Directory/std::filesystem::u8path("scène-é.hazel"); SceneSerializer(source).Serialize(file.generic_u8string());
             auto loaded=CreateRef<Scene>(); loaded->OnViewportResize(256,256);

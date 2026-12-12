@@ -1,0 +1,36 @@
+Project:
+  Version: 1
+  NewSceneDefaults:
+    Projection: Perspective
+    Navigation: Orbit
+    Presentation:
+      Mode: SceneReferred
+      CameraExposure:
+        Version: 1
+        Mode: Automatic
+        CompensationStops: 0
+        Metering: CenterWeighted
+        LowPercentile: 0.100000001
+        HighPercentile: 0.899999976
+        SpotCenter: [0.5, 0.5]
+        SpotRadius: 0.119999997
+        IncludeSky: true
+        MinGainStops: -8
+        MaxGainStops: 8
+        BrighteningRate: 0.75
+        DarkeningRate: 3.5
+        Locked: false
+      Background: [0.0100228256, 0.0100228256, 0.0100228256, 1]
+      Environment:
+        Asset: Native/Environment_v1/Neutral.henv
+        Yaw: 0
+        Gain: 1
+        Lighting: true
+        Background: true
+    Content: DirectPBR
+  ScriptProject: Starter3D
+  AuthoringVersion: 1
+  Name: Starter 3D
+  StartScene: Scenes/Start.hazel
+  AssetDirectory: Assets
+  ScriptModulePath: Scripts/Binaries/Starter3D.dll

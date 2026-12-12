@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 414 100" role="img" aria-label="Hazel">
+<path fill="#37e6a2" d="M8 22 30 9v31l36-21v24L30 64v23L8 100Z"/>
+<path fill="#15956e" d="m88 74-22 13V56L30 77V53l36-21V9L88-4Z" transform="translate(0 4)"/>
+<path fill="#9bffda" d="m30 40 36-21v17L30 57Z"/><g transform="translate(116 20)"><path fill="#10191c" fill-rule="evenodd" d="M0 0h12v24h26V0h12v60H38V35H12v25H0ZM61 60 84 0h14l23 60h-13l-5-13H79l-5 13ZM83 36h16l-8-22ZM131 0h48v10l-33 39h33v11h-50V50l33-39h-31ZM193 0h44v11h-32v13h28v11h-28v14h32v11h-44ZM252 0h12v49h30v11h-42Z"/></g>
+</svg>

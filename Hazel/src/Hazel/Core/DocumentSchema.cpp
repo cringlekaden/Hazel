@@ -1,9 +1,11 @@
 #include "hzpch.h"
 #include <type_traits>
 #include "DocumentSchema.h"
+#include "Hazel/Assets/AssetData.h"
 #include "Hazel/Assets/FontFamily.h"
 #include "Hazel/Assets/ImportedAsset.h"
 #include "Hazel/Core/OperationProgress.h"
+#include "Hazel/Physics/Physics3D.h"
 #include "Hazel/Project/Project.h"
 #include "Hazel/Project/RendererRequestsSerializer.h"
 #include "Hazel/Project/RuntimeStorage.h"
@@ -181,7 +183,10 @@ bool Project(const YAML::Node& root)
     Structure(root);
     Keys(root, {"Project"}, "root");
     auto project = root["Project"];
-    Keys(project, {"NewSceneDefaults", "Version", "Name", "ScriptProject", "StartScene", "AssetDirectory", "ScriptModulePath", "AuthoringVersion", "Rendering", "SaveNamespace", "UIBindings", "CameraTour"}, "Project");
+    Keys(project, {"NewSceneDefaults", "Version", "Name", "ScriptProject", "StartScene", "AssetDirectory", "ScriptModulePath", "AuthoringVersion", "Rendering", "SaveNamespace", "UIBindings", "CameraTour", "CollisionLayers"}, "Project");
+    if (auto layers = project["CollisionLayers"])
+        if (!layers.IsSequence() || !ProjectConfig::ValidCollisionLayers(layers.as<std::vector<std::string>>()))
+            throw std::runtime_error("CollisionLayers requires up to 32 unique names of 1–64 bytes");
     if(project["SaveNamespace"] && !project["SaveNamespace"].as<std::string>().empty() && !RuntimeStorage::ValidName(project["SaveNamespace"].as<std::string>()))throw std::runtime_error("Invalid project SaveNamespace");
     if(project["UIBindings"])GameUI::ParseBindings(YAML::Dump(project["UIBindings"]));
     if(project["NewSceneDefaults"])SceneDefaults::Read(project["NewSceneDefaults"]);
@@ -207,6 +212,9 @@ bool Scene(const YAML::Node& root, bool prefabDocument)
         Keys(root, {"Scene", "SceneVersion", "PrefabVersion", "PrefabRoot", "Presentation", "Entities"}, "root");
         if(!root["PrefabVersion"])throw std::runtime_error("Missing required PrefabVersion");
     } else Keys(root, {"Scene", "SceneVersion", "Presentation", "Entities"}, "Scene (open prefabs through Content Browser)");
+    for (const char* key : {"SceneVersion", "PrefabVersion"})
+        if (root[key] && root[key].as<int>() > 3)
+            throw std::runtime_error(std::string(key) + " is newer than supported version 3. Open the original in a compatible editor.");
     if (!root["SceneVersion"] || root["SceneVersion"].as<int>() != 3)
         throw std::runtime_error("Canonical linear-color content requires SceneVersion 3; update authored RGB values deliberately before opening");
     if (root["PrefabVersion"] && root["PrefabVersion"].as<int>() != 3)
@@ -232,7 +240,7 @@ bool Scene(const YAML::Node& root, bool prefabDocument)
               "CameraComponent",
               "ScriptComponent",
               "DirectionalLightComponent", "PointLightComponent", "SpotLightComponent",
-              "MeshRendererComponent", "ReflectionProbeComponent",
+              "MeshRendererComponent", "JointAttachmentComponent", "ReflectionProbeComponent",
               "SpriteRendererComponent",
               "SpriteAnimationComponent",
               "CircleRendererComponent",
@@ -240,6 +248,7 @@ bool Scene(const YAML::Node& root, bool prefabDocument)
               "Rigidbody2DComponent",
               "BoxCollider2DComponent",
               "CircleCollider2DComponent",
+              "StaticCollider3DComponent", "CapsuleProbe3DComponent", "CharacterControllerComponent",
               "TextComponent",
               "Relationship",
               "UICanvasComponent",
@@ -374,6 +383,14 @@ bool Scene(const YAML::Node& root, bool prefabDocument)
         if (auto n = entity["ReflectionProbeComponent"]; n && ReadReflectionProbe(n).Enabled &&
             ++enabledProbes > MaxReflectionProbes)
             throw std::runtime_error("Only two enabled reflection probes are supported");
+        if (auto n=entity["JointAttachmentComponent"])
+        {
+            Keys(n, {"Version","Rig","Joint"}, "JointAttachmentComponent");
+            if (n["Version"].as<unsigned>() != 1 || n["Joint"].as<std::string>().empty() ||
+                n["Joint"].as<std::string>().size() > 256)
+                throw std::runtime_error("Invalid joint attachment key or version");
+            ReadDigest(n["Rig"].as<std::string>());
+        }
         if(auto n=entity["MeshRendererComponent"])ReadMeshBinding(n);
         if (auto n = entity["CircleRendererComponent"])
         {
@@ -396,6 +413,59 @@ bool Scene(const YAML::Node& root, bool prefabDocument)
                 if(n["Size"])Vector(n["Size"],2);
                 for (auto field : n) Finite(field.second);
             }
+        if (const auto n = entity["StaticCollider3DComponent"])
+        {
+            Keys(n, {"HalfExtents", "Hull", "Layer", "ShowShape",  "TranslationOffset", "TravelTicks", "Category", "Mask",
+                     "Motion", "Primitive", "Radius", "HalfCylinder", "Mass", "Friction", "Restitution",
+                     "GravityFactor", "LinearDamping", "AngularDamping", "AllowSleep", "StartAwake"}, "StaticCollider3DComponent");
+            const auto motion = n["Motion"] ? n["Motion"].as<unsigned>() : 0u;
+            const auto primitive = n["Primitive"] ? n["Primitive"].as<unsigned>() : 0u;
+            const auto layer = n["Layer"] ? n["Layer"].as<unsigned>() : 0u;
+            if (motion > unsigned(BodyMotion3D::Dynamic) || primitive > unsigned(Primitive3D::Capsule))
+                throw std::runtime_error("Unknown 3D motion or primitive");
+            for (const char* key : {"Mass","Friction","Restitution","GravityFactor","LinearDamping","AngularDamping","Radius","HalfCylinder"})
+                if (n[key] && !std::isfinite(n[key].as<float>())) throw std::runtime_error("Nonfinite 3D body setting");
+            if (n["Mass"].as<float>(1) <= 0 || n["Friction"].as<float>(.2f) < 0 ||
+                n["Restitution"].as<float>(0) < 0 || n["Restitution"].as<float>(0) > 1 ||
+                n["Radius"].as<float>(.5f) < .005f || n["HalfCylinder"].as<float>(.5f) <= 0 ||
+                n["LinearDamping"].as<float>(.05f) < 0 || n["AngularDamping"].as<float>(.05f) < 0)
+                throw std::runtime_error("3D body material, mass or dimensions outside range");
+            if (motion == unsigned(BodyMotion3D::Dynamic) && (n["TravelTicks"].as<unsigned>(0) || layer))
+                throw std::runtime_error("Dynamic bodies require a solid layer and exclusive motion ownership");
+            if (primitive && n["Hull"]) throw std::runtime_error("Round primitives cannot also specify a hull");
+            for (const char* field : {"AllowSleep", "StartAwake", "ShowShape"})
+                if (n[field]) n[field].as<bool>();
+            if (auto offset = n["TranslationOffset"]) Vector(offset, 3);
+            for (const char* field : {"TravelTicks", "Category", "Mask"})
+                if (n[field]) n[field].as<uint32_t>();
+            if (auto half = n["HalfExtents"])
+            {
+                Vector(half, 3);
+                for (const auto& extent : half)
+                    if (extent.as<float>() < .005f) throw std::runtime_error("A 3D box half extent is below 0.005 m");
+            }
+            if (auto hull = n["Hull"])
+            {
+                if (!hull.IsSequence() || hull.size() < 4 || hull.size() > StaticCollider3DComponent::MaxHullPoints)
+                    throw std::runtime_error("Expected a convex hull with 4–64 local points");
+                for (const auto& point : hull) Vector(point, 3);
+            }
+            if (layer > unsigned(CollisionLayer3D::Sensor))
+                throw std::runtime_error("Unknown static 3D collision layer");
+        }
+        if (const auto n = entity["CharacterControllerComponent"])
+        {
+            Keys(n, {"FollowWithPrimaryCamera", "ShowDiagnostics", "OrbitFollowCamera", "Category", "Mask"}, "CharacterControllerComponent");
+            for (const char* field : {"Category", "Mask"})
+                if (n[field]) n[field].as<uint32_t>();
+            for (const char* field : {"FollowWithPrimaryCamera", "OrbitFollowCamera", "ShowDiagnostics"})
+                if (n[field]) n[field].as<bool>();
+        }
+        if (const auto n = entity["CapsuleProbe3DComponent"])
+        {
+            Keys(n, {"ReviewControls"}, "CapsuleProbe3DComponent");
+            if (n["ReviewControls"]) n["ReviewControls"].as<bool>();
+        }
         if (auto n = entity["TextComponent"])
         {
             Keys(n, {"TextString", "Color", "Kerning", "LineSpacing", "FontFamily", "FontStyle", "Emphasis"}, "TextComponent");

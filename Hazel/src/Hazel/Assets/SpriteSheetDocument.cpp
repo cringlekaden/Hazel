@@ -2,12 +2,95 @@
 #include "SpriteSheetDocument.h"
 #include "Hazel/Project/Project.h"
 #include "Hazel/Core/FileDocument.h"
+#include <tuple>
 namespace Hazel {
+namespace {
+bool SameSheet(const SpriteSheetDefinition& a, const SpriteSheetDefinition& b) {
+    auto sampling = [](const TextureSpecification& s) {
+        return std::tie(s.Width, s.Height, s.Format, s.Encoding, s.GenerateMips,
+                        s.MinFilter, s.MagFilter, s.WrapS, s.WrapT);
+    };
+    auto sameRegion = [](const SpriteRegion& x, const SpriteRegion& y) {
+        return x.ID == y.ID && x.Name == y.Name && x.Rect == y.Rect && x.Pivot == y.Pivot;
+    };
+    auto sameClip = [](const SpriteClip& x, const SpriteClip& y) {
+        return x.ID == y.ID && x.Name == y.Name && x.Loop == y.Loop &&
+            std::equal(x.Frames.begin(), x.Frames.end(), y.Frames.begin(), y.Frames.end(),
+                       [](const SpriteFrame& f, const SpriteFrame& g) {
+                           return f.Region == g.Region && f.Duration == g.Duration;
+                       });
+    };
+    return a.Texture == b.Texture && sampling(a.Sampling) == sampling(b.Sampling) &&
+        a.RetiredRegionIDs == b.RetiredRegionIDs && a.RetiredClipIDs == b.RetiredClipIDs &&
+        std::equal(a.Regions.begin(), a.Regions.end(), b.Regions.begin(), b.Regions.end(), sameRegion) &&
+        std::equal(a.Clips.begin(), a.Clips.end(), b.Clips.begin(), b.Clips.end(), sameClip);
+}
+size_t SheetBytes(const SpriteSheetDefinition& sheet) {
+    size_t bytes = sizeof(sheet) + sheet.Texture.native().size() * sizeof(std::filesystem::path::value_type)
+        + sheet.Regions.capacity() * sizeof(SpriteRegion) + sheet.Clips.capacity() * sizeof(SpriteClip)
+        + (sheet.RetiredRegionIDs.capacity() + sheet.RetiredClipIDs.capacity()) * sizeof(SpriteID);
+    for (const auto& region : sheet.Regions) bytes += region.Name.capacity();
+    for (const auto& clip : sheet.Clips) bytes += clip.Name.capacity() + clip.Frames.capacity() * sizeof(SpriteFrame);
+    return bytes;
+}
+}
+void SpriteSheetDocument::ResetHistory() {
+    m_History.clear();
+    m_Cursor = m_HistoryBytes = 0;
+    m_Saved = m_Checkpoint = m_Draft;
+    m_Dirty = false;
+}
+void SpriteSheetDocument::Changed() {
+    if (SameSheet(m_Draft, m_Checkpoint)) return;
+    auto next = m_Draft;
+    auto bytes = SheetBytes(m_Checkpoint);
+    auto entry = m_History.emplace(m_History.begin() + m_Cursor);
+    *entry = {std::move(m_Checkpoint), bytes};
+    ++m_Cursor;
+    while (m_History.size() > m_Cursor) {
+        m_HistoryBytes -= m_History.back().Bytes;
+        m_History.pop_back();
+    }
+    m_HistoryBytes += bytes;
+    m_Checkpoint = std::move(next);
+    m_Dirty = !SameSheet(m_Draft, m_Saved);
+    while (m_History.size() > 100 || m_HistoryBytes > 16 * 1024 * 1024) {
+        m_HistoryBytes -= m_History.front().Bytes;
+        m_History.pop_front();
+        --m_Cursor;
+    }
+}
+bool SpriteSheetDocument::UndoRedo(bool redo) {
+    if (redo ? !CanRedo() : !CanUndo()) return false;
+    const auto index = redo ? m_Cursor : m_Cursor - 1;
+    auto& entry = m_History[index];
+    auto draft = entry.Value;
+    const auto bytes = SheetBytes(m_Checkpoint);
+    m_HistoryBytes = m_HistoryBytes - entry.Bytes + bytes;
+    std::swap(entry.Value, m_Checkpoint);
+    entry.Bytes = bytes;
+    m_Draft = std::move(draft);
+    m_Cursor = redo ? index + 1 : index;
+    m_Dirty = !SameSheet(m_Draft, m_Saved);
+    // If a large edit moved a larger snapshot into the redo side, retire the
+    // farthest redo entries first, then the oldest undo entries.
+    while (m_HistoryBytes > 16 * 1024 * 1024) {
+        if (m_History.size() > m_Cursor) {
+            m_HistoryBytes -= m_History.back().Bytes;
+            m_History.pop_back();
+        } else {
+            m_HistoryBytes -= m_History.front().Bytes;
+            m_History.pop_front();
+            --m_Cursor;
+        }
+    }
+    return true;
+}
 void SpriteSheetDocument::Open(const std::filesystem::path& reference) {
     FileDocument file;file.Open(Project::ResolveOwnedAsset(m_Assets->Root(),reference));
     bool defaults=false;auto candidate=ReadSpriteSheetText(file.Original(),&defaults);file.Check();
     if(defaults)file.PreserveOriginal();
-    m_Draft=std::move(candidate);m_Reference=reference;m_File=std::move(file);m_Dirty=false;
+    m_Draft=std::move(candidate);m_Reference=reference;m_File=std::move(file);ResetHistory();
 }
 void SpriteSheetDocument::Create(const std::filesystem::path& texture,const std::filesystem::path& destination) {
     SpriteSheetDefinition candidate;candidate.Texture=texture;
@@ -16,12 +99,15 @@ void SpriteSheetDocument::Create(const std::filesystem::path& texture,const std:
     SaveSpriteSheet(m_Assets->Root(),destination,candidate,WriteMode::CreateNew);
     FileDocument file;file.Open(Project::ResolveOwnedAsset(m_Assets->Root(),destination));
     if(file.Original()!=WriteSpriteSheetText(candidate))throw std::runtime_error("Created sheet changed externally; previous draft retained. Open the created file explicitly.");
-    m_Draft=std::move(candidate);m_Reference=destination;m_File=std::move(file);m_Dirty=false;m_Assets->Reload(destination);
+    m_Draft=std::move(candidate);m_Reference=destination;m_File=std::move(file);ResetHistory();m_Assets->Reload(destination);
 }
 void SpriteSheetDocument::Save(const std::filesystem::path& recoveryRoot) {
     m_File.Check();
     const auto text=ValidateSpriteSheetSave(m_Assets->Root(),m_Reference,m_Draft);
+    Changed();
+    auto saved = m_Draft;
     m_File.Save(text,recoveryRoot);
+    m_Saved = std::move(saved);
     m_Dirty=false;m_Assets->Reload(m_Reference);
 }
 void SpriteSheetDocument::Discard() {Open(m_Reference);}
@@ -45,7 +131,7 @@ const SpriteClip& SpriteSheetDocument::PreviewClip(SpriteID id) const {
 std::vector<std::string> SpriteSheetDocument::References(SpriteID id,bool clip) const {
     std::vector<std::filesystem::path> files;
     for(auto& entry:std::filesystem::recursive_directory_iterator(m_Assets->Root())) {
-        if(entry.is_regular_file() && (entry.path().extension()==".hazel" || entry.path().extension()==".hprefab")) files.push_back(entry.path().lexically_relative(m_Assets->Root()));
+        if(entry.is_regular_file() && (entry.path().extension()==".hazel" || entry.path().extension()==".hprefab" || (clip && entry.path().extension()==".hsgraph"))) files.push_back(entry.path().lexically_relative(m_Assets->Root()));
     }
     std::vector<std::string> uses;
     for(auto& use:FindSpriteAssetUses(m_Assets->Root(),files)) {

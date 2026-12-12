@@ -91,13 +91,15 @@ class ConsoleModel : public LogReceiver
     uint64_t Errors() const;
     void Begin(ConsoleOperation operation);
     void Stage(uint64_t id, std::string stage);
+    std::string OperationStage(uint64_t id) const;
     void SetPython(uint64_t id, std::string executable, std::string source);
     void Finish(uint64_t id, ToolOutcome outcome, int exitCode, const std::string &diagnostic = {},
                 std::string artifact = {});
     std::vector<ConsoleOperation> Operations() const;
     std::optional<ConsoleOperation> LatestFailure() const;
     bool HasFailure() const;
-    std::string Status() const;
+    uint64_t FailureForProject(uint64_t generation) const;
+    std::string Status(uint64_t generation) const;
     uint64_t Revision() const
     {
         return m_Revision.load();

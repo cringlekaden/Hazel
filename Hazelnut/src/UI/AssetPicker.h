@@ -17,6 +17,7 @@ struct AssetPickerState
     };
     std::vector<Choice> Choices;
 };
+std::string AssetDisplayName(const std::filesystem::path &root, const std::filesystem::path &reference);
 // Bounded, named project choices; paths remain authored references. Refresh is
 // tied to the existing asset epoch, not a second file watcher/asset database.
 bool AssetPicker(const char *key, const char *label, std::filesystem::path &value, const char *kind,

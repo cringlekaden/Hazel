@@ -5,6 +5,7 @@
 #include <cstring>
 #include <algorithm>
 #include <limits>
+#include <glm/gtc/matrix_inverse.hpp>
 namespace Hazel
 {
 namespace
@@ -116,6 +117,19 @@ void GeometryData::Validate() const
     Require(Mesh && !Vertices.empty() && Vertices.size() <= 1000000 && !Indices.empty() &&
                 Indices.size() <= 3000000 && !Primitives.empty() && Primitives.size() <= 4096,
             "Geometry exceeds supported mesh/count limits");
+    Require(SkeletalBytes.empty() == !Skeleton, "Geometry is missing its skeletal payload");
+    if (Skeleton)
+        for (const auto &vertex : Vertices)
+        {
+            float total = 0;
+            for (int i = 0; i < 4; ++i)
+            {
+                Require(vertex.Joints[i] < Skeleton->Info().Joints.size() &&
+                    std::isfinite(vertex.Weights[i]) && vertex.Weights[i] >= 0, "Invalid cooked skin influence");
+                total += vertex.Weights[i];
+            }
+            Require(Near(total, 1), "Cooked skin weights must sum to one");
+        }
     const bool hasUV1 = std::any_of(Primitives.begin(), Primitives.end(),
         [](const MeshPrimitive &primitive) { return (primitive.Attributes & MeshUV1) != 0; });
     for (const auto &v : Vertices)
@@ -177,7 +191,7 @@ std::string EncodeGeometry(const GeometryData &d)
     d.Validate();
     const bool hasUV1 = std::any_of(d.Primitives.begin(), d.Primitives.end(),
         [](const MeshPrimitive &primitive) { return (primitive.Attributes & MeshUV1) != 0; });
-    const uint32_t stride = hasUV1 ? 72 : 64;
+    const uint32_t stride = d.Skeleton ? 96 : hasUV1 ? 72 : 64;
     std::string payload;
     payload.reserve(d.Vertices.size() * stride + d.Indices.size() * 4 + d.Primitives.size() * 48);
     for (auto &v : d.Vertices)
@@ -187,7 +201,16 @@ std::string EncodeGeometry(const GeometryData &d)
         Vec(payload, v.Tangent);
         Vec(payload, v.UV);
         Vec(payload, v.Color);
-        if (hasUV1) Vec(payload, v.UV1);
+        if (hasUV1 || d.Skeleton) Vec(payload, v.UV1);
+        if (d.Skeleton)
+        {
+            for (int i = 0; i < 4; ++i)
+            {
+                payload += char(v.Joints[i]);
+                payload += char(v.Joints[i] >> 8);
+            }
+            Vec(payload, v.Weights);
+        }
     }
     for (auto i : d.Indices)
         U32(payload, i);
@@ -201,9 +224,10 @@ std::string EncodeGeometry(const GeometryData &d)
         Vec(payload, p.Bounds.Max);
         U32(payload, 0);
     }
+    payload += d.SkeletalBytes;
     const uint64_t index = 128 + d.Vertices.size() * stride, primitive = index + d.Indices.size() * 4;
     std::string b = "HZGEOM01";
-    U32(b, hasUV1 ? 2 : 1);
+    U32(b, d.Skeleton ? 3 : hasUV1 ? 2 : 1);
     U32(b, 128);
     U64(b, d.Mesh);
     U64(b, 128);
@@ -230,16 +254,17 @@ GeometryData DecodeGeometry(std::string_view bytes)
             "Invalid/oversized geometry artifact");
     Reader r{bytes, 8};
     const auto version = r.U32();
-    Require((version == 1 || version == 2) && r.U32() == 128, "Unsupported geometry version/header");
-    const uint32_t stride = version == 2 ? 72 : 64;
+    Require((version >= 1 && version <= 3) && r.U32() == 128, "Unsupported geometry version/header");
+    const uint32_t stride = version == 3 ? 96 : version == 2 ? 72 : 64;
     GeometryData d;
     d.Mesh = r.U64();
     auto vertices = r.U64(), indices = r.U64(), primitives = r.U64();
     auto vc = r.U32(), ic = r.U32(), pc = r.U32();
     Require(r.U32() == stride && r.U64() == bytes.size(), "Invalid geometry stride/length");
+    const auto end = primitives + uint64_t(pc) * 48;
     Require(vc && vc <= 1000000 && ic && ic <= 3000000 && pc && pc <= 4096 && vertices == 128 &&
                 indices == 128 + uint64_t(vc) * stride && primitives == indices + uint64_t(ic) * 4 &&
-                bytes.size() == primitives + uint64_t(pc) * 48,
+                (version == 3 ? bytes.size() > end : bytes.size() == end),
             "Invalid geometry counts/offsets");
     auto digest = AssetSHA256(bytes.data() + 128, bytes.size() - 128);
     Require(std::memcmp(bytes.data() + 72, digest.data(), 32) == 0,
@@ -255,7 +280,13 @@ GeometryData DecodeGeometry(std::string_view bytes)
         v.Tangent = r.Vec<4>();
         v.UV = r.Vec<2>();
         v.Color = r.Vec<4>();
-        if (version == 2) v.UV1 = r.Vec<2>();
+        if (version >= 2) v.UV1 = r.Vec<2>();
+        if (version == 3)
+        {
+            for (int i = 0; i < 4; ++i)
+                v.Joints[i] = uint32_t(r.Integer(2));
+            v.Weights = r.Vec<4>();
+        }
     }
     d.Indices.resize(ic);
     for (auto &i : d.Indices)
@@ -267,14 +298,72 @@ GeometryData DecodeGeometry(std::string_view bytes)
         p.FirstIndex = r.U32();
         p.IndexCount = r.U32();
         p.Attributes = r.U32();
-        Require(version == 2 || !(p.Attributes & (MeshUV1 | MeshTangentUV1)),
+        Require(version >= 2 || !(p.Attributes & (MeshUV1 | MeshTangentUV1)),
                 "Secondary UVs require geometry version 2");
         p.Bounds.Min = r.Vec<3>();
         p.Bounds.Max = r.Vec<3>();
         Require(!r.U32(), "Unknown geometry primitive fields");
     }
+    if (version == 3)
+    {
+        Require(bytes.size() - r.At <= SkeletalPayloadLimit, "Skeletal artifact exceeds byte budget");
+        d.SkeletalBytes = bytes.substr(r.At);
+        d.LoadSkeletalPayload();
+    }
     d.Validate();
     return d;
+}
+void GeometryData::LoadSkeletalPayload()
+{
+    if (SkeletalBytes.empty())
+    {
+        Skeleton.reset();
+        Clips.clear();
+        return;
+    }
+    Clips = DecodeSkeletalLibrary(SkeletalBytes);
+    Skeleton = Clips.front().Animation;
+}
+GeometryData DeformGeometry(const GeometryData &source, const std::vector<glm::mat4> &pose)
+{
+    Require(source.Skeleton && pose.size() == source.Skeleton->Info().Tracks,
+        "Geometry and skeletal pose are incompatible");
+    std::vector<glm::mat4> palette;
+    for (const auto &joint : source.Skeleton->Info().Joints)
+        palette.push_back(pose[joint.Track] * joint.InverseBind);
+
+    GeometryData posed;
+    posed.Mesh = source.Mesh;
+    posed.Vertices = source.Vertices;
+    posed.Indices = source.Indices;
+    posed.Primitives = source.Primitives;
+    for (auto &vertex : posed.Vertices)
+    {
+        glm::mat4 transform(0);
+        for (int i = 0; i < 4; ++i)
+            if (vertex.Weights[i] > 0)
+                transform += palette[vertex.Joints[i]] * vertex.Weights[i];
+
+        vertex.Position = glm::vec3(transform * glm::vec4(vertex.Position, 1));
+        Require(std::isfinite(vertex.Position.x) && std::isfinite(vertex.Position.y) &&
+            std::isfinite(vertex.Position.z), "Skeletal deformation produced a nonfinite position");
+        const glm::mat3 basis(transform);
+        const float determinant = glm::determinant(basis);
+        if (std::isfinite(determinant) && std::abs(determinant) > 1e-10f)
+        {
+            const auto normal = glm::normalize(glm::inverseTranspose(basis) * vertex.Normal);
+            const auto tangent = basis * glm::vec3(vertex.Tangent);
+            const auto orthogonal = tangent - normal * glm::dot(normal, tangent);
+            if (glm::dot(orthogonal, orthogonal) > 1e-14f)
+            {
+                vertex.Normal = normal;
+                vertex.Tangent = {glm::normalize(orthogonal),
+                    vertex.Tangent.w * (determinant < 0 ? -1 : 1)};
+            }
+        }
+    }
+    posed.UpdateBounds();
+    return posed;
 }
 GeometryData ReadGeometry(const std::filesystem::path &file)
 {

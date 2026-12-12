@@ -4,12 +4,15 @@
 #include "ProjectAssets.h"
 #include "ImportedAssetAudit.h"
 #include <chrono>
+#include <climits>
 #include "Hazel/Scene/Components.h"
 #include "Hazel/UI/RuntimeUIConfig.h"
 #include "Hazel/Scene/SceneSerializer.h"
 #include "Hazel/Scene/Prefab.h"
 #include "Hazel/Core/DocumentSchema.h"
 #include "Hazel/Core/FileDocument.h"
+#include "Hazel/Core/FileLease.h"
+#include "Hazel/Core/OperationProgress.h"
 #include "Hazel/Project/Project.h"
 #include <yaml-cpp/yaml.h>
 #include <set>
@@ -190,7 +193,54 @@ Ref<const ResolvedClip> ProjectAssets::Clip(const AnimationReference& reference)
     for(auto frame:definition.Frames) result->Frames.push_back(Resolve(SpriteReference{reference.Sheet,frame.Region}));
     m_Clips.emplace(key,result);return result;
 }
+Ref<const ResolvedSpriteGraph> ProjectAssets::Graph(const std::filesystem::path& reference)
+{
+    const auto key = SpriteGraphReference(reference).generic_u8string();
+    if (auto found = m_Graphs.find(key); found != m_Graphs.end()) return found->second;
+    auto result = CreateRef<ResolvedSpriteGraph>();
+    result->Definition = ReadSpriteGraph(m_Root, reference);
+    result->Definition.Validate();
+    for (const auto& state : result->Definition.States)
+    {
+        try { result->Clips.emplace(state.ID, Clip(state.Clip)); }
+        catch (const std::exception& error)
+        {
+            throw std::runtime_error(state.Name + " [" + state.Clip.Sheet.generic_u8string() + "]: " + error.what());
+        }
+    }
+    m_Graphs.emplace(key, result);
+    return result;
+}
+SkeletalClipLibrary ProjectAssets::SkeletalClips(const std::filesystem::path &reference)
+{
+    if (reference.extension() == ".hmesh")
+    {
+        auto mesh = Mesh(reference);
+        if (!mesh.Accepted) throw std::runtime_error(mesh.Error);
+        return mesh.Accepted->Geometry.Clips;
+    }
+    AssetPath(reference, ".hclips");
+    const auto found = m_StandaloneClips.find(reference);
+    if (found != m_StandaloneClips.end())
+        return found->second;
+    auto clips = ReadStandaloneClips(Project::ResolveOwnedAsset(m_Root, reference));
+    if (m_StandaloneClips.size() >= 8)
+        m_StandaloneClips.erase(m_StandaloneClips.begin());
+    return m_StandaloneClips.emplace(reference, std::move(clips)).first->second;
+}
 void ProjectAssets::Reload(const std::filesystem::path& reference) {
+    if (reference.extension() == ".hclips")
+    {
+        m_StandaloneClips.erase(reference);
+        ++m_Epoch;
+        return;
+    }
+    if (reference.extension() == ".hskgraph")
+    {
+        ++m_Epoch;
+        return;
+    }
+    if(reference.extension()==".hsgraph"){m_Graphs.erase(SpriteGraphReference(reference).generic_u8string());++m_Epoch;return;}
     if(reference.extension()==".henv"){(void)Environment(reference);auto it=m_Environments.find(reference.generic_u8string());if(it!=m_Environments.end())ReloadEnvironment(it->first,it->second);++m_Epoch;return;}
     if(reference.extension()==".hmesh"){(void)Mesh(reference);auto it=m_Meshes.find(reference.generic_u8string());if(it!=m_Meshes.end())ReloadMesh(it->first,it->second);++m_Epoch;return;}
     if(reference.extension()==".hmat"){(void)Material(reference);auto it=m_Materials.find(reference.generic_u8string());if(it!=m_Materials.end())ReloadMaterial(it->first,it->second);++m_Epoch;return;}
@@ -210,7 +260,7 @@ void ProjectAssets::Reload(const std::filesystem::path& reference) {
     }
     auto path=Project::ResolveOwnedAsset(m_Root,reference);const auto key=path.generic_u8string();
     // Drop derived resolutions and image resources only at this deliberate authoring boundary.
-    ++m_Epoch;m_Sprites.clear();m_Clips.clear();m_Textures.clear();
+    ++m_Epoch;m_Sprites.clear();m_Clips.clear();m_Graphs.clear();m_Textures.clear();
     try {
         auto candidate=CreateRef<SpriteSheetDefinition>(ReadSpriteSheet(path));
         auto image=Texture2D::ReadImage(Project::ResolveOwnedAsset(m_Root,candidate->Texture),candidate->Sampling.Format);
@@ -219,6 +269,7 @@ void ProjectAssets::Reload(const std::filesystem::path& reference) {
     } catch(const std::exception& e) {m_Sheets[key].Error=e.what();throw;}
 }
 void ProjectAssets::Refresh() {
+    m_StandaloneClips.clear();
     RefreshMeshes();
     RefreshEnvironments();
     // Explicit freshness boundary: retire unpinned metadata, then retry live styles.
@@ -228,18 +279,50 @@ void ProjectAssets::Refresh() {
         try{Reload(p);}catch(const std::exception& e){HZ_CORE_WARN("Sprite asset refresh: {}",e.what());}
     }
     for(auto& entry:m_Families)ReloadFamily(entry.first,entry.second);
-    ++m_Epoch;m_Textures.clear();m_Sprites.clear();m_Clips.clear();
+    ++m_Epoch;m_Textures.clear();m_Sprites.clear();m_Clips.clear();m_Graphs.clear();
 }
-void ProjectAssets::ImportTexture(const std::filesystem::path& source,const std::filesystem::path& destination) {
-    Texture2D::ReadImage(source); // Validate through the shared engine decoder before copying.
-    auto path=Project::ResolveOwnedAsset(m_Root,destination);
-    ScopedBuffer bytes(FileSystem::ReadFileBinary(source));if(!bytes)throw std::runtime_error("Cannot read imported texture");
+void ProjectAssets::ImportTexture(const std::filesystem::path& source,const std::filesystem::path& destination,
+                                  const std::string& expectedHash)
+{
+    const auto path=Project::ResolveOwnedAsset(m_Root,destination);
+    auto lock=Project::ResolveOwnedAsset(m_Root,std::filesystem::path("Intermediates/ImageImports")/
+                                         (AssetHash(destination.generic_u8string())+".lock"));
+    std::filesystem::create_directories(lock.parent_path());
+    auto lease=FileLease::Try(lock);
+    if (!lease) throw std::runtime_error("Another import is publishing this texture");
+    FileDocument previous;
+    if (!expectedHash.empty())
+    {
+        previous.Open(path);
+        if (AssetHash(previous.Original())!=expectedHash)
+            throw std::runtime_error("Destination image changed since review. Reopen Reimport to review the current image.");
+    }
+    OperationProgress::Report("Decoding image");
+    const auto bytes=ReadAssetBytes(source,source.extension()==".htex" ? CookedTextureByteLimit : size_t(INT_MAX));
+    if (source.extension()==".htex")
+    {
+        std::istringstream stream(bytes);
+        const auto info=ReadCookedTextureInfo(stream);
+        (void)ReadCookedTextureLevel(stream,info.Levels.front().RGBA8);
+    }
+    else Texture2D::ReadImageBytes(reinterpret_cast<const uint8_t*>(bytes.data()),bytes.size(),ImageFormat::None,67108864);
+    OperationProgress::Report("Publishing validated texture");
     std::filesystem::create_directories(path.parent_path());
-    FileSystem::WriteFileAtomically(path,[&](std::ostream& out){out.write(reinterpret_cast<const char*>(bytes.Data()),static_cast<std::streamsize>(bytes.Size()));},WriteMode::CreateNew);
+    if (!expectedHash.empty()) previous.Save(bytes);
+    else FileSystem::WriteFileAtomically(path,[&](std::ostream& out){out.write(bytes.data(),std::streamsize(bytes.size()));},
+                                         WriteMode::CreateNew);
 }
 std::vector<SpriteAssetUse> FindSpriteAssetUses(const std::filesystem::path& root,const std::vector<std::filesystem::path>& files,std::set<std::string>* requiredScripts) {
     std::vector<SpriteAssetUse> result;
     for(auto file:files) {
+        if(file.extension()==".hsgraph") {
+            try {
+                for(const auto& state:ReadSpriteGraph(root,file).States)
+                    result.push_back({file,file.generic_u8string()+" state "+state.Name,{},state.Clip});
+            } catch(const UnsupportedSpriteGraph&) {
+                // A future format can only be inspected by a compatible editor.
+            }
+        }
         if(file.extension()!=".hazel" && file.extension()!=".hprefab") continue;
         auto path=Project::ResolveOwnedAsset(root,file);auto doc=YAML::Load(FileDocument::Read(path));
         Ref<Scene> authored;
@@ -296,6 +379,21 @@ std::vector<std::filesystem::path> AuditSpriteAssets(const std::filesystem::path
             it=sheets.emplace(key,std::move(s)).first;
         } return it->second;
     };
+    std::set<std::filesystem::path> graphs;
+    auto graph=[&](const std::filesystem::path& reference) {
+        if(!graphs.insert(reference).second) return;
+        try {
+            const auto definition=ReadSpriteGraph(root,reference);
+            definition.Validate();
+            dependencies.insert(reference);
+            for(const auto& state:definition.States) {
+                const auto& clip=get(state.Clip.Sheet).Clip(state.Clip.Clip);
+                SpritePlayback::Duration(clip);
+            }
+        } catch(const std::exception& error) {
+            throw std::runtime_error("Graph "+reference.generic_u8string()+": "+error.what());
+        }
+    };
     auto style=[&](const std::filesystem::path& reference){
         auto definition=ReadUIStyle(Project::ResolveOwnedAsset(root,reference));dependencies.insert(reference);
         for(auto& dep:AuditUIStyle(root,definition))dependencies.insert(dep);
@@ -307,6 +405,7 @@ std::vector<std::filesystem::path> AuditSpriteAssets(const std::filesystem::path
         if(file.extension()==".himport")imported.Import(file);
         if(file.extension()==".hstyle")style(file);
         if(file.extension()==".hsprites")get(file);
+        if(file.extension()==".hsgraph")graph(file);
         if(file.extension()==".hfont")family(file);
     }
     finishPhase("inventory resources");
@@ -331,6 +430,10 @@ std::vector<std::filesystem::path> AuditSpriteAssets(const std::filesystem::path
                     ValidateReflectionProbeEnvironment(environment);
                     dependencies.insert(environment.Dependencies.begin(), environment.Dependencies.end());
                 }
+            }
+            if(auto n=e["SpriteAnimationComponent"]) {
+                const auto settings=ReadSpriteAnimationSettings(n);
+                if(!settings.Graph.empty())graph(settings.Graph);
             }
             if(auto n=e["MeshRendererComponent"])imported.Binding(ReadMeshBinding(n));
             // Python consumes this same dependency closure for package inventory

@@ -11,7 +11,7 @@ project "ExampleGameTests"
     dotnetframework "4.7.2"
     targetdir (assert(os.getenv("HAZEL_GAME_TEST_OUTPUT")))
     objdir (os.getenv("HAZEL_GAME_TEST_OUTPUT") .. "/Intermediates")
-    files { path.getabsolute("LightkeeperTests.cs"), path.getabsolute("../../examples/LastLightkeeper/Assets/Scripts/Source/Rules.cs"), path.getabsolute("FlightTests.cs"), path.getabsolute("../../examples/Skybound/Assets/Scripts/Source/Flight.cs") }
+    files { path.getabsolute("LightkeeperTests.cs"), path.getabsolute("../fixtures/GameRules/Rules.cs"), path.getabsolute("FlightTests.cs"), path.getabsolute("../fixtures/GameRules/Flight.cs") }
     links { "System", "System.Core" }
     filter "system:linux or macosx"
         buildoptions { "-sdk:4.7.2" }

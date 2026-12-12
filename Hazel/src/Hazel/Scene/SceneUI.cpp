@@ -1,4 +1,5 @@
 #include "hzpch.h"
+#include "Hazel/Renderer/Resources/Framebuffer.h"
 #include "Entity.h"
 #include "Hazel/Project/Project.h"
 #include "Hazel/UI/RuntimeUI.h"
@@ -70,12 +71,12 @@ void Scene::UpdateUIInput(const GameUI::InputFrame &frame)
     RefreshUI();if(m_UI->CommitScreens())RefreshUI();
     m_UI->UpdateInput(frame);
 }
-void Scene::RenderUI()
+void Scene::RenderUI(const Ref<Framebuffer>& sceneTarget)
 {
     try
     {
         RefreshUI();
-        m_UI->Draw();
+        if (!sceneTarget || !sceneTarget->NeedsOutputComposition()) m_UI->Draw();
         m_UIError.clear();
     }
     catch (const std::exception &error)

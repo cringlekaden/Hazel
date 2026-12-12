@@ -199,6 +199,9 @@ namespace Hazel {
 	static void SerializeEntity(YAML::Emitter& out, Entity entity, const std::filesystem::path& assetRoot, bool portablePaths, Relationship relationship)
 	{
 		HZ_CORE_ASSERT(entity.HasComponent<IDComponent>());
+        if (portablePaths && entity.HasComponent<NativeScriptComponent>())
+            throw std::runtime_error("Cannot save native script factory on '" + entity.GetName() +
+                "'. Assign a managed script for portable scene behavior.");
 
 		out << YAML::BeginMap; // Entity
 		out << YAML::Key << "Entity" << YAML::Value << entity.GetUUID();
@@ -322,21 +325,19 @@ namespace Hazel {
 			if (fields.size() > 0)
 			{
 				out << YAML::Key << "ScriptFields" << YAML::Value;
-				auto& entityFields = ScriptEngine::GetScriptFieldMap(entity);
 				out << YAML::BeginSeq;
 				for (const auto& [name, stored] : fields)
 				{
 					const auto& field = stored.Field;
-					if (field.Type == ScriptFieldType::None) continue;
-					if (entityFields.find(name) == entityFields.end())
-						continue;
+					if (field.Type == ScriptFieldType::None)
+                        throw std::runtime_error("Cannot save unsupported script field '" + name + "' on '" + entity.GetName() + "'");
 
 					out << YAML::BeginMap; // ScriptField
 					out << YAML::Key << "Name" << YAML::Value << name;
 					out << YAML::Key << "Type" << YAML::Value << Utils::ScriptFieldTypeToString(field.Type);
 
 					out << YAML::Key << "Data" << YAML::Value;
-					ScriptFieldInstance& scriptField = entityFields.at(name);
+					const auto& scriptField = stored;
 
 					switch (field.Type)
 					{
@@ -429,10 +430,71 @@ namespace Hazel {
             out << YAML::Key << "ReflectionProbeComponent" << YAML::Value;
             WriteReflectionProbe(out, entity.GetComponent<ReflectionProbeComponent>());
         }
+        if (entity.HasComponent<JointAttachmentComponent>())
+        {
+            const auto& binding = entity.GetComponent<JointAttachmentComponent>();
+            out << YAML::Key << "JointAttachmentComponent" << YAML::Value << YAML::BeginMap
+                << YAML::Key << "Version" << YAML::Value << 1
+                << YAML::Key << "Joint" << YAML::Value << binding.Joint
+                << YAML::Key << "Rig" << YAML::Value << binding.Rig << YAML::EndMap;
+        }
         if(entity.HasComponent<MeshRendererComponent>()) {
             out<<YAML::Key<<"MeshRendererComponent"<<YAML::Value;
             WriteMeshBinding(out,entity.GetComponent<MeshRendererComponent>());
         }
+
+        if (entity.HasComponent<StaticCollider3DComponent>())
+        {
+            const auto& collider = entity.GetComponent<StaticCollider3DComponent>();
+            out << YAML::Key << "StaticCollider3DComponent" << YAML::Value << YAML::BeginMap
+                << YAML::Key << "HalfExtents" << YAML::Value << collider.HalfExtents
+                << YAML::Key << "Layer" << YAML::Value << unsigned(collider.Layer)
+                << YAML::Key << "ShowShape" << YAML::Value << collider.ShowShape;
+            out << YAML::Key << "Category" << YAML::Value << collider.Category
+                << YAML::Key << "Mask" << YAML::Value << collider.Mask;
+            if (collider.Motion != BodyMotion3D::Static)
+                out << YAML::Key << "Motion" << YAML::Value << unsigned(collider.Motion);
+            if (collider.Primitive != Primitive3D::Box || collider.Radius != .5f || collider.HalfCylinder != .5f)
+                out << YAML::Key << "Primitive" << YAML::Value << unsigned(collider.Primitive)
+                    << YAML::Key << "Radius" << YAML::Value << collider.Radius
+                    << YAML::Key << "HalfCylinder" << YAML::Value << collider.HalfCylinder;
+            if (collider.Friction != .2f || collider.Restitution != 0 || collider.Motion == BodyMotion3D::Dynamic)
+                out << YAML::Key << "Friction" << YAML::Value << collider.Friction
+                    << YAML::Key << "Restitution" << YAML::Value << collider.Restitution;
+            if (collider.Motion == BodyMotion3D::Dynamic || collider.Mass != 1 || collider.LinearDamping != .05f ||
+                collider.AngularDamping != .05f || collider.GravityFactor != 1 || !collider.AllowSleep || !collider.StartAwake)
+                out << YAML::Key << "Mass" << YAML::Value << collider.Mass
+                    << YAML::Key << "LinearDamping" << YAML::Value << collider.LinearDamping
+                    << YAML::Key << "AngularDamping" << YAML::Value << collider.AngularDamping
+                    << YAML::Key << "GravityFactor" << YAML::Value << collider.GravityFactor
+                    << YAML::Key << "AllowSleep" << YAML::Value << collider.AllowSleep
+                    << YAML::Key << "StartAwake" << YAML::Value << collider.StartAwake;
+            if (collider.Translation.TravelTicks)
+                out << YAML::Key << "TranslationOffset" << YAML::Value << collider.Translation.Offset
+                    << YAML::Key << "TravelTicks" << YAML::Value << collider.Translation.TravelTicks;
+            if (!collider.Hull.empty())
+            {
+                out << YAML::Key << "Hull" << YAML::Value << YAML::BeginSeq;
+                for (auto point : collider.Hull) out << point;
+                out << YAML::EndSeq;
+            }
+            out << YAML::EndMap;
+        }
+        if (entity.HasComponent<CharacterControllerComponent>())
+        {
+            const auto& character = entity.GetComponent<CharacterControllerComponent>();
+            out << YAML::Key << "CharacterControllerComponent" << YAML::Value << YAML::BeginMap
+                << YAML::Key << "FollowWithPrimaryCamera" << YAML::Value << character.FollowWithPrimaryCamera
+                << YAML::Key << "ShowDiagnostics" << YAML::Value << character.ShowDiagnostics;
+            out << YAML::Key << "Category" << YAML::Value << character.Category
+                << YAML::Key << "Mask" << YAML::Value << character.Mask;
+            if (character.OrbitFollowCamera) out << YAML::Key << "OrbitFollowCamera" << YAML::Value << true;
+            out << YAML::EndMap;
+        }
+        if (entity.HasComponent<CapsuleProbe3DComponent>())
+            out << YAML::Key << "CapsuleProbe3DComponent" << YAML::Value << YAML::BeginMap
+                << YAML::Key << "ReviewControls" << YAML::Value << entity.GetComponent<CapsuleProbe3DComponent>().ReviewControls
+                << YAML::EndMap;
 
 		if (entity.HasComponent<CircleRendererComponent>())
 		{
@@ -514,7 +576,12 @@ namespace Hazel {
 		out << YAML::EndMap; // Entity
 	}
 
-    std::string SceneSerializer::SerializeText(Entity only) { return SerializeTextImpl(only, true); }
+    std::string SceneSerializer::SerializeText(Entity only)
+    {
+        auto text = SerializeTextImpl(only, true);
+        DocumentSchema::Scene(YAML::Load(text));
+        return text;
+    }
     std::string SceneSerializer::SerializeAuthoredSnapshot(Entity only, bool controls) { return SerializeTextImpl(only, false, controls); }
 	std::string SceneSerializer::SerializeTextImpl(Entity only, bool portablePaths, bool controls)
 	{
@@ -784,8 +851,45 @@ namespace Hazel {
                 if (auto node = entity["ReflectionProbeComponent"])
                     static_cast<ReflectionProbe &>(deserializedEntity.AddComponent<ReflectionProbeComponent>()) =
                         ReadReflectionProbe(node);
+                if (auto node=entity["JointAttachmentComponent"])
+                    deserializedEntity.AddComponent<JointAttachmentComponent>(JointAttachmentComponent{
+                        node["Joint"].as<std::string>(),node["Rig"].as<std::string>()});
                 if(auto node=entity["MeshRendererComponent"])
                     static_cast<MeshBinding&>(deserializedEntity.AddComponent<MeshRendererComponent>())=ReadMeshBinding(node);
+
+                if (auto node = entity["StaticCollider3DComponent"])
+                {
+                    StaticCollider3DComponent collider;
+                    if (auto half = node["HalfExtents"]) collider.HalfExtents = half.as<glm::vec3>();
+                    collider.Layer = CollisionLayer3D(node["Layer"].as<unsigned>(0));
+                    collider.Motion = BodyMotion3D(node["Motion"].as<unsigned>(0));
+                    collider.Primitive = Primitive3D(node["Primitive"].as<unsigned>(0));
+                    collider.Mass = node["Mass"].as<float>(collider.Mass);
+                    collider.Friction = node["Friction"].as<float>(collider.Friction);
+                    collider.Restitution = node["Restitution"].as<float>(collider.Restitution);
+                    collider.LinearDamping = node["LinearDamping"].as<float>(collider.LinearDamping);
+                    collider.AngularDamping = node["AngularDamping"].as<float>(collider.AngularDamping);
+                    collider.GravityFactor = node["GravityFactor"].as<float>(collider.GravityFactor);
+                    collider.Radius = node["Radius"].as<float>(collider.Radius);
+                    collider.HalfCylinder = node["HalfCylinder"].as<float>(collider.HalfCylinder);
+                    collider.AllowSleep = node["AllowSleep"].as<bool>(collider.AllowSleep);
+                    collider.StartAwake = node["StartAwake"].as<bool>(collider.StartAwake);
+                    collider.Category = node["Category"].as<uint32_t>(0);
+                    collider.Mask = node["Mask"].as<uint32_t>(UINT32_MAX);
+                    collider.Translation.TravelTicks = node["TravelTicks"].as<uint32_t>(0);
+                    if (auto offset = node["TranslationOffset"]) collider.Translation.Offset = offset.as<glm::vec3>();
+                    collider.ShowShape = node["ShowShape"].as<bool>(false);
+                    if (auto hull = node["Hull"])
+                        for (const auto& point : hull) collider.Hull.push_back(point.as<glm::vec3>());
+                    deserializedEntity.AddComponent<StaticCollider3DComponent>(std::move(collider));
+                }
+                if (auto node = entity["CharacterControllerComponent"])
+                    deserializedEntity.AddComponent<CharacterControllerComponent>(CharacterControllerComponent{
+                        node["FollowWithPrimaryCamera"].as<bool>(false), node["ShowDiagnostics"].as<bool>(false), node["OrbitFollowCamera"].as<bool>(false),
+                        node["Mask"].as<uint32_t>(UINT32_MAX), node["Category"].as<uint32_t>(CategoryBit(BodyCategory3D::Character))});
+                if (auto node = entity["CapsuleProbe3DComponent"])
+                    deserializedEntity.AddComponent<CapsuleProbe3DComponent>(
+                        CapsuleProbe3DComponent{node["ReviewControls"].as<bool>(false)});
 
 				auto circleRendererComponent = entity["CircleRendererComponent"];
 				if (circleRendererComponent)
@@ -962,8 +1066,9 @@ namespace Hazel {
         for (auto handle : staged->GetAllEntitiesWith<SpriteAnimationComponent>())
         {
             Entity entity(handle, staged.get());
-            const auto& error = entity.GetComponent<SpriteAnimationComponent>().Error;
-            if (!error.empty()) m_Report.Problems.push_back({entity.GetUUID(), "Animation", error, m_AssetRoot/entity.GetComponent<SpriteAnimationComponent>().DefaultClip.Sheet});
+            const auto& animation = entity.GetComponent<SpriteAnimationComponent>();
+            if (!animation.GraphError.empty()) m_Report.Problems.push_back({entity.GetUUID(), "Sprite graph", animation.GraphError, m_AssetRoot/animation.Graph});
+            if (!animation.Error.empty()) m_Report.Problems.push_back({entity.GetUUID(), "Animation", animation.Error, m_AssetRoot/animation.DefaultClip.Sheet});
         }
 		// Commit only after parsing every component and loading every referenced asset.
 		// Existing scene/field data remains untouched on malformed input or asset failure.

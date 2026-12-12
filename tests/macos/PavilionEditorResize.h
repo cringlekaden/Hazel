@@ -82,7 +82,21 @@ static int PavilionEditorResize(const std::filesystem::path& project,
                 phase = 1;
                 rendered = 0;
             }
-            if (phase && rendered >= 12 && (!metal || state.CompletedPresented >= separated + 8)) {
+            if (phase==1 && rendered>=12 && (!metal || state.CompletedPresented>=separated+8)) {
+                glfwIconifyWindow(window);
+                phase=2;
+                return;
+            }
+            if (phase==2 && glfwGetWindowAttrib(window,GLFW_ICONIFIED)) {
+                glfwRestoreWindow(window);
+                glfwSetWindowSize(window,1001,653);
+                glfwSetWindowSize(window,1120,760);
+                rendered=0;
+                separated=state.CompletedPresented;
+                phase=3;
+                return;
+            }
+            if (phase==3 && rendered >= 12 && (!metal || state.CompletedPresented >= separated + 8)) {
                 const auto size = host.GetFramebufferSize();
                 Check(size != initialSize && host.GetWidth() == 1120 && host.GetHeight() == 760,
                       "Pavilion editor did not reach the requested drawable extent");
@@ -98,7 +112,7 @@ static int PavilionEditorResize(const std::filesystem::path& project,
         });
         app.Run();
         Check(inspector->Checked, "Pavilion camera Inspector controls did not render");
-        Check(phase == 1 && rendered >= 12, "Pavilion editor closed before resize finished");
+        Check(phase == 3 && rendered >= 12, "Pavilion editor closed before resize finished");
         if (capture) {
             const auto image = std::find_if(capture->Images.begin(), capture->Images.end(),
                 [](const auto& item) { return item.Viewport == ImGui::GetMainViewport()->ID; });

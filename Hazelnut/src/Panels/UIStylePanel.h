@@ -64,6 +64,8 @@ class UIStylePanel
 
   private:
     void UpdatePreview();
+    void Specimen();
+    void PaintSpecimen();
     bool CanEdit() const
     {
         return !Availability || bool(Availability(EditorAction::EditAsset));
@@ -76,7 +78,8 @@ class UIStylePanel
     StyleWidgetState m_Widgets;
     bool m_Open = false, m_Focused = false, m_Create = false, m_ResumeCreate = false;
     size_t m_Variant = 0;
-    uint64_t m_Identity = 0;
-    std::string m_Destination, m_Error;
+    uint64_t m_Identity = 0, m_SpecimenEpoch = 0;
+    bool m_SpecimenStale = true, m_SpecimenNeedsPaint = false;
+    std::string m_Destination, m_Error, m_SpecimenError;
 };
 } // namespace Hazel

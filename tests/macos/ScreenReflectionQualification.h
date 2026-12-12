@@ -7,6 +7,7 @@
 #include <glad/glad.h>
 #include <cmath>
 #include <iostream>
+#include <iomanip>
 #include <chrono>
 #include <thread>
 #ifdef HZ_PLATFORM_MACOS
@@ -132,6 +133,80 @@ inline void ScreenReflectionQualification(const std::filesystem::path& output,
         draw.SetWorld(glm::translate(glm::mat4(1),center)*glm::scale(glm::mat4(1),size));
         return draw;
     };
+    if (!FileSystem::GetEnvironmentPath("HAZEL_SSR_INTERSECTION_STUDY").empty()) {
+        target->Resize(320,180);
+        const bool moving= !FileSystem::GetEnvironmentPath("HAZEL_SSR_REFLECTED_MOTION").empty();
+        auto blocker=CreateRef<MaterialDefinition>();
+        blocker->Model=MaterialModel::Unlit;
+        blocker->BaseColor={.01f,.01f,.01f,1};
+        SceneSubmission frame;
+        frame.Assets=assets;
+        frame.Presentation.SceneReferred=true;
+        frame.Presentation.ScreenReflections.Enabled=true;
+        frame.Presentation.ScreenReflections.Steps=56;
+        frame.Presentation.ScreenReflections.Quality=2;
+        std::ofstream metrics(output/"thin-crossings.csv");
+        std::ofstream poses(output/"thin-poses.csv");
+        metrics<<"projection,pose,supported,found,occluded,offscreen,uncovered,guarded_miss,false_hit\n";
+        poses<<"projection,pose,left";
+        for (int c=0;c<4;++c) for (int r=0;r<4;++r) poses<<",vp"<<c<<r;
+        poses<<'\n'<<std::setprecision(10);
+        for (bool ortho : {false,true}) for (unsigned pose=0;pose<12;++pose) {
+            const float x=.025f*(float(pose)-5.5f);
+            frame.Camera=camera({x,3.2f,6},{.4f*x,.9f,-2},ortho);
+            const double left=-1.25+(moving ? .035*pose : 0.);
+            constexpr double pitch=.25, half=.032;
+            frame.Meshes={box(1,floor,{0,-.1f,0},{12,.2f,18})};
+            for (int stripe=0;stripe<11;++stripe)
+                frame.Meshes.push_back(box(10+stripe,wall,{float(left+stripe*pitch),1.2f,-3.02f},{float(2*half),2.4f,.04f}));
+            frame.Meshes.push_back(box(30,blocker,{.08f,2.1f,-2.51f},{.28f,1.2f,.02f}));
+            const auto image=render(frame);
+            const glm::dmat4 vp(frame.Camera.ViewProjection), inverse=glm::inverse(vp);
+            poses<<ortho<<','<<pose<<','<<left;
+            for (int c=0;c<4;++c) for (int r=0;r<4;++r) poses<<','<<vp[c][r];
+            poses<<'\n';
+            size_t supported=0, found=0, occluded=0, offscreen=0, uncovered=0, misses=0, falseHits=0;
+            for (unsigned y=0;y<image->Height;++y) for (unsigned px=0;px<image->Width;++px) {
+                const size_t i=size_t(y)*image->Width+px;
+                if (image->Entity[i]!=1) continue;
+                const glm::dvec2 uv((px+.5)/image->Width,(y+.5)/image->Height);
+                const auto unproject=[&](double depth) {
+                    const auto p=inverse*glm::dvec4(uv*2.-1.,depth,1);
+                    return glm::dvec3(p)/p.w;
+                };
+                const auto near=unproject(-1), direction=glm::normalize(unproject(1)-near);
+                const auto receiver=near-direction*(near.y/direction.y);
+                const auto ray=glm::reflect(direction,glm::dvec3(0,1,0));
+                const double t=(-3-receiver.z)/ray.z;
+                if (t<=0 || t>=13 || ray.y<.12 || ray.z>-.15) continue;
+                const auto hit=receiver+t*ray;
+                if (hit.y<.18 || hit.y>2.22 || hit.x<left-.12 || hit.x>left+10*pitch+.12) continue;
+                const int stripe=int(std::round((hit.x-left)/pitch));
+                const double distance=std::abs(hit.x-(left+stripe*pitch));
+                auto p=vp*glm::dvec4(hit,1);
+                const glm::dvec2 screen=glm::dvec2(p)/p.w*.5+.5;
+                const bool red=image->Color[i].r>.025f;
+                if (distance>half+.07) {
+                    ++misses;falseHits+=red;
+                }
+                if (distance>=half-.004) continue;
+                if (p.w<=0 || screen.x<.09 || screen.x>.91 || screen.y<.09 || screen.y>.91) {
+                    ++offscreen;
+                    continue;
+                }
+                const auto source=glm::uvec2(screen*glm::dvec2(image->Width,image->Height));
+                const int id=image->Entity[size_t(source.y)*image->Width+source.x];
+                if (id==30) { ++occluded; continue; }
+                if (id!=10+stripe) { ++uncovered; continue; }
+                ++supported;found+=red;
+            }
+            metrics<<ortho<<','<<pose<<','<<supported<<','<<found<<','<<occluded<<','<<offscreen<<','
+                <<uncovered<<','<<misses<<','<<falseHits<<'\n';
+            save(std::string(ortho?"ortho-thin-":"perspective-thin-")+std::to_string(pose),image);
+        }
+        if (!metrics || !poses) throw std::runtime_error("Could not write SSR intersection metrics");
+        return;
+    }
     target->Resize(320,180);
     for (bool ortho : {false,true}) {
         SceneSubmission frame;

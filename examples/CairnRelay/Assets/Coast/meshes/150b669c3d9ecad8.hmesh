@@ -1,0 +1,30 @@
+Mesh:
+  Version: 1
+  ID: 150b669c3d9ecad8
+  Name: Estuary
+  Import: Coast/Import.himport
+  Slots:
+    - ID: 80ab13cc8a446ca6
+      Name: Surface 1
+      Material: Coast/materials/c896da4ee5401641.hmat
+    - ID: 3c1f54aa9c4c3308
+      Name: Surface 2
+      Material: Coast/materials/b13327b74dfca3f1.hmat
+    - ID: d91e7c3d05376123
+      Name: Surface 3
+      Material: Coast/materials/d26034a5f3a667bc.hmat
+    - ID: aa2850725dfe7ebf
+      Name: Surface 4
+      Material: Coast/materials/03fbf2e3d8352d01.hmat
+    - ID: 15fdb1f912240f7c
+      Name: Surface 5
+      Material: Coast/materials/eb8b4adc1bf31115.hmat
+    - ID: 9cd9351f0d8b63e3
+      Name: Surface 6
+      Material: Coast/materials/09c4cbb5fe58ad6e.hmat
+    - ID: f408172b33253308
+      Name: Surface 7
+      Material: Coast/materials/4876269a06556eb9.hmat
+    - ID: ac4e7ada3a256a23
+      Name: Surface 8
+      Material: Coast/materials/2df043bf4c06224e.hmat

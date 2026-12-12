@@ -18,20 +18,24 @@ namespace Hazel {
     struct EditorSessionState {
         WindowPlacement Window;
         std::string LastProject, ConsoleSearch;
-        unsigned Panels = 15, Severities = 0x3f, Sources = 0x7f;
+        unsigned Panels = 7, Severities = 0x3f, Sources = 0x7f;
         bool Follow = true;
     };
     struct ProjectWorkspace {
-        std::string Scene, BrowserFolder = ".", BrowserSearch, Sheet, Prefab, ExportFolder,
+        std::string Scene, BrowserFolder = ".", BrowserSearch, Sheet, SpriteGraph, SkeletalGraph, Prefab, Material, Environment,
+                           ActiveAsset, ExportFolder,
                            ExportName = "Game";
         uint64_t Entity = 0, Region = 0, Clip = 0;
         int BrowserType = 0;
-        float Thumbnail = 64, Pitch = 0, Yaw = 0, Distance = 10;
+        bool BrowserList = false;
+        std::map<std::string,std::string> ImportFailures;
+        float Thumbnail = 80, Pitch = 0, Yaw = 0, Distance = 10;
         glm::vec3 Focus{0};
         EditorNavigation Navigation=EditorNavigation::Orbit;
         glm::vec2 PlanarFocus{0};
         float PlanarSize=10;
         int Gizmo = -1, SurfaceView = 0;
+        bool WorldGizmo = false;
         bool Grid=true, HasNavigation=false;
         bool SheetVisible = false, PrefabVisible = false;
         std::map<std::string, bool> Sections;

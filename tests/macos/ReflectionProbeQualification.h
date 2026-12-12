@@ -5,6 +5,8 @@
 #include "ReflectionSphereQualification.h"
 #include "HDRBloomQualification.h"
 #include "PavilionStudy.h"
+#include "RawForwardQualification.h"
+#include "ReflectionPhase0.h"
 #include "Hazel/Core/FileDocument.h"
 #include "Hazel/Renderer/Scene/ReflectionProbeCapture.h"
 #include <thread>
@@ -115,6 +117,14 @@ inline void ReflectionProbeQualification(const std::filesystem::path &output,
     std::filesystem::create_directories(output);
     const auto project = Project::LoadCandidate(FileSystem::GetEnvironmentPath("HAZEL_RENDERING_REFERENCE_PROJECT"));
     auto assets = CreateRef<ProjectAssets>(project->GetAssetRoot());
+    if (const auto phase = FileSystem::GetEnvironmentPath("HAZEL_REFLECTION_PHASE0"); !phase.empty()) {
+        ReflectionPhase0::Run(output, project, assets, capture, phase.string());
+        return;
+    }
+    if (const auto raw = FileSystem::GetEnvironmentPath("HAZEL_RAW_FORWARD"); !raw.empty()) {
+        RawForwardQualification::Run(output, project, assets, capture, raw.string());
+        return;
+    }
     if (!FileSystem::GetEnvironmentPath("HAZEL_PAVILION_STUDY").empty()) {
         PavilionStudy(output, project, assets, capture);
         return;
@@ -627,7 +637,7 @@ inline void ReflectionProbeQualification(const std::filesystem::path &output,
             ++study.SceneIdentity;
             target->Resize(641, 361);
             render(study, SurfaceView::Shaded);
-            if (view.Temporal.Phase != 1 || view.Temporal.Width != 641 || view.Temporal.Height != 361)
+            if (view.Temporal.Phase != 1 || !view.Resolution() || view.Resolution()->Scene.Extent != glm::uvec2(641,361))
                 throw std::runtime_error("Probe view did not recover after resize and scene replacement");
             target->Resize(640, 360);
         }

@@ -24,6 +24,11 @@ layout(constant_id=1) const bool hzClearcoat = true;
 layout(constant_id=3) const bool hzDiffuseTransmission = true;
 layout(constant_id=4) const bool hzSheen = true;
 layout(constant_id=5) const bool hzIridescence = true;
+layout(constant_id=6) const bool hzCenterGuides = false;
+layout(constant_id=0) const bool hzCoverageKill = true;
+#else
+const bool hzCenterGuides = false;
+const bool hzCoverageKill = true;
 #endif
 #ifndef HZ_METAL
 #ifndef HZ_FORWARD_MAPS
@@ -433,7 +438,7 @@ float ggxGeometry(float a2,vec3 N,vec3 H,float nv,float nl)
     float visibility=.5/(nl*sqrt(nv*nv*(1-a2)+a2)+nv*sqrt(nl*nl*(1-a2)+a2));
     return D*visibility;
 }
-vec3 direct(vec3 base,float metal,float rough,vec3 f0,float f90,vec3 N,vec3 V,vec3 L,SurfaceEnergy energy,AnisotropicLobe lobe,ThinFilm film,float diffuseTransmission,out vec3 diffuseTerm){
+vec3 direct(vec3 base,float metal,float rough,vec3 f0,float f90,vec3 N,vec3 V,vec3 L,SurfaceEnergy energy,AnisotropicLobe lobe,ThinFilm film,bool singleScatterOnly,float diffuseTransmission,out vec3 diffuseTerm){
     diffuseTerm=vec3(0);
     float nl=clamp(dot(N,L),0,1),nv=clamp(dot(N,V),0,1);if(nl<=0||nv<=0)return vec3(0);
     vec3 sum=V+L;if(dot(sum,sum)<1e-12)return vec3(0);vec3 H=normalize(sum);
@@ -441,6 +446,7 @@ vec3 direct(vec3 base,float metal,float rough,vec3 f0,float f90,vec3 N,vec3 V,ve
     float geometry=hzAnisotropy && lobe.strength>0 ? ellipticalGGX(N,V,L,H,nv,nl,lobe) :
                                                      ggxGeometry(a*a,N,H,nv,nl);
     vec3 single=geometry*filmFresnel(film,f0,f90,metal,clamp(dot(V,H),0,1));
+    if(singleScatterOnly)return single*nl;
     vec2 lightAB=baseEnergyTable(L,nl,rough,lobe).rg;
     float missingLight=max(1-lightAB.x-lightAB.y,0);
     float diffuseLight=dot(energy.diffuseAB,lightAB)+energy.diffuseK*missingLight;
@@ -939,6 +945,7 @@ layout(binding=HZ_IRIDESCENCE_THICKNESS_BINDING) uniform sampler2D u_Iridescence
 void main(){
     int diagnostic=int(u_ToCamera.w);
     bool reflectionSurface=(diagnostic&32)!=0;
+    bool directGGX=(diagnostic&64)!=0;
     bool optical=(diagnostic&128)!=0;
     const int coatWeightSlot=7, coatRoughnessSlot=8, coatNormalSlot=9;
     const int coatWeightMap=1<<coatWeightSlot, coatRoughnessMap=1<<coatRoughnessSlot, coatNormalMap=1<<coatNormalSlot;
@@ -948,7 +955,7 @@ void main(){
 #else
     int maps=int(u_Options.z);
 #endif
-    bool hasCoat=hzClearcoat && u_Clearcoat.x>0;
+    bool hasCoat=hzClearcoat && u_Clearcoat.x>0 && !directGGX;
     vec3 reflectionWeight=vec3(0), reflectionFallback=vec3(0);
     vec3 opticalDiffuse=vec3(0);
     float opticalThroughput=0;
@@ -957,11 +964,12 @@ void main(){
     vec3 geometricNormal=normalize(cross(positionDx,positionDy));
     // Capture gradients before alpha discard. Offset leaves the footprint intact.
     vec4 uvDx=vec4(0),uvDy=vec4(0);
-    if(u_Dielectric.y>.5 || (hasCoat && (maps&(coatWeightMap|coatRoughnessMap|coatNormalMap))!=0)){
+    if((hzAnisotropy && u_Anisotropy.x>0) || u_Dielectric.y>.5 || (hasCoat && (maps&(coatWeightMap|coatRoughnessMap|coatNormalMap))!=0)){
         uvDx=dFdx(v_UV);uvDy=dFdy(v_UV);
     }
     vec2 normalDx=vec2(0),normalDy=vec2(0);
-    if(u_Dielectric.z>.5){vec2 normalUV=materialUV(2);normalDx=dFdx(normalUV);normalDy=dFdy(normalUV);}
+    if((maps&4)!=0){vec2 normalUV=materialUV(2);normalDx=dFdx(normalUV);normalDy=dFdy(normalUV);}
+    if (hzCoverageKill && u_Light.w > .5 && v_Position.y <= u_Incident.w) discard;
     vec4 base=u_BaseFactor*v_Color*HZ_SAMPLE_BASE;
     vec2 direction = vec2(1,0);
     float strength = hzAnisotropy ? u_Anisotropy.x : 0;
@@ -973,31 +981,45 @@ void main(){
             direction = normalize(decoded);
         strength *= sampleAnisotropy.b;
     }
-    if(u_Options.y>.5&&base.a<u_EmissionCutoff.a)discard;
+    if(hzCoverageKill&&u_Options.y>.5&&base.a<u_EmissionCutoff.a)discard;
     bool blendCoverage=u_Options.y<-.5;
     if(blendCoverage&&base.a<=0)discard;
-    vec3 result=base.rgb,directTerm=vec3(0),diffuseTerm=vec3(0),specularTerm=vec3(0);vec3 N=normalize(v_Normal);
+    if (hzCenterGuides && !reflectionSurface) {
+        o_Entity=u_Identity.x;
+        return;
+    }
+    vec3 result=base.rgb,directTerm=vec3(0),diffuseTerm=vec3(0),specularTerm=vec3(0);// Vertex stage normalizes every corner. Eight FP32 epsilons on that
+    // unit scale bound cancellation at the precision of interpolation.
+    const float basisTolerance = 8.0 * 1.1920928955078125e-7;
+    vec3 normalInput = v_Normal;
+    if (dot(normalInput,normalInput) <= basisTolerance*basisTolerance)
+        normalInput = u_Options.w>.5 && !gl_FrontFacing ? -geometricNormal : geometricNormal;
+    vec3 N=normalize(normalInput);
     vec3 baseNormal=N;
     vec3 prefilteredProbe=vec3(0),brdfProbe=vec3(0),surfaceProbe=vec3(0),localProbe=vec3(0);
     vec3 view=u_Eye.w>.5?u_ToCamera.xyz:u_Eye.xyz-v_Position;vec3 V=dot(view,view)>1e-12?normalize(view):N;
     vec3 horizonProbe=vec3(dot(N,V),dot(geometricNormal,V),dot(N,V));
-    vec3 T=normalize(v_Tangent.xyz-N*dot(v_Tangent.xyz,N));
+    vec3 projected=v_Tangent.xyz-N*dot(v_Tangent.xyz,N);
+    float length2=dot(projected,projected);
+    bool collapsed=length2<=basisTolerance*basisTolerance || abs(v_Tangent.w)<=basisTolerance;
+    vec3 T=projected*(collapsed ? 0.0 : inversesqrt(length2));
     mat3 tangentFrame=mat3(T,cross(N,T)*v_Tangent.w,N);
     mat3 baseFrame=tangentFrame;
-    if(u_Dielectric.z>.5)
+    if((maps&4)!=0 && (u_Dielectric.z>.5 || collapsed))
         baseFrame=derivativeFrame(tangentFrame,positionDx,positionDy,normalDx,normalDy);
     float metal=clamp(u_Surface.x*HZ_SAMPLE_METAL_ROUGH.b,0,1),rough=clamp(u_Surface.y*HZ_SAMPLE_METAL_ROUGH.g,0,1);
     if(u_Options.x<.5){
-        if((maps&4)!=0){vec3 sampleN=HZ_SAMPLE_NORMAL.xyz*2-1;sampleN.xy*=u_Surface.z;if(dot(sampleN,sampleN)>1e-12)N=normalize(baseFrame*normalize(sampleN));}
+        if((maps&4)!=0){vec3 sampleN=HZ_SAMPLE_NORMAL.xyz*2-1;sampleN.xy*=u_Surface.z;if(dot(sampleN,sampleN)>1e-12 && any(notEqual(baseFrame[0],vec3(0))))N=normalize(baseFrame*normalize(sampleN));}
         if(u_Options.w>.5&&!gl_FrontFacing)N=-N;
         horizonProbe=vec3(dot(N,V),dot(geometricNormal,V),dot(N,V));
-        // Direct lighting follows the authored smooth surface. Split normals
-        // retain hard edges, while raster state still controls backface coverage.
+        // Keep the authored incident-light hemisphere. A visible triangle can
+        // have a back-facing interpolated normal at its edge; resolve its view
+        // frame before evaluating either the direct or the indirect BRDF.
         vec3 surfaceNormal=baseNormal;
         if(u_Options.w>.5&&!gl_FrontFacing)surfaceNormal=-surfaceNormal;
-        vec3 directNormal=(maps&4)!=0?resolveShadingNormal(N,surfaceNormal,V):surfaceNormal;
-        // Indirect reflection retains its accepted geometric-horizon repair.
-        N=resolveShadingNormal(N,geometricNormal,V);
+        vec3 directFrame=resolveShadingNormal(surfaceNormal,geometricNormal,V);
+        vec3 directNormal=(maps&4)!=0?resolveShadingNormal(N,directFrame,V):directFrame;
+        N=(maps&4)!=0?resolveShadingNormal(N,geometricNormal,V):directFrame;
         horizonProbe.z=dot(N,V);
         float r=max(rough,.045);
         const int useSpecularWeight=1<<5, useSpecularColor=1<<6;
@@ -1016,7 +1038,7 @@ void main(){
         float f90=customSpecular?mix(dielectricF90,1,metal):1;
         vec3 f0=mix(dielectricF0,base.rgb,metal);
         ThinFilm film=ThinFilm(0,1.3,0,dielectricF0,base.rgb);
-        if(hzIridescence)
+        if(hzIridescence && !directGGX)
         {
             film.weight=u_Iridescence.x;
             if((maps&(1<<15))!=0) film.weight*=HZ_SAMPLE_FILM_WEIGHT;
@@ -1029,12 +1051,18 @@ void main(){
         float coatedF90=hasFilm?mix(f90,1,film.weight):f90;
         const AnisotropicLobe inactiveLobe = AnisotropicLobe(vec3(0),vec3(0),vec2(1),0);
         AnisotropicLobe directLobe = inactiveLobe, indirectLobe = inactiveLobe;
-        if (strength>0)
+        mat3 axisFrame=tangentFrame;
+        if (hzAnisotropy && strength>0 && collapsed) {
+            vec2 axisDx=u_Anisotropy.w>.5 ? uvDx.zw : uvDx.xy;
+            vec2 axisDy=u_Anisotropy.w>.5 ? uvDy.zw : uvDy.xy;
+            axisFrame=derivativeFrame(tangentFrame,positionDx,positionDy,axisDx,axisDy);
+        }
+        if (strength>0 && any(notEqual(axisFrame[0],vec3(0))))
         {
             vec2 rotation = u_Anisotropy.yz;
             direction = mat2(rotation.x,rotation.y,-rotation.y,rotation.x)*direction;
-            vec3 axis = tangentFrame*vec3(direction,0);
-            vec3 axis90 = tangentFrame*vec3(-direction.y,direction.x,0);
+            vec3 axis = axisFrame*vec3(direction,0);
+            vec3 axis90 = axisFrame*vec3(-direction.y,direction.x,0);
             directLobe = anisotropicFrame(directNormal,axis,axis90,r,strength);
             indirectLobe = anisotropicFrame(N,axis,axis90,r,strength);
         }
@@ -1045,7 +1073,7 @@ void main(){
         vec3 sheenColor=vec3(0);
         float sheenRoughness=.045;
         bool hasSheen=false;
-        if(hzSheen)
+        if(hzSheen && !directGGX)
         {
             sheenColor=u_Sheen.rgb;
             sheenRoughness=u_Sheen.w;
@@ -1079,13 +1107,13 @@ void main(){
             if ((maps&coatNormalMap)!=0)
             {
                 mat3 coatFrame=tangentFrame;
-                if (u_Clearcoat.w>.5)
+                if (u_Clearcoat.w>.5 || collapsed)
                     coatFrame=derivativeFrame(tangentFrame,positionDx,positionDy,
                         materialGradient(coatNormalSlot,uvDx),materialGradient(coatNormalSlot,uvDy));
                 vec3 sampleN=HZ_SAMPLE_CLEARCOAT_NORMAL.xyz*2-1;
                 float scale=u_Clearcoat.z;
                 float largest=max(max(abs(sampleN.x),abs(sampleN.y))*abs(scale),abs(sampleN.z));
-                if (largest>0)
+                if (largest>0 && any(notEqual(coatFrame[0],vec3(0))))
                 {
                     sampleN.xy=(sampleN.xy*scale)/largest;
                     sampleN.z/=largest;
@@ -1094,19 +1122,19 @@ void main(){
                 }
             }
             vec3 directCoatNormal=(maps&coatNormalMap)!=0?
-                resolveShadingNormal(mappedCoatNormal,surfaceNormal,V):surfaceNormal;
+                resolveShadingNormal(mappedCoatNormal,directFrame,V):directFrame;
             directCoat=prepareClearcoat(directCoatNormal,V,coatWeight,coatRoughness);
             vec3 coatNormal=resolveShadingNormal(mappedCoatNormal,geometricNormal,V);
             indirectCoat=all(equal(coatNormal,directCoatNormal))?directCoat:prepareClearcoat(coatNormal,V,coatWeight,coatRoughness);
             emissionTransmission=indirectCoat.viewTransmission;
         }
         vec3 L=normalize(u_Light.xyz);
-        if(dot(surfaceNormal,V)>0&&dot(surfaceNormal,L)>0)
+        if(dot(directFrame,V)>0&&dot(surfaceNormal,L)>0)
         {
             vec3 lightRadiance=u_Incident.rgb*directionalVisibility(v_Position,geometricNormal,L);
             vec3 diffuse;
-            float visibility=(maps&4)!=0?surfaceVisibility(surfaceNormal,directNormal,L):1;
-            directTerm=direct(base.rgb,metal,rough,f0,f90,directNormal,V,L,directEnergy,directLobe,film,diffuseTransmission,diffuse);
+            float visibility=surfaceVisibility(surfaceNormal,directNormal,L);
+            directTerm=direct(base.rgb,metal,rough,f0,f90,directNormal,V,L,directEnergy,directLobe,film,directGGX,diffuseTransmission,diffuse);
             if(hasSheen)
                 directTerm=layerSheenDirect(directTerm,diffuse,sheenColor,sheenRoughness,directNormal,V,L);
             directTerm*=lightRadiance*visibility;
@@ -1116,10 +1144,10 @@ void main(){
             if(optical)
                 opticalDiffuse=diffuse*lightRadiance*visibility*layerTransmission;
         }
-        else if(hzDiffuseTransmission && diffuseTransmission>0 &&
-                dot(surfaceNormal,V)>0 && dot(surfaceNormal,L)<0)
+        else if(hzDiffuseTransmission && !directGGX && diffuseTransmission>0 &&
+                dot(directFrame,V)>0 && dot(surfaceNormal,L)<0)
         {
-            float visibility=(maps&4)!=0?surfaceVisibility(-surfaceNormal,-directNormal,L):1;
+            float visibility=surfaceVisibility(-surfaceNormal,-directNormal,L);
             vec3 radiance=u_Incident.rgb*directionalVisibility(v_Position,-geometricNormal,L);
             if(hasCoat) visibility*=directCoat.viewTransmission;
             if(hasSheen) visibility*=sheenBaseTransmission(sheenColor,directNormal,V,sheenRoughness);
@@ -1137,7 +1165,7 @@ void main(){
         bool tiled=useTiles && tileCount<=64u;
         if(tiled)listCount=int(tileCount);
 #endif
-        if(dot(surfaceNormal,V)>0)for(int entry=0;entry<listCount;++entry){
+        if(dot(directFrame,V)>0)for(int entry=0;entry<listCount;++entry){
             int index=entry;
 #ifdef HZ_METAL
             if(tiled){int word=entry+1;uvec4 packed=texelFetch(u_LightTiles,ivec2(tile.x*17+word/4,tile.y),0);index=int(packed[word%4]);}
@@ -1148,7 +1176,7 @@ void main(){
             if(distanceSquared>=rangeSquared || distanceSquared==0)continue;
             vec3 localL=delta*inversesqrt(distanceSquared);
             bool rear=dot(surfaceNormal,localL)<=0;
-            if(rear && (!hzDiffuseTransmission || diffuseTransmission<=0))continue;
+            if(rear && (!hzDiffuseTransmission || directGGX || diffuseTransmission<=0))continue;
             vec3 lightFacingNormal=rear?-geometricNormal:geometricNormal;
             // Smooth finite range and smooth finite source core (one centimetre).
             // No max-distance brightness step; the undefined direction at exact coincidence
@@ -1174,7 +1202,7 @@ void main(){
                 attenuation *= pointVisibility(-delta, lightFacingNormal, localL, distanceSquared, positionRange.w);
             if(hzDiffuseTransmission && rear)
             {
-                float visibility=(maps&4)!=0?surfaceVisibility(-surfaceNormal,-directNormal,localL):1;
+                float visibility=surfaceVisibility(-surfaceNormal,-directNormal,localL);
                 if(hasCoat) visibility*=directCoat.viewTransmission;
                 if(hasSheen) visibility*=sheenBaseTransmission(sheenColor,directNormal,V,sheenRoughness);
                 vec3 back=backDiffuse(transmittedColor,diffuseTransmission,metal,r,directNormal,localL,directEnergy,directLobe)*
@@ -1184,8 +1212,8 @@ void main(){
                 continue;
             }
             vec3 diffuse;
-            float visibility=(maps&4)!=0?surfaceVisibility(surfaceNormal,directNormal,localL):1;
-            vec3 contribution=direct(base.rgb,metal,rough,f0,f90,directNormal,V,localL,directEnergy,directLobe,film,diffuseTransmission,diffuse);
+            float visibility=surfaceVisibility(surfaceNormal,directNormal,localL);
+            vec3 contribution=direct(base.rgb,metal,rough,f0,f90,directNormal,V,localL,directEnergy,directLobe,film,directGGX,diffuseTransmission,diffuse);
             if(hasSheen)
                 contribution=layerSheenDirect(contribution,diffuse,sheenColor,sheenRoughness,directNormal,V,localL);
             contribution*=incidentInner.rgb*attenuation*visibility;
@@ -1201,6 +1229,8 @@ void main(){
         if(u_LocalMeta.y==2)localProbe=vec3(float(useTiles?tileCount:uint(localCount))/64,0.1,0);
         if(u_LocalMeta.y==3)localProbe=useTiles&&tileCount>64u?vec3(1,0,1):vec3(0);
 #endif
+        // Keep implicit material texture gradients in the same quad execution domain
+        // for center guides and color, including across the SSR roughness cutoff.
         if(u_EnvOptions.x>.5 || u_EnvOptions.w>0 || reflectionSurface){
             float nv=clamp(dot(N,V),0,1);
             vec3 indirectF0=hasFilm?filmEquivalentF0(film,f0,f90,coatedF90,metal,nv):f0;
@@ -1357,13 +1387,20 @@ void main(){
             emission*=emissionTransmission;
         result=directTerm+diffuseTerm+specularTerm+emission;
     }
+    if (hzCenterGuides) {
+        o_Entity=u_Identity.x;
+        o_ReflectionNormals=vec4(encodeReflectionNormal(N),encodeReflectionNormal(geometricNormal));
+        o_ReflectionWeight=vec4(reflectionWeight,max(rough,.045));
+        o_ReflectionFallback=vec4(reflectionFallback,0);
+        return;
+    }
     int inspect=diagnostic&15;bool linearInspection=(diagnostic&16)!=0;
     if(inspect==1)result=base.rgb;
     if(inspect==2)result=N*.5+.5;
     if(inspect==3)result=baseFrame[0]*.5+.5;
     if(inspect==4)result=vec3(metal,rough,mix(1,HZ_SAMPLE_OCCLUSION.r,u_Surface.w));
     if(inspect==5)result=clamp(result,0,1); // SDR inspection of pre-exposure radiance; numeric HDR remains FP32.
-    if(inspect==6)result=linearInspection?directTerm:clamp(directTerm,0,1);
+    if(inspect==6 || directGGX)result=linearInspection?directTerm:clamp(directTerm,0,1);
     if(inspect==7)result=linearInspection?diffuseTerm:clamp(diffuseTerm,0,1);
     if(inspect==8)result=linearInspection?specularTerm:clamp(specularTerm,0,1);
     if(inspect==9)result=prefilteredProbe;

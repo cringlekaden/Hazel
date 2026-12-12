@@ -6,7 +6,7 @@ assets, bake identities and outputs remain immutable. Multiscattering_v1 records
 the rejected legacy-LUT experiment; it is not silently promoted or overwritten.
 
 [Conditions](conditions.json) specify the frozen fixture revision, materials,
-roughness rows and exposure. [Evidence and limits](../../../../../../docs/design/ggx-multiscattering.md)
+roughness rows and exposure. Evidence and limits
 include linear FP32 direct/diffuse/specular components and native moving-light
 captures. PNGs are clamped SDR previews, not numerical references or product
 screenshots. Owner visual acceptance remains required.

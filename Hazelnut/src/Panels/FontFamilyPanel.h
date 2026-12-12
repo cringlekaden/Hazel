@@ -31,6 +31,8 @@ private:
     void PathField(const char* id,const char* label,std::filesystem::path& value,bool face,bool mark=true);
     void Inspect();
     void UpdatePreview();
+    void Specimen();
+    void PaintSpecimen();
     bool CanEdit() const;
     Ref<ProjectAssets> m_Assets;
     Scope<FontFamilyDocument> m_Document;
@@ -39,7 +41,9 @@ private:
     uint64_t m_Identity=0,m_CoverageEpoch=0;
     bool m_Open=false,m_Focused=false,m_Create=false,m_ResumeCreate=false,m_CoverageStale=true;
     int m_Style=0;
-    std::string m_AcceptedPreview,m_AtlasCoverage;
+    std::string m_AcceptedPreview, m_AtlasCoverage, m_SpecimenError;
+    uint64_t m_SpecimenEpoch = 0;
+    bool m_SpecimenStale = true, m_SpecimenNeedsPaint = false;
     Ref<Font> m_PreviewFont;
     Ref<Framebuffer> m_PreviewTarget, m_PreviewOutput;
 };

@@ -4,10 +4,28 @@
 #include "Hazel/Project/Project.h"
 #include "Hazel/Assets/ImportedAsset.h"
 #include "UI/PropertyUI.h"
+#include "UI/MaterialPreview.h"
 #include <imgui.h>
 #include <algorithm>
 namespace Hazel
 {
+void AuthoringPanel::ImportDroppedSource(const std::filesystem::path& source)
+{
+    if (!Require(EditorAction::EditAsset) || !Project::GetActive()) return;
+    auto folder = m_Editor.m_ContentBrowserPanel ? m_Editor.m_ContentBrowserPanel->Folder() : std::filesystem::path{};
+    if (folder==".") folder.clear();
+    auto ext = source.extension();
+    if (ext==".glb" || ext==".gltf") BeginImport(folder,source);
+    else if (ext==".hdr")
+    {
+        auto ref=Project::MakeAssetReference(Project::GetAssetDirectory(),source);
+        if (ref.is_absolute()) m_Environments.BeginExternalImport(folder,source);
+        else m_Environments.BeginCreate(ref.parent_path(),false,ref,true);
+    }
+    else if (ext==".png" || ext==".jpg" || ext==".jpeg" || ext==".bmp" || ext==".tga")
+        m_Sprites.BeginImport(folder,false,{},source);
+    else m_Editor.ActionFailed("Choose a glTF model, an image texture, or a Radiance HDR panorama");
+}
 void AuthoringPanel::BeginImport(const std::filesystem::path &folder,
                                  const std::filesystem::path &source)
 {
@@ -18,6 +36,11 @@ void AuthoringPanel::BeginImport(const std::filesystem::path &folder,
         file = FileDialogs::OpenFile("glTF (*.gltf, *.glb)\0*.gltf;*.glb\0");
     if (file.empty())
         return;
+    if (!m_ImportError.empty() && file==m_ImportSource)
+    {
+        m_ShowImport=true;
+        return;
+    }
     m_ImportSource = file;
     auto name = std::filesystem::u8path(file).stem().generic_u8string();
     for (auto &c : name)
@@ -29,10 +52,12 @@ void AuthoringPanel::BeginImport(const std::filesystem::path &folder,
     const auto parent = folder == "." ? std::filesystem::path{} : folder;
     m_ImportDestination = (parent / "Imported" / name).generic_u8string();
     m_ImportScene = -1;
+    m_ClipOnlyImport = false;
     m_ImportError.clear();
     m_ShowImport = true;
 }
-bool AuthoringPanel::StartImport(bool reimport, const std::filesystem::path &manifest)
+bool AuthoringPanel::StartImport(bool reimport, const std::filesystem::path &manifest, bool projectSource,
+                                 const std::filesystem::path &locatedSource)
 {
     if (!Require(EditorAction::StartTool) || !Require(EditorAction::EditAsset) ||
         !Project::GetActive())
@@ -51,6 +76,13 @@ bool AuthoringPanel::StartImport(bool reimport, const std::filesystem::path &man
             AssetPath(manifest, ".himport");
             request.Arguments = {"reimport-glb", request.Project.generic_u8string(),
                                  manifest.generic_u8string()};
+            if (!locatedSource.empty())
+            {
+                const auto reference = Project::MakeAssetReference(Project::GetAssetDirectory(), locatedSource);
+                AssetPath(reference);
+                request.Arguments.insert(request.Arguments.end(), {"--locate-source", reference.generic_u8string()});
+            }
+            if (projectSource) request.Arguments.insert(request.Arguments.end(),{"--source","project"});
             request.Artifact = Project::GetAssetDirectory() / manifest;
         }
         else
@@ -61,17 +93,32 @@ bool AuthoringPanel::StartImport(bool reimport, const std::filesystem::path &man
                 throw std::runtime_error("Choose an existing .gltf or .glb source file");
             auto destination = std::filesystem::u8path(m_ImportDestination);
             AssetPath(destination);
-            if (std::filesystem::exists(
-                    Project::ResolveOwnedAsset(Project::GetAssetDirectory(), destination)))
-                throw std::runtime_error("Destination exists; choose a new folder or select "
-                                         "Import.himport for Reimport");
-            request.Arguments = {source.extension() == ".gltf" ? "import-gltf" : "import-glb",
-                                 request.Project.generic_u8string(),
-                                 source.generic_u8string(),
-                                 destination.generic_u8string(),
-                                 "--scene",
-                                 std::to_string(m_ImportScene)};
-            request.Artifact = Project::GetAssetDirectory() / destination / "Import.himport";
+            if (m_ClipOnlyImport)
+            {
+                auto target = m_Editor.m_SceneHierarchyPanel.GetSelectedEntity();
+                if (!target || !target.HasComponent<MeshRendererComponent>())
+                    throw std::runtime_error("Select a skinned character to identify the compatible rig");
+                destination.replace_extension(".hclips");
+                request.Arguments = {"import-clips", request.Project.generic_u8string(), source.generic_u8string(),
+                    destination.generic_u8string(), target.GetComponent<MeshRendererComponent>().Mesh.generic_u8string(),
+                    "--scene", std::to_string(m_ImportScene)};
+                request.Artifact = Project::GetAssetDirectory() / destination;
+                request.Label = "Import glTF clips";
+            }
+            else
+            {
+                if (std::filesystem::exists(
+                        Project::ResolveOwnedAsset(Project::GetAssetDirectory(), destination)))
+                    throw std::runtime_error("Destination exists; choose a new folder or select "
+                                             "Import.himport for Reimport");
+                request.Arguments = {source.extension() == ".gltf" ? "import-gltf" : "import-glb",
+                                     request.Project.generic_u8string(),
+                                     source.generic_u8string(),
+                                     destination.generic_u8string(),
+                                     "--scene",
+                                     std::to_string(m_ImportScene)};
+                request.Artifact = Project::GetAssetDirectory() / destination / "Import.himport";
+            }
         }
         if (!m_Tools.Start(std::move(request)))
             throw std::runtime_error("A tool operation is already running");
@@ -93,17 +140,23 @@ void AuthoringPanel::ImportAssets()
         ImGui::SetNextWindowSize({560, 0}, ImGuiCond_FirstUseEver);
         if (ImGui::Begin("Import glTF", &m_ShowImport, ImGuiWindowFlags_AlwaysAutoResize))
         {
+            if (ImGui::TreeNode("Supported model features"))
+            {
             ImGui::TextWrapped(
-                "Static triangle meshes, UV0/UV1, and PNG, JPEG, WebP or KTX2/BasisU images. Keep external "
+                "Triangle meshes, UV0/UV1, and PNG, JPEG, WebP or KTX2/BasisU images. Skeletal imports support "
+                "one skin, up to 64 TRS takes and up to four positive influences per vertex. Keep external "
                 "buffers and images beside or below the source file. Unsupported "
                 "content is rejected with diagnostics. Produces native meshes, "
                 "materials and a detached prefab. Lit materials use scene-referred presentation.");
+                ImGui::TreePop();
+            }
             ImGui::BeginDisabled(m_Tools.Busy() || !Availability(EditorAction::EditAsset));
             PropertyUI::ReadOnly("source", "Source", m_ImportSource.c_str());
-            PropertyUI::Text("destination", "New asset folder", m_ImportDestination);
+            ImGui::Checkbox("Clips only · match selected character", &m_ClipOnlyImport);
+            PropertyUI::Text("destination", m_ClipOnlyImport ? "Clip library path" : "New asset folder", m_ImportDestination);
             PropertyUI::DragInt("scene", "Scene index", m_ImportScene, 1, -1, 9999);
             ImGui::TextDisabled("-1 selects the declared default or sole scene.");
-            if (ImGui::Button("Import"))
+            if (PropertyUI::PrimaryButton("Import"))
                 StartImport(false);
             ImGui::EndDisabled();
             if (m_Tools.Busy() && !m_Tools.Request().NativeExecutable.empty())
@@ -171,6 +224,8 @@ void AuthoringPanel::ImportAssets()
             PropertyUI::ReadOnly("manifest", "Import", m_MetadataImport.generic_u8string().c_str());
             PropertyUI::ReadOnly("source", "Owned source",
                                  manifest.Source.generic_u8string().c_str());
+            if (!manifest.ProjectSource.empty())
+                PropertyUI::ReadOnly("original-source","Original project source",manifest.ProjectSource.generic_u8string().c_str());
             PropertyUI::ReadOnly("generation", "Accepted generation",
                                  AssetKey(manifest.Generation).c_str());
             if (!manifest.SourceNotice.empty() && ImGui::TreeNode("Source copyright / attribution"))
@@ -182,6 +237,14 @@ void AuthoringPanel::ImportAssets()
                                "independent of source array order.");
             ImGui::BeginDisabled(!Availability(EditorAction::StartTool) || m_Tools.Busy() ||
                                  !m_MetadataError.empty());
+            if (!manifest.ProjectSource.empty() && ImGui::Button("Reimport original project source"))
+                StartImport(true,m_MetadataImport,true);
+            if (ImGui::Button("Locate project source..."))
+            {
+                const auto chosen = FileDialogs::OpenFile("glTF (*.gltf, *.glb)\0*.gltf;*.glb\0");
+                if (!chosen.empty())
+                    StartImport(true, m_MetadataImport, false, std::filesystem::u8path(chosen));
+            }
             if (ImGui::Button("Reimport owned source"))
                 StartImport(true, m_MetadataImport);
             ImGui::EndDisabled();
@@ -216,12 +279,19 @@ void AuthoringPanel::ImportAssets()
             {
                 auto &mesh = *resolution.Accepted;
                 ImGui::Separator();
+                MaterialPreview::Tile(assets,output.Output,96,2);
                 ImGui::TextUnformatted(mesh.Definition.Name.c_str());
                 PropertyUI::ReadOnly("mesh-file", "Mesh asset",
                                      output.Output.generic_u8string().c_str());
                 ImGui::Text("%zu vertices | %zu indices | %zu primitives",
                             mesh.Geometry.Vertices.size(), mesh.Geometry.Indices.size(),
                             mesh.Geometry.Primitives.size());
+                if (mesh.Geometry.Skeleton)
+                {
+                    const auto &clip = mesh.Geometry.Skeleton->Info();
+                    ImGui::Text("Clip: %s (%.3f s)", clip.Name.c_str(), clip.Duration);
+                    ImGui::Text("%u rig tracks | %zu bound joints", clip.Tracks, clip.Joints.size());
+                }
                 auto &b = mesh.Geometry.Bounds;
                 ImGui::Text("Local bounds: [%.3g, %.3g, %.3g] .. [%.3g, %.3g, %.3g]", b.Min.x,
                             b.Min.y, b.Min.z, b.Max.x, b.Max.y, b.Max.z);

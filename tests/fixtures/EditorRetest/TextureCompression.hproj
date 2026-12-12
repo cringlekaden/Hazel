@@ -1,0 +1,7 @@
+Project:
+  Version: 1
+  Name: Authored Texture Compression
+  ScriptProject: TextureCompression
+  StartScene: Gallery.hazel
+  AssetDirectory: Assets
+  ScriptModulePath: Scripts/TextureCompression.dll

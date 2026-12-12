@@ -52,3 +52,46 @@ namespace Hazel {
 	}
 
 }
+
+namespace Hazel {
+void Framebuffer::ToggleReconstruction()
+{
+    SetReconstruction(m_Reconstruction == ReconstructionMode::Basic ? ReconstructionMode::MetalFX :
+        m_Reconstruction == ReconstructionMode::MetalFX ? ReconstructionMode::MetalFXTemporal : ReconstructionMode::Basic);
+}
+void Framebuffer::ReportReconstruction(const std::string& active)
+{
+    std::string status = m_Reconstruction == ReconstructionMode::Basic ? "requested=basic active=" :
+        m_Reconstruction == ReconstructionMode::MetalFX ? "requested=metalfx active=" : "requested=metalfx-temporal active=";
+    status += active;
+    if (m_ReconstructionStatus != status) {
+        m_ReconstructionStatus = std::move(status);
+        if (m_ReportReconstruction) {
+            const auto layout = PresentationResolution();
+            HZ_CORE_INFO("Reconstruction {} scene={}x{} output={}x{}", m_ReconstructionStatus,
+                layout.Scene.Extent.x, layout.Scene.Extent.y, layout.Output.Extent.x, layout.Output.Extent.y);
+        }
+    }
+}
+Ref<Framebuffer> Framebuffer::BeginOutputComposition(Ref<Framebuffer>& storage)
+{
+    const auto output = PresentationResolution().Output;
+    if (m_ReconstructedPresentation) {
+        storage = std::move(m_ReconstructedPresentation);
+        auto raster = RenderCommand::GetRasterState();
+        raster.Viewport = {0,0,output.Extent.x,output.Extent.y};
+        RenderCommand::SetRasterState(raster);
+        return storage;
+    }
+    auto spec = GetSpecification();
+    spec.Width = output.Extent.x;
+    spec.Height = output.Extent.y;
+    if (!storage) storage = Create(spec);
+    else if (storage->GetSpecification().Width != spec.Width || storage->GetSpecification().Height != spec.Height)
+        storage->Resize(spec.Width, spec.Height);
+    storage->SetOutputSize(output.Allocation);
+    Unbind();
+    ReconstructTo(storage);
+    return storage;
+}
+}

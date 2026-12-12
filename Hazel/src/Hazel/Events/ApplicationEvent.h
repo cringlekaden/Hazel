@@ -1,6 +1,8 @@
 #pragma once
 
 #include "Event.h"
+#include <filesystem>
+#include <vector>
 
 namespace Hazel {
 
@@ -23,6 +25,18 @@ namespace Hazel {
     };
 
     class WindowLostFocusEvent : public Event {public: EVENT_CLASS_TYPE(WindowLostFocus) EVENT_CLASS_CATEGORY(EventCategoryApplication)};
+
+    class WindowFileDropEvent : public Event
+    {
+    public:
+        WindowFileDropEvent(int count, const char** names)
+        {
+            for (int i=0; i<count; ++i) Paths.push_back(std::filesystem::u8path(names[i]));
+        }
+        std::vector<std::filesystem::path> Paths;
+        EVENT_CLASS_TYPE(WindowFileDrop)
+        EVENT_CLASS_CATEGORY(EventCategoryApplication)
+    };
 
     class WindowCloseEvent : public Event
     {

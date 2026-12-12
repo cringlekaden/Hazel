@@ -11,6 +11,26 @@ namespace Hazel::PropertyUI
 namespace { thread_local EditActivity *s_Activity = nullptr; }
 ActivityScope::ActivityScope(EditActivity &activity):m_Previous(s_Activity){s_Activity=&activity;}
 ActivityScope::~ActivityScope(){s_Activity=m_Previous;}
+void ApplyEditorStyle()
+{
+    auto &style = ImGui::GetStyle();
+    style.FramePadding = {7, 4};
+    style.ItemSpacing = {7, 6};
+    style.CellPadding = {5, 3};
+    style.FrameRounding = 3;
+    style.GrabRounding = 3;
+    style.PopupRounding = 4;
+    auto &colors = style.Colors;
+    colors[ImGuiCol_WindowBg] = {.083f, .093f, .108f, 1};
+    colors[ImGuiCol_PopupBg] = {.105f, .12f, .14f, 1};
+    colors[ImGuiCol_FrameBg] = {.14f, .16f, .18f, 1};
+    colors[ImGuiCol_FrameBgHovered] = {.19f, .23f, .26f, 1};
+    colors[ImGuiCol_FrameBgActive] = {.21f, .29f, .34f, 1};
+    colors[ImGuiCol_Header] = {.14f, .23f, .29f, 1};
+    colors[ImGuiCol_HeaderHovered] = {.18f, .30f, .39f, 1};
+    colors[ImGuiCol_HeaderActive] = {.18f, .36f, .47f, 1};
+    colors[ImGuiCol_TabActive] = {.15f, .24f, .30f, 1};
+}
 void Help(const char *text)
 {
     if (text && *text && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled | ImGuiHoveredFlags_DelayNormal))
@@ -21,6 +41,15 @@ void Help(const char *text)
         ImGui::PopTextWrapPos();
         ImGui::EndTooltip();
     }
+}
+bool PrimaryButton(const char *label)
+{
+    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(.18f, .32f, .42f, 1));
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(.23f, .41f, .52f, 1));
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(.15f, .27f, .36f, 1));
+    const bool pressed = ImGui::Button(label);
+    ImGui::PopStyleColor(3);
+    return pressed;
 }
 void Validation(const char *text)
 {
@@ -49,7 +78,7 @@ Row::Row(const char *key, const char *label, Options options) : m_Options(option
                                 ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_NoSavedSettings);
     if (m_Table)
     {
-        const float labelWidth = std::min(std::clamp(width * .35f, font * 8.f, font * 14.f),
+        const float labelWidth = std::min(std::clamp(width * .29f, font * 4.5f, font * 12.f),
                                           std::max(font * 3.f, width * .45f));
         ImGui::TableSetupColumn("Label", ImGuiTableColumnFlags_WidthFixed, labelWidth);
         // Explicit weight avoids content-derived 0/0 sizing on a newly appearing row.
@@ -187,28 +216,28 @@ EditResult Vector(const char *key, const char *label, float *value, int axes, fl
 {
     Row row(key, label, options);
     EditResult result;
-    const float width = ImGui::GetContentRegionAvail().x, button = ImGui::GetFrameHeight();
-    const float spacing = ImGui::GetStyle().ItemSpacing.x;
-    const float minimumNumber = std::max(ImGui::GetFontSize() * 3.5f,
-                                        ImGui::CalcTextSize("-000.00").x + ImGui::GetStyle().FramePadding.x * 2);
+    const float width = ImGui::GetContentRegionAvail().x;
+    const float button = ImGui::CalcTextSize("W").x + 4.f;
+    const float spacing = ImGui::GetStyle().ItemInnerSpacing.x;
+    const float minimumNumber = ImGui::CalcTextSize("-0.00").x + 6.f;
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {2.f, ImGui::GetStyle().FramePadding.y});
     const int perLine = std::clamp(int((width + spacing) / (button + minimumNumber + spacing)), 1, axes);
     const float group = (width - spacing * (perLine - 1)) / perLine;
     const char *names[] = {"X", "Y", "Z", "W"};
-    const ImVec4 colors[] = {{.8f, .1f, .15f, 1}, {.2f, .7f, .2f, 1},
-                            {.1f, .25f, .8f, 1}, {.55f, .3f, .7f, 1}};
+    const ImVec4 colors[] = {{.94f, .57f, .59f, 1}, {.59f, .83f, .65f, 1},
+                            {.53f, .73f, .95f, 1}, {.82f, .67f, .91f, 1}};
     for (int axis = 0; axis < axes; ++axis)
     {
         ImGui::PushID(axis);
         if (axis % perLine)
             ImGui::SameLine(0, spacing);
         const auto color = colors[axis];
-        ImGui::PushStyleColor(ImGuiCol_Button, color);
-        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, {color.x + .1f, color.y + .1f, color.z + .1f, 1});
-        ImGui::PushStyleColor(ImGuiCol_ButtonActive, {color.x * .8f, color.y * .8f, color.z * .8f, 1});
+        ImGui::PushStyleColor(ImGuiCol_Text, color);
+        ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_FrameBg));
         auto *bold = ImGui::GetIO().Fonts->Fonts[0];
         ImGui::PushFont(bold);
         ImGui::BeginDisabled(!defaults);
-        if (ImGui::Button(names[axis], {button, button}))
+        if (ImGui::Button(names[axis], {button, ImGui::GetFrameHeight()}))
         {
             if(s_Activity){s_Activity->Item=ImGui::GetItemID();s_Activity->Label=label;s_Activity->Changed=s_Activity->Committed=true;}
             const auto reset = ResetAxis(value, axes, axis, defaults);
@@ -222,7 +251,7 @@ EditResult Vector(const char *key, const char *label, float *value, int axes, fl
         Help(options.DisabledReason ? options.DisabledReason : hint);
         ImGui::EndDisabled();
         ImGui::PopFont();
-        ImGui::PopStyleColor(3);
+        ImGui::PopStyleColor(2);
         ImGui::SameLine(0, 0); // Recognizable axis button attached immediately to its numeric field.
         ImGui::SetNextItemWidth(std::max(1.f, group - button));
         auto edit =
@@ -231,6 +260,7 @@ EditResult Vector(const char *key, const char *label, float *value, int axes, fl
         result.Committed |= edit.Committed;
         ImGui::PopID();
     }
+    ImGui::PopStyleVar();
     return result;
 }
 EditResult ResetAxis(float *value, int axes, int axis, const float *defaults)

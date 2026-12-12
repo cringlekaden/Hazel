@@ -37,6 +37,6 @@ struct DataImage
 };
 DataImage DecodeDataImage(std::string_view uri);
 ImportedSceneData ReadDocument(std::string_view bytes, bool binary, int scene,
-                               const std::function<bool()> &cancel, SourceResources &resources);
+                               const std::function<bool()> &cancel, SourceResources &resources, bool clipsOnly = false);
 }
 }

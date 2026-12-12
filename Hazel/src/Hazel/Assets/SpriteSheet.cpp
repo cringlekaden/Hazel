@@ -1,5 +1,6 @@
 #include "hzpch.h"
 #include "SpriteSheet.h"
+#include "SpriteStateGraph.h"
 #include "Hazel/Core/DocumentSchema.h"
 #include "Hazel/Core/FileDocument.h"
 #include <yaml-cpp/yaml.h>
@@ -176,10 +177,11 @@ void WriteAnimationReference(YAML::Emitter& out,const AnimationReference& r) {
     out<<YAML::BeginMap<<YAML::Key<<"Sheet"<<YAML::Value<<r.Sheet.generic_u8string()<<YAML::Key<<"ClipID"<<YAML::Value<<YAML::DoubleQuoted<<SpriteIDText(r.Clip)<<YAML::EndMap;
 }
 SpriteAnimationSettings ReadSpriteAnimationSettings(const YAML::Node& n) {
-    Keys(n,{"DefaultClip","Autoplay","Speed"});SpriteAnimationSettings result;
+    Keys(n,{"DefaultClip","Autoplay","Speed","Graph"});SpriteAnimationSettings result;
     result.DefaultClip=ReadAnimationReference(n["DefaultClip"]);
     if(n["Autoplay"])result.Autoplay=n["Autoplay"].as<bool>();
     if(n["Speed"])result.Speed=n["Speed"].as<double>();
+    if(n["Graph"])result.Graph=SpriteGraphReference(std::filesystem::u8path(n["Graph"].as<std::string>()));
     if(!std::isfinite(result.Speed) || result.Speed<0)throw std::runtime_error("Animation speed must be finite and nonnegative");
     return result;
 }
@@ -187,7 +189,9 @@ void WriteSpriteAnimationSettings(YAML::Emitter& out,const SpriteAnimationSettin
     if(!std::isfinite(settings.Speed) || settings.Speed<0)throw std::runtime_error("Animation speed must be finite and nonnegative");
     out<<YAML::BeginMap<<YAML::Key<<"DefaultClip"<<YAML::Value;
     if(settings.DefaultClip.Clip)WriteAnimationReference(out,settings.DefaultClip);else out<<YAML::Null;
-    out<<YAML::Key<<"Autoplay"<<YAML::Value<<settings.Autoplay<<YAML::Key<<"Speed"<<YAML::Value<<settings.Speed<<YAML::EndMap;
+    out<<YAML::Key<<"Autoplay"<<YAML::Value<<settings.Autoplay<<YAML::Key<<"Speed"<<YAML::Value<<settings.Speed;
+    if(!settings.Graph.empty())out<<YAML::Key<<"Graph"<<YAML::Value<<SpriteGraphReference(settings.Graph).generic_u8string();
+    out<<YAML::EndMap;
 }
 SpriteSource ReadSpriteSource(const YAML::Node& component) {
     if(!component["Source"]) {

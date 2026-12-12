@@ -7,6 +7,8 @@
 
 namespace Hazel {
 class MetalDevice;
+struct MetalSpatialScaler;
+struct MetalFXTemporal;
 struct SceneCameraView;
 struct AmbientOcclusionTiming;
 struct AmbientOcclusionSettings;
@@ -34,12 +36,25 @@ public:
     ~MetalFramebuffer() override = default;
     MetalFramebuffer(const MetalFramebuffer&) = delete;
     MetalFramebuffer& operator=(const MetalFramebuffer&) = delete;
-    void PrepareAmbientOcclusion(const Ref<Framebuffer>& depth, const SceneCameraView& camera, const AmbientOcclusionSettings& settings, unsigned debugView, const std::shared_ptr<AmbientOcclusionTiming>& timing, unsigned temporalPhase = 0);
+    void PrepareAmbientOcclusion(const Ref<Framebuffer>& depth, const SceneCameraView& camera, const AmbientOcclusionSettings& settings, unsigned debugView, const std::shared_ptr<AmbientOcclusionTiming>& timing, unsigned temporalPhase = 0, bool halfResolution = false);
     void SetTemporalProducer(bool motion = false); // Private same-queue scratch; never a presentation/readback target.
+    void BeginOpaqueMultisampling(unsigned samples);
+    void EndOpaqueMultisampling();
+    void UseOpaqueCoverageSpecialization();
+    void AttachSpatialReflectionCenter(const Ref<Framebuffer>& center, const std::shared_ptr<std::atomic<bool>>& submitted);
+    bool TemporalReconstructionActive() const override { return m_TemporalActive; }
+    std::shared_ptr<MetalFXTemporal> SelectTemporal(const ViewResolution& layout, bool eligible, std::shared_ptr<MetalFXTemporal>& history, glm::uvec4& previousExtent);
+    void SetOpticalGuideExtent(glm::uvec2 extent) { m_OpticalExtent = extent; }
     void SetWorldProducer(); // Private world intermediate, consumed only by CompositeWorldTo.
-    void ResolveTemporal(const Ref<Framebuffer>& radiance, const Ref<Framebuffer>& motion,
+    // Double-size input integrates four spatial samples. The coverage study
+    // accepts a shared or lower-rate shaded grid with exact output-size motion.
+    void ReconstructOpaque(const Ref<Framebuffer>& radiance, const Ref<Framebuffer>& motion,
         glm::vec2 jitter, bool valid, unsigned debug, const glm::mat4& skyMotion, unsigned skyMode,
-        const std::shared_ptr<std::atomic<bool>>& submitted, const std::shared_ptr<TemporalTiming>& timing);
+        const std::shared_ptr<std::atomic<bool>>& submitted, const std::shared_ptr<TemporalTiming>& timing,
+        unsigned coverageLayers = 0, const Ref<Framebuffer>& coverageRaster = {});
+    void ReconstructTemporal(const Ref<Framebuffer>& color, const Ref<Framebuffer>& motion, const Ref<Framebuffer>& stable,
+        const std::shared_ptr<MetalFXTemporal>& scaler, glm::vec2 jitter, bool valid,
+        const std::shared_ptr<std::atomic<bool>>& submitted, const std::shared_ptr<std::atomic<bool>>& previous);
     void Bind() override;
     void Unbind() override;
     void PrepareShadowDepth(const Ref<Framebuffer>& depth, ShadowMapKind kind) override;
@@ -60,9 +75,11 @@ public:
     int ReadPixel(uint32_t attachment, int x, int y) override;
     float ReadDepthPixel(int x, int y) override;
     void ClearAttachment(uint32_t attachment, int value) override;
-    void EncodeOutput(const Ref<Framebuffer>& destination = {}) override;
+    void ReconstructTo(const Ref<Framebuffer>& destination) override;
+        void EncodeOutput(const Ref<Framebuffer>& destination = {}) override;
     void DrawEntityOutlineTo(const Ref<Framebuffer>& destination, int entity, int radius, glm::vec4 color) override;
-    void ResolveReflectionsTo(const Ref<Framebuffer>& destination, const ScreenReflectionResolve& parameters) override;
+    void ResolveReflectionsTo(const Ref<Framebuffer>& destination, const ScreenReflectionResolve& parameters,
+                                          const Ref<Framebuffer>& planar = {}) override;
     void CompositeWorldTo(const Ref<Framebuffer>& destination, float exposure,
         const BloomPyramid* bloom = nullptr, const ExposureMeterPass* meter = nullptr,
         const DepthOfFieldPass* defocus = nullptr, const CameraMotionPass* shutter = nullptr,
@@ -75,10 +92,13 @@ public:
     std::shared_ptr<const MetalFramebufferAttachments> Snapshot() const { return m_Attachments; }
 private:
     static void Validate(const FramebufferSpecification& specification);
-    std::shared_ptr<const MetalFramebufferAttachments> Allocate(uint32_t width, uint32_t height, bool temporalHistory = false) const;
+    std::shared_ptr<const MetalFramebufferAttachments> Allocate(uint32_t width, uint32_t height,
+        bool temporalHistory = false, bool layeredHistory = false) const;
+    void PrepareReconstruction();
     MetalRendererAPI& Backend() const;
     size_t ReadIndex(int x, int y);
     std::shared_ptr<MetalDevice> m_Device;
+    std::vector<std::shared_ptr<MetalSpatialScaler>> m_SpatialPool;
     FramebufferSpecification m_Specification;
     std::shared_ptr<const MetalFramebufferAttachments> m_Attachments;
     std::shared_ptr<MetalRenderer2DFrame> m_Frame;
@@ -87,7 +107,13 @@ private:
     std::shared_ptr<MetalAOPipelines> m_AOPipelines;
     std::shared_ptr<MetalAOResources> m_AOResources;
     std::vector<std::shared_ptr<MetalAOCounters>> m_AOCounters;
-    std::shared_ptr<MetalTemporalPipeline> m_TemporalPipeline;
+    bool m_TemporalActive = false;
+    glm::uvec2 m_OpticalExtent{0};
+    std::shared_ptr<MetalFramebuffer> m_OpticalGuide;
+    std::string m_FXReason;
+    std::shared_ptr<MetalTemporalPipeline> m_GeometryCompositePipeline;
+    std::shared_ptr<MetalTemporalPipeline> m_TemporalPipeline, m_SpatialPipeline, m_TemporalCoveragePipeline,
+        m_TemporalLayeredPipeline;
     std::shared_ptr<MetalTemporalHistory> m_TemporalPrevious;
     std::vector<std::shared_ptr<const MetalFramebufferAttachments>> m_TemporalColors;
     std::vector<std::shared_ptr<MetalTemporalCounters>> m_TemporalCounters;

@@ -22,7 +22,7 @@ layout(binding=10) uniform sampler2D u_Dirt;
 layout(binding=11) uniform sampler2D u_GradeLUT;
 layout(std140,binding=5) uniform Presentation {
     vec4 u_Presentation, u_Defocus, u_Sensor, u_Gate, u_DirtSettings;
-    vec4 u_WhiteR, u_WhiteG, u_WhiteB, u_Tone, u_LUTScale, u_LUTBias;
+    vec4 u_WhiteR, u_WhiteG, u_WhiteB, u_Tone, u_LUTScale, u_LUTBias, u_OpticalPixelScale;
 };
 // SHUTTER RECONSTRUCTION
 vec3 reconstructShutter(vec3 sceneColor, ivec2 pixel, float mode)
@@ -61,9 +61,9 @@ vec4 sampleDefocusLayer(sampler2D layer, vec2 uv, bool explicitFiltering)
     vec4 d = texelFetch(layer, clamp(base + ivec2(1, 1), ivec2(0), last), 0);
     return mix(mix(a, b, t.x), mix(c, d, t.x), t.y);
 }
-vec3 reconstructDefocus(vec3 world, ivec2 pixel, vec4 lens, bool nearInfluences)
+vec3 reconstructDefocus(vec3 world, ivec2 pixel, ivec2 depthPixel, vec4 lens, bool nearInfluences)
 {
-    float depth = texelFetch(u_DefocusDepth, pixel, 0).r;
+    float depth = texelFetch(u_DefocusDepth, depthPixel, 0).r;
     float coc = (depth - lens.x) * lens.y;
     vec2 uv = (vec2(pixel) + .5) / (2.0 * vec2(textureSize(u_DefocusNear, 0)));
     if (abs(coc) > .75) {
@@ -90,10 +90,11 @@ vec3 neutral(vec3 radiance){
 }
 vec3 reconstructWorld(vec3 world, ivec2 pixel)
 {
-    if (u_Presentation.w > .5) world = reconstructShutter(world, pixel, u_Presentation.w);
+    ivec2 opticalPixel = ivec2((vec2(pixel) + .5) * u_OpticalPixelScale.xy);
+    if (u_Presentation.w > .5) world = reconstructShutter(world, opticalPixel, u_Presentation.w);
     if (u_Defocus.w > .5) {
-        bool nearInfluences = texelFetch(u_DefocusBounds, pixel / 16, 0).x >= .5;
-        world = reconstructDefocus(world, pixel, u_Defocus, nearInfluences);
+        bool nearInfluences = texelFetch(u_DefocusBounds, opticalPixel / 16, 0).x >= .5;
+        world = reconstructDefocus(world, opticalPixel, pixel, u_Defocus, nearInfluences);
     }
     return world;
 }

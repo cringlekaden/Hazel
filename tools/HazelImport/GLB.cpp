@@ -1,3 +1,7 @@
+#include <locale>
+#include <sstream>
+#include <tuple>
+#include "SkeletalCook.h"
 #include "ImportedSceneData.h"
 #include "Allocation.h"
 #include "tiny_gltf_v3.h"
@@ -251,7 +255,7 @@ struct Accessor
         return Normalized ? double(value) / (Component == 5121 ? 255. : 65535.) : value;
     }
 };
-enum class AccessorUse { Position, Direction, TexCoord, Color, Index };
+enum class AccessorUse { Position, Direction, TexCoord, Color, Index, Joint, Weight, Curve };
 Accessor ReadAccessor(const tg3_model &m, const BufferViews &views,
                       int index, int components, AccessorUse use,
                       bool quantization = false)
@@ -259,14 +263,17 @@ Accessor ReadAccessor(const tg3_model &m, const BufferViews &views,
     auto &a = At(m.accessors, m.accessors_count, index, "accessor");
     const auto *base = a.buffer_view >= 0 ?
         &At(m.buffer_views, m.buffer_views_count, a.buffer_view, "accessor bufferView") : nullptr;
-    auto type = components == 1 ? TG3_TYPE_SCALAR : components;
+    auto type = components == 1 ? TG3_TYPE_SCALAR : components == 16 ? TG3_TYPE_MAT4 : components;
     Require(a.type == type, "accessor has the wrong vector shape");
     const bool indices = use == AccessorUse::Index;
     const bool floating = a.component_type == 5126 && !a.normalized;
     const bool signedInteger = a.component_type == 5120 || a.component_type == 5122;
     const bool unsignedInteger = a.component_type == 5121 || a.component_type == 5123;
-    const bool coreAttribute = floating || ((use == AccessorUse::TexCoord || use == AccessorUse::Color) &&
-                                             unsignedInteger && a.normalized);
+    const bool coreAttribute = use == AccessorUse::Joint ? unsignedInteger && !a.normalized :
+        floating || ((use == AccessorUse::TexCoord || use == AccessorUse::Color || use == AccessorUse::Weight) &&
+                     unsignedInteger && a.normalized);
+    if (use == AccessorUse::Curve)
+        Require(!base || !base->byte_stride, "Skeletal curve/bind accessor must be tightly packed");
     const bool extendedAttribute = quantization &&
         (((use == AccessorUse::Position || use == AccessorUse::TexCoord) && (signedInteger || unsignedInteger)) ||
          (use == AccessorUse::Direction && signedInteger && a.normalized));
@@ -455,7 +462,16 @@ void Transform(const tg3_node &n, ImportedNodeData &out)
         original = glm::translate(glm::mat4(1), out.Translation) * glm::toMat4(rotation) *
                    glm::scale(glm::mat4(1), out.Scale);
     }
+    const auto basis = glm::mat3_cast(glm::normalize(glm::dquat(rotation)));
+    const auto cosine = std::hypot(basis[0][0], basis[0][1]);
+    const auto pitch = std::atan2(-basis[0][2], cosine);
+    // Native Euler angles use Rz * Ry * Rx. At gimbal lock only the
+    // combined yaw/roll is observable, so select the representative with z=0.
     out.Rotation = glm::eulerAngles(rotation);
+    if (cosine < .005)
+        out.Rotation = cosine > 1e-7 ?
+        glm::vec3(std::atan2(basis[1][2], basis[2][2]), pitch, std::atan2(basis[0][1], basis[0][0])) :
+        glm::vec3(std::atan2(-basis[2][1], basis[1][1]), pitch, 0);
     auto rebuilt = glm::translate(glm::mat4(1), out.Translation) *
                    glm::toMat4(glm::quat(out.Rotation)) * glm::scale(glm::mat4(1), out.Scale);
     for (int c = 0; c < 4; ++c)
@@ -506,7 +522,7 @@ void ValidateHierarchy(const tg3_model &m)
 }
 } // namespace
 ImportedSceneData GLBPrivate::ReadDocument(std::string_view bytes, bool binary, int scene,
-                                           const Cancel &cancel, SourceResources &resources)
+                                           const Cancel &cancel, SourceResources &resources, bool clipsOnly)
 {
     CheckCancelled(cancel);
     OperationProgress::Report("Validating glTF framing and semantics");
@@ -533,10 +549,10 @@ ImportedSceneData GLBPrivate::ReadDocument(std::string_view bytes, bool binary, 
                                      &error) &&
                     !hz_import_memory_failed(),
                 "malformed JSON or 64 MiB JSON allocation limit exceeded");
-        semantics = Preflight(root.Value);
+        semantics = Preflight(root.Value, clipsOnly);
     }
     Require(!hz_import_memory_live(), "JSON preflight did not release memory");
-    if (semantics.HasAnimation)
+    if (semantics.HasAnimation && !semantics.HasSkin && !clipsOnly)
         OperationProgress::Report("Animation playback is deferred; importing authored static node transforms");
     if (semantics.UsesDefaultVariants)
         OperationProgress::Report("KHR_materials_variants: using source default materials; variant switching is unavailable");
@@ -586,10 +602,12 @@ ImportedSceneData GLBPrivate::ReadDocument(std::string_view bytes, bool binary, 
         for (size_t i = size_t(m.buffers[0].byte_length); i < frame.Bin.size(); ++i)
             Require(frame.Bin[i] == 0, "BIN padding must be zero");
     }
-    Require(m.meshes_count && m.meshes_count <= 1024 && m.materials_count <= 4096 &&
+    Require((clipsOnly || m.meshes_count) && m.meshes_count <= 1024 && m.materials_count <= 4096 &&
                 m.images_count <= 1024 && m.nodes_count <= 10000 && m.scenes_count &&
                 m.scenes_count <= 10000,
             "unsupported model counts/no scene geometry");
+    Require(!clipsOnly || (!m.meshes_count && !m.skins_count && !m.materials_count && !m.images_count),
+        "Clip-only glTF must contain the matching rig nodes and TRS channels");
     ValidateHierarchy(m);
     const BufferViews views(m, semantics, cancel);
     const auto &materialSemantics = semantics.Materials;
@@ -897,6 +915,51 @@ ImportedSceneData GLBPrivate::ReadDocument(std::string_view bytes, bool binary, 
             for (size_t k = 0; k < p.Vertices.size(); ++k)
                 for (int c = 0; c < 3; ++c)
                     p.Vertices[k].Position[c] = float(position.Read(k, c));
+            if (Attribute(primitive, "JOINTS_0") >= 0 || Attribute(primitive, "WEIGHTS_0") >= 0 ||
+                Attribute(primitive, "JOINTS_1") >= 0 || Attribute(primitive, "WEIGHTS_1") >= 0)
+            {
+                const auto joints = At(m.skins, m.skins_count, 0, "skin");
+                Require(joints.joints_count && joints.joints_count <= SkeletalRigNodeLimit, "Invalid skin joint count");
+                const auto decode = [&](const char *jointName, const char *weightName, bool optional) {
+                    const int j = Attribute(primitive, jointName), w = Attribute(primitive, weightName);
+                    if (optional && j < 0 && w < 0)
+                        return;
+                    const auto indices = ReadAccessor(m, views, j, 4, AccessorUse::Joint);
+                    const auto weights = ReadAccessor(m, views, w, 4, AccessorUse::Weight);
+                    Require(indices.Count == position.Count && weights.Count == position.Count, "Skin attribute count mismatch");
+                    for (size_t k = 0; k < p.Vertices.size(); ++k)
+                    {
+                        auto &v = p.Vertices[k];
+                        for (int c = 0; c < 4; ++c)
+                        {
+                            const auto joint = unsigned(indices.Read(k, c));
+                            const auto weight = float(weights.Read(k, c));
+                            Require(joint < joints.joints_count && weight >= 0 && weight <= 1,
+                                "Skin influence has invalid joint or weight");
+                            if (!weight)
+                                continue;
+                            int slot = 0;
+                            for (; slot < 4 && v.Weights[slot] > 0; ++slot)
+                                Require(v.Joints[slot] != joint, "Repeated positive skin influence");
+                            Require(slot < 4, "More than four positive skin influences");
+                            v.Joints[slot] = joint;
+                            v.Weights[slot] = weight;
+                        }
+                    }
+                };
+                decode("JOINTS_0", "WEIGHTS_0", false);
+                decode("JOINTS_1", "WEIGHTS_1", true);
+                const auto first = m.accessors[Attribute(primitive, "WEIGHTS_0")].component_type;
+                const int secondIndex = Attribute(primitive, "WEIGHTS_1");
+                const auto second = secondIndex < 0 ? first : m.accessors[secondIndex].component_type;
+                const float tolerance = first == 5126 || second == 5126 ? 0.001f : 0.000001f;
+                for (auto &v : p.Vertices)
+                {
+                    const float sum = glm::dot(v.Weights, glm::vec4(1));
+                    Require(std::abs(sum - 1) <= tolerance, "Skin weights must sum to one");
+                    v.Weights /= sum;
+                }
+            }
             bool quantizedFrame = false;
             for (auto key : {"NORMAL", "TANGENT", "TEXCOORD_0", "TEXCOORD_1", "COLOR_0"})
             {
@@ -995,7 +1058,9 @@ ImportedSceneData GLBPrivate::ReadDocument(std::string_view bytes, bool binary, 
         d.Meshes.push_back(std::move(out));
     }
     // Only the selected hierarchy is published. Source array indices remain provenance.
-    const auto copy = [&](auto &&self, int index) -> int {
+    std::vector<int> trackForNode(m.nodes_count, -1);
+    std::vector<SkeletalRest> rest;
+    const auto copy = [&](auto &&self, int index, int parent) -> int {
         const auto &node = m.nodes[index];
         int target = int(d.Nodes.size());
         ImportedNodeData out;
@@ -1003,16 +1068,201 @@ ImportedSceneData GLBPrivate::ReadDocument(std::string_view bytes, bool binary, 
         out.SourceKey = "node:" + std::to_string(index);
         out.Mesh = node.mesh;
         Transform(node, out);
+        trackForNode[index] = target;
+        if (m.skins_count || clipsOnly)
+            rest.push_back({out.SourceKey, out.Translation, out.Scale,
+                node.has_matrix ? glm::quat(out.Rotation) :
+                    glm::normalize(glm::quat(float(node.rotation[3]), float(node.rotation[0]),
+                                             float(node.rotation[1]), float(node.rotation[2]))), parent});
         d.Nodes.push_back(std::move(out));
         for (uint32_t j = 0; j < node.children_count; ++j)
         {
-            int child = self(self, node.children[j]);
+            int child = self(self, node.children[j], target);
             d.Nodes[target].Children.push_back(child);
         }
         return target;
     };
     for (uint32_t i = 0; i < selected.nodes_count; ++i)
-        d.Roots.push_back(copy(copy, selected.nodes[i]));
+        d.Roots.push_back(copy(copy, selected.nodes[i], -1));
+    if (m.skins_count || clipsOnly)
+    {
+        Require((clipsOnly || m.skins_count == 1) && m.animations_count <= 64 &&
+            !rest.empty() && rest.size() <= SkeletalRigNodeLimit,
+            "Skeletal import supports one skin, up to 64 clips and at most 256 rig nodes");
+        Require(!clipsOnly || m.animations_count != 0, "Clip-only source has no animation takes");
+        const auto trackOf = [&](int index) {
+            const auto track = At(trackForNode.data(), unsigned(trackForNode.size()), index, "skeletal node");
+            Require(track >= 0, "Skeletal node is outside the selected scene");
+            return unsigned(track);
+        };
+        std::vector<SkinJoint> joints;
+        if (!clipsOnly)
+        {
+            const auto &skin = m.skins[0];
+            Require(skin.joints_count && skin.joints_count <= rest.size(), "Invalid skeletal joint list");
+            for (unsigned i = 0; i < skin.joints_count; ++i)
+                joints.push_back({trackOf(skin.joints[i]), glm::mat4(1)});
+            if (skin.skeleton >= 0)
+            {
+                const int root = int(trackOf(skin.skeleton));
+                for (const auto &joint : joints)
+                {
+                    int node = int(joint.Track);
+                    while (node >= 0 && node != root)
+                        node = rest[node].Parent;
+                    Require(node == root, "skin.skeleton is not an ancestor of every joint");
+                }
+            }
+            if (skin.inverse_bind_matrices >= 0)
+            {
+                const auto matrices = ReadAccessor(m, views, skin.inverse_bind_matrices, 16, AccessorUse::Curve);
+                Require(matrices.Count == joints.size(), "Inverse bind count does not match joint count");
+                for (unsigned i = 0; i < joints.size(); ++i)
+                    for (int c = 0; c < 4; ++c)
+                        for (int r = 0; r < 4; ++r)
+                            joints[i].InverseBind[c][r] = float(matrices.Read(i, c*4+r));
+            }
+        }
+        struct SourceClip
+        {
+            std::string Name, ID;
+            std::vector<SkeletalCurve> Curves;
+        };
+        std::vector<SourceClip> clips;
+        for (unsigned clipIndex = 0; clipIndex < m.animations_count; ++clipIndex)
+        {
+            const auto &animation = m.animations[clipIndex];
+            Require(animation.channels_count && animation.channels_count <= rest.size() * 3,
+                "Invalid skeletal animation channel count");
+            std::set<std::pair<unsigned, SkeletalProperty>> targets;
+            std::vector<SkeletalCurve> curves;
+            size_t keyCount = 0;
+            for (unsigned i = 0; i < animation.channels_count; ++i)
+            {
+                CheckCancelled(cancel);
+                const auto &channel = animation.channels[i];
+                const unsigned track = trackOf(channel.target.node);
+                const auto &node = m.nodes[channel.target.node];
+                Require(!node.has_matrix, "Skeletal channel targets a node with an authored matrix");
+                const auto path = String(channel.target.path);
+                Require(path == "translation" || path == "rotation" || path == "scale", "Unsupported skeletal channel target");
+                const auto property = path == "translation" ? SkeletalProperty::Translation :
+                    path == "rotation" ? SkeletalProperty::Rotation : SkeletalProperty::Scale;
+                Require(targets.emplace(track, property).second, "Duplicate skeletal channel target");
+                const auto &sampler = At(animation.samplers, animation.samplers_count, channel.sampler, "animation sampler");
+                const auto interpolation = String(sampler.interpolation);
+                Require(interpolation.empty() || interpolation == "LINEAR" || interpolation == "STEP" ||
+                    interpolation == "CUBICSPLINE", "Unsupported skeletal interpolation");
+                const auto mode = interpolation == "STEP" ? CurveInterpolation::Step :
+                    interpolation == "CUBICSPLINE" ? CurveInterpolation::Cubic : CurveInterpolation::Linear;
+                const auto times = ReadAccessor(m, views, sampler.input, 1, AccessorUse::Curve);
+                const int dimensions = property == SkeletalProperty::Rotation ? 4 : 3;
+                const auto values = ReadAccessor(m, views, sampler.output, dimensions, AccessorUse::Curve);
+                const bool cubic = mode == CurveInterpolation::Cubic;
+                Require(values.Count == times.Count * (cubic ? 3 : 1) && (!cubic || times.Count >= 2),
+                    "Skeletal channel input/output counts disagree");
+                keyCount += times.Count;
+                Require(keyCount <= 16384, "Skeletal clip exceeds source key limit");
+                SkeletalCurve curve{track, property, mode, {}, {}};
+                for (unsigned k = 0; k < times.Count; ++k)
+                {
+                    const float time = float(times.Read(k, 0));
+                    Require(time >= 0 && (curve.Times.empty() || time > curve.Times.back()),
+                        "Skeletal key times must be nonnegative and strictly increasing");
+                    curve.Times.push_back(time);
+                }
+                for (unsigned k = 0; k < values.Count; ++k)
+                {
+                    glm::dvec4 value(0);
+                    for (int c = 0; c < dimensions; ++c)
+                        value[c] = values.Read(k, c);
+                    if (dimensions == 4 && (!cubic || k % 3 == 1))
+                    {
+                        Require(std::abs(glm::dot(value, value) - 1) < 0.0002, "Skeletal rotation key must be unit length");
+                        value = glm::normalize(value);
+                    }
+                    curve.Values.push_back(value);
+                }
+                curves.push_back(std::move(curve));
+            }
+            std::sort(curves.begin(), curves.end(), [](const auto &a, const auto &b) {
+                return std::tie(a.Track, a.Property) < std::tie(b.Track, b.Property);
+            });
+            std::ostringstream identity;
+            identity.imbue(std::locale::classic());
+            identity << std::hexfloat;
+            for (const auto &curve : curves)
+            {
+                identity << curve.Track << ':' << int(curve.Property) << ':' << int(curve.Interpolation) << ' ';
+                for (auto time : curve.Times) identity << time << ' ';
+                identity << ':';
+                for (const auto &value : curve.Values)
+                    for (int axis = 0; axis < 4; ++axis) identity << value[axis] << ' ';
+                identity << ';';
+            }
+            clips.push_back({Name(animation.name, "Clip", clipIndex), AssetHash(identity.str()), std::move(curves)});
+        }
+        if (clips.empty())
+        {
+            // Keep the rig usable through the same checked bind/pose path with no authored take.
+            const glm::dvec4 translation(rest.front().Translation, 0);
+            SkeletalCurve constant;
+            constant.Track = 0;
+            constant.Property = SkeletalProperty::Translation;
+            constant.Interpolation = CurveInterpolation::Linear;
+            constant.Times = {0, 1};
+            constant.Values = {translation, translation};
+            clips.push_back({"Rest Pose", AssetHash("Hazel.SkeletalRest.v1"), {std::move(constant)}});
+        }
+        const auto cookLibrary = [&](const std::vector<SkinJoint> &binding) {
+            std::vector<SkeletalClipPayload> payloads;
+            size_t retainedBytes = 0;
+            for (const auto &clip : clips)
+            {
+                auto bytes = CookSkeletalClip(clip.Name, rest, binding, clip.Curves, cancel);
+                retainedBytes += bytes.size();
+                Require(retainedBytes <= SkeletalPayloadLimit, "Embedded clip library exceeds its byte budget");
+                payloads.push_back({clip.ID, std::move(bytes)});
+            }
+            return EncodeSkeletalLibrary(payloads);
+        };
+        if (clipsOnly)
+        {
+            d.ClipLibrary = cookLibrary({{0, glm::mat4(1)}});
+            CheckCancelled(cancel);
+            return d;
+        }
+        std::vector<bool> bound(d.Meshes.size());
+        bool hasSkin = false;
+        for (unsigned i = 0; i < m.nodes_count; ++i)
+        {
+            const auto &source = m.nodes[i];
+            if (trackForNode[i] < 0 || source.mesh < 0)
+                continue;
+            const auto track = trackOf(i);
+            auto &node = d.Nodes[track];
+            At(d.Meshes.data(), unsigned(d.Meshes.size()), source.mesh, "skeletal mesh");
+            auto &mesh = d.Meshes[source.mesh];
+            Require(!bound[source.mesh] && node.Children.empty(),
+                "Skeletal mesh nodes must be leaves and use distinct mesh assets");
+            bound[source.mesh] = true;
+            node.AnimatedMesh = true;
+            hasSkin |= source.skin == 0;
+            for (auto &primitive : mesh.Primitives)
+                for (auto &vertex : primitive.Vertices)
+                {
+                    const bool weighted = glm::dot(vertex.Weights, glm::vec4(1)) > 0;
+                    Require(weighted == (source.skin == 0), "Skin attributes disagree with mesh node skin binding");
+                    if (!weighted)
+                        vertex.Weights.x = 1.f;
+                }
+            const auto binding = source.skin == 0 ? joints : std::vector<SkinJoint>{{track, glm::mat4(1)}};
+            mesh.SkeletalBytes = cookLibrary(binding);
+        }
+        Require(hasSkin, "Selected scene has no bound skinned mesh");
+        for (unsigned i = 0; i < d.Meshes.size(); ++i)
+            Require(bound[i], "Skeletal import contains a mesh outside the selected scene");
+    }
     CheckCancelled(cancel);
     ValidateImported(d);
     return d;

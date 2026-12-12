@@ -60,7 +60,7 @@ struct ImportNode
 struct ImportManifest
 {
     uint64_t ID = 0, Generation = 0, PrefabRoot = 0;
-    std::filesystem::path Source, Prefab;
+    std::filesystem::path Source, Prefab, ProjectSource;
     std::string SourceHash, PrefabSource, PrefabAcceptedHash, Producer;
     std::string SourceNotice; // Original attribution travels without source/parser access.
     int Scene = -1;
@@ -80,10 +80,11 @@ struct MeshBinding
     std::filesystem::path Mesh;
     std::map<uint64_t, std::filesystem::path>
         Materials; // whole-material replacements by stable slot ID
+    std::filesystem::path SkeletalGraph;
     void Validate() const;
     bool operator==(const MeshBinding &b) const
     {
-        return Mesh == b.Mesh && Materials == b.Materials;
+        return Mesh == b.Mesh && SkeletalGraph == b.SkeletalGraph && Materials == b.Materials;
     }
 };
 MeshBinding ReadMeshBinding(const YAML::Node &node);

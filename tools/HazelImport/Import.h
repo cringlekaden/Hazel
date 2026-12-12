@@ -17,8 +17,10 @@ struct Result
     bool Unchanged = false;
 };
 Result ImportGLB(const Request &request);
+void ImportSkeletalClips(const Request &request, const std::filesystem::path &rig);
 Result ReimportGLB(const std::filesystem::path &assets, const std::filesystem::path &manifest,
-                   const Cancel &cancel = {});
+                   const Cancel &cancel = {}, bool projectSource = false,
+                   const std::filesystem::path &locatedSource = {});
 // Common publication entry point for adapters. Source bytes are checked again at
 // acceptance; the DTO contains no parser-owned memory. Reimport reconciles by
 // content evidence and refuses ambiguous mappings rather than guessing by index.

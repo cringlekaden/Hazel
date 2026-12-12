@@ -9,6 +9,7 @@ struct SDKSelection
     SDKState State = SDKState::NotConfigured;
     std::filesystem::path Root;
     std::string Source, Diagnostic;
+    bool Installed = false;
     explicit operator bool() const { return State == SDKState::Ready; }
     const char *Status() const;
 };

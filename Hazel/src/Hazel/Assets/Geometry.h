@@ -1,5 +1,6 @@
 #pragma once
 #include "AssetData.h"
+#include "Hazel/Animation/SkeletalAnimation.h"
 #include <glm/glm.hpp>
 #include <vector>
 namespace Hazel
@@ -12,6 +13,8 @@ struct MeshVertex
     glm::vec2 UV{};
     glm::vec4 Color{1}; // linear RGB, straight alpha
     glm::vec2 UV1{0};
+    glm::uvec4 Joints{0};
+    glm::vec4 Weights{0};
 };
 enum MeshAttribute : uint32_t
 {
@@ -39,12 +42,17 @@ struct GeometryData
     std::vector<uint32_t> Indices;
     std::vector<MeshPrimitive> Primitives;
     MeshBounds Bounds;
+    std::string SkeletalBytes;
+    std::shared_ptr<const SkeletalAnimation> Skeleton;
+    SkeletalClipLibrary Clips;
+    void LoadSkeletalPayload();
     void UpdateBounds();
     void Validate() const;
 };
-constexpr size_t GeometryByteLimit = 84 * 1024 * 1024;
+constexpr size_t GeometryByteLimit = 116 * 1024 * 1024;
 // Checked little-endian scalar fields. Version 2 appends secondary UVs to each vertex.
 std::string EncodeGeometry(const GeometryData &data);
 GeometryData DecodeGeometry(std::string_view bytes);
+GeometryData DeformGeometry(const GeometryData &source, const std::vector<glm::mat4> &pose);
 GeometryData ReadGeometry(const std::filesystem::path &file);
 } // namespace Hazel

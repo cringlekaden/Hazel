@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: 339e3123365ef08a
+  Name: Mesh 1
+  Import: ColorAlphaPNG/Import.himport
+  Slots:
+    - ID: d433e850fff5bdd3
+      Name: Surface 1
+      Material: ColorAlphaPNG/materials/21c54fab16f56cd2.hmat

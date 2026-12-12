@@ -1,0 +1,11 @@
+Project:
+  Name: VesperPost
+  SaveNamespace: hazel.VesperPost
+  StartScene: Scenes/PostOffice.hazel
+  AssetDirectory: Assets
+  ScriptModulePath: Scripts/Binaries/VesperPost.dll
+
+  NewSceneDefaults:
+    Projection: Orthographic
+    Navigation: Planar
+    Presentation: {Mode: DisplayReferred, Background: [0.010022826, 0.010022826, 0.010022826, 1]}

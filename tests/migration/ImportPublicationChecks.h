@@ -1,7 +1,96 @@
 #pragma once
 #include "Import.h"
+#include "Hazel/Assets/AssetRelocation.h"
 #include "Hazel/Assets/MaterialDocument.h"
+#include "Hazel/Assets/RelocateImport.h"
 #include "Hazel/Renderer/Resources/ImageDecodeMemory.h"
+#include "Hazel/Renderer/Scene/SceneRenderer.h"
+
+inline void MeshCacheChecks(const std::filesystem::path &assets, const std::filesystem::path &source)
+{
+    using namespace Hazel;
+    auto cache = CreateRef<ProjectAssets>(assets);
+    auto scene = CreateRef<Scene>();
+    scene->SetAssets(cache);
+    scene->Presentation().SceneReferred = true;
+    constexpr size_t meshCount = 70;
+    for (size_t i = 0; i < meshCount; ++i)
+    {
+        const auto imported = Import::ImportGLB(
+            {assets, source, "CachePressure/Mesh" + std::to_string(i), -1, {}});
+        const auto manifest = ReadImport(assets / imported.Manifest);
+        auto entity = scene->CreateEntity();
+        entity.GetComponent<TransformComponent>().Scale = glm::vec3(.1f);
+        auto &binding = entity.AddComponent<MeshRendererComponent>();
+        binding.Mesh = manifest.Meshes.at(0).Output;
+        // Use both imported materials even if publication chooses a repeated default.
+        for (size_t slot = 0; slot < manifest.Meshes.at(0).Slots.size(); ++slot)
+            binding.Materials[manifest.Meshes.at(0).Slots[slot].ID] = manifest.Materials.at(slot).Output;
+    }
+    const auto frame = SceneRenderer::Collect(*scene, {});
+    Check(frame.Meshes.size() == meshCount, "A scene with 70 distinct mesh assets lost submissions");
+    const auto next = SceneRenderer::Collect(*scene, {});
+    Check(next.Meshes.size() == frame.Meshes.size(), "Queued scene collection lost mesh submissions");
+    for (size_t i = 0; i < frame.Meshes.size(); ++i)
+        Check(next.Meshes[i].Geometry == frame.Meshes[i].Geometry &&
+                  frame.Meshes[i].Materials.size() == 2 && next.Meshes[i].Materials == frame.Meshes[i].Materials,
+              "Queued scene collection lost accepted mesh or material generations");
+    auto broken = scene->CreateEntity("Missing mesh");
+    broken.AddComponent<MeshRendererComponent>().Mesh = "missing.hmesh";
+    auto wrongMaterial = scene->CreateEntity("Missing override");
+    auto &overrideBinding = wrongMaterial.AddComponent<MeshRendererComponent>();
+    const auto &good = frame.Meshes.front().Geometry->Definition;
+    const auto manifest = ReadImport(assets / good.Import);
+    overrideBinding.Mesh = manifest.Meshes.front().Output;
+    overrideBinding.Materials[good.Slots.front().ID] = "missing.hmat";
+    std::string errors;
+    auto partial = SceneRenderer::Collect(*scene, {}, {}, false, &errors);
+    Check(partial.Meshes.size() == meshCount && errors.find("Missing mesh") != std::string::npos &&
+              errors.find("missing.hmesh") != std::string::npos && errors.find("Missing override") != std::string::npos &&
+              errors.find("missing.hmat") != std::string::npos,
+          "Broken mesh and material must leave all valid editor submissions and actionable diagnostics");
+    bool rejected = false;
+    try { AuditMeshBinding(assets, overrideBinding); }
+    catch (const std::exception &) { rejected = true; }
+    Check(rejected, "Package audit accepted an invalid override");
+    broken.GetComponent<MeshRendererComponent>().Mesh = overrideBinding.Mesh;
+    overrideBinding.Materials.clear();
+    errors.clear();
+    partial = SceneRenderer::Collect(*scene, {}, {}, false, &errors);
+    Check(partial.Meshes.size() == meshCount + 2 && errors.empty(),
+          "Repairing bindings did not restore both entities in the open scene");
+    // This override was drawable before an external edit broke its image.
+    const auto image = std::filesystem::path("Recovery.tga");
+    const auto material = std::filesystem::path("Recovery.hmat");
+    const auto pixels = Import::CookImage({"recovery", "Recovery", {1, 1, ImageFormat::RGBA8, {255, 64, 32, 255}}});
+    FileSystem::WriteFileAtomically(assets / image, [&](auto& out) { out << pixels; });
+    auto definition = *frame.Meshes.front().Materials.front();
+    definition.Textures[0].Image = image;
+    FileSystem::WriteFileAtomically(assets / material, [&](auto& out) { out << WriteMaterialText(definition); });
+    overrideBinding.Materials[good.Slots.front().ID] = material;
+    auto previousMaterial = cache->Material(material).Accepted;
+    Check(bool(previousMaterial), "Recovery material failed initial admission");
+    for (bool missing : {false, true})
+    {
+        if (missing) std::filesystem::remove(assets / image);
+        else FileSystem::WriteFileAtomically(assets / image, [](auto& out) { out << "truncated"; });
+        cache->Refresh();
+        errors.clear();
+        partial = SceneRenderer::Collect(*scene, {}, {}, false, &errors);
+        Check(partial.Meshes.size() == meshCount + 1 && errors.find("Recovery.tga") != std::string::npos &&
+              errors.find("Recovery.hmat") != std::string::npos && !cache->Material(material).Accepted,
+              "Unavailable texture reached a draw or removed unrelated editor submissions");
+        FileSystem::WriteFileAtomically(assets / image, [&](auto& out) { out << pixels; });
+        cache->Refresh();
+        errors.clear();
+        partial = SceneRenderer::Collect(*scene, {}, {}, false, &errors);
+        Check(errors.empty() && partial.Meshes.size() == meshCount + 2 &&
+              cache->Material(material).Accepted == previousMaterial,
+              "Restored texture failed to resume the previously accepted material");
+    }
+    std::cout << "PASS: 70 visible meshes and 140 materials retained across scene submissions\n";
+}
+
 inline void ImportPublicationChecks()
 {
     using namespace Hazel;
@@ -69,6 +158,27 @@ inline void ImportPublicationChecks()
     rejects([&] { Hazel::Import::ImportGLB({assets, source, "Imported/Diagnostic", -1, {}}); });
     Check(ReadAssetBytes(assets / imported.Manifest, 4 * 1024 * 1024) == original,
           "Failed initial import replaced accepted manifest");
+    // Locate a project original after it is moved and renamed, then retry reimport.
+    auto originalProjectSource = assets / "Before.glb";
+    const std::filesystem::path relocatedProjectSource = "Relocated/After.glb";
+    auto textured = json;
+    textured.insert(textured.find(R"("materials":)"),
+        R"("images":[{"uri":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP438HwHwAGmAKHfbWTmQAAAABJRU5ErkJggg=="}],"textures":[{"source":0}],)");
+    textured.insert(textured.find(R"("metallicFactor":)"), R"("baseColorTexture":{"index":0},)");
+    write(originalProjectSource, ImportGLB(textured, bin));
+    auto moveCase = Hazel::Import::ImportGLB({assets, originalProjectSource, "Imported/Relink", -1, {}});
+    auto beforeRelink = ReadAssetBytes(assets / moveCase.Manifest, 4 * 1024 * 1024);
+    std::filesystem::create_directories((assets / relocatedProjectSource).parent_path());
+    std::filesystem::rename(originalProjectSource, assets / relocatedProjectSource);
+    rejects([&] { ReimportGLB(assets, moveCase.Manifest, {}, true); });
+    rejects([&] { ReimportGLB(assets, moveCase.Manifest, [] { return true; }, false, relocatedProjectSource); });
+    Check(ReadAssetBytes(assets / moveCase.Manifest, 4 * 1024 * 1024) == beforeRelink,
+          "Failed source lookup or cancelled repair replaced the accepted manifest");
+    auto located = ReimportGLB(assets, moveCase.Manifest, {}, false, relocatedProjectSource);
+    Check(located.Generation == moveCase.Generation &&
+          ReadImport(assets / moveCase.Manifest).ProjectSource == relocatedProjectSource &&
+          ReimportGLB(assets, moveCase.Manifest, {}, true).Unchanged,
+          "Locating the moved original discarded generation identity or failed to persist the new path");
     auto sourceOwned = assets / manifest.Source;
     auto changed = bin;
     float two = 2;
@@ -76,6 +186,44 @@ inline void ImportPublicationChecks()
     std::memcpy(&bits, &two, 4);
     for (int i = 0; i < 4; ++i)
         changed[12 + i] = char(bits >> (8 * i));
+    // Exercise a changed generation after the accepted prefab location was updated.
+    auto movedManifest = ReadImport(assets / moveCase.Manifest);
+    const auto oldPrefabPath = movedManifest.Prefab;
+    const std::filesystem::path newPrefabPath = "Relocated/Renamed.hprefab";
+    rejects([&] { RelocateImportReferences(assets, moveCase.Manifest, movedManifest.Source, "Source.glb", {}); });
+    rejects([&] { RelocateImportReferences(assets, moveCase.Manifest, movedManifest.Meshes[0].Geometry,
+                                           "OldGeometry.hgeom", {}); });
+    const auto relocatedManifest = RelocateImportReferences(assets, moveCase.Manifest,
+                                                            oldPrefabPath, newPrefabPath, {});
+    Check(relocatedManifest.has_value(), "Relocated prefab was missing from its import plan");
+    movedManifest = ReadImportText(*relocatedManifest);
+    Check(movedManifest.Prefab == newPrefabPath && movedManifest.Generation == moveCase.Generation,
+          "Planning relocation changed the accepted generation or lost the new prefab path");
+    std::filesystem::rename(assets / oldPrefabPath, assets / movedManifest.Prefab);
+    write(assets / moveCase.Manifest, *relocatedManifest);
+    const auto materialPath = movedManifest.Materials.front().Output;
+    const auto oldImage = ReadMaterial(assets / materialPath).Textures[0].Image;
+    const std::filesystem::path newImage = "Relocated/Suit.tga";
+    const auto imageBytes = ReadAssetBytes(assets / oldImage, 65536);
+    RelocateAsset(assets, oldImage, newImage);
+    const auto relocatedMaterial = ReadAssetBytes(assets / materialPath, 65536);
+    Check(ReadMaterialText(relocatedMaterial).Textures[0].Image == newImage &&
+          ReadImport(assets / moveCase.Manifest).Materials.front().AcceptedHash == AssetHash(relocatedMaterial),
+          "Texture move lost the material binding or its pristine accepted baseline");
+    write(assets / relocatedProjectSource, ImportGLB(textured, changed));
+    const auto rebuilt = ReimportGLB(assets, moveCase.Manifest, {}, true);
+    const auto afterMove = ReadImport(assets / moveCase.Manifest);
+    Check(!rebuilt.Unchanged && rebuilt.Generation != movedManifest.Generation &&
+          rebuilt.Prefab == movedManifest.Prefab && afterMove.Prefab == movedManifest.Prefab &&
+          afterMove.PrefabRoot == movedManifest.PrefabRoot &&
+          afterMove.PrefabAcceptedHash == movedManifest.PrefabAcceptedHash &&
+          !std::filesystem::exists(assets / oldPrefabPath),
+          "Changed-source reimport discarded the accepted prefab location or identity");
+    Check(!std::filesystem::exists(assets / oldImage) &&
+          ReadAssetBytes(assets / newImage, 65536) == imageBytes &&
+          ReadAssetBytes(assets / materialPath, 65536) == relocatedMaterial &&
+          afterMove.Materials.front().AcceptedHash == AssetHash(relocatedMaterial),
+          "Reimport restored an obsolete texture path or republished a relocated texture/material");
     write(sourceOwned, ImportGLB(json, changed));
     rejects([&] { ReimportGLB(assets, imported.Manifest, [] { return true; }); });
     Check(ReadAssetBytes(assets / imported.Manifest, 4 * 1024 * 1024) == original,
@@ -245,28 +393,6 @@ inline void ImportPublicationChecks()
     materialDocument.Preview(afterMaterial);
     materialDocument.Finish(true);
     Check(!materialDocument.Dirty(), "Material gesture cancellation changed saved content");
-    // The byte budgets admit distinct small live assets beyond the original
-    // 32 mesh entries and 128 total CPU versions.
-    std::vector<Ref<const MeshAsset>> meshVersions;
-    std::vector<Ref<const MaterialDefinition>> materialVersions;
-    for (unsigned index = 0; index < 70; ++index)
-    {
-        const auto catalog = Import::ImportGLB(
-            {assets, source, "Capacity/Exhibit-" + std::to_string(index), -1, {}});
-        const auto selection = ReadImport(assets / catalog.Manifest);
-        const auto entry = cache->Mesh(selection.Meshes.at(0).Output);
-        Check(entry.Accepted && entry.Error.empty(), "Exhibition exceeded the live mesh working set");
-        meshVersions.push_back(entry.Accepted);
-        for (const auto& slot : selection.Materials)
-        {
-            const auto slotMaterial = cache->Material(slot.Output);
-            Check(slotMaterial.Accepted && slotMaterial.Error.empty(), "Exhibition exceeded the live material working set");
-            materialVersions.push_back(slotMaterial.Accepted);
-        }
-    }
-    Check(meshVersions.size() == 70 && materialVersions.size() == 140,
-          "Compiled asset catalog did not retain all live mesh and material versions");
-    std::cout << "PASS: 70 small meshes and 140 materials retained within shared CPU byte budgets\n";
     auto retainedDraft = materialDocument.Draft();
     write(assets / next.Materials[0].Output, materialBytes);
     rejects([&] { materialDocument.Save(); });
@@ -287,7 +413,24 @@ inline void ImportPublicationChecks()
     auto retained = cache->Mesh(next.Meshes[0].Output);
     Check(retained.Accepted == pinned.Accepted && !retained.Error.empty(),
           "Corrupt replacement retired accepted CPU mesh");
+    retained.Accepted.reset();
+    pinned.Accepted.reset();
+    auto idleCache = CreateRef<ProjectAssets>(assets);
     write(geometryFile, geometryBytes);
+    Check(idleCache->Mesh(next.Meshes[0].Output).Accepted != nullptr, "Idle mesh initial admission");
+    Check(idleCache->Material(next.Materials[0].Output).Accepted != nullptr, "Idle material initial admission");
+    write(geometryFile, std::string("corrupt"));
+    write(assets / next.Materials[0].Output, std::string("invalid material"));
+    idleCache->Refresh();
+    auto idleMesh = idleCache->Mesh(next.Meshes[0].Output);
+    auto idleMaterial = idleCache->Material(next.Materials[0].Output);
+    Check(idleMesh.Accepted && idleMesh.Accepted->Generation == next.Generation && !idleMesh.Error.empty() &&
+          idleMaterial.Accepted && !idleMaterial.Error.empty(), "Refresh dropped cache-only accepted assets");
+    write(geometryFile, geometryBytes);
+    write(assets / next.Materials[0].Output, materialBytes);
+    idleCache->Refresh();
+    Check(idleCache->Mesh(next.Meshes[0].Output).Error.empty() &&
+          idleCache->Material(next.Materials[0].Output).Error.empty(), "Repaired assets kept stale refresh diagnostics");
     std::filesystem::remove(sourceOwned);
     Check(ReadMeshAsset(assets, next.Meshes[0].Output).Generation == next.Generation,
           "Runtime mesh decoding required original GLB/source access");
@@ -305,4 +448,5 @@ inline void ImportPublicationChecks()
         << "PASS: coherent native import; stable geometry reimport; material/prefab preservation; "
            "cancellation/source-change/conflict/failed-destination atomicity; accepted CPU "
            "versions retained; parser/source-free decoding and explicit unsupported Play\n";
+    MeshCacheChecks(assets, source);
 }

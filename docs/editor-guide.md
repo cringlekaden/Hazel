@@ -2,8 +2,7 @@
 
 [Set up or download Hazelnut](getting-started.md) first. Open a `.hproj` through **File > Open Project…**, or pass it to the source launcher. Hazelnut restores the last successful project when no explicit project is supplied.
 
-![Hazelnut editing The Last Lightkeeper](images/hazelnut-lightkeeper.png)
-*The title menu is scene content: select a button in Hierarchy, edit its Rect in Properties and open shared styles from Content Browser. [Full resolution](images/hazelnut-lightkeeper.png). Linux capture.*
+![Cairn Relay in Hazelnut](images/Editor.jpg)
 
 ## Metal editor and backend selection
 
@@ -13,11 +12,7 @@ The default Automatic request selects OpenGL on Windows/Linux and available nati
 macOS builds can request available native Metal 4 through Automatic; `--metal` and `--opengl` explicitly override the project request
 before window creation. Build and stage the offline shader packages using the
 [Metal development instructions](development.md#experimental-metal-shader-resources).
-The editor integration has **M5 PASS — Apple M4 local qualification** in Debug and
-Release. The [acceptance record](design/metal-m5.md) covers native window lifecycle,
-editor workflows, compute and resource retirement. Windows/Linux, Intel HD 4000
-and new branch CI execution remain untested for M5. Existing screenshots on this page retain their
-stated platform attribution.
+See [Metal qualification scope](backend-selection.md#metal-qualification-scope) for native and CI coverage. Screenshots retain their stated platform attribution.
 
 ![Metal 4 Hazelnut editor on Apple M4](images/metal-m5-editor.png)
 *Native Metal 4 drawable captured after workflow qualification. The retained console
@@ -25,11 +20,23 @@ history includes deliberately tested failure and cancellation cases.*
 
 ## Create and open content
 
-**File > New Project…** asks for a name, build identifier and destination. Creation produces editable content immediately; a compiler is needed when you build scripts, rather than to create the project. An existing destination is rejected. A later failed script build keeps the created project and source files available for repair.
+With no project open, choose **New Project…**, **Open Project…** or a recent project in the viewport. **File > New Project…** starts with a 2D or 3D starter, a project name and a parent folder. Check the derived project destination, then choose **Create and Open**. If the folder is already taken, choose another location or edit the name. Hazelnut keeps the form so you can try again. The starter is ready to edit and play immediately.
 
 Open scenes by double-clicking them in Content Browser or using **File > Open Scene…**. Normal Open reports repairable missing resources while retaining their authored references. Invalid/unsupported documents keep the previous session available.
 
+### Move or rename project assets
+
+In the Content Browser, drag a file or folder onto a folder tile or a breadcrumb. Right-click an entry (or focus it and press **Shift+F10**) for **Rename…** and **Move to folder…**. Enter a destination relative to Assets, or enter `.` for the project asset root. Keep the existing file extension. If documents have unsaved edits, choose **Save and Continue** to save them before moving, or cancel to keep editing.
+
+Move an import folder to carry its source snapshot and cooked generations together. Individual meshes, materials, textures, clip libraries, graphs and prefabs can move between ordinary content folders. The editor reopens the saved workspace at the new paths and begins a fresh undo history. An interrupted move recovers when you next open the project.
+
+Serialized managed Prefab, Sprite and SpriteAnimation fields follow their assets. Review literal paths in scripts or external tools yourself. For example, renaming Cairn Relay’s startup scene also requires editing its `Scene.LoadScene` call in `Surveyor.cs` and rebuilding scripts. Keep custom Premake source globs consistent when reorganizing C# files.
+
 ## Arrange entities and prefabs
+
+Search the hierarchy by entity name or by a component such as “point light” or “character controller”. Matching ancestors stay visible. Select an entity to edit its **Name** and **Transform** in Properties. Choose **Add Component** and type to filter the available choices. Right-click a hierarchy entry for duplication, parenting and prefab creation. In the Content Browser, **Filter** includes skeletal graphs and skeletal clip collections.
+
+Open **…** in the viewport for navigation, grid, preview aspect and transform tools. **Q/W/E/R** select, move, rotate and scale while the viewport has focus. Move and Rotate can use **World axes**. Scale uses local axes. **Rendering diagnostics** contains surface, shadow and temporal inspection. Point and spot lights expose map resolution under **Shadow settings** when shadows are enabled.
 
 Use **Scene Hierarchy > Add Entity** to create a root. Drag onto an entity to parent it; drag onto **Scene Root** to detach it. Reparenting preserves world pose and rejects nonrepresentable transforms. Properties edits local transforms; rigidbody/collider owners must remain roots.
 
@@ -39,34 +46,51 @@ Select an entity to edit its components and typed script fields in **Properties*
 
 ## Save, Undo and runtime copies
 
-**Ctrl+S / File > Save** saves the active scene, prefab or sheet. **Save As…** selects a new scene destination; **Save All…** handles eligible dirty documents. Replacement/close/export prompts distinguish saving, using saved content, cancellation and discard.
+**Ctrl+S / File > Save** saves the active scene or asset document. **Save As…** selects a new scene destination. **Save All…** handles eligible dirty documents. Replacement, close and export prompt for a decision when affected drafts are unsaved.
 
 UI property edits and structural creation, duplicate, delete, reparent/reorder, component edits and prefab instantiation share scene/prefab history. Use **Edit > Undo/Redo**, **Ctrl+Z**, **Ctrl+Shift+Z** or **Ctrl+Y**. Text fields retain their local editing undo. History is bounded; [the UI reference](runtime-game-ui.md#inspect-and-edit-ui) describes its coverage and exact conflict guards.
 
-The viewport toolbar or **Scene** menu controls **Play, Simulate, Stop, Pause / Resume and Step**. Play runs a scene copy with scripts; Simulate runs physics without game scripts. Stop returns to the authored document. Runtime edits are not saved into it. Editor Play uses isolated in-memory game saves, cleared on Stop.
+The floating controls at the top center of the viewport or **Scene** menu controls **Play, Simulate, Stop, Pause / Resume and Step**. Play runs a scene copy with scripts; Simulate runs physics without game scripts. Stop returns to the authored document. Runtime edits are not saved into it. Editor Play uses isolated in-memory game saves, cleared on Stop.
 
 ## Build scripts and export
 
-**Project > Create Script…** creates C# source; **Build Scripts…** compiles Debug project scripts and **Reload Scripts** refreshes reflected classes/fields. See [Scripting](scripting.md).
+**Project > Create Script…** creates C# source. **Build Scripts…** compiles scripts for the editor's configuration and reloads the assembly on success. The build resolves its tools when started. **Reload Scripts** refreshes reflected classes and fields from a prepared assembly. See [Scripting](scripting.md).
 
-**Project > Export Game…** uses saved content and performs the targeted Release build/script/package sequence. Choose a name and output directory; operation progress and results appear in **View > Console**. See [Packaging](packaging.md#export-from-hazelnut).
-
-![Export Game dialog](images/hazelnut-export.png)
-*Export uses the saved project; this upper portion shows the destination, name and readiness checks. The build/export action is below.*
+**Project > Export Game…** packages the saved project. Check the target, choose a package name and destination, then click **Export**. Use **Reveal Package** to locate the resulting archive. The operation links to its exact Console record for progress, results and diagnostics. See [Packaging](packaging.md#export-from-hazelnut).
 
 ## Settings and useful panels
 
-**Project > Project Settings…** stores portable startup scene, asset/module paths, rendering requests and UI defaults in the `.hproj`. **Edit > Editor Preferences…** stores user tools, scale, session behavior and optional Windows custom caption. Renderer device/effective values are read-only; project requests are distinct from device capability. Linux uses native window decorations.
+**Project > Project Settings…** saves portable startup scene, asset/module paths, rendering requests and UI defaults in the `.hproj`. **Scene Settings…** applies to the current scene. Apply previews a change and saving the scene keeps it. **Edit > Editor Preferences…** stores personal tools, scale, session behavior and optional Windows custom caption. Tool choices apply when the next operation starts. **View > Diagnostics…** shows prepared Play and tool readiness, effective renderer and installation paths. Project Settings and Graphics preferences call out changes that need a restart. Linux uses native window decorations.
 
-**View** restores hidden Hierarchy, Properties, Content Browser, Console and Runtime UI Debugger panels. Open `.hsprites`, `.hstyle` and `.hfont` assets from Content Browser to edit sprites, styles and font families. Follow [Sprite authoring](sprite-authoring.md) or [Runtime UI](runtime-game-ui.md).
+**View** restores hidden Hierarchy, Properties, Content Browser, Console and Runtime UI Debugger panels. Open `.hsprites`, `.hsgraph`, `.hstyle` and `.hfont` assets from Content Browser to edit sprite sheets, sprite graphs, styles and font families. Follow [Sprite authoring](sprite-authoring.md) or [Runtime UI](runtime-game-ui.md).
+
+Fresh profiles open with the Viewport in the center, Scene Hierarchy on the left,
+Properties on the right, and Content Browser below the Viewport. Choose **View >
+Reset Workspace Layout** to restore that arrangement. On upgrade, a dedicated empty toolbar split can be reclaimed after the editor backs up the layout to `imgui.before-gallery.ini`. Shared stacks and custom panel positions are preserved. Open **…** inside the viewport to change navigation, grid, aspect or diagnostic views. The 3D floor follows XZ and the planar sprite workspace uses XY.
 
 Preferences, sessions, project workspaces, docking layouts and resource caches have different owners. Their locations and recovery behavior are in [Settings and resources](settings-and-resources.md); preserve them when diagnosing problems.
 
+## Edit an imported mesh material
+
+Open a disposable copy of the [EditorRetest fixture](../tests/fixtures/EditorRetest/README.md)
+with **File > Open Project…** and select `TextureCompression.hproj`. In
+`Gallery.hazel`, select **Saved LiveBasis edit** in **Scene Hierarchy**.
+In **Properties > Mesh Renderer > Surface 1**, check that **ClearcoatBasis**
+is inherited from the mesh. Click **Edit Material** and verify **Roughness**
+is **0.38**. Under **Textures > Base color**, check
+`ColorAlphaBasis/images/0.htex`. Expand **Sampling and source preview**
+and check **Wrap S > Clamp to edge**. Expand **Texture diagnostics** for the
+codec, mip and allocation details available on your backend.
+
+Click **Reveal in Assets** in the slot to locate
+`Imported/LiveBasis/materials/21265d1b04b81b51.hmat` in Content Browser.
+Use **Replace → Choose material…** to open the illustrated library. Select the orange **Gallery Amber** sphere. The slot now shows **Entity Override**. **Edit Material** opens a docked document with an independent live preview. Save that document, then focus the viewport and save the scene to persist the assignment. **Restore inheritance** returns this entity to the mesh material.
+
 ## Scene foundations
 
-File > New Project creates a working 2D or PBR starter without Python or scripting
-SDK readiness. Enter Name and Location; the technical identifier is suggested
-and editable under Advanced identity. File > New Scene uses the same native
+File > New Project creates a working 2D or PBR starter with the bundled templates.
+The suggested technical identifier is editable under Advanced identity.
+File > New Scene uses the same native
 factory and the project's New scene defaults. The adjacent New Scene with projection
 menu overrides only projection, retaining the selected content/presentation defaults.
 Orthographic PBR and perspective unlit are supported. Lighting supports one
@@ -76,7 +100,7 @@ The metallic–roughness BRDF includes reciprocal GGX multiscattering with
 coordinated diffuse energy accounting and an engine-owned converged BRDF table.
 Rough metals retain more reflected energy; material values and prepared
 environments keep their existing formats. Historical reference images remain
-versioned separately. See the [mathematics and qualification record](design/ggx-multiscattering.md)
+versioned separately. See the mathematics and qualification record
 for measured numerical limits, pending owner visual acceptance and the unchanged
 directional split-sum approximation.
 
@@ -87,14 +111,15 @@ retain both poses and the grid/tool choice. Scene Settings applies a linear-colo
 background through Undo/Redo; the picker displays familiar sRGB values. See
 [settings](settings-and-resources.md) and [color](color.md).
 
-Environment authoring uses **Content Browser → New Environment**. Choose a project
-HDR or use **Import HDR source…**, Create, Save, then **Prepare accepted lighting**.
-Progress/cancellation and failures appear in Console. Scene Settings selects the
-asset and applies yaw, radiance gain, lighting and image-background choices through
-scene history. Source/quality changes need preparation; yaw/gain/exposure do not.
-Preparation quality offers Preview, Production and High, with explicit offline
-costs and an earlier-revision diagnostic. Accepted lighting loads without the original HDR. See the
-[environment contract and qualification](design/3d-environment-stage4.md).
+### Find and import assets
+
+In **Content Browser**, use **Filter** to narrow the library and **View** to switch between Grid and List or adjust tile size. Tab from the toolbar into results, use the arrow keys to select an asset, and press Enter to open it. Hover a tile or focus it with the keyboard to see its full name and path. Right-click or press Shift+F10 for asset actions.
+
+Choose **Filter → Needs Import** to find new glTF models and Radiance HDR panoramas. Click the state badge, double-click the tile, or focus it and press Enter. Review the destination and import settings. The browser selects and reveals the published prefab or environment. Open **Source details / Reimport** on a prefab to inspect its source and editable meshes. A **Source missing** badge leads to recovery while the accepted asset remains available. Materials and textures remain available in their asset pickers. If the original moved, choose **Locate project source...** in Source details and select its new location under Assets. Keep its sidecars beside it with their original relative paths. Failed reimport retains the previous accepted generation. Supported model features and recovery
+
+PNG, JPEG, BMP and TGA files in Assets are already assignable textures. Use **Import → Texture** to bring in an external image or **Sprite sheet from image** to create a sheet. **Reimport image** reviews a replacement for an existing image and keeps its project path. Pickers show image content and distinguish same-name choices by their paths.
+
+For a panorama, choose **Import → Import Environment** or open its **Needs Import** tile. The import form suggests the Preview lighting recipe. After preparation, select **Use as sky**, **Use for lighting**, or both, choose **Apply to scene**, then save the scene. Scene Settings also controls yaw and gain. The environment document shows the active stage, elapsed time and Cancel. A failed preparation keeps the previous published lighting available. **Retry preparation** retries the saved settings. **Prepare a preview-quality copy** offers a separate, less expensive result when the current profile costs too much. · Environment contract
 
 ### Static reflection probes
 
@@ -123,9 +148,9 @@ To capture the scene in Hazelnut, select **Bake face size** and click **Bake Sta
 Probe**. The inspector offers 128, 256 and 512 px per face. The completed bake
 becomes the probe's environment assignment and participates in Undo/Redo.
 Rebake explicitly after changing the scene. See the
-[static probe bake workflow and Gallery comparison](design/static-probe-baking.md).
+static probe bake workflow and Gallery comparison.
 
-The [static reflection study](design/static-reflection-probes.md) includes
+The static reflection study includes
 reproduction commands, captures, and current qualification results.
 
 ## Navigate the viewport
@@ -171,7 +196,7 @@ pass costs. OpenGL displays an explicit inactive-request message.
 Sampling is fixed across frames, but noticeable spatial noise and motion shimmer
 remain even on Ultra. Static determinism does not imply motion stability.
 Functional/correctness acceptance and the incomplete final visual-quality
-qualification are recorded in [XeGTAO](design/xegtao.md).
+qualification are recorded in XeGTAO.
 
 ### HDR bloom and manual exposure (development branch)
 
@@ -189,7 +214,7 @@ scales the emissive color in linear light. Use it to give a practical light
 source HDR radiance. Screen UI, editor overlays, and outlines follow scene
 presentation and do not feed bloom.
 
-The [HDR bloom study](design/hdr-bloom.md) documents the pipeline, native
+The HDR bloom study documents the pipeline, native
 evidence, and steps to produce matched camera captures.
 
 ### HDR temporal antialiasing (development branch)
@@ -209,9 +234,9 @@ have no temporal correspondence support. AO inspection stays available through
 responsive. No sharpening control is exposed.
 
 TAA is under qualification; **owner visual re-review is pending** after a
-[geometric-edge correction](design/taa-edge-investigation.md). Consult the
-[implementation/evidence record](design/taa.md) and
-[manual moving-scene procedure](design/taa-manual.md) before approving sharpness,
+geometric-edge correction. Consult the
+implementation/evidence record and
+manual moving-scene procedure before approving sharpness,
 ghosting or AO stability. History memory excludes the separate private radiance/motion targets,
 final framebuffer generations and timing heaps.
 
@@ -251,9 +276,12 @@ TAA history is inactive until returning to Shaded. Use fixed exposure for compar
 Opaque and masked static meshes participate, including off-camera casters.
 World 2D, sprites, point/spot lights and screen UI do not cast these shadows.
 The [separate shadow study](../examples/RenderingReference/README.md#directional-shadow-study)
-and [design/qualification record](design/directional-shadows.md) describe the
-current limits. This foundation is under qualification; it has no owner visual
-acceptance yet. Windows/Linux and Intel GPU execution require separate evidence.
+and design/qualification record describe the
+current limits. The owner accepted the current CSM appearance for continued
+development; broader production qualification remains separate. Windows/Linux and
+Intel GPU execution require separate evidence. Directional PCSS is an
+archived, unadopted experiment; its mixed-depth
+contact path missed the declared cost budget. PCF remains the available filter.
 
 ### Spotlight shadow maps
 
@@ -268,7 +296,7 @@ The light's range and outer half angle define coverage. Opaque and masked
 static meshes can cast shadows from outside the camera view. Open the
 [spotlight shadow study](../examples/RenderingReference/README.md#spotlight-shadow-study)
 to see two overlapping shadow maps, solid contact and a masked caster.
-See the [spotlight design record](design/spotlight-shadows.md) for qualification
+See the spotlight design record for qualification
 and platform coverage.
 
 ### Point shadow maps
@@ -284,4 +312,44 @@ view, plus pending replacement generations.
 Opaque and masked static meshes cast point shadows, including off-camera
 casters. Light rotation and scale leave coverage unchanged. See the
 [point and spot shadow study](../examples/RenderingReference/README.md#point-and-spot-shadow-study)
-and the [qualification record](design/point-shadows.md).
+and the qualification record.
+
+### Configure a skeletal state machine
+
+Open **State Machine → Open states** in the animation document. Add a clip state from the canvas context menu. Double-click a state to edit its pose graph. Drag an outgoing transition pin to another state, then select the curve to edit its conditions, priority, exit phase and fade. Lower priority numbers run first. A terminal state holds its final pose. Older controller-bound graphs retain their jump, landing and turn roles.
+
+### Gameplay bodies in a 3D scene
+
+Add **Collider 3D** to an entity with a rigid world transform. Select Static for level geometry, Kinematic for a commanded or translating platform, or Dynamic for a responding solid. Set dimensions on the collider and put a scaled visual mesh on a child. Shapes include boxes, spheres, capsules and convex hulls with 4–64 points. A dynamic solid needs an inner radius of at least 0.05 m. Its inspector exposes mass in kilograms, friction, restitution, damping, gravity, initial activation and sleeping.
+
+Use Project Settings to name collision bits. Existing bit indices stay attached to the same masks when renamed. Both objects' masks must admit the other's category to interact. Select Sensor for gameplay overlap events or Query only for shapes used solely by casts. A sensor reports occupancy at the fixed tick endpoint. A fast object can cross the entire sensor between endpoints.
+
+In C#, get a `Body3DComponent` to set velocity, apply a world-space impulse, wake, sleep, teleport or reset. Commands take effect on a gameplay physics tick. For an untracked kinematic body, `MoveKinematic` requests continuous translation of up to 3.2 m per tick. Teleport cuts the trajectory. Reset restores the authored spawn and initial activation. `Physics3D.Layer` resolves a project name. `Physics3D.RayCast` and `SweepSphere` accept displacement, category mask, participation layers and an optional ignored entity, and return the entity ID, hit fraction, point and normal. Virtual controllers have no rigid inner body and do not appear in these casts.
+
+Override `OnBodyContactBegin` and `OnBodyContactEnd` on either body to observe native contact lifetime. Sleeping can end a native contact. Sensor scripts receive `OnSensorEnter` and `OnSensorExit`. The callbacks carry the other entity ID and fixed tick. A character can stand on a responding body and apply one standing load per tick. Side contact blocks the character. For intentional pushing, issue a managed impulse to the body.
+
+<a id="author-a-skeletal-state-machine"></a>
+
+### Author an animation pose graph
+
+Select the character’s skinned mesh in the hierarchy. Open its bound **Graph** from **Mesh Renderer**, or choose **Create → Skeletal Graph** in the Content Browser. The animation document docks beside the scene. You can drag its tab to another dock.
+
+A new graph opens with **Output Pose**. Drag a take from **Clips** onto the canvas. Drag the diamond on the Animation Player header to the diamond beside **Pose** on Output Pose. Set the player’s **Rate** inline. Choose **Save**, then **Bind to actor** for a new graph. Save the scene to keep the binding and press the scene Play button to see the result.
+
+Use **Inputs → + Input** to create a named value. Drag its name onto the canvas and connect its output to a matching input. Connected ports read the upstream value. Unconnected value ports use their inline defaults. **+ Node** opens the operation menu. A **Blend Space 2D** takes two float axes. Open **Edit samples** to add compatible clips and drag their points around the neutral clip. In Play, turn on **Test position** and drag across the plot to drive its connected float inputs on the inspected actor. **Arrange** lays out the nodes from inputs to output and supports Undo. A **State Machine** produces a pose and opens its own transition canvas. Use the **Graph** breadcrumb to return to the root.
+
+During scene Play the document identifies the inspected actor and highlights evaluated nodes and wires. Select a second rig using the same graph to inspect its independent instance. **Pin** holds the current actor. In **Inputs**, **Test this actor** enables temporary changes to that actor’s inputs. Gameplay can write a subsequent value. Stop the scene to edit structure, save and play again. The editor validates completed edits automatically. An invalid connection or incomplete motion keeps the draft available for repair and preserves the previous compatible preview.
+
+Open **… → Rig & sockets** for rig settings. A Two-Bone IK node belongs immediately before Output Pose. Its target is resolved after physics. Attach props by selecting a child of the rig in the hierarchy and choosing its **Attachment joint** and local **Transform**. **… → Asset preview** opens the independent preview for clip inspection.
+
+The graph file contains runtime behavior. Keep the matching project file under **Editor/AnimationLayouts** to share node positions. Docking, selection, camera, preview time and runtime input changes are editor or instance state. Saving an existing V5 graph writes its V6 pose-graph representation.
+
+### Drive a character pose graph
+
+Assign the graph to the rig's **Mesh Renderer**. Put the character controller and gameplay script on the parent actor. Assign the rig entity to the script's **Rig** field. A reference script reads camera-relative keyboard movement and sends named, typed values to the rig. Each actor owns its graph instance. [CharacterLocomotion.cs](../tests/fixtures/CharacterCourse/ED01/CharacterLocomotion.cs)
+
+In Play, select the rig and open **Mesh Renderer → Open graph → Inputs**. The selected actor's name appears beside **Live**. Values show the last evaluated fixed tick. Hover a value to see its source. **Test this actor** sends an instance-local write. A subsequent script or controller write can replace it. Stop Play, edit structure, save and enter Play to load the changed graph. Graph positions belong to the document's editor layout. The canvas remembers the user's view for each pose subgraph.
+
+For a locomotion machine, use a directional blend space for walking and separate looped run and sprint states. Wire the character-relative axes into the space. **Match gait phase** on a transition between looping clip or blend-space states transfers normalized cycle progress. Set the clips' start times at corresponding stride phases. Jump takeoff and landing use one-shot clips. A grounded-state predicate also handles leaving a ledge without a jump request.
+
+From **+ Node**, choose **Foot Placement**. It inserts into the final pose chain. Select it, choose **Map humanoid joints**, then check the pelvis and the left and right hip, knee and ankle in the inspector. Choose explicit joints for other rigs. Drag a Float input to **Weight** to control influence during Play. Under **Contact settings**, set sole height in rig metres, per-foot probe offsets, acquisition and release thresholds, timing, pelvis travel and knee limits. **Show foot contacts in scene** shows the query, planted target normal, solved leg and pelvis adjustment on the selected actor. A grounded controller supplies the scene-query context. Connect a separate **Two-Bone IK** after Foot Placement to place the hand on the completed lower-body pose. Sockets use the finished pose.

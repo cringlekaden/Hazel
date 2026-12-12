@@ -68,6 +68,9 @@ namespace Hazel {
 		void InvokeOnCreate();
         void InvokeOnDestroy();
 		void InvokeOnUpdate(float ts);
+        void InvokeOnBodyContact(uint64_t other, uint64_t tick, bool began);
+        void InvokeOnSensor(uint64_t actor, uint64_t tick, bool entered);
+        void InvokeOnAnimationMarker(const std::string& name, const std::string& clip, uint64_t source, uint64_t tick);
 
 		Ref<ScriptClass> GetScriptClass() { return m_ScriptClass; }
 
@@ -106,6 +109,9 @@ namespace Hazel {
 		MonoMethod* m_Constructor = nullptr;
 		MonoMethod* m_OnCreateMethod = nullptr;
 		MonoMethod* m_OnUpdateMethod = nullptr;
+        MonoMethod* m_BodyContactMethod = nullptr;
+        MonoMethod* m_SensorMethod = nullptr;
+        MonoMethod* m_AnimationMarkerMethod = nullptr;
         MonoMethod* m_OnDestroyMethod = nullptr;
         bool m_Created = false;
         uint64_t m_EntityID=0;

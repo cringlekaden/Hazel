@@ -79,6 +79,13 @@ std::string FileDialogs::SelectFolder() {
     if (SUCCEEDED(initialized)) CoUninitialize();
     return result;
 }
+bool FileDialogs::RevealFile(const std::string& path) {
+    const auto file = std::filesystem::u8path(path);
+    std::error_code error;
+    if (!std::filesystem::is_regular_file(file, error)) return false;
+    const auto parameters = L"/select,\"" + file.wstring() + L"\"";
+    return reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr,L"open",L"explorer.exe",parameters.c_str(),nullptr,SW_SHOWNORMAL))>32;
+}
 bool FileDialogs::OpenPath(const std::string& path) {
     return reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr,L"open",std::filesystem::u8path(path).c_str(),nullptr,nullptr,SW_SHOWNORMAL))>32;
 }

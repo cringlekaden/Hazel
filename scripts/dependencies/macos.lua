@@ -189,7 +189,7 @@ for _, name in ipairs(consumers) do
         links { "spirv-cross-msl" }
         externalincludedirs { mono .. "/include/mono-2.0" }
         links { "ImGui", "GLFW", "Glad", "ImGuizmo", "yaml-cpp", "Box2D", "msdf-atlas-gen", "msdfgen", "freetype", "HarfBuzz", "UniBreak", "SheenBidi" }
-        links { "Metal.framework", "QuartzCore.framework", "Foundation.framework", "Cocoa.framework", "IOKit.framework", "CoreFoundation.framework", "OpenGL.framework", "CoreAudio.framework", "AudioToolbox.framework" }
+        links { "Metal.framework", "MetalFX.framework", "QuartzCore.framework", "Foundation.framework", "Cocoa.framework", "IOKit.framework", "CoreFoundation.framework", "OpenGL.framework", "CoreAudio.framework", "AudioToolbox.framework" }
         defines { "HZ_PLATFORM_MACOS", "GL_SILENCE_DEPRECATION" }
         libdirs { ShaderToolsRoot .. "/lib", mono .. "/lib" }
         links { "monosgen-2.0", "z" }

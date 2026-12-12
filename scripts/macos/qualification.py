@@ -1,5 +1,4 @@
 """Apple-driver regressions and safely isolated local package qualification."""
-import importlib.util
 import os
 import json
 import plistlib
@@ -52,33 +51,31 @@ def logged(command,working,env,log,timeout=600):
 def games(configuration,profile,packages,output):
     native_profile(profile)
     if packages:return packaged_games(output)
-    from internal.game_tests import model_tests
+    from internal.game_tests import model_tests,GAMES
     model_tests(configuration)
     logs=hz.ROOT/'build/testing/games'/f'{configuration}-native'
     with tempfile.TemporaryDirectory(prefix='Hazel games é ') as folder:
         working=Path(folder)
-        projects={name:snapshot(name,working/name) for name in ('MeadowRun','Skybound','LastLightkeeper','SceneTransitions','Sandbox')}
+        projects={name:snapshot(name,working/name,name+'.hproj') for name in GAMES}
         for project in projects.values():hz.script_build(project,configuration)
-        spec=importlib.util.spec_from_file_location('lightkeeper_authoring',hz.ROOT/'tests/examples/lightkeeper_authoring.py')
-        audit=importlib.util.module_from_spec(spec);spec.loader.exec_module(audit)
-        audit.check_project(projects['LastLightkeeper'])
         base=hz.binaries(configuration)
         env=environment(working,base/'Nutella/Resources',base/'Nutella/mono')
         env['DYLD_LIBRARY_PATH']=str(hz.mono_prefix()/'lib')
-        evidence=logged([base/'MigrationExampleGamesSmoke/MigrationExampleGamesSmoke',projects['MeadowRun'],projects['Skybound'],
-                        logs/'captures',projects['LastLightkeeper'],projects['SceneTransitions'],projects['Sandbox']],working,env,logs/'RuntimeSmoke.log')
+        evidence=logged([base/'MigrationExampleGamesSmoke/MigrationExampleGamesSmoke',projects['VesperPost'],projects['CairnRelay'],
+                        logs/'captures',projects['Tutorial']],working,env,logs/'RuntimeSmoke.log')
         print('\n'.join(line for line in evidence.splitlines() if line.startswith('PASS:')),flush=True)
-    print('PASS: native Apple example gameplay/render/UI/save/transition fixtures; product desktop interaction is separate acceptance',flush=True)
+    print('PASS: native Apple example startup/render/UI/transition fixtures; product desktop interaction is separate acceptance',flush=True)
 
 
 def packaged_games(output):
+    from internal.game_tests import GAMES
     from internal.package_tests import extract_verified
     from macos.packaging import relocate_executable,sign
     logs=hz.ROOT/'build/testing/games/Release-native'
     with tempfile.TemporaryDirectory(prefix='Hazel extracted games ü ') as folder:
         working=Path(folder);cwd=working/'unrelated cwd';cwd.mkdir()
         projects={};contents=None
-        for name in ('MeadowRun','Skybound','LastLightkeeper','SceneTransitions','Sandbox'):
+        for name in GAMES:
             root=extract_verified(output/f'{name}-macos-arm64-Release.zip',working)
             app=root/'Nutella.app';hz.run(['codesign','--verify','--deep','--strict',app])
             projects[name]=next((app/'Contents/Resources/Project').glob('*.hproj'))
@@ -87,13 +84,13 @@ def packaged_games(output):
         hz.copy_changed(hz.binaries('Release')/'MigrationExampleGamesSmoke/MigrationExampleGamesSmoke',probe)
         relocate_executable(probe);sign(probe)
         env=environment(working,contents/'Resources',contents/'Resources/Mono');env['DYLD_PRINT_LIBRARIES']='1'
-        text=logged(isolation_command([probe,projects['MeadowRun'],projects['Skybound'],working/'captures',
-                    projects['LastLightkeeper'],projects['SceneTransitions'],projects['Sandbox']]),cwd,env,logs/'PackagedRuntimeSmoke.log')
+        text=logged(isolation_command([probe,projects['VesperPost'],projects['CairnRelay'],working/'captures',
+                    projects['Tutorial']]),cwd,env,logs/'PackagedRuntimeSmoke.log')
         if any(str(hz.ROOT) in line or '/opt/homebrew/' in line for line in text.splitlines() if line.startswith(('dyld[','LOADED_IMAGE '))):
             raise RuntimeError('Packaged example fixture loaded producer native libraries')
         print('\n'.join(line for line in text.splitlines() if line.startswith('PASS:')),flush=True)
         hz.copy_tree(working/'captures',logs/'packaged captures')
-    print('PASS: all five extracted game projects, packaged runtime/resources, real Apple rendering and native gameplay/save/scene-transition checks with source/SDK denied',flush=True)
+    print('PASS: both extracted games and UI fixture, packaged runtime/resources, real Apple rendering and native startup/UI/scene-transition checks with source/SDK denied',flush=True)
 
 
 def isolation_command(command,source_sdk=None,metal=False):

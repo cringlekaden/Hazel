@@ -1,0 +1,35 @@
+Import:
+  Version: 1
+  Recipe: StaticMesh_v1
+  Producer: glTF2/TinyGLTF-0d9ce1a9561688c6c6e7471430d15a50a0b15f1a/Mikk-3e895b49d05ea07e4c2133156cfa94369e19e409
+  ID: 7e6acecf1500dc4e
+  Generation: 8dd15798be72012e
+  PrefabRoot: 647ed2ad3ff1b503
+  Source: Imported/LiveBasis/source/Source.gltf
+  SourceHash: 78264b994faa18149d982c5b7ac9dc6901eb9731d6d2f38cf351b9e2ccb02e93
+  Scene: -1
+  Prefab: Imported/LiveBasis/Model.hprefab
+  PrefabSource: f9543f0ee993a29386cdb3719b42a53a704276bbd9e96dbeec84c1395ee7706f
+  PrefabAcceptedHash: ea7b480b6c73ac175c053c452ccf4762f470f82239f8cbc5edf4a38e764d5b8f
+  Materials:
+    - ID: 21265d1b04b81b51
+      Source: f61f032ddf8566d59b433b8d5db0170d0b98269728e68fe5f5c099d458fc415f
+      Output: Imported/LiveBasis/materials/21265d1b04b81b51.hmat
+      AcceptedHash: cbd4ed44939eb1f4bd89c5d2c2beaa6fbaf3357fb65afecf48df10d7424e887f
+      SourceKey: material:0
+  Meshes:
+    - ID: bbebac411d1a6402
+      Source: 019ed5a49ae9b140e42c628c8c4559dbd0e2ce93989f5b7f85a6d2811a3bf5c1
+      Output: Imported/LiveBasis/meshes/bbebac411d1a6402.hmesh
+      Geometry: Imported/LiveBasis/generations/8dd15798be72012e/bbebac411d1a6402.hgeom
+      GeometryHash: 502fc49f545952723570f2f2c1873c574c34230b28c6c007fe96e88ca23ae73b
+      SourceKey: mesh:0
+      Slots:
+        - ID: 8204357634796163
+          Source: 532cf2de19c46cac63c7446b76bef4ba526952ec71ce07a2063eff40ce3c74e0
+          SourceKey: mesh:0/primitive:0
+          Material: Imported/LiveBasis/materials/21265d1b04b81b51.hmat
+  Nodes:
+    - ID: 7b77c98458995f47
+      Source: d005e298b86f4c19a6628d210455540d9a6860a565f3a4829531200fdc2b8cc2
+      SourceKey: node:0

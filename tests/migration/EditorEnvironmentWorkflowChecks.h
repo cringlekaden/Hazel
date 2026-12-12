@@ -10,7 +10,6 @@ void EnvironmentWorkflowUpdate()
         m_ImportPreferences = a.m_Preferences;
         a.m_Preferences.SDK = (m_Directory / "missing-environment-sdk").generic_u8string();
         a.m_Preferences.Python = (m_Directory / "missing-environment-python").generic_u8string();
-        a.RefreshSDK();
         auto bytes =
             FileDocument::Read(Resources::Resolve("Templates/Native/Environment_v1/Neutral.hdr"));
         FileSystem::WriteFileAtomically(
@@ -152,27 +151,172 @@ void EnvironmentWorkflowUpdate()
                   Read(assets->Root() / EnvironmentAcceptance(panel.Name())) ==
                       m_NativeEnvironmentAcceptance,
               "Native cancelled job changed accepted generation");
-        auto reference = std::filesystem::u8path(panel.Name());
-        panel.Close();
-        Check(panel.Open(reference) && !panel.Dirty(), "Environment native Reopen failed");
-        panel.Close();
-        a.m_ActiveDocument = EditorDocument::Scene;
+        m_CloseEnvironment = std::filesystem::u8path(panel.Name());
         a.m_Preferences = m_ImportPreferences;
-        a.RefreshSDK();
         m_Editor.m_ActionError.clear();
         Check(EditorGraphicsValid(), "Environment native UI graphics errors");
         std::cout
             << "PASS: native environment ImGui create/HDR selector/quality/save, file undo/redo, "
                "SDK-free prepare job, scene named selection/Apply/history/save/reopen/Play with "
                "HDR unavailable, failure/cancel retention\n";
-        if(BeginNativeCapture())return;
-        m_Done = true;
-        Application::Get().Close();
+        m_ImportPhase = 221;
+        return;
+    }
+    if (m_ImportPhase == 221)
+    {
+        if (m_CloseCycle == 4)
+        {
+            Check(EditorGraphicsValid(), "Graphics error after document retirement");
+            std::cout << "PASS: Material and Environment ImGui title-bar close, repeated reopen, and post-close selection\n";
+            if (m_CloseFixture)
+            {
+                const auto material = "Imported/LiveBasis/materials/21265d1b04b81b51.hmat";
+                a.SelectAsset(material);
+                Check(a.m_ActiveDocument == EditorDocument::Material && a.SaveActive(),
+                      "LiveBasis was not saved as the active document");
+                m_Done = true;
+                Application::Get().GetWindow().RequestClose();
+                return;
+            }
+            if (BeginNativeCapture()) return;
+            m_Done = true;
+            Application::Get().Close();
+            return;
+        }
+        if (m_CloseInput == 0)
+        {
+            const auto material = m_CloseFixture ? "Imported/LiveBasis/materials/21265d1b04b81b51.hmat"
+                                                  : "Native/Materials/NewMaterial.hmat";
+            a.SelectAsset(m_CloseCycle % 2 == 0 ? m_CloseEnvironment : std::filesystem::path(material));
+            if (m_CloseFixture && m_CloseCycle == 1 && !m_CloseCancelDone)
+            {
+                auto &document = *a.m_Materials.m_Document;
+                auto draft = document.Draft();
+                Check(std::abs(draft.Roughness - .38f) < .00001f &&
+                          draft.Textures[0].Image == "ColorAlphaBasis/images/0.htex" &&
+                          draft.Textures[0].S == TextureWrap::ClampToEdge,
+                      "Saved texture fixture does not have the expected values");
+                draft.Roughness = .51f;
+                document.Preview(std::move(draft));
+                document.Finish();
+            }
+            m_CloseInput = 1;
+        }
+        return;
+    }
+    if (m_ImportPhase == 222)
+    {
+        const bool environment = m_CloseCycle % 2 == 0;
+        if (m_CloseFixture && m_CloseCycle == 1 && !m_CloseCancelDone)
+        {
+            Check(a.m_Documents.Pending() && a.m_Documents.Intent() == OperationIntent::CloseMaterial &&
+                      a.m_Materials.Dirty(), "Dirty title-bar close lost its guarded material draft");
+            m_ImportPhase = 223;
+            return;
+        }
+        Check(!(environment ? panel.HasDocument() : a.m_Materials.HasDocument()),
+              "Title-bar close did not retire the document after UI submission");
+        Check(a.m_ActiveDocument == EditorDocument::Scene && !a.m_Documents.Pending(),
+              "Clean title-bar close did not restore scene commands");
+        const auto target = m_Editor.m_EditorScene->GetEntityByUUID(901);
+        if (target)
+            Check(m_Editor.m_SceneHierarchyPanel.SetSelectedEntity(target) &&
+                      m_Editor.m_SceneHierarchyPanel.GetSelectedEntity() == target,
+                  "Scene selection failed following document close");
+        if (m_CloseFixture)
+            Check(m_Editor.m_SceneHierarchyPanel.GetSelectedEntity() &&
+                      m_Editor.m_SceneHierarchyPanel.GetSelectedEntity().GetName() == "Saved LiveBasis edit",
+                  "Document close changed the selected fixture entity");
+        ++m_CloseCycle;
+        m_CloseInput = 0;
+        m_ImportPhase = 221;
+    }
+    if (m_ImportPhase == 224 && !a.m_Documents.Pending())
+    {
+        Check(a.m_Materials.HasDocument() && a.m_Materials.Dirty() &&
+                  a.m_ActiveDocument == EditorDocument::Material &&
+                  std::abs(a.m_Materials.m_Document->Draft().Roughness - .51f) < .00001f,
+              "Cancel lost the material draft or its active document");
+        Check(a.UndoRedo(false) && !a.m_Materials.Dirty(), "Cancelled close damaged material undo");
+        m_CloseCancelDone = true;
+        m_CloseInput = 0;
+        m_ImportPhase = 221;
     }
 }
 void DrawEnvironmentWorkflow()
 {
     auto &a = *m_Editor.m_Authoring;
+    if (m_ImportPhase == 223)
+    {
+        auto &stack = ImGui::GetCurrentContext()->OpenPopupStack;
+        if (!stack.empty() && stack.back().Window)
+        {
+            auto *window = stack.back().Window;
+            if (ActivateWorkflowItem(window, window->GetID("Cancel")))
+                m_ImportPhase = 224;
+        }
+        return;
+    }
+    if (m_ImportPhase == 221)
+    {
+        if (m_CloseInput == 0)
+            return;
+        if (m_CloseFixture && m_CloseCycle == 0 && m_CloseInput == 1)
+        {
+            const auto *assetsWindow = ImGui::FindWindowByName("Content Browser");
+            Check(assetsWindow && assetsWindow->DockId && assetsWindow->DockTabIsVisible &&
+                      !m_Editor.m_ShowStats, "Fresh editor workspace hid Assets behind a diagnostics tab");
+        }
+        const bool environment = m_CloseCycle % 2 == 0;
+        auto *window = ImGui::FindWindowByName(environment ? "###Environment" : "###Material");
+        Check(window && window->Active, "Document close input window failed to open");
+        if (m_CloseInput == 1 && window->DockIsActive)
+        {
+            // The title-bar fixture exercises the floating window chrome. Explicitly
+            // detach this document as an artist can, before aiming at its title bar.
+            ImGui::DockContextQueueUndockWindow(ImGui::GetCurrentContext(),window);
+            return;
+        }
+        if (m_CloseInput == 1 && MetalEditorTest())
+        {
+            // Cocoa's visible GLFW window can overwrite synthetic cursor input
+            // with the native pointer. Activate the actual title-bar widget
+            // through ImGui's menu-layer navigation on this backend.
+            const auto id = window->GetID("#CLOSE");
+            ImGui::FocusWindow(window);
+            auto &context = *ImGui::GetCurrentContext();
+            context.NavInitRequest = false;
+            ImGui::SetNavID(id, ImGuiNavLayer_Menu, window->NavRootFocusScopeId, ImRect(0, 0, 0, 0));
+            ImGui::ActivateItem(id);
+#ifdef HZ_PLATFORM_MACOS
+            if (m_CloseFixture && !environment && std::getenv("HAZEL_EDITOR_CAPTURE") && !m_NativeCapture)
+                m_NativeCapture = static_cast<MetalRendererAPI&>(RenderCommand::Backend()).CaptureEditorFrameForTesting();
+#endif
+            m_CloseInput = 3;
+            return;
+        }
+        const auto bar = window->TitleBarRect();
+        const auto padding = ImGui::GetStyle().FramePadding;
+        const float fontSize = window->CalcFontSize();
+        const glm::vec2 closeCenter{bar.Max.x - padding.x - fontSize / 2, bar.Min.y + padding.y + fontSize / 2};
+        if (m_CloseInput == 1)
+        {
+            ImGui::FocusWindow(window);
+            ImGui::BringWindowToDisplayFront(window);
+            QueueWorkflowPointer(window, closeCenter, 1);
+        }
+        else if (m_CloseInput == 2)
+            QueueWorkflowPointer(window, closeCenter, 0);
+        else
+        {
+            Check(bool(a.m_QueuedDocumentAction), "ImGui title-bar click did not request close");
+            Check(environment ? a.m_Environments.HasDocument() : a.m_Materials.HasDocument(),
+                  "Close retired the document inside ImGui");
+            m_ImportPhase = 222;
+        }
+        ++m_CloseInput;
+        return;
+    }
     auto activate = [&](const char *windowName, const char *button) {
         auto w = ImGui::FindWindowByName(windowName);
         Check(w && w->Active, std::string("Environment UI owner missing at phase ") +
@@ -204,7 +348,7 @@ void DrawEnvironmentWorkflow()
         Check(it != choices.end(), "Environment selector omitted owned asset");
         auto seed = ImHashStr(it->Path.generic_u8string().c_str(), 0, w->ID);
         if(!FocusWorkflowWindow(w))return false;
-        ImGui::ActivateItem(ImHashStr(it->Label.c_str(), 0, seed));
+        ImGui::ActivateItem(ImHashStr("##material-choice", 0, seed));
         m_ImportWait = 2;
         return true;
     };
@@ -256,7 +400,7 @@ void DrawEnvironmentWorkflow()
     }
     else if (m_ImportPhase == 211)
     {
-        if (activate(window, "Prepare accepted lighting"))
+        if (activate(window, "Prepare lighting"))
             m_ImportPhase = 212;
     }
     else if (m_ImportPhase == 213)
@@ -276,7 +420,7 @@ void DrawEnvironmentWorkflow()
     }
     else if (m_ImportPhase == 218)
     {
-        if (activate(window, "Prepare accepted lighting"))
+        if (activate(window, "Prepare lighting"))
             m_ImportPhase = 219;
     }
 }

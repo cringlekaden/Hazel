@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: 2c57134caaef2f34
+  Name: MetalParts_low
+  Import: Pavilion/FlightHelmetOriginal/Import.himport
+  Slots:
+    - ID: 0308a3546df7c8e0
+      Name: Surface 1
+      Material: Pavilion/FlightHelmetOriginal/materials/1e7d9adfefe2426e.hmat

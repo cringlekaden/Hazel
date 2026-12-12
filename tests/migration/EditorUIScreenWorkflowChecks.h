@@ -7,6 +7,25 @@ void UIScreenWorkflowChecks()
     editor.NewScene();
     auto scene = editor.m_EditorScene;
     auto &panel = editor.m_SceneHierarchyPanel;
+    {
+        auto parent = scene->CreateEntity("Standard");
+        auto child = scene->CreateEntity("Wind vane");
+        auto peer = scene->CreateEntity("Lantern");
+        const auto parentID = parent.GetUUID(), childID = child.GetUUID(), peerID = peer.GetUUID();
+        Check(panel.ReparentEntity(scene->GetIdentity(), childID, parentID, TransformPolicy::KeepWorld),
+              "Cannot parent the vane");
+        panel.SetSelectedEntity(scene->GetEntityByUUID(parentID));
+        panel.ToggleEntitySelection(scene->GetEntityByUUID(childID));
+        panel.ToggleEntitySelection(scene->GetEntityByUUID(peerID));
+        Check(panel.TranslateSelection({2, 1, 0}), "Compound world offset failed");
+        auto x = [&](UUID id) { return scene->GetWorldTransform(scene->GetEntityByUUID(id))[3].x; };
+        Check(x(parentID) == 2 && x(childID) == 2 && x(peerID) == 2,
+              "Group translation lost or applied a parent transform twice");
+        Check(documents.m_SceneHistory.Undo(*scene) && x(parentID) == 0 && x(peerID) == 0 &&
+              documents.m_SceneHistory.Redo(*scene) && x(childID) == 2 && x(peerID) == 2,
+              "Group translation did not undo and redo as one command");
+        panel.SetSelectedEntity({});
+    }
     auto edit = [&](Entity target, const char *name, auto change)
     {
         panel.SetSelectedEntity(target);
