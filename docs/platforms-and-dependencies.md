@@ -2,7 +2,7 @@
 
 ## Platform status
 
-Alpha v1 downloads are temporary previews. The owner tested Hazel on physical Windows and Linux laptops and an Apple M4 Mac. Desktop CI uses software OpenGL. Hosted macOS checks can run without accelerated graphics. These checks do not establish performance across GPUs.
+[Alpha v1](https://github.com/cringlekaden/Hazel/releases/tag/v0.1.0-alpha) includes Windows and Linux binaries. The owner tested Hazel on physical Windows and Linux laptops and an Apple M4 Mac. Desktop CI uses software OpenGL. Hosted macOS checks can run without accelerated graphics. These checks do not establish performance across GPUs.
 
 | Target | Requirements and limits |
 | --- | --- |

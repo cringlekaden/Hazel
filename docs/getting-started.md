@@ -1,8 +1,8 @@
 # Getting started
 
-## Download a preview
+## Download Alpha v1
 
-Sign in to GitHub and open a successful Release run for [Windows x64](https://github.com/cringlekaden/Hazel/actions/workflows/windows.yml?query=branch%3Afeature%2F3d-foundations+is%3Asuccess) or [Linux x64](https://github.com/cringlekaden/Hazel/actions/workflows/linux.yml?query=branch%3Afeature%2F3d-foundations+is%3Asuccess). Under **Artifacts**, check the commit on every file. Older runs may contain different examples. Artifacts expire after 14 days. On macOS, [build from source](#clone-the-source).
+Open [v0.1.0-alpha](https://github.com/cringlekaden/Hazel/releases/tag/v0.1.0-alpha). Choose the Windows x64 ZIPs or Linux x86-64 tarballs and the matching `.sha256` files. Keep all components on the same version. On macOS, [build from source](#clone-the-source).
 
 | To… | Download |
 | --- | --- |
@@ -13,9 +13,9 @@ Sign in to GitHub and open a successful Release run for [Windows x64](https://gi
 
 ### Verify and run a download
 
-1. Unzip the Actions download. It contains an archive and its SHA-256 file.
+1. Save the archive and its SHA-256 file together. For a temporary Actions preview, unzip the outer download first.
 2. On Windows compare `Get-FileHash .\Game.zip -Algorithm SHA256` with the digest in `Game.zip.sha256`. On Linux run `sha256sum -c Game.tar.gz.sha256`. Substitute the actual filename. Stop if they differ.
-3. Extract the inner archive into a new folder. On Linux use `tar -xzf Game.tar.gz` to preserve permissions. Keep the folder together.
+3. Extract the verified archive into a new folder. On Linux use `tar -xzf Game.tar.gz` to preserve permissions. Keep the folder together.
 4. Run **Nutella.exe** or `./Nutella` for a game. For the editor, put the inner **HazelAuthoringTools** folder beside the editor executable if you downloaded it. Launch **Hazelnut.exe** or `./Hazelnut`.
 
 [Runtime requirements and limitations](platforms-and-dependencies.md) · [Export tools](packaging.md)
@@ -36,7 +36,7 @@ sudo apt-get install -y build-essential git python3 python3-pip pkg-config libgs
 ```
 
 ```sh
-git clone --branch feature/3d-foundations --recurse-submodules https://github.com/cringlekaden/Hazel.git
+git clone --branch master --recurse-submodules https://github.com/cringlekaden/Hazel.git
 cd Hazel
 python3 scripts/hazel.py setup --config Release
 python3 scripts/hazel.py run Hazelnut --config Release --no-restore
