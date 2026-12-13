@@ -1390,17 +1390,25 @@ public:
               missingTools.SDK.State == SDKState::NotConfigured && missingTools.Python.Source.empty(),
               "Tool resolution inferred an SDK from cwd or probed Python before locating an SDK");
         const auto executable=FileSystem::GetExecutablePath();
+        const auto probeFolder = m_Directory / std::filesystem::u8path("Python space é");
+        std::filesystem::create_directory(probeFolder);
+#ifdef HZ_PLATFORM_WINDOWS
+        // The interpreter stand-ins are copies of EditorSmoke. The Windows
+        // loader needs its .NET host import even when main only prints JSON.
+        std::filesystem::copy_file(executable.parent_path() / "nethost.dll", probeFolder / "nethost.dll");
+#endif
         for(const auto& name:{"unsupported-python","malformed-python","failed-python","hang-python"}) {
-            auto probe=m_Directory/(std::string(name)+executable.extension().u8string());
+            auto probe=probeFolder/(std::string(name)+executable.extension().u8string());
             std::error_code linkError;
             std::filesystem::create_hard_link(executable,probe,linkError);
             if(linkError) std::filesystem::copy_file(executable,probe);
             auto selection=Toolchain::ProbePython(probe,"Controlled probe fixture");
             Check(!selection&&!selection.Error.empty(),"Broken/unsupported/timed out Python probe accepted");
+            if (std::string_view(name) == "hang-python")
+                Check(selection.Error.find("timed out") != std::string::npos, "Hanging interpreter did not reach the timeout");
             std::filesystem::remove(probe);
         }
         Check(!Toolchain::SelectPythonCandidates({}),"Missing Python was accepted");
-        auto probeFolder=m_Directory/std::filesystem::u8path("Python space é");std::filesystem::create_directory(probeFolder);
         auto validProbe=probeFolder/(std::string("valid-python")+executable.extension().u8string());
         auto olderProbe=probeFolder/(std::string("older-python")+executable.extension().u8string());
         std::filesystem::copy_file(executable,validProbe);std::filesystem::copy_file(executable,olderProbe);
