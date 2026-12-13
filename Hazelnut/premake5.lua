@@ -14,7 +14,7 @@ project "Hazelnut"
     includedirs { root .. "/Hazel/src", root .. "/Hazelnut/src" }
     externalincludedirs { root .. "/Hazel/vendor/spdlog/include", root .. "/Hazel/vendor/imgui", root .. "/Hazel/vendor/glm", root .. "/Hazel/vendor/ImGuizmo" }
     links { "Hazel", "ImGui", "GLFW", "Glad", "ImGuizmo" }
-    dependson { "Hazel-ScriptCore", "ExampleScripts" }
+    dependson { "PackageAudit" }
     filter "system:linux"
         defines { "HZ_PLATFORM_LINUX" }
         externalincludedirs (HazelGTKIncludes)

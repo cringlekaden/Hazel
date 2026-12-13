@@ -168,8 +168,8 @@ def main():
     (project / "CharacterCourse.hproj").write_text(fixture.replace("Capsule Course", "Character Course")
                                                            .replace("CapsuleCourse", "CharacterCourse"))
     shutil.copy2(HERE / "CharacterCourse.cs", assets / "Scripts/Source")
-    premake = ROOT / "Hazel/Resources/Templates/project.lua"
-    (assets / "Scripts/premake5.lua").write_text(premake.read_text().replace("@IDENTIFIER@", "CharacterCourse"))
+    premake = ROOT / "Hazel/Resources/Templates/HazelScripts.csproj"
+    (assets / "Scripts/HazelScripts.csproj").write_text(premake.read_text().replace("@IDENTIFIER@", "CharacterCourse"))
     root = prepare_model(args.source, project, args.helper.resolve(), args.root_motion)
     if root:
         shutil.copy2(args.source.parent / "LICENSE", assets / "Quaternius-LICENSE.txt")

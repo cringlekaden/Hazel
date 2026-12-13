@@ -48,11 +48,11 @@ static void CheckCore()
     }
     const auto bundle=InstallationLayout::FromExecutable(std::filesystem::u8path("/portable space é/Hazelnut.app/Contents/MacOS/Hazelnut"));
     Check(bundle.ResourceRoot==std::filesystem::u8path("/portable space é/Hazelnut.app/Contents/Resources") &&
-          bundle.MonoRoot==bundle.ResourceRoot/"Mono" &&
+          bundle.DotnetRoot==bundle.ResourceRoot/"Scripts/dotnet" &&
           bundle.RuntimeProject==bundle.EditorProject && bundle.Metadata==bundle.ResourceRoot/"build.json",
           "Bundle installation roots disagree");
     const auto loose=InstallationLayout::FromExecutable(std::filesystem::path("/portable/Nutella"));
-    Check(loose.ResourceRoot=="/portable/Resources" && loose.MonoRoot=="/portable/mono" &&
+    Check(loose.ResourceRoot=="/portable/Resources" && loose.DotnetRoot=="/portable/Resources/Scripts/dotnet" &&
           loose.RuntimeProject=="/portable" && loose.EditorProject=="/portable/Example", "Loose installation contract changed");
     ApplicationResourceSpecification partialResources;
     partialResources.UserData = std::filesystem::temp_directory_path()/"hazel explicit data";
@@ -71,7 +71,7 @@ static void CheckCore()
     try {
 #endif
         const auto resolved = Resources::Defaults("CoreSmoke",partialResources);
-        Check(resolved.UserData==partialResources.UserData && !resolved.Root.empty() && !resolved.MonoRoot.empty(),
+        Check(resolved.UserData==partialResources.UserData && !resolved.Root.empty() && !resolved.DotnetRoot.empty(),
               "Partial resource specification lost explicit data or required an unused default");
 #ifdef HZ_PLATFORM_LINUX
     } catch (...) { restoreEnvironment(); throw; }
@@ -114,7 +114,7 @@ static void CheckCore()
     InstrumentationChecks(traceRoot);std::filesystem::remove_all(traceRoot);
     std::unordered_set<UUID> ids{UUID(1),UUID(1),UUID(2)};
     Check(ids.size()==2,"UUID hash/value identity");
-    Timer timer; Check(timer.Elapsed()>=0.0f,"Monotonic timer");
+    Timer timer; Check(timer.Elapsed()>=0.0f,".NETtonic timer");
     auto transform=glm::translate(glm::mat4(1),glm::vec3(2,3,4))*glm::scale(glm::mat4(1),glm::vec3(2,3,4));
     glm::vec3 t,r,s; Check(Math::DecomposeTransform(transform,t,r,s),"Transform decomposition failed");
     Check(glm::length(t-glm::vec3(2,3,4))<0.001f && glm::length(s-glm::vec3(2,3,4))<0.001f,"Transform decomposition values");

@@ -1,6 +1,19 @@
 {
   "premake": "71f2d33946947e9cf704f00c24200381e360f593",
   "pyyaml": "6.0.3",
+  "coral": {
+    "commit": "31a0a1b1b4673e678cd09371901f9b66629f14d2",
+    "sha256": "a693ed075a3f9b4e5dd1c5ca1ce34cc3845bca5eda1357f97bf72736d395704b"
+  },
+  "dotnet": {
+    "sdk": "10.0.405",
+    "runtime": "10.0.16",
+    "artifacts": {
+      "windows": {"rid": "win-x64", "sha512": "0f6f74b00a3a610520f722ae54ef00fdd5039df797eae23f42ed705a0d7d156759ca4aedbf888f5039d60d75e9a547e330e03e3f73a567a06c519fb09237c282"},
+      "linux": {"rid": "linux-x64", "sha512": "04194d97c08e371b9a91fa0617ad23dc6b228d3f7c776201c01af1433d569f95f3f30c88c6617c3bbc70f54eb8b4c4333a8b02bdb3ec80fb684dce54e2a37da5"},
+      "macos": {"rid": "osx-arm64", "sha512": "4930fde3d05c805ea811953d18fdad639dc5b06d865a24a5cbfa19552ec136b5cd30795d73c9cac5df4ec7e3f8c9236df154d2edb3ee3adbee0156f674cf4543"}
+    }
+  },
   "targets": {
     "windows": {"host": "Windows", "premake_system": "windows", "architecture": "x86_64", "premake_architecture": "x64", "executable_suffix": ".exe", "export_supported": true},
     "linux": {"host": "Linux", "premake_system": "linux", "architecture": "x86_64", "premake_architecture": "x64", "executable_suffix": "", "export_supported": true},

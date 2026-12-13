@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>MigrationManagedFixture</AssemblyName>
+    <TargetFramework>net10.0</TargetFramework>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="ManagedFixture.cs;../fixtures/AuthoringProject/Assets/Scripts/Source/**/*.cs" />
+    <Reference Include="Hazel-ScriptCore">
+      <HintPath>$(HazelScriptCore)</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

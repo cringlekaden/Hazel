@@ -44,9 +44,9 @@ static void AuthoredReferenceChecks() {
         {"Script.Entity", [](Entity e, uint64_t value) {
             if (!e.HasComponent<ScriptComponent>()) e.AddComponent<ScriptComponent>();
             auto& field = ScriptEngine::GetScriptFieldMap(e)["Target"];
-            field.Field = {ScriptFieldType::Entity, "Target", nullptr};field.SetValue(value);
+            field.Field = {ScriptFieldType::Entity, "Target"};field.SetValue(value);
             auto& number = ScriptEngine::GetScriptFieldMap(e)["Number"];
-            number.Field = {ScriptFieldType::ULong, "Number", nullptr};number.SetValue<uint64_t>(102);
+            number.Field = {ScriptFieldType::ULong, "Number"};number.SetValue<uint64_t>(102);
         }, [](Entity e) { return ScriptEngine::GetScriptFieldMap(e).at("Target").GetValue<uint64_t>(); }}
     };
 #undef REF_CASE
@@ -96,7 +96,7 @@ static void AuthoredReferenceChecks() {
     auto tabsRoot=tabs->GetEntityByUUID(200);
     tabsRoot.AddComponent<ScriptComponent>().ClassName="Authored.ReferenceFixture";
     auto& target=ScriptEngine::GetScriptFieldMap(tabsRoot)["Target"];
-    target.Field={ScriptFieldType::Entity,"Target",nullptr};target.SetValue<uint64_t>(210);
+    target.Field={ScriptFieldType::Entity,"Target"};target.SetValue<uint64_t>(210);
     Prefab::Save(directory,"tabs.hprefab",tabs,tabsRoot,true);
     const auto path=directory/"tabs.hprefab";
     const auto acceptedFile=FileDocument::Read(path);
@@ -117,7 +117,7 @@ static void AuthoredReferenceChecks() {
     auto holder=CreateRef<Scene>();auto owner=holder->CreateEntity("Prefab dependency");
     owner.AddComponent<ScriptComponent>().ClassName="Authored.ReferenceFixture";
     auto& dependency=ScriptEngine::GetScriptFieldMap(owner)["Asset"];
-    dependency.Field={ScriptFieldType::Prefab,"Asset",nullptr};dependency.AssetReference="tabs.hprefab";
+    dependency.Field={ScriptFieldType::Prefab,"Asset"};dependency.AssetReference="tabs.hprefab";
     SceneSerializer(holder,directory).Serialize((directory/"holder.hazel").generic_u8string());
     auto closure=AuditSpriteAssets(directory,{"holder.hazel","tabs.hprefab"});
     Check(std::find(closure.begin(),closure.end(),"tabs.hprefab")!=closure.end(),"Native audit omitted a script prefab dependency from package inventory checks");

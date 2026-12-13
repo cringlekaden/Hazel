@@ -24,7 +24,7 @@ def main():
             if not any(name.endswith(suffix) for name in project):
                 raise RuntimeError('Missing cooked project resource '+suffix)
         (evidence/'project-inventory.txt').write_text('\n'.join(project)+'\n')
-    sdk = hz.mono_prefix()
+    sdk = hz.dotnet.sdk_path(hz.ROOT)
     with tempfile.TemporaryDirectory(prefix='Hazel texture verification café ') as temp:
         directory = Path(temp)
         app = extract_verified(args.archive.resolve(), directory/'Relocated Nutella é')/'Nutella.app'

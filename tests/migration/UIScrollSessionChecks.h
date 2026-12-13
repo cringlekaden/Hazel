@@ -46,14 +46,14 @@ static void UIScrollSessionChecks(const Ref<Project> &project)
         auto normalized=[&](float expected) {
             auto klass=owner->GetScriptClass();
             const auto checks=scene->GetUIDiagnostics().SourceChecks;
-            klass->InvokeMethod(owner->GetManagedObject(),klass->GetMethod("ReadNormalized",0));
+            owner->Invoke("ReadNormalized");
             Check(owner->GetFieldValue<glm::vec2>("ObservedNormalized")==glm::vec2(0,expected),
                   "Normalized scroll ignored current offset/range or zero axis");
             Check(scene->GetUIDiagnostics().SourceChecks==checks+1,
                   "One normalized scroll read performed redundant source checks");
             const auto info=scene->GetUIScroll(200);
             const auto separate=scene->GetUIDiagnostics().SourceChecks;
-            klass->InvokeMethod(owner->GetManagedObject(),klass->GetMethod("ReadSeparateScrollInfo",0));
+            owner->Invoke("ReadSeparateScrollInfo");
             Check(scene->GetUIDiagnostics().SourceChecks==separate+2&&
                   owner->GetFieldValue<glm::vec2>("ObservedOffset")==info.Offset&&
                   owner->GetFieldValue<glm::vec2>("ObservedRange")==info.Range,

@@ -1,13 +1,11 @@
 #include "Hazel/Scripting/ManagedString.h"
-#include <mono/metadata/object.h>
-#include <mono/metadata/appdomain.h>
 // Real internal calls, isolated persistent storage, and deferred scene/instance boundaries.
 static void ManagedStringChecks(const Ref<Project>& project, const std::filesystem::path& directory) {
-    const mono_unichar2 diagnostic[] = {'a', 0, 0xd83d, 0xde80, 'b'};
-    auto* message = mono_string_new_utf16(mono_domain_get(), diagnostic, 5);
+    const char16_t diagnostic[] = {'a', 0, 0xd83d, 0xde80, 'b'};
+    ManagedStrings::Input message{diagnostic,5};
     Check(ManagedStrings::Read(message, 5, 7, "Diagnostic", ManagedStrings::NulPolicy::Preserve) ==
           std::string("a\0", 2) + u8"🚀b", "Diagnostic conversion truncated NUL/supplementary text");
-    Check(ManagedStrings::Read(nullptr, 0, 0, "Optional").empty(), "Null-to-empty convention changed");
+    Check(ManagedStrings::Read({}, 0, 0, "Optional").empty(), "Null-to-empty convention changed");
     const auto root = project->GetAssetRoot();
     const auto prefabPath = std::filesystem::u8path(u8"Prefabs/café 🚀.hprefab");
     const auto scenePath = std::filesystem::u8path(u8"Scenes/café 🚀.hazel");
@@ -53,15 +51,14 @@ static void ManagedStringChecks(const Ref<Project>& project, const std::filesyst
 
     // Snapshot validation must reject before replacing the live script domain.
     auto invoke = [&](const char* method) {
-        instance->GetScriptClass()->InvokeMethod(instance->GetManagedObject(),
-            instance->GetScriptClass()->GetMethod(method, 0), nullptr);
+        instance->Invoke(method);
     };
     for (const char* method : {"PoisonPrefab", "PoisonSprite", "PoisonClip"}) {
         invoke(method);
         bool rejected = false;
         try { ScriptEngine::ReloadAssembly(); }
         catch (const std::invalid_argument&) { rejected = true; }
-        Check(rejected && instance->GetManagedObject() && session.GetScene() == scene &&
+        Check(rejected && instance->IsValid() && session.GetScene() == scene &&
               ScriptEngine::GetEntityScriptInstance(2) == instance &&
               disk.Read("journey") == u8"Café Ελληνικά 🚀",
               "Malformed snapshot path replaced the accepted domain/session/save");

@@ -95,7 +95,7 @@ int main(int argc, char** argv) {
         Check(instance->GetFieldValue<int>("Creates")==1,"OnCreate request did not return to callback");
         session.Update(0.016f);
         Check(session.GetAudioVolume()==.25f && session.GetScene()!=retired && session.GetScene()->FindEntityByName("Target"),"OnCreate transition failed");
-        Check(!retired->IsRunning() && !retired->GetEntityByUUID(2).GetComponent<Rigidbody2DComponent>().RuntimeBody && !instance->GetManagedObject(),"Transition retained old scripts/physics");
+        Check(!retired->IsRunning() && !retired->GetEntityByUUID(2).GetComponent<Rigidbody2DComponent>().RuntimeBody && !instance->IsValid(),"Transition retained old scripts/physics");
         Check(ScriptEngine::GetEntityClass("Migration.TransitionOnCreate")==scriptClass,"Ordinary scene transition replaced script domain");
         Check(session.GetIdentity()==identity && ScriptEngine::GetSceneContext()==session.GetScene().get(),"Session identity/script scene context mismatch");
         auto current=session.GetScene(); auto currentInstance=ScriptEngine::GetEntityScriptInstance(2);
@@ -154,7 +154,7 @@ int main(int argc, char** argv) {
         session.RequestSceneLoad("Scenes/Target.hazel");
         ScriptEngine::ReloadAssembly();
         Check(session.GetScene()==reloading && ScriptEngine::GetRuntimeSession()==&session &&
-              ScriptEngine::GetEntityScriptInstance(2)->GetFieldValue<float>("Speed")==19.0f && !oldReloadInstance->GetManagedObject(),
+              ScriptEngine::GetEntityScriptInstance(2)->GetFieldValue<float>("Speed")==19.0f && !oldReloadInstance->IsValid(),
               "Assembly reload lost session binding/live fields or retained old handles");
         session.Update(0.016f);
         Check(session.GetScene()!=reloading && ScriptEngine::GetEntityScriptInstance(2)->GetFieldValue<float>("Speed")==2.5f,
@@ -162,7 +162,7 @@ int main(int argc, char** argv) {
         for (int repeat=0;repeat<12;++repeat) {
             retired=session.GetScene(); instance=ScriptEngine::GetEntityScriptInstance(2);
             session.RequestSceneLoad("Scenes/Target.hazel"); session.Update(0.016f);
-            Check(!retired->IsRunning() && !retired->GetEntityByUUID(2).GetComponent<Rigidbody2DComponent>().RuntimeBody && !instance->GetManagedObject(),"Repeated transition retained runtime owners");
+            Check(!retired->IsRunning() && !retired->GetEntityByUUID(2).GetComponent<Rigidbody2DComponent>().RuntimeBody && !instance->IsValid(),"Repeated transition retained runtime owners");
         }
         session.Stop();
         auto native=Make("Native");native->GetEntityByUUID(2).AddComponent<NativeScriptComponent>().Bind<DestroyRequest>();

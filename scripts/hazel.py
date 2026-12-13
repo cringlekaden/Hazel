@@ -13,12 +13,12 @@ import shutil
 import subprocess
 import tempfile
 import sys
-import urllib.request
 
 ROOT = Path(__file__).resolve().parent.parent
 INSTALLED = (ROOT/'authoring-tools.json').is_file()
 AUTHORING_CACHE = ROOT/'build'
 PINS = json.loads((ROOT / 'scripts/internal/toolchain.json').read_text())
+from internal import dotnet
 from internal.target import host_target
 SYSTEM, TARGET = host_target(PINS['targets'])
 ARCHITECTURE = TARGET['architecture']
@@ -41,7 +41,7 @@ def output(args, **kwargs):
 def vs_toolchain(require_cpp=True):
     vswhere = Path(os.environ.get('ProgramFiles(x86)', 'C:/Program Files (x86)')) / 'Microsoft Visual Studio/Installer/vswhere.exe'
     if not vswhere.is_file():
-        raise RuntimeError('Install Visual Studio 2022 Build Tools with C++ x64/x86 tools, Windows SDK and .NET 4.7.2 targeting pack. The IDE is optional.')
+        raise RuntimeError('Install Visual Studio 2022 Build Tools with C++ x64/x86 tools and the Windows SDK. The IDE is optional.')
     requirements = ['-requires', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64'] if require_cpp else ['-requires', 'Microsoft.Component.MSBuild']
     location = output([vswhere, '-latest', '-products', '*', *requirements, '-property', 'installationPath'])
     if not location:
@@ -88,9 +88,6 @@ def diagnose(report=True):
         raise RuntimeError('Missing prerequisites: ' + ', '.join(missing) + '. See docs/getting-started.md prerequisite packages; setup never installs system packages.')
     if SYSTEM == 'windows':
         vs_toolchain()
-        framework = Path(os.environ.get('ProgramFiles(x86)', 'C:/Program Files (x86)')) / 'Reference Assemblies/Microsoft/Framework/.NETFramework/v4.7.2/mscorlib.dll'
-        if not framework.is_file():
-            raise RuntimeError('Install .NET Framework 4.7.2 Developer/Targeting Pack')
     elif SYSTEM == 'linux':
         for name in ('gtk+-3.0', 'x11', 'xrandr', 'xinerama', 'xcursor', 'xi', 'gl', 'uuid'):
             if subprocess.run(['pkg-config', '--exists', name]).returncode:
@@ -102,6 +99,8 @@ def diagnose(report=True):
         'host_architecture': host_arch,
         'target_system': SYSTEM,
         'target_architecture': ARCHITECTURE,
+        'dotnet_sdk_version': PINS['dotnet']['sdk'],
+        'dotnet_runtime_version': PINS['dotnet']['runtime'],
         'deployment_target': MACOS_DEPLOYMENT_TARGET if SYSTEM == 'macos' else None,
         'required_tools': {name: shutil.which(name) for name in required},
     }
@@ -147,63 +146,9 @@ def premake():
     return executable
 
 
-def mono_prefix():
-    if SYSTEM == 'windows':
-        return ROOT / 'Hazel/vendor/mono'
-    if INSTALLED:
-        return ROOT/'Mono'
-    explicit = os.environ.get('HAZEL_MONO_SDK')
-    if SYSTEM == 'macos':
-        selection = ROOT / 'build/tools/macos-toolchain.json'
-        if not explicit and selection.is_file():
-            remembered = json.loads(selection.read_text()).get('mono_sdk')
-            if remembered: explicit = str(ROOT / remembered)
-        prefix = Path(explicit).resolve() if explicit else ROOT / 'build/dependencies/mono/macos-arm64/sdk'
-        if prefix == ROOT / 'build/dependencies/mono/macos-arm64/sdk':
-            run([sys.executable, ROOT / 'scripts/macos/prepare-mono-sdk.py'])
-        required = ['bin/mono', 'include/mono-2.0/mono/jit/jit.h', 'lib/libmonosgen-2.0.dylib',
-                    'lib/mono/4.5/mscorlib.dll', 'lib/mono/4.5/mcs.exe',
-                    'lib/mono/4.7.2-api/mscorlib.dll', 'etc/mono/config']
-        missing = [name for name in required if not (prefix / name).is_file()]
-        if missing:
-            raise RuntimeError('Native macOS Mono feasibility SDK is incomplete: ' + str(prefix) +
-                               '; missing ' + ', '.join(missing) +
-                               '. Produce the pinned local candidate before application setup.')
-        return prefix
-    if explicit:
-        prefix = Path(explicit).resolve()
-    else:
-        local = ROOT / 'build/dependencies/mono/linux/usr'
-        prefix = local if local.is_dir() else Path('/usr')
-    required = ['bin/mono', 'include/mono-2.0/mono/jit/jit.h', 'lib/libmonosgen-2.0.so',
-                'lib/mono/4.5/mscorlib.dll', 'lib/mono/4.5/mcs.exe', 'lib/mono/4.7.2-api/mscorlib.dll']
-    if all((prefix / name).is_file() for name in required):
-        return prefix
-    if prefix != Path('/usr') or explicit:
-        missing = [name for name in required if not (prefix / name).is_file()]
-        raise RuntimeError('Incomplete Mono SDK ' + str(prefix) + ': missing ' + ', '.join(missing) + '. Select a complete SDK with HAZEL_MONO_SDK.')
-    # Arch/CachyOS may no longer offer Mono. Bootstrap the recorded, checksum
-    # pinned SDK in this checkout only; never alter /usr or use administrator access.
-    if not shutil.which('bsdtar'):
-        raise RuntimeError('Mono SDK unavailable. Install mono-devel (Ubuntu), or libarchive bsdtar (Arch) for the isolated pinned SDK. HAZEL_MONO_SDK may select an existing SDK.')
-    pin = json.loads((ROOT / 'scripts/dependencies/mono.json').read_text())['linux_local']
-    archive = ROOT / 'build/downloads' / pin['package']
-    archive.parent.mkdir(parents=True, exist_ok=True)
-    if not archive.exists():
-        urllib.request.urlretrieve(pin['url'], archive)
-    if hashlib.sha256(archive.read_bytes()).hexdigest() != pin['sha256']:
-        raise RuntimeError('Pinned Mono SDK checksum mismatch')
-    destination = ROOT / 'build/dependencies/mono/linux'
-    destination.mkdir(parents=True, exist_ok=True)
-    run(['bsdtar', '-xf', archive, '-C', destination])
-    return mono_prefix()
-
-
-def mono_command(prefix):
-    if SYSTEM == 'windows':
-        return []
-    config = prefix / 'etc/mono/config' if SYSTEM == 'macos' or INSTALLED else ((prefix / '../etc/mono/config').resolve() if prefix != Path('/usr') else Path('/etc/mono/config'))
-    return [prefix / 'bin/mono', '--config', config, prefix / 'lib/mono/4.5/mcs.exe']
+def managed_dependencies():
+    dotnet.prepare_sdk(ROOT, SYSTEM, PINS['dotnet'])
+    dotnet.prepare_coral(ROOT, PINS['coral'], run)
 
 
 def dependency_digest():
@@ -250,10 +195,10 @@ def generate_macos(tests=False):
     if readiness.returncode:
         print('Xcode first-launch status is incomplete; generation can proceed, builds may require owner setup.', flush=True)
     generator = premake()
-    prefix = mono_prefix()
-    remember(ROOT, Path(os.environ['DEVELOPER_DIR']), prefix)
+    managed_dependencies()
+    remember(ROOT, Path(os.environ['DEVELOPER_DIR']))
     os.environ['HAZEL_PYTHON'] = sys.executable
-    run([generator, '--mono-root=' + str(prefix), *(['--migration-tests','--shader-tools'] if tests else []), 'xcode4'])
+    run([generator, *(['--migration-tests','--shader-tools'] if tests else []), 'xcode4'])
     from macos.schemes import generate
     generate(ROOT)
 
@@ -274,10 +219,10 @@ def build(configuration, tests=False, database=False, targets=None):
         return
     yaml_tools()
     generator = premake()
-    prefix = mono_prefix()
+    managed_dependencies()
     dependencies(configuration, generator)
+    os.environ['HAZEL_PYTHON'] = sys.executable
     args = [generator]
-    if SYSTEM == 'linux': args += [f'--mono-root={prefix}']
     if tests: args += ['--migration-tests', '--shader-tools']
     elif targets: args += ['--shader-tools']
     args += ['vs2022' if SYSTEM == 'windows' else 'gmake']
@@ -285,7 +230,7 @@ def build(configuration, tests=False, database=False, targets=None):
     if SYSTEM == 'windows':
         command = [vs_toolchain()[1], ROOT / 'Hazel.sln', '/m:2', f'/p:Configuration={configuration}', '/p:Platform=x64', '/verbosity:minimal']
     else:
-        command = ['make', f'config={configuration.lower()}', '-j2', 'CSC=' + shlex.join(map(str, [*mono_command(prefix), '-sdk:4.7.2']))]
+        command = ['make', f'config={configuration.lower()}', '-j2']
         numbers = tuple(map(int, output(['make', '--version']).splitlines()[0].split()[-1].split('.')[:2]))
         if numbers >= (4, 4): command += ['--jobserver-style=pipe']
     if targets:
@@ -306,7 +251,7 @@ def build(configuration, tests=False, database=False, targets=None):
     if not targets: script_build(ROOT/'examples/VesperPost/VesperPost.hproj', configuration)
     apps = [name for name in (targets or ('Hazelnut', 'Nutella', 'HazelProject', 'SpriteAssetAudit'))
             if name in ('Hazelnut', 'Nutella', 'HazelProject', 'SpriteAssetAudit')]
-    if apps:stage(configuration, prefix, apps)
+    if apps:stage(configuration, targets=apps)
 
 
 def copy_changed(source, destination):
@@ -325,17 +270,8 @@ def binaries(configuration):
     return ROOT / 'bin' / f'{configuration}-{SYSTEM}-{ARCHITECTURE}'
 
 
-def development_link(target, source):
-    if target.is_symlink():
-        if target.resolve() == source.resolve(): return
-        target.unlink()
-    elif target.exists():
-        raise RuntimeError('Preserve or move unexpected development runtime directory/file before staging: ' + str(target))
-    target.symlink_to(source, target_is_directory=source.is_dir())
-
-
-def stage(configuration, prefix=None, targets=None):
-    prefix = prefix or mono_prefix()
+def stage(configuration, targets=None):
+    sdk = dotnet.sdk_path(ROOT)
     base = binaries(configuration)
     for name in targets or ('Hazelnut', 'Nutella', 'HazelProject', 'SpriteAssetAudit'):
         if not (base/name).is_dir():continue
@@ -348,101 +284,33 @@ def stage(configuration, prefix=None, targets=None):
             if not helper.is_file(): raise RuntimeError('Build HazelProject before staging native Hazelnut import tools')
             copy_changed(helper,app/helper.name)
         copy_changed(base / 'Hazel-ScriptCore/Hazel-ScriptCore.dll', app / 'Resources/Scripts/Hazel-ScriptCore.dll')
-        # Development runtime is staged with the same roots as distribution.
-        if SYSTEM == 'windows':
-            copy_tree(ROOT / 'Hazelnut/mono/lib', app / 'mono/lib')
-            copy_changed(ROOT / 'scripts/internal/mono-windows.config', app / 'mono/etc/mono/config')
-        else:
-            mono = app / 'mono'; mono.mkdir(exist_ok=True)
-            for target, source in ((mono / 'lib', prefix / 'lib'), (mono / 'etc', prefix / 'etc' if SYSTEM == 'macos' else ((prefix / '../etc').resolve() if prefix != Path('/usr') else Path('/etc')))):
-                development_link(target,source)
-            lib = app / 'lib'; lib.mkdir(exist_ok=True)
-            for source in (prefix / 'lib').glob('libmono*.so*'):
-                target = lib / source.name
-                development_link(target,source.resolve())
+        scripts = app / 'Resources/Scripts'
+        for name in ('Coral.Managed.dll', 'Coral.Managed.runtimeconfig.json', 'Coral.Managed.deps.json'):
+            copy_changed(base / 'Coral.Managed' / name, scripts / name)
+        for source in dotnet.runtime_parts(sdk, SYSTEM, PINS['dotnet']):
+            target = scripts / 'dotnet' / source.relative_to(sdk)
+            if source.is_dir():
+                copy_tree(source, target)
+            else:
+                copy_changed(source, target)
 
 
 def script_build(project, configuration, intermediate=None):
-    from internal.packaging import load_project
-    descriptor, config, assets = load_project(project, configuration)
-    scripts = assets / 'Scripts'
-    if not (scripts / 'premake5.lua').is_file():
-        raise RuntimeError('Project needs Assets/Scripts/premake5.lua; see the bundled example')
     from internal.authoring import native_contract
-    prefix = native_contract(configuration)
-    generator = premake()
-    env = os.environ.copy()
-    if INSTALLED and SYSTEM == 'linux':
-        env['LD_LIBRARY_PATH'] = str(prefix/'lib')
-    core = binaries(configuration) / 'Hazel-ScriptCore/Hazel-ScriptCore.dll'
+    from internal.managed_tools import compile_project, publish_output
+    from internal.packaging import load_project, resolve_owned
+    descriptor, config, assets = load_project(project, configuration)
+    module = resolve_owned(assets, config['ScriptModulePath'], exists=False)
+    if module.name.casefold() == 'hazel-scriptcore.dll':
+        raise RuntimeError('ScriptModulePath cannot replace Hazel-ScriptCore.dll')
+    native_contract(configuration)
+    core = binaries(configuration)/'Hazel-ScriptCore/Hazel-ScriptCore.dll'
     identity = hashlib.sha256(str(descriptor).encode('utf-8')).hexdigest()[:16]
-    compiled = intermediate if intermediate is not None else AUTHORING_CACHE/'projects'/identity/f'{configuration}-{SYSTEM}-{ARCHITECTURE}'
-    compiled.mkdir(parents=True, exist_ok=True)
-    # The bundled/native project contract uses this objdir. Premake's pinned
-    # gmake C# response-file rule lacks an order-only directory prerequisite;
-    # on a cold parallel build its recipe can run before mkdir. Prepare the
-    # SDK-owned directory without changing vendor pins or serializing make.
-    (compiled/'Intermediates'/configuration).mkdir(parents=True, exist_ok=True)
-    if not core.is_file(): raise RuntimeError('Build Hazel first to supply Hazel-ScriptCore')
-    # Older host Make can treat an edit in the same second as the last build
-    # as unchanged. Use the authored source inventory to invalidate the build.
-    sources = {path.relative_to(scripts).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
-               for path in sorted((scripts/'Source').rglob('*.cs')) if path.is_file()}
-    inputs = {'core': hashlib.sha256(core.read_bytes()).hexdigest(),
-              'project': hashlib.sha256((scripts/'premake5.lua').read_bytes()).hexdigest(),
-              'sources': sources}
-    stamp = compiled/'.hazel-script-build.json'
-    try: rebuild = json.loads(stamp.read_text()) != inputs
-    except (OSError, ValueError): rebuild = True
-    env['HAZEL_SCRIPTCORE'] = core.as_posix()
-    env['HAZEL_SCRIPT_OUTPUT'] = compiled.as_posix()
-    with contextlib.ExitStack() as local_paths:
-        if SYSTEM != 'windows':
-            # Pinned gmake C# emits unquoted output paths and assembly references.
-            # Hand Premake paths relative to its script directory even when the
-            # installed editor, project and writable cache live on different volumes.
-            intermediates = scripts/'Intermediates'
-            intermediates.mkdir(exist_ok=True)
-            aliases = Path(local_paths.enter_context(tempfile.TemporaryDirectory(prefix='.hazel-', dir=intermediates)))
-            (aliases/'Output').symlink_to(compiled, target_is_directory=True)
-            shutil.copyfile(core, aliases/core.name)
-            env['HAZEL_SCRIPTCORE'] = (aliases/core.name).as_posix()
-            env['HAZEL_SCRIPT_OUTPUT'] = (aliases/'Output').as_posix()
-        run([generator, 'vs2022' if SYSTEM == 'windows' else 'gmake'], cwd=scripts, env=env)
-        if SYSTEM == 'windows':
-            command = [vs_toolchain(False)[1], scripts / ((config.get('ScriptProject') or config['Name']) + '.sln'), '/m:2', f'/p:Configuration={configuration}', '/p:Platform=x64']
-            if rebuild: command += ['/t:Rebuild']
-        else:
-            command = ['make', f'config={configuration.lower()}', '-j2', 'CSC=' + shlex.join(map(str, [*mono_command(prefix), '-sdk:4.7.2']))]
-            # Premake's C# Makefile does not make an external HintPath DLL a target
-            # prerequisite. API/build-definition changes must invalidate this output.
-            if rebuild: command += ['--always-make']
-        run(command, cwd=scripts, env=env)
-    module = assets / config['ScriptModulePath'].replace('\\', '/')
-    if not (compiled/module.name).is_file():
-        raise RuntimeError('Project Premake must honor HAZEL_SCRIPT_OUTPUT and produce ' + module.name + '; see the example')
-    stamp.write_text(json.dumps(inputs, sort_keys=True)+'\n')
-    for symbols in (module.with_suffix('.pdb'), module.with_name(module.name+'.mdb')):
-        if symbols.is_file() and not (compiled/symbols.name).is_file(): symbols.unlink()
-    # Stage symbols/dependencies first, then atomically replace the module. The
-    # live editor's watcher cannot observe a partly copied assembly.
-    files = sorted(compiled.iterdir(), key=lambda path: path.name==module.name)
-    for source in files:
-        if not source.is_file() or source.name=='Hazel-ScriptCore.dll': continue
-        if source.suffix not in ('.dll','.pdb','.mdb','.config'): continue
-        destination=module.parent/source.name;destination.parent.mkdir(parents=True,exist_ok=True)
-        data=source.read_bytes()
-        if destination.is_file() and destination.read_bytes()==data:
-            if destination.stat().st_mode != source.stat().st_mode: shutil.copymode(source,destination)
-            continue
-        temporary=None
-        try:
-            with tempfile.NamedTemporaryFile(prefix=destination.name+'.',dir=destination.parent,delete=False) as handle:
-                temporary=Path(handle.name);handle.write(data)
-            shutil.copymode(source,temporary)
-            os.replace(temporary,destination)
-        finally:
-            if temporary and temporary.exists(): temporary.unlink()
+    cache = intermediate if intermediate is not None else AUTHORING_CACHE/'projects'/identity/f'{configuration}-{SYSTEM}-{ARCHITECTURE}'
+    cache.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='compile-', dir=cache) as temporary:
+        output = compile_project(assets/'Scripts', core, module.stem, configuration, Path(temporary))
+        publish_output(output, module)
 
 
 @contextlib.contextmanager
@@ -551,7 +419,7 @@ def main():
         if args.action == 'dependencies':
             diagnose()
             generator = premake()
-            mono_prefix()
+            managed_dependencies()
             for config in ('Debug', 'Release'): dependencies(config, generator)
         else:
             # Opening an existing workspace must preserve its generated target
@@ -570,8 +438,6 @@ def main():
             if not INSTALLED and exporting:
                 prepare(['git','cmd'] if SYSTEM=='windows' else (['git','make','g++','ar','pkg-config','tar','ldd'] if SYSTEM=='linux' else ['git','make']))
                 if SYSTEM == 'windows': vs_toolchain(True)
-            elif not INSTALLED and args.action != 'script-build':
-                prepare(['git','cmd'] if SYSTEM=='windows' else ['git','make'])
         except (OSError, RuntimeError, subprocess.SubprocessError):
             print('[authoring-failure] tools', flush=True)
             raise

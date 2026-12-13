@@ -169,7 +169,7 @@ public:
     }
     void OnUpdate(Timestep) override {
         m_Scene->OnUpdateRuntime(0);
-        if(!m_Previous->GetManagedObject()) {
+        if(!m_Previous->IsValid()) {
             auto current=ScriptEngine::GetEntityScriptInstance(300);
             Check(current && current->GetFieldValue<double>("Precise")==17.5,"Queued assembly reload lost live fields");
             m_External=current->GetScriptClass();
@@ -177,7 +177,7 @@ public:
         } else Check(std::chrono::steady_clock::now()-m_Started<std::chrono::seconds(5),"Automatic queued assembly reload timed out");
     }
     void OnDetach() override {
-        Check(ScriptEngine::IsInitialized(),"Application destroyed Mono before scene-owning layers");
+        Check(ScriptEngine::IsInitialized(),"Application destroyed CoreCLR before scene-owning layers");
         m_Scene->OnRuntimeStop(); m_Scene.reset(); m_Previous.reset(); m_Detached=true;
     }
 private:
@@ -251,8 +251,8 @@ int main(int argc,char** argv) {
             externalClass=ScriptEngine::GetEntityClass("Migration.SceneProbe");
             application.PushLayer(CreateScope<ReloadLayer>(app,target,detached,externalClass)); application.Run();
         }
-        Check(detached && !Application::TryGet() && !ScriptEngine::IsInitialized() && !externalClass->GetMethod("OnCreate",0),"Application scripting/layer shutdown left stale resources");
-        std::cout<<"PASS: full scene editor/runtime/simulation rendering and picking, UTF-8 texture/text serialization, minimized camera, automatic atomic assembly reload and layer/Mono/context shutdown\n";
+        Check(detached && !Application::TryGet() && !ScriptEngine::IsInitialized() && !externalClass->IsValid(),"Application scripting/layer shutdown left stale resources");
+        std::cout<<"PASS: full scene editor/runtime/simulation rendering and picking, UTF-8 texture/text serialization, minimized camera, automatic atomic assembly reload and layer/CoreCLR/context shutdown\n";
         return 0;
     } catch(const std::exception& error) { std::cerr<<"FAIL: "<<error.what()<<'\n'; return 1; }
 }

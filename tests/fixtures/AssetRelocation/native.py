@@ -25,7 +25,8 @@ def main():
     resources = products / "Hazelnut"
     env = dict(os.environ, HAZEL_TEST_ASSET_RELOCATION="1", HAZEL_DATA=str(run / "profile"),
                HAZEL_SAVE_ROOT=str(run / "saves"), HAZEL_RESOURCES=str(resources / "Resources"),
-               HAZEL_MONO=str(resources / "mono"), DYLD_LIBRARY_PATH=str(resources / "mono/lib"))
+               HAZEL_DOTNET=str(resources / "Resources/Scripts/dotnet"),
+               HAZEL_CORAL=str(resources / "Resources/Scripts"))
     binary = products / "MigrationEditorSmoke/MigrationEditorSmoke"
     shutil.copy2(products / "HazelProject/HazelProject", binary.parent / "HazelProject")
     args = [binary, "--installed-setup", project, "metal"]

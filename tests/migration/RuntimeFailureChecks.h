@@ -25,7 +25,7 @@ static void UIFlagFailureChecks(const Ref<Project>& project) {
         // refresh fail after its write/retirement. Repair is explicit below.
         scene->SetUIFramebufferSize({std::numeric_limits<float>::quiet_NaN(),400});
         probe->SetFieldValue<int>("Property",property);
-        klass->InvokeMethod(probe->GetManagedObject(),klass->GetMethod("ChangeFlag",0));
+        probe->Invoke("ChangeFlag");
         Check(probe->GetFieldValue<bool>("Rejected"),"Flag refresh failure was not a managed rejection");
         Check(SceneSerializer(scene).CaptureAuthoredState()==before,
               "Rejected UI flag setter retained its partial authored write");
@@ -74,8 +74,7 @@ static void TargetStartFailureChecks(const Ref<Project>& project,const std::file
     std::filesystem::create_directories(dependency.parent_path());
     std::ofstream(dependency)<<"test-owned dependency retired before native playback";
     auto klass=ScriptEngine::GetEntityClass("Migration.RecoveryTargetProbe");
-    void* parameter=mono_string_new(mono_domain_get(),dependency.generic_u8string().c_str());
-    klass->InvokeMethod(nullptr,klass->GetMethod("Configure",1),&parameter);
+    klass->InvokeStatic("Configure", dependency.generic_u8string().c_str());
     const auto path=directory/"Assets/Scenes/RecoveryTarget.hazel";
     SceneSerializer(target,project->GetAssetRoot()).Serialize(path.generic_u8string());
     SceneSerializer(Make("Must not receive retired request"),project->GetAssetRoot())
@@ -107,7 +106,7 @@ static void TargetStartFailureChecks(const Ref<Project>& project,const std::file
           previous->GetEntityByUUID(2).GetComponent<Rigidbody2DComponent>().RuntimeBody&&
           ScriptEngine::GetSceneContext()==previous.get()&&ScriptEngine::GetRuntimeSession()==&session,
           "Native target-start failure did not restore a usable previous session");
-    Check(!oldInstance->GetManagedObject()&&restarted!=oldInstance&&restarted->GetManagedObject()&&
+    Check(!oldInstance->IsValid()&&restarted!=oldInstance&&restarted->IsValid()&&
           restarted->GetFieldValue<int>("Creates")==1&&restarted->GetFieldValue<float>("Speed")==2.5f,
           "Fallback retained retired handles/live fields instead of restarting scripts");
     Check(RecoveryNativeProbe::Creates==2&&RecoveryNativeProbe::Destroys==1&&RecoveryNativeProbe::Ordered,
@@ -117,8 +116,7 @@ static void TargetStartFailureChecks(const Ref<Project>& project,const std::file
           session.Storage().Read("target-side-effect")=="accepted before native startup failure"&&
           session.GetAudioVolume()==.75f,
           "Fallback lost diagnostics/storage or promised rollback of accepted script side effects");
-    auto* report=klass->InvokeMethod(nullptr,klass->GetMethod("Report",0));
-    Check(report&&*static_cast<int*>(mono_object_unbox(report))==11111,
+    Check(klass->InvokeStatic("Report")==11111,
           "Partial target scripts/physics were not started/retired or teardown accepted session requests");
     Check(!session.ConsumeExitRequest(),"Failed target left an exit request for the recovered host");
     Check(!previous->ConsumeUIEvent(2,action),"Restart replayed input buffered for the retired runtime");
@@ -130,7 +128,7 @@ static void TargetStartFailureChecks(const Ref<Project>& project,const std::file
     session.RequestSceneLoad("Scenes/RecoveryTarget.hazel");session.Update(0);
     Check(session.GetScene()!=previous&&!previous->IsRunning()&&
           !previous->GetEntityByUUID(2).GetComponent<Rigidbody2DComponent>().RuntimeBody&&
-          !restarted->GetManagedObject()&&session.GetError().empty(),
+          !restarted->IsValid()&&session.GetError().empty(),
           "Repaired target could not replace/retire the restarted source");
     session.Stop();
     Check(SceneSerializer(source).CaptureAuthoredState()==baseline,

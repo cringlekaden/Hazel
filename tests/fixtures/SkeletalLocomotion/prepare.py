@@ -115,8 +115,8 @@ def assemble(project):
     scripts = assets / 'Scripts/Source'
     scripts.mkdir(parents=True, exist_ok=True)
     shutil.copy2(Path(__file__).with_name('Locomotion.cs'), scripts / 'Locomotion.cs')
-    premake = Path('Hazel/Resources/Templates/project.lua').read_text()
-    (scripts.parent / 'premake5.lua').write_text(premake.replace('@IDENTIFIER@', 'Locomotion'))
+    premake = Path('Hazel/Resources/Templates/HazelScripts.csproj').read_text()
+    (scripts.parent / 'HazelScripts.csproj').write_text(premake.replace('@IDENTIFIER@', 'Locomotion'))
 
 
 if __name__ == '__main__':

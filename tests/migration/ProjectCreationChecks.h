@@ -27,7 +27,7 @@ namespace Hazel {
         } cleanup{root};
         FileSystem::WriteNewFile(root / "templates/contract.json",
                                  "{\"Version\":1,\"Generator\":1,\"ScriptCore\":1,\"Template\":1}");
-        FileSystem::WriteNewFile(root / "templates/project.lua", "workspace \"@IDENTIFIER@\"\n");
+        FileSystem::WriteNewFile(root / "templates/HazelScripts.csproj", "workspace \"@IDENTIFIER@\"\n");
         FileSystem::WriteNewFile(root / "templates/Entity.cs",
                                  "using Hazel; namespace @NAMESPACE@ { public class "
                                  "@CLASS@ : Entity {} }\n");
@@ -50,7 +50,7 @@ namespace Hazel {
         Check(scene["SceneVersion"].as<int>() == 3 && scene["Entities"].size() == 5 &&
                   scene["Entities"][0]["CameraComponent"]["Primary"].as<bool>(),
               "Native starter scene lacked primary camera/content");
-        Check(FileDocument::Read(request.Destination / "Assets/Scripts/premake5.lua")
+        Check(FileDocument::Read(request.Destination / "Assets/Scripts/HazelScripts.csproj")
                           .find("GardenProbe") != std::string::npos &&
                   FileDocument::Read(request.Destination / "Assets/Scripts/Source/Example.cs")
                           .find("namespace GardenProbe") != std::string::npos,

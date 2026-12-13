@@ -77,8 +77,8 @@ Entities:
             scene += """    ScriptComponent: {ClassName: Signal.SignalInput}
 """
     (root / "Assets/Scenes/Signal.hazel").write_text(scene)
-    template = Path(__file__).resolve().parents[3] / "Hazel/Resources/Templates/project.lua"
-    (root / "Assets/Scripts/premake5.lua").write_text(template.read_text().replace('"@IDENTIFIER@"', '"Signal"'))
+    template = Path(__file__).resolve().parents[3] / "Hazel/Resources/Templates/HazelScripts.csproj"
+    (root / "Assets/Scripts/HazelScripts.csproj").write_text(template.read_text().replace('"@IDENTIFIER@"', '"Signal"'))
     write_atlas(root / "Assets/Sprites/Signal.tga")
     sheet = """SpriteSheet:
   Version: 1

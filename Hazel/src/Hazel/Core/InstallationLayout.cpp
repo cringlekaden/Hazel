@@ -9,9 +9,9 @@ InstallationLayout InstallationLayout::FromExecutable(const std::filesystem::pat
        directory.parent_path().parent_path().extension()==".app") {
         const auto contents=directory.parent_path();
         const auto resources=contents/"Resources";
-        return {directory,resources,resources/"Mono",resources/"Project",resources/"Project",resources/"build.json",true};
+        return {directory,resources,resources/"Scripts/dotnet",resources/"Project",resources/"Project",resources/"build.json",true};
     }
-    return {directory,directory/"Resources",directory/"mono",directory,directory/"Example",directory/"build.json"};
+    return {directory,directory/"Resources",directory/"Resources/Scripts/dotnet",directory,directory/"Example",directory/"build.json"};
 }
 const InstallationLayout& InstallationLayout::Current() {
     static const auto layout=FromExecutable(FileSystem::GetExecutablePath());

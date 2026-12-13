@@ -40,7 +40,7 @@ Play resolves the accepted mesh generation and validates its authored bindings.
 Each Scene owns authored script fields by entity UUID. Scene copies and entity
 duplicates copy the field values independently. Destroying entities erases their
 fields; destroying scenes releases the entire map. Serialized field names,
-types and data do not own Mono metadata and can be loaded before a domain exists.
+types and data do not own managed metadata and can be loaded before a domain exists.
 Missing classes and removed fields retain their serialized data.
 
 Live reload snapshots are separate from authored defaults. Reload restores

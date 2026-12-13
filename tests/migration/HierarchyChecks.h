@@ -195,7 +195,7 @@ static void SubtreePrefabChecks() {
     child.AddComponent<ScriptComponent>().ClassName = "Uncompiled.Lamp";
     auto setRef = [](Entity e, const char *name, uint64_t value) {
         auto &field = ScriptEngine::GetScriptFieldMap(e)[name];
-        field.Field = {ScriptFieldType::Entity, name, nullptr};
+        field.Field = {ScriptFieldType::Entity, name};
         field.SetValue<uint64_t>(value);
     };
     setRef(root, "Lamp", 301);

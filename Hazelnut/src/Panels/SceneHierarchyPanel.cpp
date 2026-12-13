@@ -1515,7 +1515,7 @@ void SceneHierarchyPanel::DrawComponents(Entity entity)
                             if (ImGui::Button("Create explicit override"))
                             {
                                 ScriptFieldInstance initial;
-                                initial.Field = {field.Type, name, nullptr};
+                                initial.Field = {field.Type, name};
                                 values[name] = initial;
                                 ImGui::CloseCurrentPopup();
                             }
@@ -1528,7 +1528,7 @@ void SceneHierarchyPanel::DrawComponents(Entity entity)
                 ScriptFieldInstance value;
                 if (authored)
                     value = found->second;
-                value.Field = {field.Type, name, nullptr};
+                value.Field = {field.Type, name};
                 bool changed = false;
                 switch (field.Type)
                 {

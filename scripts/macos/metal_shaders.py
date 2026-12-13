@@ -36,7 +36,6 @@ def produce(configuration, destination, sources=None, force=False):
     tool = hz.binaries(configuration) / 'MetalShaderTools/MetalShaderTools'
     destination.mkdir(parents=True, exist_ok=True)
     env = os.environ.copy()
-    env['DYLD_LIBRARY_PATH'] = str(hz.mono_prefix() / 'lib')
     producer = '\n'.join(hz.output(['xcrun', 'metal', '--version']).splitlines()[:2]) + '\nSDK=' + hz.output(['xcrun', '--sdk', 'macosx', '--show-sdk-version']) + '\nmetal3.0 -fno-fast-math -mmacosx-version-min=27.0'
     # Compare producer metadata before publishing it; --check uses this fingerprint.
     (destination / 'producer.txt').write_text(producer)

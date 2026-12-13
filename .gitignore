@@ -35,6 +35,7 @@ compile_commands.json
 /examples/*/Assets/Scripts/*.make
 /examples/*/Assets/Scripts/*.csproj
 /examples/*/Assets/Scripts/*.csproj.user
+!/examples/*/Assets/Scripts/HazelScripts.csproj
 /Hazelnut/Resources/Scripts/*.dll
 /Hazelnut/Resources/Scripts/*.pdb
 /dist/
@@ -47,6 +48,7 @@ compile_commands.json
 /tests/examples/Makefile
 /tests/examples/*.make
 /tests/examples/*.csproj
+!/tests/examples/ExampleGameTests.csproj
 
 # Optional clangd index beside the compilation database
 /.cache/clangd/

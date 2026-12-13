@@ -84,7 +84,7 @@ namespace Hazel {
         cancelled.clear();
 		m_LayerStack.Clear();
         m_ImGuiLayer = nullptr;
-		// Scene-owning layers stop their runtimes while Mono is still alive.
+		// Scene-owning layers stop their runtimes while CoreCLR is still alive.
 		// Shutdown joins the filewatch producer before canceling its final work.
 		ScriptEngine::Shutdown();
 		{

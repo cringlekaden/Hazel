@@ -5,11 +5,11 @@
 namespace Hazel {
     struct ApplicationResourceSpecification {
         std::filesystem::path Root;
-        std::filesystem::path MonoRoot;
+        std::filesystem::path DotnetRoot;
         std::filesystem::path UserData;
     };
 
-    // One configuration for the current application. Configure before renderer/Mono
+    // One configuration for the current application. Configure before renderer/.NET
     // initialization; keep it unchanged until both have shut down. Test hosts may
     // configure explicitly without creating an Application.
     class Resources {

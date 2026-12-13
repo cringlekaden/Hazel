@@ -6,7 +6,7 @@ A prepared game includes **Nutella**, project assets, required compiled scripts 
 
 Choose a successful development run for [Windows x64](https://github.com/cringlekaden/Hazel/actions/workflows/windows.yml?query=branch%3Afeature%2F3d-foundations) or [Linux x64](https://github.com/cringlekaden/Hazel/actions/workflows/linux.yml?query=branch%3Afeature%2F3d-foundations). Match the commit across downloads. Trusted Release builds retain previews for 14 days. There is no official release.
 
-Both platforms package Hazelnut, Nutella with Vesper Post, and standalone Vesper Post, Cairn Relay and Night Flight. On Windows, Projects contains five editable projects. HazelSDK provides Release static libraries, headers, ScriptCore and a Premake include for MSVC 2022 x64. For the editor alone, extract Hazelnut and launch Hazelnut.exe. For scripting and export, place HazelAuthoringTools beside that executable. Install Python 3.12 x64, MSBuild 2022 and the .NET Framework 4.7.2 targeting pack. Check readiness from PowerShell in the editor directory.
+Both platforms package Hazelnut, Nutella with Vesper Post, and standalone Vesper Post, Cairn Relay and Night Flight. On Windows, Projects contains five editable projects. HazelSDK provides Release static libraries, headers, ScriptCore and a Premake include for MSVC 2022 x64. For the editor alone, extract Hazelnut and launch Hazelnut.exe. For scripting and export, place HazelAuthoringTools beside that executable. Install Python 3.12 x64. The matched authoring component supplies the .NET SDK and reference packs. Check readiness from PowerShell in the editor directory.
 
 ```powershell
 python HazelAuthoringTools/scripts/hazel.py --authoring-cache "$env:LOCALAPPDATA/Hazel/Tools" authoring-preflight --operation export --config Release
@@ -21,7 +21,7 @@ Use a [source checkout](getting-started.md#clone-the-source) if a matching artif
 3. Extract the inner archive preserving its layout. On Mac use `ditto -x -k filename.zip Install`. Put **HazelAuthoringTools** from the matching tools archive beside **Hazelnut.app**. Open Hazelnut, then **File → Open Project** on a writable extracted example. Build scripts before playing a scripted source example. Prepared games need neither Python nor a compiler.
 4. Linux: `./Nutella`. Windows: `./Nutella.exe`. macOS: open `Nutella.app`, or run `Nutella.app/Contents/MacOS/Nutella`. Linux/Windows discover the single root `.hproj` beside the executable; Mac bundles discover it in `Contents/Resources/Project`, independently of cwd. Use `--project path/to/Game.hproj` to select explicitly; `--list-projects` lists installation candidates without starting graphics.
 
-`build.json` records source/configuration/platform and dirty-state metadata; `SHA256SUMS` inventories extracted files. Linux may verify that inventory with `sha256sum -c SHA256SUMS` from the extracted root. Official Ubuntu builds require glibc 2.39 or newer. Locally built rolling-distribution archives inherit the host baseline. Packages use the system OpenGL driver; test Mesa is not shipped.
+`build.json` records source/configuration/platform and dirty-state metadata; `SHA256SUMS` inventories extracted files. Linux may verify that inventory with `sha256sum -c SHA256SUMS` from the extracted root. Official Ubuntu builds require glibc 2.39 or newer. Linux also supplies ICU, OpenSSL and time zone data for the private .NET runtime. Locally built rolling-distribution archives inherit the host baseline. Packages use the system OpenGL driver; test Mesa is not shipped.
 
 ## Export from source
 
@@ -44,7 +44,7 @@ The targeted build/export alternative is:
 python3 scripts/hazel.py editor-export examples/VesperPost/VesperPost.hproj --name VesperPost --output dist/games
 ```
 
-Both `--name` and `--output` are required. This incrementally builds Release Nutella, ScriptCore and audit tools, compiles the project's Release scripts when native asset inspection finds assigned script classes, then packages. It uses Premake and two compiler jobs. The temporary scripted build keeps the project’s C# files and Premake recipe. The player ships their compiled assembly and cooked model resources. The player inventory omits raw FBX, glTF and GLB models, including unimported models under Assets. The native dependency audit selects accepted cooked geometry. Retired generations and producer sidecars stay in the project. An image bound separately by a sprite or material still ships. Review redistribution rights for the cooked models, animations and textures before sharing a game. Plain `package` without app/project arguments builds neither: it packages both applications using Vesper Post.
+Both `--name` and `--output` are required. This incrementally builds Release Nutella, ScriptCore and audit tools, compiles the project's Release scripts when native asset inspection finds assigned script classes, then packages. The native build uses Premake and two compiler jobs. The temporary scripted build keeps the C# sources and `Assets/Scripts/HazelScripts.csproj`. Projects with older source layouts can build directly from `Assets/Scripts/Source`. For additional managed dependencies, add file references to `HazelScripts.csproj` and keep their assemblies beside the built game DLL. Rebuild binary-only .NET Framework plugins for .NET 10 before export. The player ships their compiled assembly and cooked model resources. The player inventory omits raw FBX, glTF and GLB models, including unimported models under Assets. The native dependency audit selects accepted cooked geometry. Retired generations and producer sidecars stay in the project. An image bound separately by a sprite or material still ships. Review redistribution rights for the cooked models, animations and textures before sharing a game. Plain `package` without app/project arguments builds neither: it packages both applications using Vesper Post.
 
 ## Export from Hazelnut
 
@@ -63,11 +63,10 @@ If tools are missing or mismatched, use **Install Build Tools** in the blocked o
 To produce the optional component from matched Release products, run
 `python3 scripts/hazel.py package-tooling --output dist` after a Release build.
 Extract the archive and place its `HazelAuthoringTools` directory at the editor
-installation. The component contains the pinned Premake and packaging code,
-managed compiler inputs, native auditors and a prepared Nutella template. It
-uses available Python and the platform's managed build prerequisites. For
-scripted projects, this includes Make on macOS/Linux or MSBuild and the
-.NET Framework 4.7.2 targeting pack on Windows. Export each target on its own OS.
+installation. The component contains the pinned .NET SDK, packaging code,
+native auditors and a prepared Nutella template. With Python available, script
+compilation and installed export run offline using the bundled SDK and targeting
+packs. Export each target on its own OS.
 
 ## Development-branch Metal packages
 
@@ -94,7 +93,7 @@ certify signed public distribution or every supported Mac GPU.
 
 ## macOS bundle qualification
 
-Bundle layout is `Contents/MacOS/<app>`, native dylibs in `Contents/Frameworks`, resources/project in `Contents/Resources` and Mono profiles/config in `Contents/Resources/Mono`. SDK headers, mcs and reference packs are excluded. Packaging checks native arm64 architecture, minimum versions, install names/rpaths and signs inside-out after all modifications. `build.json` carries exact source/provenance; `Info.plist` uses ordinary development bundle version `0.1.0`/`1` rather than encoding Git hashes as Apple version numbers.
+Bundle layout is `Contents/MacOS/<app>` and `Contents/Resources`. `Contents/Resources/Scripts` contains Hazel-ScriptCore, Coral.Managed and the private .NET runtime under `dotnet/`. SDK compilers, headers and reference packs stay in the separate authoring component. Packaging checks native arm64 architecture, minimum versions, install names/rpaths and signs inside-out after all modifications. `build.json` carries exact source/provenance; `Info.plist` uses ordinary development bundle version `0.1.0`/`1` rather than encoding Git hashes as Apple version numbers.
 
 ```sh
 python3 scripts/hazel.py package --project /absolute/prepared/Game.hproj --output dist
@@ -104,7 +103,7 @@ python3 scripts/hazel.py test-packages --output dist --interactive
 
 The automated runner extracts into a spaces/Unicode path, verifies checksums and signatures, then launches each pristine product with private storage, restricted PATH and source/SDK/Homebrew reads denied. Its maintained `--smoke-test` mode requires 60 real application frames, engine draw submissions, an accepted ordinary close request and completed teardown; it never dismisses document guards. Missing private storage fails before application construction. Mapped native libraries and unchanged signatures are checked after execution.
 
-Separate test-only probes in disposable bundle copies verify pixel readback/picking, RuntimeSession and Mono/helper lifecycle, including runtime-loaded native closure. Product frame/submission counts alone are not pixel-correctness evidence. `--interactive` adds observed physical dialogs/input/window checks using the same isolated installation and private storage. A timeout is a failure, not a skip/pass; unattended frames do not establish physical interaction.
+Separate test-only probes in disposable bundle copies verify pixel readback/picking, managed RuntimeSession lifecycle and runtime-loaded CoreCLR libraries. Product frame/submission counts alone are not pixel-correctness evidence. `--interactive` adds observed physical dialogs/input/window checks using the same isolated installation and private storage. A timeout is a failure, not a skip/pass; unattended frames do not establish physical interaction.
 
 Add `--interactive-app Hazelnut` or `--interactive-app Nutella` to qualify desktop behavior separately. The other app is explicitly reported unexecuted; both are required for complete desktop acceptance. Per-attempt desktop logs remain under `build/testing/packages/macos/desktop-*/`.
 
@@ -112,11 +111,11 @@ Bundles are locally **ad-hoc signed** only. Developer ID, notarization and fresh
 
 ## What travels with the game
 
-Exports carry the descriptor and eligible project Assets, Resources/fonts/shaders/ScriptCore, bundled Mono profile/config, native dependency closure, `LAUNCH.txt`, `build.json`, file/archive checksums and licenses. Project README/NOTICE/LICENSE files are copied when present. Intermediate script projects, build outputs and debugging symbols are excluded according to the maintained inventory rules; assets are not pruned merely because a scene does not currently reference them.
+Exports carry the descriptor and eligible project Assets, Resources/fonts/shaders/ScriptCore, Coral.Managed, a private .NET 10 runtime, native dependency closure, `LAUNCH.txt`, `build.json`, file/archive checksums and licenses. Project README/NOTICE/LICENSE files are copied when present. Intermediate script projects, build outputs and debugging symbols are excluded according to the maintained inventory rules; assets are not pruned merely because a scene does not currently reference them.
 
 Nutella exports the accepted native prefab, manifest, mesh generation, materials and cooked images. It omits glTF originals, authoring snapshots, retired geometry and import-only sidecars. If a scene independently references an image that also served as an import sidecar, the native dependency audit includes that image. Hazelnut distributions retain the source snapshots for reimport. Independently stored project files follow the ordinary asset rules.
 
-Native audit validates scene/prefab ownership, sprites, styles, font families/faces/notices and audio. Python retains package inventory, deployment and managed dependency/class closure checks. Missing/external resources fail export; source SDK paths are not a deployment fallback. [Licensing and provenance](platforms-and-dependencies.md#licensing-and-provenance) lists authoritative notices. Keep project asset notices alongside their assets and verify the relocated package before sharing it.
+Native audit validates scene/prefab ownership, sprites, styles, font families/faces/notices and audio. Python checks package inventory and deployment. PackageAudit checks the exact shipped assemblies and framework metadata for managed dependencies, script classes and project P/Invoke declarations. Missing/external resources fail export; source SDK paths are not a deployment fallback. [Licensing and provenance](platforms-and-dependencies.md#licensing-and-provenance) lists authoritative notices. Keep project asset notices alongside their assets and verify the relocated package before sharing it.
 
 ## Content-only projects and imported assets
 
@@ -136,7 +135,7 @@ renderer; historical master snapshots may predate that capability.
 Packaged Hazelnut carries its matching native `HazelProject` sibling helper, so
 GLB import and native material authoring require no Python or scripting SDK.
 Script builds and export use the matched authoring component or a compatible prepared source checkout. On macOS the
-helper shares the app's audited Frameworks closure and inside-out signing.
+helper participates in the app's native dependency audit and inside-out signing.
 
 ## Cooked glTF textures
 

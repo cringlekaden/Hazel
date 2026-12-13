@@ -99,7 +99,7 @@ def main():
         sessions=console.get('IOConsoleUsers') or []
         if console['IOConsoleLocked'] is not False or not any(s.get('kCGSSessionOnConsoleKey') and s.get('kCGSessionLoginDoneKey') and s.get('kCGSSessionUserIDKey')==os.getuid() and not s.get('CGSSessionScreenIsLocked') for s in sessions):
             raise RuntimeError('Stop native qualification: intended GUI console is locked or unavailable')
-        environment=os.environ.copy(); environment['DYLD_LIBRARY_PATH']=str(hz.mono_prefix()/'lib'); environment.update(MTL_DEBUG_LAYER='1',MTL_DEBUG_LAYER_ERROR_MODE='assert',MTL_DEBUG_LAYER_WARNING_MODE='nslog',MTL_SHADER_VALIDATION='1',MTL_CAPTURE_ENABLED='1')
+        environment=os.environ.copy(); environment.update(MTL_DEBUG_LAYER='1',MTL_DEBUG_LAYER_ERROR_MODE='assert',MTL_DEBUG_LAYER_WARNING_MODE='nslog',MTL_SHADER_VALIDATION='1',MTL_CAPTURE_ENABLED='1')
         command=[hz.binaries(args.config)/'MetalM1Smoke/MetalM1Smoke',output]
         if sum(bool(value) for value in (args.quads,args.renderer2d,args.renderer3d,args.xegtao,args.taa))>1:raise RuntimeError('Select one native scene')
         if (args.quads or args.renderer2d or args.renderer3d or args.xegtao or args.taa) and args.capture: raise RuntimeError('Use either --quads or --capture')

@@ -59,7 +59,7 @@ scenes and detached prefabs preserve them. Managed
 `Stop()` releases it. A scene owns at most 32 live source voices, collects ended
 voices before new playback, and releases all voices/device ownership on Stop or
 transition. Destroy/remove source also releases its voice. Audio callbacks never
-enter Hazel/Mono; all controls stay on the runtime thread. No audio plays in Edit
+enter Hazel or CoreCLR; all controls stay on the runtime thread. No audio plays in Edit
 or physics-only Simulate. Pause/dialogue behavior is game-owned; brief game cues
 are intentionally allowed to finish.
 
@@ -112,7 +112,4 @@ Physics synchronization validates full hierarchy only after scene/component/topo
 existing region through native sheet validation/persistence, preserving its ID.
 For multi-tile sprites, match the authored entity aspect ratio to the region.
 
-Managed runtime dependency resolution uses the bundled `lib/mono/4.5` profile
-for ordinary framework assemblies, with `mono_set_dirs` retaining the lib root.
-This is required on Windows distributions without a GAC (notably System.Core
-for HashSet). Failed managed entity allocation reports a dependency error.
+The private .NET runtime supplies framework assemblies. Keep other managed dependencies beside the project module. See [script builds and reload](scripting.md#build-and-reload).

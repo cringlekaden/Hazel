@@ -450,7 +450,7 @@ public:
             Check(decoded == texture.lexically_relative(m_Directory), "Portable content-browser payload lost Unicode path");
             Check(SceneHierarchyPanel::AssignSpriteTexture(player.GetComponent<SpriteRendererComponent>(),decoded),"Drag/drop assignment code failed");
             auto& authored=ScriptEngine::GetScriptFieldMap(player)["Speed"];
-            authored.Field={ScriptFieldType::Float,"Speed",nullptr}; authored.SetValue<float>(4.5f);
+            authored.Field={ScriptFieldType::Float,"Speed"}; authored.SetValue<float>(4.5f);
             auto external=e.m_EditorScene->CreateEntityWithUUID(902,"External texture");
             auto& externalSprite=external.AddComponent<SpriteRendererComponent>();
             Check(SceneHierarchyPanel::AssignSpriteTexture(externalSprite,m_Directory/"assets/textures/Checkerboard.png"),"External assignment failed");
@@ -584,7 +584,7 @@ public:
                 auto retired=e.m_ActiveScene; auto instance=ScriptEngine::GetEntityScriptInstance(901);
                 e.m_HoveredEntity=retired->GetEntityByUUID(901);
                 Check(e.OpenProject(e.m_ProjectPath),"Editor project reopen reported failure");
-                Check(!retired->IsRunning() && !instance->GetManagedObject() && !e.m_HoveredEntity,
+                Check(!retired->IsRunning() && !instance->IsValid() && !e.m_HoveredEntity,
                       "Project replacement retained runtime/borrowed owners");
             }
             Check(e.m_ContentBrowserPanel && ScriptEngine::IsInitialized(), "Editor project reopen failed");
@@ -1138,12 +1138,12 @@ public:
         const auto premakePath=identity.Premake({}).generic_u8string();const char* premake=premakePath.c_str();
         auto write=[](const auto& path,const std::string& text){std::filesystem::create_directories(path.parent_path());FileSystem::WriteFileAtomically(path,[&](auto& out){out<<text;});};
         for(const char* file:{"premake5.lua","scripts/hazel.py","scripts/internal/authoring.py","scripts/internal/packaging.py",
-                              "scripts/internal/child_tools.py","Hazel/Resources/Templates/project.lua", "Hazel/Resources/Templates/Entity.cs",premake})write(folder/file,"fixture");
+                              "scripts/internal/child_tools.py","Hazel/Resources/Templates/HazelScripts.csproj", "Hazel/Resources/Templates/Entity.cs",premake})write(folder/file,"fixture");
         const auto pins=folder/"scripts/internal/toolchain.json";
         const auto contract=std::string("{\"premake\":\"")+HAZEL_TOOLCHAIN_PREMAKE+"\",\"pyyaml\":\""+HAZEL_TOOLCHAIN_PYYAML+"\"}";
         auto targetMetadata=YAML::Load(contract);targetMetadata["targets"][identity.System]["architecture"]=identity.Architecture;targetMetadata["targets"][identity.System]["executable_suffix"]=identity.ExecutableSuffix;YAML::Emitter emitter;emitter<<targetMetadata;const std::string targetContract=emitter.c_str();write(pins,targetContract);
         write(folder/"Hazel/Resources/Templates/contract.json","{\"Version\":1,\"Generator\":1,\"ScriptCore\":1,\"Template\":1}");
-        write(folder/"bin"/(identity.OutputName(configuration))/"PackageAudit/PackageAudit.exe","fixture");
+        write(folder/"bin"/(identity.OutputName(configuration))/"PackageAudit/PackageAudit.dll","fixture");
         write(identity.NativeTool(folder,configuration,"HazelProject"),"fixture");
         const auto core=folder/"bin"/(identity.OutputName(configuration))/"Hazel-ScriptCore/Hazel-ScriptCore.dll";
         Check(HazelSDK::Validate(folder).State==SDKState::PreparationRequired,"Unprepared SDK was reported ready");write(core,"fixture");
@@ -1295,8 +1295,8 @@ public:
         source.AddComponent<Rigidbody2DComponent>().Type=Rigidbody2DComponent::BodyType::Dynamic;
         source.AddComponent<BoxCollider2DComponent>();
         auto& fields=ScriptEngine::GetScriptFieldMap(source);
-        fields["Speed"].Field={ScriptFieldType::Float,"Speed",nullptr};fields["Speed"].SetValue<float>(6);
-        fields["Target"].Field={ScriptFieldType::Entity,"Target",nullptr};fields["Target"].SetValue<uint64_t>(source.GetUUID());
+        fields["Speed"].Field={ScriptFieldType::Float,"Speed"};fields["Speed"].SetValue<float>(6);
+        fields["Target"].Field={ScriptFieldType::Entity,"Target"};fields["Target"].SetValue<uint64_t>(source.GetUUID());
         Prefab::Save(root,std::filesystem::u8path(u8"Prefabs/é independent.hprefab"),scene,source);
         auto target=CreateRef<Scene>();TransformComponent initial;initial.Translation={2,3,0};initial.Scale={2,2,1};
         auto first=Prefab::Instantiate(root,std::filesystem::u8path(u8"Prefabs/é independent.hprefab"),*target,initial);
@@ -1322,7 +1322,7 @@ public:
         auto childScene=CreateRef<Scene>();auto child=childScene->CreateEntity("Dynamic child");child.AddComponent<ScriptComponent>().ClassName="Migration.LifecycleChild";auto& childBody=child.AddComponent<Rigidbody2DComponent>();childBody.GravityScale=0;childBody.Type=Rigidbody2DComponent::BodyType::Dynamic;child.AddComponent<BoxCollider2DComponent>();
         Prefab::Save(root,"Prefabs/child.hprefab",childScene,child);
         auto runtimeScene=CreateRef<Scene>();auto spawner=runtimeScene->CreateEntity("Spawner");spawner.AddComponent<ScriptComponent>().ClassName="Migration.LifecycleSpawner";
-        auto& childField=ScriptEngine::GetScriptFieldMap(spawner)["Child"];childField.Field={ScriptFieldType::Prefab,"Child",nullptr};childField.AssetReference="Prefabs/child.hprefab";
+        auto& childField=ScriptEngine::GetScriptFieldMap(spawner)["Child"];childField.Field={ScriptFieldType::Prefab,"Child"};childField.AssetReference="Prefabs/child.hprefab";
         childField.AssetReference="Prefabs/missing.hprefab";rejected=false;
         try{Prefab::Save(root,"Prefabs/missing-reference.hprefab",runtimeScene,spawner);}catch(const std::exception&){rejected=true;}
         Check(rejected&&!std::filesystem::exists(root/"Prefabs/missing-reference.hprefab"),"Missing typed prefab reference was accepted");
@@ -1331,8 +1331,8 @@ public:
         auto current=runtime.GetScene();auto dynamic=current->FindEntityByName("Dynamic child");Check(bool(dynamic),"Managed instantiation failed");
         auto dynamicID=dynamic.GetUUID();auto instance=ScriptEngine::GetEntityScriptInstance(dynamicID);Check(instance&&instance->GetFieldValue<int>("Creates")==1&&instance->GetFieldValue<int>("Updates")==0&&instance->GetFieldValue<float>("InitialX")==7&&instance->GetFieldValue<float>("InitialVelocityX")==1&&instance->GetFieldValue<bool>("BodyReady"),"Dynamic startup/transform/immediate physics/first update contract failed");
         runtime.Update(.01f);auto parent=ScriptEngine::GetEntityScriptInstance(spawner.GetUUID());
-        Check(parent->GetFieldValue<bool>("InvalidatedImmediately")&&!current->GetEntityByUUID(dynamicID)&&!instance->GetManagedObject(),"Repeated managed destruction did not invalidate/cleanup");
-        runtime.Update(.01f);Check(!current->GetEntityByUUID(spawner.GetUUID())&&!parent->GetManagedObject(),"Self destruction retained managed handle");runtime.Stop();
+        Check(parent->GetFieldValue<bool>("InvalidatedImmediately")&&!current->GetEntityByUUID(dynamicID)&&!instance->IsValid(),"Repeated managed destruction did not invalidate/cleanup");
+        runtime.Update(.01f);Check(!current->GetEntityByUUID(spawner.GetUUID())&&!parent->IsValid(),"Self destruction retained managed handle");runtime.Stop();
         runtime.Start(Project::GetActive(),runtimeScene);auto pending=Prefab::Instantiate(root,"Prefabs/child.hprefab",*runtime.GetScene(),initial);auto pendingID=pending.GetUUID();auto retained=runtime.GetScene();runtime.Stop();
         Check(!retained->GetEntityByUUID(pendingID)&&!retained->IsRunning(),"Stop did not cancel pending instantiation");
         std::string diagnostic;auto settings=EditorPreferences::Load(diagnostic);settings.SDK=m_Directory.generic_u8string();settings.Python=(m_Directory/"Python é/python").generic_u8string();settings.UIScale=1.25f;settings.Remember(m_Editor.m_ProjectPath);settings.Save();
@@ -1555,7 +1555,7 @@ public:
         Check(!panel.ConfirmDelete(scene->GetIdentity(),duplicate.GetUUID(),1,DestroyPolicy::Subtree,TransformPolicy::KeepWorld) && scene->GetAllEntitiesWith<IDComponent>().size()==roots && panel.GetSelectedEntity()==duplicate,"Changed delete count lost content or selection");
         root.AddComponent<ScriptComponent>().ClassName="Unavailable.HierarchyAuthor";
         auto& external=ScriptEngine::GetScriptFieldMap(root)["External"];
-        external.Field={ScriptFieldType::Entity,"External",nullptr};external.SetValue<uint64_t>(duplicate.GetUUID());
+        external.Field={ScriptFieldType::Entity,"External"};external.SetValue<uint64_t>(duplicate.GetUUID());
         Check(panel.ClearStoredEntityReference(root,"External") && external.GetValue<uint64_t>()==0 && root.GetComponent<ScriptComponent>().ClassName=="Unavailable.HierarchyAuthor","Uncompiled stored reference Clear failed or changed class");
         root.RemoveComponent<ScriptComponent>();ScriptEngine::GetScriptFieldMap(root).clear();
         const auto reference=std::filesystem::path("Prefabs/hierarchy-authoring.hprefab");
@@ -1957,7 +1957,7 @@ public:
         }
         Check(e.OnScenePlay(true),"Unassigned script components unnecessarily required a project domain");e.OnSceneStop();
         for(auto& [item,name]:bindings)item.GetComponent<ScriptComponent>().ClassName=name;
-        Check(e.OpenProject(project) && ScriptEngine::IsInitialized(),"Mono root could not accept later valid assembly");
+        Check(e.OpenProject(project) && ScriptEngine::IsInitialized(),"CoreCLR root could not accept later valid assembly");
         candidate->GetConfig()=Project::GetActive()->GetConfig();candidate->GetConfig().StartScene="Scenes/not found.hazel";
         const auto noScene=project.parent_path()/"workspace-only.hproj";
         Check(ProjectSerializer(candidate).Serialize(noScene),"Workspace fixture creation failed");
@@ -1987,7 +1987,7 @@ public:
             Check(ScriptEngine::GetScriptFieldMap(authored->GetEntityByUUID(901)).at("Speed").GetValue<float>()==speed,
                   "Failed action changed authored fields");
             Check(!e.m_ActionError.empty(),"Failed action did not report actionable error");
-            if(instance) Check(instance->GetManagedObject() && ScriptEngine::GetEntityScriptInstance(901)==instance,
+            if(instance) Check(instance->IsValid() && ScriptEngine::GetEntityScriptInstance(901)==instance,
                                "Failed action destroyed live managed domain");
         };
         const auto badProject=projectPath.parent_path()/"bad.hproj";

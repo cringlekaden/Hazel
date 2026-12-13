@@ -56,7 +56,7 @@ std::vector<SpriteRegion> GenerateGridPreview(const SpriteSheetDefinition&,const
 size_t AddGridRegions(SpriteSheetDefinition&,const std::vector<SpriteRegion>&);
 std::array<glm::vec2,4> SpriteUV(const PixelRect&,uint32_t width,uint32_t height);
 std::array<glm::vec2,4> SpriteCorners(glm::vec2 pivot);
-// Native authoring/runtime persistence. No GPU, ImGui, Mono or Python.
+// Native authoring/runtime persistence. No GPU, ImGui, CoreCLR or Python.
 SpriteSheetDefinition ReadSpriteSheet(const std::filesystem::path& file);
 SpriteSheetDefinition ReadSpriteSheetText(const std::string& text, bool* usesDefaults = nullptr);
 std::string WriteSpriteSheetText(const SpriteSheetDefinition&);

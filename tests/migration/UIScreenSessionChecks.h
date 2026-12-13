@@ -18,7 +18,7 @@ static void UIScreenSessionChecks(const Ref<Project> &project)
     }
     menu.AddComponent<ScriptComponent>().ClassName = "Migration.ScreenOwnerProbe";
     auto &field = ScriptEngine::GetScriptFieldMap(menu)["Settings"];
-    field.Field = {ScriptFieldType::Entity, "Settings", nullptr};
+    field.Field = {ScriptFieldType::Entity, "Settings"};
     field.SetValue<uint64_t>(600);
     for (auto pair : {std::pair<uint64_t, Entity>{501, menu}, {601, settings}})
     {
@@ -102,7 +102,7 @@ static void UIScreenSessionChecks(const Ref<Project> &project)
     auto issuer = retiring->CreateEntityWithUUID(700, "Retiring issuer");
     issuer.AddComponent<ScriptComponent>().ClassName = "Migration.ScreenRetiringProbe";
     auto &target = ScriptEngine::GetScriptFieldMap(issuer)["Target"];
-    target.Field = {ScriptFieldType::Entity, "Target", nullptr};
+    target.Field = {ScriptFieldType::Entity, "Target"};
     target.SetValue<uint64_t>(600);
     session.Start(project, retiring);
     auto running = session.GetScene();

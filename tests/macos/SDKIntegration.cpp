@@ -20,7 +20,7 @@ int main(int argc,char** argv) try {
     const fs::path checkout=fs::canonical(argv[1]),working=fs::absolute(fs::u8path(argv[2]));
     fs::create_directories(working);
     const auto identity=BuildIdentity::Current();const auto config=identity.ToolConfiguration();
-    Resources::Configure({checkout/"Hazel/Resources",checkout/"build/dependencies/mono/macos-arm64/sdk",working/"profile"});
+    Resources::Configure({checkout/"Hazel/Resources",checkout/"build/dependencies/dotnet",working/"profile"});
     std::string diagnostic;
     if(std::string(argv[3])=="restart") {
         auto preferences=EditorPreferences::Load(diagnostic);
@@ -30,12 +30,12 @@ int main(int argc,char** argv) try {
     }
     Check(bool(HazelSDK::Discover({},identity.NativeTool(checkout,config,"Hazelnut"))),"Actual Xcode product layout not discovered");
     const auto fake=working/fs::u8path(u8"SDK space é");
-    for(const char* p:{"premake5.lua","scripts/hazel.py","scripts/internal/authoring.py","scripts/internal/packaging.py","scripts/internal/child_tools.py","Hazel/Resources/Templates/project.lua","Hazel/Resources/Templates/Entity.cs"})Write(fake/p);
+    for(const char* p:{"premake5.lua","scripts/hazel.py","scripts/internal/authoring.py","scripts/internal/packaging.py","scripts/internal/child_tools.py","Hazel/Resources/Templates/HazelScripts.csproj","Hazel/Resources/Templates/Entity.cs"})Write(fake/p);
     Write(fake/"scripts/internal/toolchain.json",Read(checkout/"scripts/internal/toolchain.json"));
     Write(fake/"Hazel/Resources/Templates/contract.json",Read(checkout/"Hazel/Resources/Templates/contract.json"));
     Check(HazelSDK::Validate(fake).State==SDKState::PreparationRequired,"Compatible unprepared checkout misclassified");
     const auto products=identity.Products(fake,config);
-    for(const auto& p:{identity.Premake(fake),identity.NativeTool(fake,config,"HazelProject"),products/"Hazel-ScriptCore/Hazel-ScriptCore.dll",products/"PackageAudit/PackageAudit.exe"})Write(p);
+    for(const auto& p:{identity.Premake(fake),identity.NativeTool(fake,config,"HazelProject"),products/"Hazel-ScriptCore/Hazel-ScriptCore.dll",products/"PackageAudit/PackageAudit.dll"})Write(p);
     const auto executable=identity.NativeTool(fake,config,"Hazelnut");Write(executable);
     Check(bool(HazelSDK::Discover({},executable)),"Unicode development layout failed");
     fs::remove(identity.NativeTool(fake,config,"HazelProject"));
@@ -65,21 +65,6 @@ int main(int argc,char** argv) try {
     execute({"authoring-preflight","--config",config,"--operation","scripts"});
     execute({"script-build",(project/"SDKIntegration.hproj").generic_u8string(),"--config",config});
     Check(fs::is_regular_file(project/"Assets/Scripts/Binaries/SDKIntegration.dll"),"No managed artifact published");
-    const auto incomplete=working/"Incomplete Mono SDK é";
-    const auto sdk=checkout/"build/dependencies/mono/macos-arm64/sdk";
-    for(const char* file:{"bin/mono","include/mono-2.0/mono/jit/jit.h","lib/libmonosgen-2.0.dylib","lib/mono/4.5/mscorlib.dll","lib/mono/4.7.2-api/mscorlib.dll","etc/mono/config"}) {
-        fs::create_directories((incomplete/file).parent_path());fs::create_symlink(sdk/file,incomplete/file);
-    }
-    const char* previous=std::getenv("HAZEL_MONO_SDK");const bool hadOverride=previous;
-    const std::string savedOverride=previous?previous:"";
-    setenv("HAZEL_MONO_SDK",incomplete.c_str(),1);
-    auto missingCompiler=ProjectTools::Execute({{},checkout,{}, {"authoring-preflight","--config",config,"--operation","scripts"},"Missing compiler"});
-    fs::create_symlink(sdk/"lib/mono/4.5/mcs.exe",incomplete/"lib/mono/4.5/mcs.exe");
-    fs::remove(incomplete/"lib/mono/4.7.2-api/mscorlib.dll");
-    auto missingProfile=ProjectTools::Execute({{},checkout,{}, {"authoring-preflight","--config",config,"--operation","scripts"},"Missing profile"});
-    if(hadOverride)setenv("HAZEL_MONO_SDK",savedOverride.c_str(),1);else unsetenv("HAZEL_MONO_SDK");
-    Check(!missingCompiler.Success&&missingCompiler.Output.find("mcs.exe")!=std::string::npos,"Missing explicit Mono compiler silently fell back");
-    Check(!missingProfile.Success&&missingProfile.Output.find("4.7.2-api")!=std::string::npos,"Missing explicit managed profile accepted");
     auto exporting=ProjectTools::Execute({{},checkout,{}, {"authoring-preflight","--config",config,"--operation","export"},"Export readiness"});
     Check(exporting.Success==identity.ExportSupported,"Export readiness disagrees with the target contract: "+exporting.Output);
     auto restart=Process::Run(FileSystem::GetExecutablePath(),{checkout.string(),working.string(),"restart"},working,std::chrono::seconds(15));

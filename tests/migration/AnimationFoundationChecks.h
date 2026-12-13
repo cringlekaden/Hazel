@@ -687,12 +687,12 @@ static void DirectionalCourseChecks(const std::filesystem::path& directory, bool
         const auto idA = a.GetUUID();
         scene->DestroyEntity(a);
         session.Update(dt);
-        Check(!retired->GetManagedObject() && retained->GetManagedObject() && !physics->Capsule(idA) &&
+        Check(!retired->IsValid() && retained->IsValid() && !physics->Capsule(idA) &&
               physics->Capsule(b.GetUUID()) && scene->AnimationGraph(rb,mesh->Geometry) == second &&
               scene->JointAttachmentPosition(handB,handPositionB), "Destroying one prefab retired its sibling");
         ScriptEngine::ReloadAssembly();
         session.Update(dt);
-        Check(!retained->GetManagedObject() && ScriptEngine::GetEntityScriptInstance(handB.GetUUID()) &&
+        Check(!retained->IsValid() && ScriptEngine::GetEntityScriptInstance(handB.GetUUID()) &&
               scene->AnimationGraph(rb,mesh->Geometry) == second && second->ParameterValue("Side") == -.25 &&
               physics->Capsule(b.GetUUID()), "Reload retired surviving prefab graph or capsule");
         session.Stop();

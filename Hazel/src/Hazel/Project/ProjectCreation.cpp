@@ -19,7 +19,7 @@ namespace Hazel {
             if (contract[key].as<int>() != 1)
                 throw std::runtime_error("Incompatible authoring/ScriptCore template contract; use "
                                          "matching editor/SDK tools");
-        for (const char *file : {"project.lua", "Entity.cs"})
+        for (const char *file : {"HazelScripts.csproj", "Entity.cs"})
             if (!std::filesystem::is_regular_file(folder / file))
                 throw std::runtime_error("Missing native authoring template: " +
                                          (folder / file).generic_u8string());
@@ -75,12 +75,12 @@ namespace Hazel {
         FileSystem::WriteNewFile(descriptor, ProjectSerializer(project).SerializeText());
         FileSystem::WriteNewFile(staging / "Assets/Scenes/Start.hazel",
                                  SceneDefaults::CreateDocument(r.Name, config.SceneDefaults));
-        auto build = FileDocument::Read(r.Templates / "project.lua");
+        auto build = FileDocument::Read(r.Templates / "HazelScripts.csproj");
         const std::string token = "@IDENTIFIER@";
         for (size_t at = 0; (at = build.find(token, at)) != std::string::npos;
              at += r.Identifier.size())
             build.replace(at, token.size(), r.Identifier);
-        FileSystem::WriteNewFile(staging / "Assets/Scripts/premake5.lua", build);
+        FileSystem::WriteNewFile(staging / "Assets/Scripts/HazelScripts.csproj", build);
         ScriptSource::Create(staging / "Assets", "Example", r.Identifier, r.Templates);
         // Validate the descriptor through its production codec before exclusive
         // publication.

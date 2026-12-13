@@ -2,6 +2,14 @@
 
 Hazel scripts derive from `Hazel.Entity`. Scene entities own their authored fields; a project supplies its own assembly. Hazelnut and Nutella use the same managed API and RuntimeSession lifecycle.
 
+## Build and reload
+
+ScriptCore targets .NET 10. Use the matching Hazel authoring tools to rebuild older projects from `Assets/Scripts/Source`. Existing project descriptors and authored scene and prefab fields keep their formats. New projects use `Assets/Scripts/HazelScripts.csproj`. Rebuild binary-only dependencies for .NET 10 or obtain compatible versions from their authors. Players include a private runtime.
+
+Hot reload requires unload-safe dependencies. Stop workers and timers, release handles and unsubscribe from process-wide events during teardown. Avoid caching script types in shared libraries. For example, implicit Newtonsoft.Json contracts can leave types in .NET component model caches. Explicit `[JsonObject]` contracts avoid that path for simple objects. Test nested types and converters too.
+
+If Hazelnut reports a retained assembly, save your work and restart the editor before reloading again. A compatible library that retains types may still work in a standalone game that never replaces its script assembly.
+
 ## Create, compile and assign
 
 1. Open a project in Hazelnut and select **Project > Create Script…**. Choose a namespace/class and open the source in your configured editor.
@@ -51,7 +59,7 @@ Recovery discards failed-target exit/transition requests and retired input. Acce
 
 Build Scripts compiles into a configuration-specific workspace. A compiler error leaves the deployed module available. During Play, a replacement must load with the installed ScriptCore, provide the managed callback signatures Hazel invokes, supply the assigned classes in the running scene and allow Hazel to snapshot the live supported fields. A rejection keeps the previous domain, its instances and the scene running. Read the first build or reload diagnostic, repair the source and retry. To deliberately remove a running class, Stop and change its assignment.
 
-Lifecycle callbacks run on the scene thread. Use instance methods `void OnCreate()`, `void OnUpdate(float dt)` and `void OnDestroy()`. The native instance owns the GC handle for its managed object. Entity wrappers carry a scene identity and a 64-bit UUID. `As<T>()` returns null for a live entity without a matching started script. Stored scalar/vector values use their managed widths, including a 16-bit UTF-16 `char`. Entity fields persist UUIDs, prefab fields persist project-relative paths and sprite fields persist sheet paths and stable region or clip IDs. Reflected class, method and field handles belong to one Mono domain.
+Lifecycle callbacks run on the scene thread. Use instance methods `void OnCreate()`, `void OnUpdate(float dt)` and `void OnDestroy()`. Each script generation owns its live instances. Entity wrappers carry a scene identity and a 64-bit UUID. `As<T>()` returns null for a live entity without a matching started script. Stored scalar/vector values use their managed widths, including a 16-bit UTF-16 `char`. Entity fields persist UUIDs, prefab fields persist project-relative paths and sprite fields persist sheet paths and stable region or clip IDs. Reflected class, method and field handles belong to one collectible assembly context.
 
 A successful live reload recreates script instances and applies snapshots to fields whose names and types still match. Scene-owned authored overrides survive class edits and supply the next Play. Update, contact, sensor and marker callbacks must reacquire entity wrappers after a scene change. Hazel logs managed callback exceptions with the managed type and message.
 

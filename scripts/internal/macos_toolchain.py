@@ -23,14 +23,12 @@ def select(root):
         candidates += sorted(Path('/Volumes').glob('*/Applications/Xcode*.app/Contents/Developer'))
     directory = next((p for p in candidates if p.is_absolute() and (p / 'usr/bin/xcodebuild').is_file()), None)
     if directory is None:
-        raise RuntimeError('Full Xcode is unavailable. Set HAZEL_DEVELOPER_DIR=/path/to/Xcode.app/Contents/Developer for native builds; script compilation only needs the prepared Mono SDK.')
+        raise RuntimeError('Full Xcode is unavailable. Set HAZEL_DEVELOPER_DIR=/path/to/Xcode.app/Contents/Developer for native builds; script compilation only needs the prepared .NET SDK.')
     os.environ['DEVELOPER_DIR'] = str(directory)
     return directory
 
 
-def remember(root, directory, mono_sdk):
+def remember(root, directory):
     destination = root / 'build/tools/macos-toolchain.json'
     destination.parent.mkdir(parents=True, exist_ok=True)
-    try: mono = str(mono_sdk.relative_to(root))
-    except ValueError: mono = str(mono_sdk)
-    destination.write_text(json.dumps({'developer_directory': str(directory), 'mono_sdk': mono}, indent=2) + '\n')
+    destination.write_text(json.dumps({'developer_directory': str(directory)}, indent=2) + '\n')

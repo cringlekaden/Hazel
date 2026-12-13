@@ -31,8 +31,6 @@ def reimport_inventory_contract(working):
     original.write_text(json.dumps(document),encoding='utf-8')
     importer = hz.binaries('Release')/'HazelProject'/('HazelProject'+hz.EXECUTABLE_SUFFIX)
     env = os.environ.copy()
-    if hz.SYSTEM == 'linux':
-        env['LD_LIBRARY_PATH'] = str(hz.mono_prefix()/'lib')
     env['HAZEL_RESOURCES'] = str(hz.ROOT/'Hazel/Resources')
     def invoke(*arguments):
         result = subprocess.run([str(importer), *map(str,arguments)],env=env,capture_output=True,text=True)
@@ -154,8 +152,18 @@ def content_only_contracts(profile):
         sources=assets/'Scripts/Source'
         for file in sources.glob('*.cs'):file.unlink() # Disposable generated fixture only.
         (sources/'Behavior.cs').write_text('namespace DependencyProbe { public class Behavior : Hazel.Entity { public RequiredDependency.Payload Value; } }\n',encoding='utf-8')
-        recipe=assets/'Scripts/premake5.lua'
-        recipe.write_text(recipe.read_text(encoding='utf-8')+'\nlinks { "Binaries/RequiredDependency.dll" }\n',encoding='utf-8')
+        from internal.managed_tools import PROJECT_FILE
+        recipe=assets/'Scripts'/PROJECT_FILE
+        if not recipe.is_file():
+            recipe.write_bytes((hz.ROOT/'Hazel/Resources/Templates'/PROJECT_FILE).read_bytes())
+        references = '''  <ItemGroup>
+    <Reference Include="RequiredDependency">
+      <HintPath>Binaries/RequiredDependency.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+'''
+        recipe.write_text(recipe.read_text(encoding='utf-8').replace('</Project>', references+'</Project>'),encoding='utf-8')
         hz.script_build(descriptor,'Release')
         selected,config,root=load_project(descriptor);validate_project(selected,config,root)
         staged_dependency.unlink()
@@ -168,13 +176,15 @@ def content_only_contracts(profile):
         extracted=extract_verified(archive,working/'relocated')
         project_root = extracted/'Nutella.app/Contents/Resources/Project' if hz.SYSTEM == 'macos' else extracted
         shipped_assets = project_root / assets.relative_to(descriptor.parent)
-        if any(shipped_assets.rglob('*.cs')) or (shipped_assets/'Scripts/premake5.lua').exists() or (shipped_assets/artist_input.name).exists():
+        if (any(shipped_assets.rglob('*.cs')) or any(shipped_assets.rglob('*.csproj'))
+            or (shipped_assets/'Scripts/premake5.lua').exists() or (shipped_assets/artist_input.name).exists()):
             raise RuntimeError('Player archive contains managed authoring or raw model sources')
         if hz.SYSTEM=='macos':
+            from internal.managed_tools import sdk_root
             from macos.qualification import product_acceptance
             logs=hz.ROOT/'build/testing/packages/macos';logs.mkdir(parents=True,exist_ok=True)
             cwd=working/'unrelated cwd';cwd.mkdir()
-            product_acceptance('Nutella',extracted/'Nutella.app',cwd,logs,hz.mono_prefix())
+            product_acceptance('Nutella',extracted/'Nutella.app',cwd,logs,sdk_root())
         else:
             from internal.package_tests import graphics_environment
             if hz.SYSTEM=='windows' and profile!='native':

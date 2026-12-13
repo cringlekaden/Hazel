@@ -3,7 +3,6 @@ import contextlib
 import hashlib
 import os
 from pathlib import Path
-import shlex
 import struct
 import subprocess
 import tempfile
@@ -12,34 +11,18 @@ import hazel as hz
 from internal.package_tests import wait_for,unavailable_sources,extract_verified,graphics_environment,cli
 from internal.testing.desktop import Desktop
 from internal.tests import software_driver
+from internal import dotnet
 
 GAMES=('VesperPost','CairnRelay','Tutorial')
 PROJECTS={name:hz.ROOT/('tests/fixtures' if name=='Tutorial' else 'examples')/name/(name+'.hproj') for name in GAMES}
 GAME_RUNTIME_TIMEOUT={'Debug':480,'Release':240}
 
-@contextlib.contextmanager
-def unavailable_gac(root):
-    """Exercise the shipped framework profile without Linux's bundled GAC fallback."""
-    gac=root/'mono/lib/mono/gac'
-    hidden=gac.with_name('gac-test-unavailable')
-    if not gac.exists():
-        yield
-        return
-    gac.rename(hidden)
-    try:yield
-    finally:hidden.rename(gac)
-
 def model_tests(configuration):
-    directory=hz.ROOT/'tests/examples';destination=hz.ROOT/'build/testing/managed'/f'{configuration}-{hz.SYSTEM}'
-    env=os.environ.copy();env['HAZEL_GAME_TEST_OUTPUT']=destination.as_posix()
-    hz.run([hz.premake(),'vs2022' if hz.SYSTEM=='windows' else 'gmake'],cwd=directory,env=env)
-    projects=destination/'Projects'
-    if hz.SYSTEM=='windows':command=[hz.vs_toolchain()[1],projects/'ExampleGameTests.sln','/m:2',f'/p:Configuration={configuration}','/p:Platform=x64']
-    else:command=['make',f'config={configuration.lower()}','-j2','CSC='+shlex.join(map(str,hz.mono_command(hz.mono_prefix())))]
-    hz.run(command,cwd=projects,env=env)
-    command=[destination/'ExampleGameTests.exe']
-    if hz.SYSTEM!='windows':command=hz.mono_command(hz.mono_prefix())[:-1]+command
-    hz.run(command)
+    from internal.build_managed import build
+    build(configuration, 'ExampleGameTests')
+    sdk = dotnet.sdk_path(hz.ROOT)
+    application = hz.binaries(configuration)/'ExampleGameTests/ExampleGameTests.dll'
+    hz.run([dotnet.executable(sdk, hz.SYSTEM), application], env=dotnet.environment(sdk, hz.ROOT/'build'))
 
 
 def ppm_to_png(source):
@@ -109,11 +92,15 @@ def game_tests(configuration,profile,packages,output):
         native=hz.binaries(configuration)/'MigrationExampleGamesSmoke'/('MigrationExampleGamesSmoke.exe' if hz.SYSTEM=='windows' else 'MigrationExampleGamesSmoke')
         if not native.is_file():raise RuntimeError('Build --tests before test-games')
         if driver:
-            private=working/'native executable';private.mkdir();hz.copy_changed(native,private/native.name);native=private/native.name
+            private=working/'native executable';private.mkdir()
+            hz.copy_changed(native,private/native.name)
+            hz.copy_changed(native.parent/'nethost.dll',private/'nethost.dll')
+            native=private/native.name
             for dll in driver.glob('*.dll'):hz.copy_changed(dll,private/dll.name)
         if not packages:
-            env.update(HAZEL_RESOURCES=str(hz.binaries(configuration)/'Nutella/Resources'),HAZEL_MONO=str(hz.binaries(configuration)/'Nutella/mono'),HAZEL_DATA=str(working/'native data'))
-            if hz.SYSTEM=='linux':env['LD_LIBRARY_PATH']=str(hz.mono_prefix()/'lib')
+            resources=hz.binaries(configuration)/'Nutella/Resources'
+            env.update(HAZEL_RESOURCES=str(resources), HAZEL_DOTNET=str(resources/'Scripts/dotnet'),
+                       HAZEL_DATA=str(working/'native data'))
             with (logs/'RuntimeSmoke.log').open('w',encoding='utf-8') as stream:
                 result=subprocess.run([str(native),str(PROJECTS['VesperPost']),str(PROJECTS['CairnRelay']),str(shots),str(PROJECTS['Tutorial'])],cwd=working,env=env,stdout=stream,stderr=subprocess.STDOUT,timeout=GAME_RUNTIME_TIMEOUT[configuration])
             if result.returncode:raise RuntimeError(f'Game runtime regression (exit {result.returncode}):\n'+(logs/'RuntimeSmoke.log').read_text(errors='replace'))
@@ -128,13 +115,15 @@ def game_tests(configuration,profile,packages,output):
             with unavailable_sources() if packages else contextlib.nullcontext():
                 if packages:
                     # Run the same strict gameplay/lifecycle assertions against
-                    # extracted projects, shipped Resources/Mono and no source SDK.
+                    # extracted projects, shipped private .NET runtime and no source SDK.
                     probe=roots[0]/native.name;hz.copy_changed(native,probe)
                     if driver:
                         for dll in driver.glob('*.dll'):hz.copy_changed(dll,roots[0]/dll.name)
                     isolated=env.copy()
-                    isolated.update(HAZEL_RESOURCES=str(roots[0]/'Resources'),HAZEL_MONO=str(roots[0]/'mono'),HAZEL_DATA=str(working/'packaged native data'))
-                    with unavailable_gac(roots[0]), (logs/'PackagedRuntimeSmoke.log').open('w',encoding='utf-8') as stream:
+                    resources=roots[0]/'Resources'
+                    isolated.update(HAZEL_RESOURCES=str(resources), HAZEL_DOTNET=str(resources/'Scripts/dotnet'),
+                                    HAZEL_DATA=str(working/'packaged native data'))
+                    with (logs/'PackagedRuntimeSmoke.log').open('w',encoding='utf-8') as stream:
                         result=subprocess.run([str(probe),str(descriptors['VesperPost']),str(descriptors['CairnRelay']),str(shots),str(descriptors['Tutorial'])],cwd=working,env=isolated,stdout=stream,stderr=subprocess.STDOUT,timeout=GAME_RUNTIME_TIMEOUT[configuration])
                     if result.returncode:raise RuntimeError('Extracted game runtime regression:\n'+(logs/'PackagedRuntimeSmoke.log').read_text(errors='replace'))
                     for capture in shots.glob('*.ppm'):ppm_to_png(capture)

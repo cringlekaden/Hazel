@@ -101,7 +101,7 @@ SDKSelection HazelSDK::Validate(const std::filesystem::path &root, const std::st
         // These are the current canonical CLI/preflight/template inputs, not a new SDK schema.
         for (const char *file : {"premake5.lua", "scripts/hazel.py", "scripts/internal/toolchain.json",
                                  "scripts/internal/authoring.py", "scripts/internal/packaging.py",
-                                 "scripts/internal/child_tools.py", "Hazel/Resources/Templates/project.lua", "Hazel/Resources/Templates/Entity.cs", "Hazel/Resources/Templates/contract.json"})
+                                 "scripts/internal/child_tools.py", "Hazel/Resources/Templates/HazelScripts.csproj", "Hazel/Resources/Templates/Entity.cs", "Hazel/Resources/Templates/contract.json"})
             if (!File(result.Root / file))
             {
                 result.Diagnostic = "SDK is incomplete; missing " + (result.Root / file).generic_u8string();
@@ -137,7 +137,7 @@ SDKSelection HazelSDK::Validate(const std::filesystem::path &root, const std::st
         const auto products = identity.Products(result.Root, selected);
         const auto core = products / "Hazel-ScriptCore/Hazel-ScriptCore.dll";
         const auto generator = identity.NativeTool(result.Root, selected, "HazelProject");
-        const auto audit = products / "PackageAudit/PackageAudit.exe";
+        const auto audit = products / "PackageAudit/PackageAudit.dll";
         for (const auto &file : {identity.Premake(result.Root), core,generator,audit})
             if (!File(file))
             {

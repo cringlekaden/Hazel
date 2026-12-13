@@ -1,22 +1,46 @@
 #include "hzpch.h"
 #include "ManagedString.h"
-#include <mono/metadata/object.h>
+#include <cstdlib>
+#include <cstring>
 #include <cstdint>
+#include <new>
 #include <stdexcept>
 
 namespace Hazel::ManagedStrings {
-    std::string Read(MonoString* value, size_t maxUnits, size_t maxBytes,
+    Output AllocateOutput(size_t bytes)
+    {
+        // An empty allocated string is distinct from a null output.
+        auto* data = std::malloc(bytes ? bytes : 1);
+        if (!data)
+            throw std::bad_alloc();
+        return {data, bytes};
+    }
+
+    Output CopyOutput(std::string_view value)
+    {
+        auto output = AllocateOutput(value.size());
+        if (!value.empty())
+            std::memcpy(output.Data, value.data(), value.size());
+        return output;
+    }
+
+    void ReleaseBuffer(void* data)
+    {
+        std::free(data);
+    }
+
+    std::string Read(Input value, size_t maxUnits, size_t maxBytes,
                      const char* subject, NulPolicy nul) {
-        if (!value)
+        if (!value.Data)
             return {};
-        const auto length = mono_string_length(value);
+        const auto length = value.Length;
         auto reject = [subject](const char* reason) {
             throw std::invalid_argument(std::string(subject) + reason);
         };
-        if (length < 0 || size_t(length) > maxUnits)
+        if (length > maxUnits)
             reject(" exceeds its UTF-16 input limit");
-        const auto* chars = mono_string_chars(value);
-        auto scalar = [&](int32_t& index) -> uint32_t {
+        const auto* chars = value.Data;
+        auto scalar = [&](size_t& index) -> uint32_t {
             uint32_t c = chars[index++];
             if (!c && nul == NulPolicy::Reject)
                 reject(" cannot contain embedded NUL");
@@ -30,7 +54,7 @@ namespace Hazel::ManagedStrings {
             return c;
         };
         size_t bytes = 0;
-        for (int32_t i = 0; i < length;) {
+        for (size_t i = 0; i < length;) {
             const auto c = scalar(i);
             const size_t count = c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4;
             if (count > maxBytes - bytes)
@@ -39,7 +63,7 @@ namespace Hazel::ManagedStrings {
         }
         std::string result;
         result.reserve(bytes);
-        for (int32_t i = 0; i < length;) {
+        for (size_t i = 0; i < length;) {
             const auto c = scalar(i);
             if (c < 0x80)
                 result.push_back(char(c));

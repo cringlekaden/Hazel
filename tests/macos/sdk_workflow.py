@@ -29,13 +29,12 @@ class Contracts(unittest.TestCase):
         with patch.dict(os.environ,{'HAZEL_DEVELOPER_DIR':'/missing/explicit/Xcode'},clear=False):
             with self.assertRaises(RuntimeError):macos_toolchain.select(ROOT)
 
-    def test_producer_selection_remembers_relocatable_owned_sdk(self):
+    def test_producer_selection_remembers_xcode(self):
         with tempfile.TemporaryDirectory() as folder:
             root=Path(folder)
-            macos_toolchain.remember(root,Path('/chosen/Xcode.app/Contents/Developer'),root/'build/sdk space é')
+            macos_toolchain.remember(root,Path('/chosen/Xcode.app/Contents/Developer'))
             data=json.loads((root/'build/tools/macos-toolchain.json').read_text())
-            self.assertEqual(data['mono_sdk'],'build/sdk space é')
-            self.assertEqual(data['developer_directory'],'/chosen/Xcode.app/Contents/Developer')
+            self.assertEqual(data, {'developer_directory': '/chosen/Xcode.app/Contents/Developer'})
 
     def test_scheme_regeneration_preserves_launch_configuration(self):
         with tempfile.TemporaryDirectory() as folder:

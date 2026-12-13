@@ -758,7 +758,7 @@ namespace Hazel {
 
 								ScriptFieldInstance& fieldInstance = entityFields[name];
 
-								fieldInstance.Field = { type, name, nullptr };
+								fieldInstance.Field = { type, name};
 
 
 								switch (type)

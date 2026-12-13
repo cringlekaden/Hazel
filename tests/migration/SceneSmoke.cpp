@@ -1,4 +1,5 @@
 #include "Hazel/Core/Resources.h"
+#include "Hazel/Core/FileSystem.h"
 // Scene/entity ownership regressions; CPU-only until explicit renderer gates.
 #include "Hazel/Core/Log.h"
 #include "Hazel/Core/FileDocument.h"
@@ -9,7 +10,7 @@
 #include "Hazel/Scripting/ScriptEngine.h"
 #include "Hazel/Project/Project.h"
 #include "Hazel/Utils/FileWatcher.h"
-#include <mono/metadata/mono-gc.h>
+#include <Coral/GC.hpp>
 #include <box2d/box2d.h>
 #include <atomic>
 #include <array>
@@ -136,7 +137,7 @@ static void ManagedHierarchyChecks() {
     parent.GetComponent<TransformComponent>().Translation={3,2,0};auto child=scene->CreateEntityWithUUID(701,"Managed child");
     child.GetComponent<TransformComponent>().Translation={1,0,0};child.AddComponent<ScriptComponent>().ClassName="Migration.HierarchyProbe";
     scene->Reparent(child,parent,TransformPolicy::KeepLocal);
-    auto& field=ScriptEngine::GetScriptFieldMap(child)["ExpectedParent"];field.Field={ScriptFieldType::Entity,"ExpectedParent",nullptr};field.SetValue<uint64_t>(700);
+    auto& field=ScriptEngine::GetScriptFieldMap(child)["ExpectedParent"];field.Field={ScriptFieldType::Entity,"ExpectedParent"};field.SetValue<uint64_t>(700);
     scene->OnRuntimeStart();auto instance=ScriptEngine::GetEntityScriptInstance(701);
     Check(instance && instance->GetFieldValue<bool>("ParentMatched") && instance->GetFieldValue<bool>("MatrixMatched") &&
           instance->GetFieldValue<glm::vec3>("WorldBefore")==glm::vec3(4,2,0) && instance->GetFieldValue<glm::vec3>("LocalBefore")==glm::vec3(1,0,0),"Managed hierarchy/local/world wrappers or matrix layout failed");
@@ -150,7 +151,7 @@ static void ManagedHierarchyChecks() {
     scene->SetPaused(true);auto pending=scene->Reparent(child,parent,TransformPolicy::KeepWorld);scene->OnUpdateRuntime(0);
     Check(scene->GetParentingResult(pending).State==ParentingState::Applied && scene->GetRelationship(child).Parent==UUID(700),"Paused runtime failed to commit administrative parenting");
     scene->DestroyEntity(parent);Check(!scene->IsEntityValid(700) && !scene->IsEntityValid(701),"Destroy subtree did not invalidate all managed identities immediately");
-    scene->OnUpdateRuntime(0);Check(!instance->GetManagedObject() && !scene->GetEntityByUUID(701),"Deferred subtree cleanup retained script instance/entity");
+    scene->OnUpdateRuntime(0);Check(!instance->IsValid() && !scene->GetEntityByUUID(701),"Deferred subtree cleanup retained script instance/entity");
     scene->OnRuntimeStop();
     std::cout<<"PASS: actual managed local/world/matrix ABI, queued parent getters/completion, destroyed-target rejection, paused boundary and immediate subtree invalidation/cleanup\n";
 }
@@ -171,9 +172,9 @@ static void SerializerChecks(const std::filesystem::path& directory) {
     store("SignedByte",int8_t(-12)); store("UnsignedByte",uint8_t(250)); store("SignedShort",int16_t(-1234)); store("UnsignedShort",uint16_t(60000));
     store("SignedInt",int32_t(-123456)); store("UnsignedInt",uint32_t(4000000000U)); store("SignedLong",int64_t(-1234567890123LL)); store("UnsignedLong",uint64_t(0xfedcba9876543210ULL));
     store("Pair",glm::vec2(2,3)); store("Position",glm::vec3(1,2,3)); store("Color",glm::vec4(1,2,3,4)); store("Target",UUID(200));
-    fields["PreviouslyPublic"].Field={ScriptFieldType::Double,"PreviouslyPublic",nullptr}; fields["PreviouslyPublic"].SetValue<double>(6.25);
+    fields["PreviouslyPublic"].Field={ScriptFieldType::Double,"PreviouslyPublic"}; fields["PreviouslyPublic"].SetValue<double>(6.25);
     auto missing=source->CreateEntityWithUUID(201,"Missing class"); missing.AddComponent<ScriptComponent>().ClassName="Unavailable.Script";
-    auto& orphan=ScriptEngine::GetScriptFieldMap(missing)["Value"]; orphan.Field={ScriptFieldType::ULong,"Value",nullptr}; orphan.SetValue<uint64_t>(1234567890123ULL);
+    auto& orphan=ScriptEngine::GetScriptFieldMap(missing)["Value"]; orphan.Field={ScriptFieldType::ULong,"Value"}; orphan.SetValue<uint64_t>(1234567890123ULL);
     auto duplicate=source->DuplicateEntity(entity); Check(ScriptEngine::GetScriptFieldMap(duplicate)["Character"].GetValue<uint16_t>()==0x03a9,"Entity duplication lost stored script fields");
     const auto duplicateID=duplicate.GetUUID();
     ScriptEngine::GetScriptFieldMap(duplicate)["Speed"].SetValue<float>(99);
@@ -302,7 +303,7 @@ static void ManagedChecks(const std::filesystem::path& core,const std::filesyste
         auto ui=CreateRef<Scene>();ui->SetAssets(CreateRef<ProjectAssets>(fixture.Path));auto entity=ui->CreateEntity("UI managed probe");
         auto canvas=ui->CreateEntity("UI API canvas");canvas.AddComponent<UICanvasComponent>();ui->Reparent(entity,canvas,TransformPolicy::KeepLocal);entity.AddComponent<UIRectComponent>();entity.AddComponent<UILayoutComponent>();entity.AddComponent<UITextStyleComponent>();entity.AddComponent<UINineSliceComponent>();entity.AddComponent<UIButtonComponent>();entity.AddComponent<SpriteRendererComponent>();entity.AddComponent<TextComponent>(TextComponent{});entity.AddComponent<ScriptComponent>().ClassName="Migration.UIProbe";
         auto measured=ui->CreateEntity("Measured API target");ui->Reparent(measured,entity,TransformPolicy::KeepLocal);measured.AddComponent<UIRectComponent>();
-        for(int cycle=0;cycle<2;cycle++){ui->OnRuntimeStart();auto probe=ScriptEngine::GetEntityScriptInstance(entity.GetUUID());Check(probe&&probe->GetFieldValue<bool>("Passed")&&entity.GetComponent<TextComponent>().TextString=="Managed UI","Managed UI component/state/action bindings failed");ui->OnRuntimeStop();Check(!probe->GetManagedObject(),"UI managed instance survived Stop");}
+        for(int cycle=0;cycle<2;cycle++){ui->OnRuntimeStart();auto probe=ScriptEngine::GetEntityScriptInstance(entity.GetUUID());Check(probe&&probe->GetFieldValue<bool>("Passed")&&entity.GetComponent<TextComponent>().TextString=="Managed UI","Managed UI component/state/action bindings failed");ui->OnRuntimeStop();Check(!probe->IsValid(),"UI managed instance survived Stop");}
         std::cout<<"PASS: all six managed UI components, text/state/action APIs and repeated Start/Stop isolation\n";
     }
     ManagedHierarchyChecks();
@@ -330,9 +331,9 @@ static void ManagedChecks(const std::filesystem::path& core,const std::filesyste
     instance->SetFieldValue<uint64_t>("Target",101); Check(instance->GetFieldValue<uint64_t>("Target")==101,"Entity reference did not round trip through UUID");
     instance->SetFieldValue<uint64_t>("Target",0); Check(instance->GetFieldValue<uint64_t>("Target")==0,"Null Entity reference did not round trip");
     instance->SetFieldValue<uint64_t>("Target",102); Check(instance->GetFieldValue<uint64_t>("Target")==102,"Unscripted Entity reference failed");
-    type->InvokeMethod(instance->GetManagedObject(), type->GetMethod("ObserveUnscriptedTarget", 0));
+    instance->Invoke("ObserveUnscriptedTarget");
     Check(instance->GetFieldValue<bool>("MissingInstanceIsNull"), "As<T> on an unscripted live entity must return null");
-    mono_gc_collect(mono_gc_max_generation()); Check(instance->GetManagedObject(),"Full ScriptEngine lost managed owner after GC");
+    Coral::GC::Collect(); Check(instance->IsValid(),"Full ScriptEngine lost managed owner after GC");
     scene->OnUpdateRuntime(0.25f);
     Check(script.GetComponent<TransformComponent>().Translation.x==1 && instance->GetFieldValue<int>("Updates")==1,"Managed transform internal calls/update failed");
     Check(body.GetComponent<TransformComponent>().Translation.x>0 && body.GetComponent<TransformComponent>().Translation.y<0,"Managed impulse/scene physics update failed");
@@ -346,7 +347,7 @@ static void ManagedChecks(const std::filesystem::path& core,const std::filesyste
     const int count=physics->GetWorld()->GetBodyCount(); body.RemoveComponent<CircleCollider2DComponent>();
     Check(physics->GetFixtureList() && !physics->GetFixtureList()->GetNext(),"Collider removal retained live fixture");
     auto bodyInstance=ScriptEngine::GetEntityScriptInstance(101); scene->DestroyEntity(body);scene->OnUpdateRuntime(0);
-    Check(!bodyInstance->GetManagedObject() && !ScriptEngine::GetEntityScriptInstance(101),"Destroyed managed entity retained instance");
+    Check(!bodyInstance->IsValid() && !ScriptEngine::GetEntityScriptInstance(101),"Destroyed managed entity retained instance");
     // Another live body is needed to safely inspect the world's body count after deletion.
     Check(count==1,"Unexpected scene physics body count");
     instance->SetFieldValue<double>("Precise",7.125); instance->SetFieldValue<uint16_t>("Character",0x03a9);
@@ -355,24 +356,28 @@ static void ManagedChecks(const std::filesystem::path& core,const std::filesyste
     GameUI::Action uiAction;queueUI();Check(scene->ConsumeUIAction(uiControl.GetUUID(),uiAction),"Domain lifetime UI fixture did not activate");queueUI();
     std::ofstream(target,std::ios::binary|std::ios::trunc)<<"broken assembly";
     bool refused=false; try { ScriptEngine::ReloadAssembly(); } catch (const std::exception&) { refused=true; }
-    Check(refused && instance->GetManagedObject() && ScriptEngine::GetEntityScriptInstance(100)==instance,"Invalid assembly reload destroyed working domain");
+    Check(refused && instance->IsValid() && ScriptEngine::GetEntityScriptInstance(100)==instance,"Invalid assembly reload destroyed working domain");
     Check(scene->ConsumeUIAction(uiControl.GetUUID(),uiAction),"Rejected domain replacement cancelled valid UI state");queueUI();
-    std::filesystem::copy_file(core, target, std::filesystem::copy_options::overwrite_existing);
+    // A second ScriptCore would fail identity validation before class discovery.
+    // Use a valid assembly with an independent identity and no game classes.
+    auto bridge = FileSystem::GetEnvironmentPath("HAZEL_CORAL");
+    if (bridge.empty()) bridge = Resources::Resolve("Scripts");
+    std::filesystem::copy_file(bridge/"Coral.Managed.dll", target, std::filesystem::copy_options::overwrite_existing);
     refused = false;
     try { ScriptEngine::ReloadAssembly(); }
     catch (const std::exception& error) { refused = std::string(error.what()).find("missing Migration.SceneProbe") != std::string::npos; }
-    Check(refused && ScriptEngine::GetEntityScriptInstance(100) == instance && instance->GetManagedObject(),
+    Check(refused && ScriptEngine::GetEntityScriptInstance(100) == instance && instance->IsValid(),
           "Loadable assembly missing a running class retired the accepted instance");
     std::filesystem::copy_file(app,target,std::filesystem::copy_options::overwrite_existing);
     ScriptEngine::ReloadAssembly(); auto reloaded=ScriptEngine::GetEntityScriptInstance(100);
     Check(!scene->ConsumeUIAction(0,uiAction)&&!scene->GetUIDiagnostics().Focus&&!scene->IsUICapturingPointer(),"Domain replacement retained queued UI/focus/capture");
-    Check(reloaded && reloaded!=instance && !instance->GetManagedObject() && !type->GetMethod("OnCreate",0),"Reload left stale external Mono observations");
+    Check(reloaded && reloaded!=instance && !instance->IsValid() && !type->IsValid(),"Reload left stale external CoreCLR observations");
     Check(reloaded->GetFieldValue<double>("Precise")==7.125 && reloaded->GetFieldValue<uint16_t>("Character")==0x03a9 && reloaded->GetFieldValue<int>("Updates")==3,"Reload lost live field values");
     for (auto [name,value]:authoredBefore) {
         auto actual=ScriptEngine::GetScriptFieldMap(script).at(name);
         Check(actual.GetValue<std::array<uint8_t,16>>()==value.GetValue<std::array<uint8_t,16>>(),"Reload changed authored defaults");
     }
-    queueUI();scene->OnRuntimeStop(); Check(!reloaded->GetManagedObject() && !ScriptEngine::GetSceneContext(),"Runtime stop retained domain instances/context");
+    queueUI();scene->OnRuntimeStop(); Check(!reloaded->IsValid() && !ScriptEngine::GetSceneContext(),"Runtime stop retained domain instances/context");
     Check(!scene->ConsumeUIAction(0,uiAction)&&!scene->GetUIDiagnostics().Focus,"Stop retained transferred UI activation/focus");scene->OnViewportResize(0,0);
     Check(NativeProbe::Destroyed==1 && NativeProbe::Deleted==1,"Runtime stop destroyed a never-instantiated native script");
     scene->SetPaused(false); scene->OnRuntimeStart();
@@ -383,7 +388,7 @@ static void ManagedChecks(const std::filesystem::path& core,const std::filesyste
     Check(NativeProbe::Destroyed==2 && NativeProbe::Deleted==2,"Restarted native script was not released exactly once");
     scene.reset();
     auto outstanding=ScriptEngine::StageAssembly(target);
-    ScriptEngine::Shutdown();outstanding.reset(); // A cancelled ticket may outlive Mono root shutdown.
+    ScriptEngine::Shutdown();outstanding.reset(); // A cancelled ticket may outlive CoreCLR root shutdown.
     Check(!ScriptEngine::GetSceneContext(),"ScriptEngine shutdown left scene context");
     std::cout<<"PASS: full managed reflection/GC/internal calls, native script ownership, scene pause/step/restart, invalid/valid reload and field preservation\n";
 }
@@ -409,7 +414,7 @@ int main(int argc,char** argv) {
             auto standalone=CreateRef<Scene>(); auto native=standalone->CreateEntity("Standalone native");
             native.AddComponent<NativeScriptComponent>().Bind<NativeProbe>();
             standalone->OnRuntimeStart(); standalone->OnUpdateRuntime(0); standalone->OnRuntimeStop();
-            Check(NativeProbe::Created==1 && NativeProbe::Destroyed==1 && NativeProbe::Deleted==1,"Native scenes incorrectly require a Mono project or leak their owner");
+            Check(NativeProbe::Created==1 && NativeProbe::Destroyed==1 && NativeProbe::Deleted==1,"Native scenes incorrectly require a CoreCLR project or leak their owner");
             NativeProbe::Created=NativeProbe::Updated=NativeProbe::Destroyed=NativeProbe::Deleted=0;
             auto unavailable=standalone->CreateEntity("Unavailable managed"); unavailable.AddComponent<ScriptComponent>().ClassName="Migration.SceneProbe";
             bool rejected=false; try { standalone->OnRuntimeStart(); } catch (const std::exception&) { rejected=true; }

@@ -190,9 +190,9 @@ void ValidateManagedRelocation(const Node& project, const fs::path& root, const 
         return *tail == "." ? to : to / *tail;
     };
 
-    const fs::path recipe = "Scripts/premake5.lua";
+    const fs::path recipe = "Scripts/HazelScripts.csproj";
     if (fs::is_regular_file(root / recipe) && mapped(recipe) != recipe)
-        throw std::runtime_error("The managed build reads Scripts/premake5.lua at its fixed project location");
+        throw std::runtime_error("The managed build reads Scripts/HazelScripts.csproj at its fixed project location");
 
     const auto field = Child(project, "ScriptModulePath");
     if (!field || !field.IsScalar()) return;
@@ -203,7 +203,7 @@ void ValidateManagedRelocation(const Node& project, const fs::path& root, const 
         throw std::runtime_error("The managed build publishes the configured assembly filename. Move its folder to preserve that name");
     const auto directory = root / module.parent_path();
     if (!fs::is_directory(directory)) return;
-    // The SDK stages these files beside the module and Mono probes the same
+    // The SDK stages these files beside the module and Coral probes the same
     // directory. Inspect siblings only if the operation reaches that directory.
     if (!RelocationSuffix(root, from, module.parent_path()) && !RelocationSuffix(root, module, from)) return;
     for (const auto& entry : fs::directory_iterator(directory))
@@ -226,7 +226,7 @@ std::optional<std::string> RelocateDocumentReferences(const fs::path& file, cons
     {
         const auto tail = RelocationSuffix(assetRoot, fileReference, from);
         if (tail && RelocationSuffix(assetRoot, fileReference, "Scripts/Source") &&
-            fs::is_regular_file(assetRoot / "Scripts/premake5.lua"))
+            fs::is_regular_file(assetRoot / "Scripts/HazelScripts.csproj"))
         {
             const auto destination = *tail == "." ? to : to / *tail;
             const auto enrolled = destination.lexically_relative("Scripts/Source");

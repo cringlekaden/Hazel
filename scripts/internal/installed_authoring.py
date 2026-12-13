@@ -10,7 +10,8 @@ import hazel as hz
 
 
 def package_tools(output):
-    from internal.packaging import authoring_identity, package, write_archive
+    from internal.managed_tools import sdk_root
+    from internal.packaging import authoring_identity, managed_provenance, package, write_archive
     output = output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='.authoring-tools-', dir=output) as staging:
@@ -26,74 +27,42 @@ def package_tools(output):
         (staging/f'NutellaRuntime-{hz.SYSTEM}-{hz.ARCHITECTURE}-Release').rename(root/'Runtime')
         inputs = ('scripts/hazel.py', 'scripts/internal/target.py', 'scripts/internal/toolchain.json',
                   'scripts/internal/child_tools.py', 'scripts/internal/authoring.py',
-                  'scripts/internal/packaging.py', 'scripts/internal/installed_authoring.py', 'LICENSE')
+                  'scripts/internal/packaging.py', 'scripts/internal/installed_authoring.py',
+                  'scripts/internal/dotnet.py', 'scripts/internal/managed_tools.py', 'LICENSE')
         for name in inputs:
             source = hz.ROOT/name
             hz.copy_changed(source, root/source.relative_to(hz.ROOT))
         if hz.SYSTEM == 'macos':
             hz.copy_changed(hz.ROOT/'scripts/macos/packaging.py', root/'scripts/macos/packaging.py')
-        resources = (root/'Runtime/Nutella.app/Contents/Resources' if hz.SYSTEM == 'macos'
-                     else root/'Runtime/Resources')
-        # Canonical audit requires the runtime font and resource inventory.
-        hz.copy_tree(resources, root/'Hazel/Resources')
-        hz.copy_tree(hz.ROOT/'Hazel/Resources/Templates',root/'Hazel/Resources/Templates')
+        hz.copy_tree(hz.ROOT/'Hazel/Resources/Templates', root/'Hazel/Resources/Templates')
         for product, executable in (('HazelProject', 'HazelProject'+hz.EXECUTABLE_SUFFIX),
                                     ('SpriteAssetAudit', 'SpriteAssetAudit'+hz.EXECUTABLE_SUFFIX),
-                                    ('PackageAudit', 'PackageAudit.exe'),
+                                    ('PackageAudit', 'PackageAudit.dll'),
+                                    ('PackageAudit', 'PackageAudit.deps.json'),
+                                    ('PackageAudit', 'PackageAudit.runtimeconfig.json'),
                                     ('Hazel-ScriptCore', 'Hazel-ScriptCore.dll')):
             source = hz.binaries('Release')/product/executable
             target = root/source.relative_to(hz.ROOT)
             hz.copy_changed(source, target)
-            if hz.SYSTEM == 'macos' and product in ('HazelProject', 'SpriteAssetAudit'):
-                hz.run(['install_name_tool', '-rpath', '@executable_path/mono/lib',
-                        '@executable_path/../../../Mono/lib', target])
-                hz.run(['codesign', '--force', '--sign', '-', target])
-            elif hz.SYSTEM == 'windows' and product in ('HazelProject', 'SpriteAssetAudit'):
+            if hz.SYSTEM == 'windows' and product in ('HazelProject', 'SpriteAssetAudit'):
                 for library in (root/'Runtime').glob('*.dll'):
                     hz.copy_changed(library, target.parent/library.name)
-        generator = hz.premake()
-        hz.copy_changed(generator, root/generator.relative_to(hz.ROOT))
-        hz.copy_changed(generator.parents[2]/'LICENSE.txt', root/'licenses/Premake/LICENSE.txt')
-        contrib = generator.parents[2]/'contrib'
-        for component in ('zlib', 'mbedtls'):
-            hz.copy_changed(contrib/component/'LICENSE', root/'licenses/Premake'/component/'LICENSE')
-        for header in ('libzip/zip.h', 'lua/src/lua.h'):
-            source = (contrib/header).read_text()
-            start = source.rindex('Copyright (C)')
-            notice = source[start:source.index('*/', start)]
-            (root/'licenses/Premake'/(Path(header).stem+'.txt')).write_text(notice.strip()+'\n')
         python_tools = hz.ROOT/'build/tools/python'
         for source in python_tools.rglob('*'):
             if source.is_file() and '__pycache__' not in source.parts:
                 hz.copy_changed(source, root/source.relative_to(hz.ROOT))
-        # Windows uses host MSBuild and audits the assemblies in Runtime.
-        if hz.SYSTEM != 'windows':
-            prefix = hz.mono_prefix()
-            hz.copy_changed(prefix/'bin/mono', root/'Mono/bin/mono')
-            if hz.SYSTEM == 'macos':
-                from macos.packaging import copy_managed_profile
-                copy_managed_profile(prefix, root/'Mono', compiler=True)
-                for notice in ('LICENSE', 'COPYING.LIB'):
-                    hz.copy_changed(prefix/notice, root/'licenses/Mono'/notice)
-            else:
-                hz.copy_tree(prefix/'lib/mono', root/'Mono/lib/mono')
-            libraries = list((prefix/'lib').glob('*.dylib')) if hz.SYSTEM == 'macos' else [
-                library for pattern in ('libmono*.so*', 'libMono*.so*')
-                for library in (prefix/'lib').glob(pattern)]
-            for library in libraries:
-                if library.is_file():
-                    hz.copy_changed(library, root/'Mono/lib'/library.name)
-            config = prefix/'etc/mono' if hz.SYSTEM == 'macos' else (
-                (prefix/'../etc/mono').resolve() if prefix != Path('/usr') else Path('/etc/mono'))
-            hz.copy_tree(config, root/'Mono/etc/mono')
+        sdk = sdk_root()
+        for source in sdk.rglob('*'):
+            if source.is_file() and source.name != '.hazel-dependency.json' and source.suffix.lower() != '.pdb':
+                hz.copy_changed(source, root/source.relative_to(hz.ROOT))
         (root/'authoring-tools.json').write_text(json.dumps({
             'version': 1, 'commit': hz.output(['git', '-C', hz.ROOT, 'rev-parse', 'HEAD']), 'platform': hz.SYSTEM, 'architecture': hz.ARCHITECTURE,
-            'configuration': 'Release', 'editor': authoring_identity(),
+            'configuration': 'Release', 'editor': authoring_identity(), 'managed_runtime': managed_provenance(),
         }, indent=2)+'\n', encoding='utf-8')
         (root/'INSTALL.txt').write_text(
             'Place HazelAuthoringTools beside Hazelnut.app on macOS, or next to the Hazelnut executable on Windows/Linux.\n'
             'Use the editor from the same Release build. Python 3.9+ is resolved by Hazelnut.\n'
-            'Script builds use host Make on macOS/Linux or MSBuild and the .NET Framework 4.7.2 targeting pack on Windows.\n',
+            'Script builds and export use the bundled .NET SDK and work offline.\n',
             encoding='utf-8')
         files = sorted(path for path in root.rglob('*') if path.is_file())
         (root/'TOOL-SHA256SUMS').write_text(''.join(

@@ -1,79 +1,279 @@
-// Tool-only managed dependency validation. Never loaded into an application domain.
+// Read the selected distribution's PE metadata without executing project code.
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
-using System.Linq;
+using System.Reflection.Metadata;
+using System.Reflection.PortableExecutable;
+using System.Security.Cryptography;
 
-class PackageAudit {
-    static readonly Dictionary<string, string> Files = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-    static readonly HashSet<string> RuntimeIdentities = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-    static readonly HashSet<string> Visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-    static void Audit(string path) {
-        Assembly assembly = Assembly.ReflectionOnlyLoadFrom(path);
-        string name = assembly.GetName().Name;
-        if (!Visited.Add(name)) return;
-        foreach (AssemblyName dependency in assembly.GetReferencedAssemblies()) {
-            string target;
-            if (Files.TryGetValue(dependency.Name, out target)) {
-                if (AssemblyName.GetAssemblyName(target).FullName != dependency.FullName)
-                    throw new InvalidOperationException("Managed dependency identity mismatch: " + dependency.FullName + " at " + target);
-                Audit(target);
-            } else {
-                // Never accept an arbitrary build-machine GAC assembly. Every
-                // framework reference must exist in the runtime being packaged.
-                if (!RuntimeIdentities.Contains(dependency.FullName))
-                    throw new InvalidOperationException("Dependency is absent from project assets and packaged Mono: " + dependency.FullName);
-                Assembly.ReflectionOnlyLoad(dependency.FullName);
+static class PackageAudit
+{
+    sealed class ManagedAssembly : IDisposable
+    {
+        readonly PEReader Pe;
+        public readonly MetadataReader Metadata;
+        public readonly AssemblyName Identity;
+        public readonly string FilePath;
+        public readonly Dictionary<string, TypeDefinitionHandle> Types = new(StringComparer.Ordinal);
 
+        public ManagedAssembly(string path)
+        {
+            FilePath = Path.GetFullPath(path);
+            Identity = AssemblyName.GetAssemblyName(FilePath);
+            Pe = new PEReader(File.OpenRead(FilePath));
+            try
+            {
+                Metadata = Pe.GetMetadataReader();
+                foreach (var handle in Metadata.TypeDefinitions)
+                    Types.Add(TypeName(handle), handle);
+            }
+            catch
+            {
+                Pe.Dispose();
+                throw;
             }
         }
-        foreach (Type type in assembly.GetTypes()) {
-            foreach (MethodInfo method in type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly))
-                if ((method.Attributes & MethodAttributes.PinvokeImpl) != 0)
-                    throw new InvalidOperationException("Project P/Invoke needs explicit native redistribution support before packaging: " + type.FullName + "." + method.Name);
+
+        public void Dispose() => Pe.Dispose();
+
+        public string TypeName(TypeDefinitionHandle handle)
+        {
+            var definition = Metadata.GetTypeDefinition(handle);
+            var declaring = definition.GetDeclaringType();
+            var name = Metadata.GetString(definition.Name);
+            return declaring.IsNil ? QualifiedName(definition.Namespace, definition.Name) : TypeName(declaring) + "+" + name;
         }
-        Console.WriteLine("Validated managed assembly: " + name);
-    }
-    static int Main(string[] args) {
-        Console.OutputEncoding = new System.Text.UTF8Encoding(false);
-        try {
-            if (args.Length == 2 && args[0] == "--core-contract") {
-                if (Assembly.ReflectionOnlyLoadFrom(Path.GetFullPath(args[1])).GetType("Hazel.APIContractV1", false) == null)
-                    throw new InvalidOperationException("Incompatible ScriptCore API contract; rebuild matching SDK tools");
-                Console.WriteLine("HAZEL_SCRIPTCORE_CONTRACT=1"); return 0;
-            }
-            if (args.Length != 4) throw new ArgumentException("PackageAudit Core.dll Project.dll-or-- AssemblyInventory.txt MonoAssembliesRoot");
-            foreach (string path in Directory.GetFiles(args[3], "*.dll", SearchOption.AllDirectories)) {
-                if (path.Replace('\\', '/').Split('/').Any(part => part.EndsWith("-api", StringComparison.Ordinal))) continue;
-                RuntimeIdentities.Add(AssemblyName.GetAssemblyName(path).FullName);
-            }
-            string core = Path.GetFullPath(args[0]);
-            if (Assembly.ReflectionOnlyLoadFrom(core).GetType("Hazel.APIContractV1", false) == null)
-                throw new InvalidOperationException("Incompatible ScriptCore API contract; rebuild matching SDK/script tools");
-            Files.Add(AssemblyName.GetAssemblyName(core).Name, core);
-            foreach (string path in File.ReadAllLines(args[2])) {
-                string name = AssemblyName.GetAssemblyName(path).Name;
-                string previous;
-                if (Files.TryGetValue(name, out previous) && !File.ReadAllBytes(previous).SequenceEqual(File.ReadAllBytes(path)))
-                    throw new InvalidOperationException("Conflicting managed assemblies: " + name);
-                if (!Files.ContainsKey(name)) Files[name] = path;
-            }
-            AppDomain.CurrentDomain.ReflectionOnlyAssemblyResolve += (sender, request) => {
-                string file;
-                return Files.TryGetValue(new AssemblyName(request.Name).Name, out file) ? Assembly.ReflectionOnlyLoadFrom(file) : Assembly.ReflectionOnlyLoad(request.Name);
+
+        public string QualifiedName(StringHandle ns, StringHandle name) => ns.IsNil
+            ? Metadata.GetString(name) : Metadata.GetString(ns) + "." + Metadata.GetString(name);
+
+        public AssemblyName Reference(AssemblyReferenceHandle handle)
+        {
+            var reference = Metadata.GetAssemblyReference(handle);
+            var identity = new AssemblyName
+            {
+                Name = Metadata.GetString(reference.Name),
+                Version = reference.Version,
+                CultureName = Metadata.GetString(reference.Culture),
+                Flags = (AssemblyNameFlags)reference.Flags,
             };
-            // Every shipped assembly retains dependency/PInvoke validation, even
-            // when native content has no application module. Only classes from
-            // the configured module are runtime-visible through ScriptEngine.
-            foreach (string path in Files.Values) Audit(path);
-            if (args[1] != "-") {
-                Audit(args[1]);
-                foreach (Type type in Assembly.ReflectionOnlyLoadFrom(args[1]).GetTypes())
-                    for (Type parent = type.BaseType; parent != null; parent = parent.BaseType)
-                        if (parent.FullName == "Hazel.Entity") { Console.WriteLine("SCRIPT " + type.FullName); break; }
+            var key = Metadata.GetBlobBytes(reference.PublicKeyOrToken);
+            if ((reference.Flags & AssemblyFlags.PublicKey) != 0)
+                identity.SetPublicKey(key);
+            else
+                identity.SetPublicKeyToken(key);
+            return identity;
+        }
+
+        public string? TargetFramework()
+        {
+            foreach (var handle in Metadata.GetAssemblyDefinition().GetCustomAttributes())
+            {
+                var attribute = Metadata.GetCustomAttribute(handle);
+                if (attribute.Constructor.Kind != HandleKind.MemberReference)
+                    continue;
+                var constructor = Metadata.GetMemberReference((MemberReferenceHandle)attribute.Constructor);
+                if (constructor.Parent.Kind != HandleKind.TypeReference)
+                    continue;
+                var reference = Metadata.GetTypeReference((TypeReferenceHandle)constructor.Parent);
+                if (QualifiedName(reference.Namespace, reference.Name) != "System.Runtime.Versioning.TargetFrameworkAttribute")
+                    continue;
+                var blob = Metadata.GetBlobReader(attribute.Value);
+                if (blob.ReadUInt16() != 1)
+                    throw new BadImageFormatException("Invalid target framework metadata in " + FilePath);
+                return blob.ReadSerializedString();
+            }
+            return null;
+        }
+    }
+
+    static readonly Dictionary<string, ManagedAssembly> Project = new(StringComparer.OrdinalIgnoreCase);
+    static readonly Dictionary<string, AssemblyName> Runtime = new(StringComparer.OrdinalIgnoreCase);
+
+    static void ReadRuntime(string path)
+    {
+        foreach (var file in Directory.EnumerateFiles(path, "*.dll"))
+        {
+            using var pe = new PEReader(File.OpenRead(file));
+            if (!pe.HasMetadata || !pe.GetMetadataReader().IsAssembly)
+                continue;
+            var identity = AssemblyName.GetAssemblyName(file);
+            Runtime.Add(identity.Name!, identity);
+        }
+    }
+
+    static void CoreContract(ManagedAssembly core)
+    {
+        if (core.Identity.Name != "Hazel-ScriptCore" || !core.Types.ContainsKey("Hazel.APIContractV1")
+            || core.TargetFramework() != ".NETCoreApp,Version=v10.0")
+            throw new InvalidOperationException("Incompatible ScriptCore API contract. Rebuild matching SDK tools.");
+    }
+
+    static bool Compatible(AssemblyName requested, AssemblyName candidate, bool framework) =>
+        string.Equals(requested.Name, candidate.Name, StringComparison.OrdinalIgnoreCase)
+        && string.Equals(requested.CultureName ?? "", candidate.CultureName ?? "", StringComparison.OrdinalIgnoreCase)
+        && (requested.GetPublicKeyToken() ?? Array.Empty<byte>()).AsSpan()
+            .SequenceEqual(candidate.GetPublicKeyToken() ?? Array.Empty<byte>())
+        && (framework ? candidate.Version >= requested.Version : candidate.Version == requested.Version);
+
+    static void Validate(ManagedAssembly owner, ManagedAssembly core)
+    {
+        if (owner.TargetFramework()?.StartsWith(".NETFramework,", StringComparison.Ordinal) == true)
+            throw new InvalidOperationException($"Rebuild the .NET Framework assembly {owner.FilePath} for .NET 10 before packaging.");
+        foreach (var handle in owner.Metadata.AssemblyReferences)
+        {
+            var dependency = owner.Reference(handle);
+            if (Project.TryGetValue(dependency.Name!, out var target))
+            {
+                if (!Compatible(dependency, target.Identity, false))
+                    throw new InvalidOperationException($"Managed dependency identity mismatch: {dependency.FullName} at {target.FilePath}");
+                if (target != core)
+                {
+                    var sibling = Path.Combine(Path.GetDirectoryName(owner.FilePath)!, dependency.Name + ".dll");
+                    if (!File.Exists(sibling))
+                        throw new InvalidOperationException($"Dependency is absent beside its project assembly: {dependency.FullName} (referenced by {owner.FilePath})");
+                    if (!Compatible(dependency, AssemblyName.GetAssemblyName(sibling), false))
+                        throw new InvalidOperationException($"Managed dependency identity mismatch: {dependency.FullName} at {sibling}");
+                }
+            }
+            else if (!Runtime.TryGetValue(dependency.Name!, out var framework) || !Compatible(dependency, framework, true))
+                throw new InvalidOperationException($"Dependency is absent from project assets and packaged .NET: {dependency.FullName} (referenced by {owner.FilePath})");
+        }
+        foreach (var handle in owner.Metadata.TypeDefinitions)
+        {
+            foreach (var member in owner.Metadata.GetTypeDefinition(handle).GetMethods())
+            {
+                var method = owner.Metadata.GetMethodDefinition(member);
+                if ((method.Attributes & MethodAttributes.PinvokeImpl) != 0)
+                    throw new InvalidOperationException("Project P/Invoke needs explicit native redistribution support before packaging: "
+                        + owner.TypeName(handle) + "." + owner.Metadata.GetString(method.Name));
+            }
+        }
+        Console.WriteLine("Validated managed assembly: " + owner.Identity.Name);
+    }
+
+    static (ManagedAssembly Owner, string Name)? ResolveName(ManagedAssembly owner, TypeReferenceHandle handle)
+    {
+        var reference = owner.Metadata.GetTypeReference(handle);
+        switch (reference.ResolutionScope.Kind)
+        {
+            case HandleKind.AssemblyReference:
+                var identity = owner.Reference((AssemblyReferenceHandle)reference.ResolutionScope);
+                return Project.TryGetValue(identity.Name!, out var target)
+                    ? (target, owner.QualifiedName(reference.Namespace, reference.Name)) : null;
+            case HandleKind.ModuleDefinition:
+                return (owner, owner.QualifiedName(reference.Namespace, reference.Name));
+            case HandleKind.TypeReference:
+                var outer = ResolveName(owner, (TypeReferenceHandle)reference.ResolutionScope);
+                return outer is { } parent ? (parent.Owner, parent.Name + "+" + owner.Metadata.GetString(reference.Name)) : null;
+            default:
+                throw new InvalidOperationException("Project scripts must use single-module assemblies: " + owner.FilePath);
+        }
+    }
+
+    static (ManagedAssembly Owner, TypeDefinitionHandle Type)? ResolveType(ManagedAssembly owner, EntityHandle handle)
+    {
+        if (handle.IsNil)
+            return null;
+        if (handle.Kind == HandleKind.TypeSpecification)
+        {
+            var signature = owner.Metadata.GetBlobReader(owner.Metadata.GetTypeSpecification((TypeSpecificationHandle)handle).Signature);
+            if (signature.ReadSignatureTypeCode() != SignatureTypeCode.GenericTypeInstance
+                || signature.ReadSignatureTypeCode() != SignatureTypeCode.TypeHandle)
+                throw new BadImageFormatException("Invalid base type signature in " + owner.FilePath);
+            handle = signature.ReadTypeHandle();
+        }
+        if (handle.Kind == HandleKind.TypeDefinition)
+            return (owner, (TypeDefinitionHandle)handle);
+        if (handle.Kind == HandleKind.TypeReference && ResolveName(owner, (TypeReferenceHandle)handle) is { } resolved)
+        {
+            if (!resolved.Owner.Types.TryGetValue(resolved.Name, out var target))
+                throw new TypeLoadException("Missing managed type " + resolved.Name + " in " + resolved.Owner.FilePath);
+            return (resolved.Owner, target);
+        }
+        return null;
+    }
+
+    static bool DerivesFromEntity(ManagedAssembly module, TypeDefinitionHandle type, ManagedAssembly core)
+    {
+        var ancestry = new HashSet<(ManagedAssembly, TypeDefinitionHandle)> { (module, type) };
+        for (var current = ResolveType(module, module.Metadata.GetTypeDefinition(type).BaseType);
+            current is { } parent; current = ResolveType(parent.Owner, parent.Owner.Metadata.GetTypeDefinition(parent.Type).BaseType))
+        {
+            if (!ancestry.Add(parent))
+                throw new TypeLoadException("Cyclic type hierarchy in " + module.FilePath);
+            if (parent.Owner == core && parent.Owner.TypeName(parent.Type) == "Hazel.Entity")
+                return true;
+        }
+        return false;
+    }
+
+    static ManagedAssembly Register(string path)
+    {
+        var assembly = new ManagedAssembly(path);
+        var name = assembly.Identity.Name!;
+        if (Runtime.ContainsKey(name))
+        {
+            assembly.Dispose();
+            throw new InvalidOperationException("Project assembly conflicts with packaged runtime: " + name);
+        }
+        if (Project.TryAdd(name, assembly))
+            return assembly;
+        assembly.Dispose();
+        var previous = Project[name];
+        using var existingFile = File.OpenRead(previous.FilePath);
+        using var newFile = File.OpenRead(path);
+        if (!SHA256.HashData(existingFile).AsSpan().SequenceEqual(SHA256.HashData(newFile)))
+            throw new InvalidOperationException("Conflicting managed assemblies: " + name);
+        return previous;
+    }
+
+    static int Main(string[] args)
+    {
+        Console.OutputEncoding = new System.Text.UTF8Encoding(false);
+        try
+        {
+            if (args.Length == 2 && args[0] == "--core-contract")
+            {
+                using var coreAssembly = new ManagedAssembly(args[1]);
+                CoreContract(coreAssembly);
+                Console.WriteLine("HAZEL_SCRIPTCORE_CONTRACT=1");
+                return 0;
+            }
+            if (args.Length != 5)
+                throw new ArgumentException("PackageAudit Core.dll Project.dll-or-- AssemblyInventory.txt FrameworkRoot Coral.Managed.dll");
+            ReadRuntime(args[3]);
+            var coral = AssemblyName.GetAssemblyName(args[4]);
+            Runtime.Add(coral.Name!, coral);
+            var core = Register(args[0]);
+            CoreContract(core);
+            foreach (var path in File.ReadLines(args[2]))
+                Register(path);
+            var module = args[1] == "-" ? null : Register(args[1]);
+            foreach (var assembly in Project.Values)
+                Validate(assembly, core);
+            if (module != null)
+            {
+                foreach (var handle in module.Metadata.TypeDefinitions)
+                {
+                    var type = module.Metadata.GetTypeDefinition(handle);
+                    if ((type.Attributes & (TypeAttributes.Abstract | TypeAttributes.Interface)) == 0
+                        && type.GetGenericParameters().Count == 0 && DerivesFromEntity(module, handle, core))
+                        Console.WriteLine("SCRIPT " + module.TypeName(handle));
+                }
             }
             return 0;
-        } catch (Exception error) { Console.Error.WriteLine("Package validation failed: " + error.Message); return 1; }
+        }
+        catch (Exception error)
+        {
+            Console.Error.WriteLine("Package validation failed: " + error.Message);
+            return 1;
+        }
+        finally
+        {
+            foreach (var assembly in Project.Values)
+                assembly.Dispose();
+        }
     }
 }

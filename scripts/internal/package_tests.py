@@ -1,6 +1,5 @@
 """Verify extracted application archives with source/SDK roots unavailable."""
 import contextlib
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -12,6 +11,7 @@ import zipfile
 import hazel as hz
 from internal.testing.desktop import Desktop
 from internal.tests import software_driver
+from internal.dotnet import file_hash
 
 
 def wait_for(process,condition,message,timeout=90):
@@ -68,7 +68,8 @@ def cli(executable,working,env):
 def unavailable_sources():
     # Rename only task-owned resource/SDK roots, always restoring in finally. The
     # canonical build lock excludes builds and VS Code tasks during this check.
-    roots=[hz.ROOT/'Hazel/Resources',hz.ROOT/'Hazelnut/Resources',hz.ROOT/'examples',hz.ROOT/'Hazelnut/mono',hz.ROOT/'build/dependencies/mono']
+    roots=[hz.ROOT/'Hazel/Resources',hz.ROOT/'Hazelnut/Resources',hz.ROOT/'examples',
+           hz.ROOT/'build/dependencies/dotnet',hz.ROOT/'build/dependencies/coral']
     moved=[]
     try:
         for root in roots:
@@ -83,7 +84,7 @@ def unavailable_sources():
 
 def extract_verified(archive,working):
     checksum=archive.with_name(archive.name+'.sha256').read_text().split()[0]
-    if hashlib.sha256(archive.read_bytes()).hexdigest()!=checksum:raise RuntimeError('Archive checksum mismatch')
+    if file_hash(archive, 'sha256')!=checksum:raise RuntimeError('Archive checksum mismatch')
     if archive.suffix=='.zip':
         with zipfile.ZipFile(archive) as zipped:
             zipped.extractall(working)
@@ -95,7 +96,7 @@ def extract_verified(archive,working):
     path=working/archive.name.removesuffix(suffix)
     for line in (path/'SHA256SUMS').read_text().splitlines():
         digest,relative=line.split('  ',1)
-        if hashlib.sha256((path/relative).read_bytes()).hexdigest()!=digest:raise RuntimeError('Extracted file checksum mismatch: '+relative)
+        if file_hash(path/relative, 'sha256')!=digest:raise RuntimeError('Extracted file checksum mismatch: '+relative)
     if any(p.is_symlink() for p in path.rglob('*')):raise RuntimeError('Archive contains runtime symlinks')
     return path
 
@@ -132,8 +133,8 @@ def native_import_helper(executable,resources,working,env,source,command_prefix=
 
 
 def graphics_environment(profile):
-    env=os.environ.copy()
-    for key in ('HAZEL_RESOURCES','HAZEL_MONO','MONO_PATH','MONO_CFG_DIR','LD_LIBRARY_PATH','LD_PRELOAD','MESA_GL_VERSION_OVERRIDE','MESA_GLSL_VERSION_OVERRIDE','LIBGL_ALWAYS_SOFTWARE','GALLIUM_DRIVER','LP_NUM_THREADS'):env.pop(key,None)
+    env={key:value for key,value in os.environ.items() if not key.upper().startswith(('DOTNET_', 'COREHOST_'))}
+    for key in ('HAZEL_RESOURCES','LD_LIBRARY_PATH','LD_PRELOAD','MESA_GL_VERSION_OVERRIDE','MESA_GLSL_VERSION_OVERRIDE','LIBGL_ALWAYS_SOFTWARE','GALLIUM_DRIVER','LP_NUM_THREADS'):env.pop(key,None)
     if profile in ('software','gl41'):env.update(LIBGL_ALWAYS_SOFTWARE='1',GALLIUM_DRIVER='llvmpipe',LP_NUM_THREADS='2')
     if profile=='gl41':env.update(MESA_GL_VERSION_OVERRIDE='4.1',MESA_GLSL_VERSION_OVERRIDE='410')
     return env
@@ -181,6 +182,9 @@ def package_tests(output,profile='native',interactive=False,interactive_app=None
                                 maps=Path('/proc')/str(process.pid)/'maps'
                                 text=maps.read_text()
                                 if str(hz.ROOT) in text:raise RuntimeError('Extracted application loaded a native library from the source checkout')
+                                if 'libcoreclr.so' not in text or not any(str(path/'Resources/Scripts/dotnet') in line
+                                                                        for line in text.splitlines() if 'libcoreclr.so' in line):
+                                    raise RuntimeError('Extracted application did not load its private CoreCLR')
                             # Rendering/lifecycle smoke, independent of dock coordinates/art.
                             # Runtime transitions and gameplay outcomes are asserted directly
                             # by RuntimeSessionSmoke, EditorSmoke and ExampleGamesSmoke.

@@ -7,7 +7,7 @@
   {"name":"SpriteSmoke","graphics":true},
   {"name":"SceneFoundationSmoke","graphics":false},
   {"name":"ProjectPhysicsSmoke","graphics":false},
-  {"name":"MonoSmoke","graphics":false},
+  {"name":"CoralSmoke","graphics":false},
   {"name":"SceneSmoke","graphics":false},
   {"name":"CoreSmoke","graphics":true},
   {"name":"RendererSmoke","graphics":true},

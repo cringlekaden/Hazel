@@ -3,7 +3,7 @@
 #include <filesystem>
 #include <memory>
 namespace Hazel {
-// Main-thread control of scene-owned voices; device callbacks never enter Hazel/Mono.
+// Main-thread control of scene-owned voices; device callbacks never enter Hazel/CoreCLR.
 // WAV only in this bounded first implementation. Device failure returns false, logs once.
 class AudioPlayback {
 public:

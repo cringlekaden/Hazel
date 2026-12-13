@@ -1,6 +1,5 @@
 -- macOS integration stays root-owned; generated Xcode files are disposable.
 local root = _MAIN_SCRIPT_DIR
-local mono = path.getabsolute(assert(_OPTIONS["mono-root"], "Generate through scripts/hazel.py"))
 local tests = json.decode(io.readfile(root .. "/scripts/internal/testing/native-tests.json"))
 project "MetalShaderTools"
     location (root .. "/build/MetalShaderTools")
@@ -148,18 +147,6 @@ if _OPTIONS["migration-tests"] then
 end
 project "freetype"
     defines { "FT_CONFIG_OPTION_SYSTEM_ZLIB" }
-local managed = { "Hazel-ScriptCore", "PackageAudit" }
-if _OPTIONS["migration-tests"] then table.insert(managed, "MigrationManagedFixture") end
-for _, name in ipairs(managed) do
-    project (name)
-        kind "Utility"
-        language "C++"
-        prebuildcommands { '"' .. assert(os.getenv("HAZEL_PYTHON"), "Generate through scripts/hazel.py") .. '" "' .. root .. '/scripts/macos/managed.py" %{cfg.buildcfg} ' .. name }
-end
-if _OPTIONS["migration-tests"] then
-    project "MigrationManagedFixture"
-        dependson { "Hazel-ScriptCore" }
-end
 project "Hazel"
     -- The pinned Xcode generator omits file-filtered buildoptions. Use the
     -- native target setting so every Objective-C++ bridge has explicit ARC.
@@ -172,7 +159,7 @@ project "Hazel"
         enablepch "Off"
     filter {}
 project "Hazelnut"
-    dependson { "HazelProject", "PackageAudit", "MetalShaderTools" }
+    dependson { "MetalShaderTools" }
 project "Nutella"
     dependson { "MetalShaderTools" }
 local consumers = { "Nutella", "Hazelnut", "SpriteAssetAudit", "HazelProject", "MetalShaderTools" }
@@ -187,15 +174,12 @@ end
 for _, name in ipairs(consumers) do
     project (name)
         links { "spirv-cross-msl" }
-        externalincludedirs { mono .. "/include/mono-2.0" }
         links { "ImGui", "GLFW", "Glad", "ImGuizmo", "yaml-cpp", "Box2D", "msdf-atlas-gen", "msdfgen", "freetype", "HarfBuzz", "UniBreak", "SheenBidi" }
         links { "Metal.framework", "MetalFX.framework", "QuartzCore.framework", "Foundation.framework", "Cocoa.framework", "IOKit.framework", "CoreFoundation.framework", "OpenGL.framework", "CoreAudio.framework", "AudioToolbox.framework" }
         defines { "HZ_PLATFORM_MACOS", "GL_SILENCE_DEPRECATION" }
-        libdirs { ShaderToolsRoot .. "/lib", mono .. "/lib" }
-        links { "monosgen-2.0", "z" }
-        xcodebuildsettings { ["LD_RUNPATH_SEARCH_PATHS"] = "@executable_path/mono/lib" }
+        libdirs { ShaderToolsRoot .. "/lib" }
+        links { "z" }
         if name == "Hazelnut" or name == "Nutella" or name == "HazelProject" or name == "SpriteAssetAudit" then
-            dependson { "Hazel-ScriptCore" }
             postbuildcommands { '"' .. os.getenv("HAZEL_PYTHON") .. '" "' .. root .. '/scripts/macos/stage.py" %{cfg.buildcfg} ' .. name }
         end
 end

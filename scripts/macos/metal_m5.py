@@ -82,7 +82,7 @@ def main():
     env = os.environ.copy()
     for key in ('HAZEL_RESOURCES', 'MTL_DEBUG_LAYER', 'MTL_SHADER_VALIDATION', 'MTL_CAPTURE_ENABLED'):
         env.pop(key, None)
-    env.update(DYLD_LIBRARY_PATH=str(hz.mono_prefix()/'lib'), HAZEL_METAL_TRACE='1')
+    env.update(HAZEL_METAL_TRACE='1')
     if not args.timing:
         env.update(MTL_DEBUG_LAYER='1', MTL_SHADER_VALIDATION='1')
     report = {'configuration': args.config, 'validationEnabled': not args.timing,

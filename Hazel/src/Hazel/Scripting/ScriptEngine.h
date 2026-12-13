@@ -12,16 +12,6 @@
 #include <cstddef>
 #include <cstdint>
 
-extern "C" {
-	typedef struct _MonoClass MonoClass;
-	typedef struct _MonoObject MonoObject;
-	typedef struct _MonoMethod MonoMethod;
-	typedef struct _MonoAssembly MonoAssembly;
-	typedef struct _MonoImage MonoImage;
-	typedef struct _MonoClassField MonoClassField;
-	typedef struct _MonoString MonoString;
-}
-
 namespace Hazel {
 	struct ScriptEngineData;
     class ScriptAssemblyCandidate
@@ -40,23 +30,16 @@ namespace Hazel {
 	class ScriptClass
 	{
 	public:
-		ScriptClass() = default;
-		ScriptClass(const std::string& classNamespace, const std::string& className, bool isCore = false);
-
-		MonoObject* Instantiate();
-		MonoMethod* GetMethod(const std::string& name, int parameterCount);
-		MonoObject* InvokeMethod(MonoObject* instance, MonoMethod* method, void** params = nullptr);
-
-		const std::map<std::string, ScriptField>& GetFields() const { return m_Fields; }
+		bool IsValid() const { return !m_ClassName.empty(); }
+        int InvokeStatic(const std::string& method, const char* argument = nullptr) const;
+        const std::map<std::string, ScriptField>& GetFields() const { return m_Fields; }
 	private:
-		std::string m_ClassNamespace;
 		std::string m_ClassName;
 
 		std::map<std::string, ScriptField> m_Fields;
 
-		MonoClass* m_MonoClass = nullptr;
-
-		friend class ScriptEngine;
+		friend class ScriptInstance;
+        friend class ScriptEngine;
 	};
 
 	class ScriptInstance
@@ -94,26 +77,21 @@ namespace Hazel {
 		{
 			static_assert(sizeof(T) <= 16, "Type too large!");
 
-			SetFieldValueInternal(name, &value);
+			alignas(std::max_align_t) uint8_t buffer[16]{};
+            std::memcpy(buffer, &value, sizeof(T));
+            SetFieldValueInternal(name, buffer);
 		}
 
-		MonoObject* GetManagedObject();
-	private:
+		bool IsValid() const { return m_ScriptClass && m_ScriptClass->IsValid(); }
+        void Invoke(const std::string& method);
+    private:
 		void Invalidate();
 		bool GetFieldValueInternal(const std::string& name, void* buffer);
 		bool SetFieldValueInternal(const std::string& name, const void* value);
 	private:
 		Ref<ScriptClass> m_ScriptClass;
 
-		uint32_t m_GCHandle = 0;
-		MonoMethod* m_Constructor = nullptr;
-		MonoMethod* m_OnCreateMethod = nullptr;
-		MonoMethod* m_OnUpdateMethod = nullptr;
-        MonoMethod* m_BodyContactMethod = nullptr;
-        MonoMethod* m_SensorMethod = nullptr;
-        MonoMethod* m_AnimationMarkerMethod = nullptr;
-        MonoMethod* m_OnDestroyMethod = nullptr;
-        bool m_Created = false;
+		bool m_Created = false;
         uint64_t m_EntityID=0;
 
 
@@ -128,14 +106,12 @@ namespace Hazel {
         static Scope<ScriptAssemblyCandidate> StageAssembly(const std::filesystem::path& applicationAssembly);
         static void CommitAssembly(Scope<ScriptAssemblyCandidate> candidate,const std::function<void()>& beforeReplacement = {});
 		static void Shutdown();
-        // Retire project metadata/watcher while keeping Mono's root reusable.
+        // Retire project metadata/watcher while keeping CoreCLR reusable.
         static void ClearApplicationAssembly();
 		static bool IsInitialized();
 
-		static bool LoadAssembly(const std::filesystem::path& filepath);
-		static bool LoadAppAssembly(const std::filesystem::path& filepath);
-
-		static void ReloadAssembly();
+		static const char* ReloadWarning();
+        static void ReloadAssembly();
 
 		static void OnRuntimeStart(Scene* scene);
 		static void OnRuntimeStop();
@@ -156,20 +132,10 @@ namespace Hazel {
 		static std::unordered_map<std::string, Ref<ScriptClass>> GetEntityClasses();
 		static ScriptFieldMap& GetScriptFieldMap(Entity entity);
 
-		static MonoImage* GetCoreAssemblyImage();
-
-		static MonoObject* GetManagedInstance(UUID uuid);
-
-		static MonoString* CreateString(const char* string);
-	private:
+		private:
 		static void SetRuntimeSession(RuntimeSession* session);
         friend class RuntimeSession;
         static void ReleaseDomainMetadata();
-		static void InitMono();
-		static void ShutdownMono();
-
-		static MonoObject* InstantiateClass(MonoClass* monoClass);
-		static void LoadAssemblyClasses(ScriptEngineData& data);
 		static Scope<ScriptEngineData> PrepareDomain(const std::filesystem::path& core, const std::filesystem::path& app);
 		static void ReplaceAssembly(const std::filesystem::path& core, const std::filesystem::path& app, bool preserveRuntime, const std::function<void()>& beforeReplacement = {});
 

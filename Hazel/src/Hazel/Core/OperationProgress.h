@@ -5,7 +5,7 @@
 #include <chrono>
 namespace Hazel {
 // Optional main-thread progress observer. CPU-only immutable parsing can run on
-// one worker while its caller presents/polls. Registry, GPU and Mono work stays
+// one worker while its caller presents/polls. Registry, GPU and CoreCLR work stays
 // on the owning thread. No observer means the existing synchronous contract.
 class OperationProgress {
 public:

@@ -19,11 +19,6 @@
                     "description": "Enable GDB pretty printing",
                     "text": "-enable-pretty-printing",
                     "ignoreFailures": false
-                },
-                {
-                    "description": "Pass Mono 6.12 thread suspend/restart/abort notifications to the runtime",
-                    "text": "-interpreter-exec console \"handle SIG35 SIG36 SIG37 nostop noprint pass\"",
-                    "ignoreFailures": false
                 }
             ],
             "logging": {
@@ -52,11 +47,6 @@
                 {
                     "description": "Enable GDB pretty printing",
                     "text": "-enable-pretty-printing",
-                    "ignoreFailures": false
-                },
-                {
-                    "description": "Pass Mono 6.12 thread suspend/restart/abort notifications to the runtime",
-                    "text": "-interpreter-exec console \"handle SIG35 SIG36 SIG37 nostop noprint pass\"",
                     "ignoreFailures": false
                 }
             ],

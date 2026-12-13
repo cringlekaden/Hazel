@@ -18,6 +18,14 @@ namespace Migration {
             Position = Position + new Hazel.Vector3(Speed * timestep);
             return Position.X + Position.Y + Position.Z;
         }
+        public static int VerifyLayout() {
+            var value = new Probe();
+            GC.Collect();
+            return value.Speed == 2.5f && value.Character == 0xe9 && value.Unsigned == 0xfedcba9876543210UL
+                ? (int)value.Evaluate(2) : -1;
+        }
+        public static void Retain() { AppDomain.CurrentDomain.ProcessExit += OnExit; }
+        static void OnExit(object sender, EventArgs args) { }
         public static void ThrowManaged() { throw new InvalidOperationException("Managed fixture exception"); }
     }
     public class SceneProbe : Hazel.Entity {
@@ -46,6 +54,7 @@ namespace Migration {
         public void ObserveUnscriptedTarget() { MissingInstanceIsNull = Target.As<SceneProbe>() == null; }
         protected int ProtectedField = 17;
         private int PrivateField = 19;
+        public int ReadPrivate() => PrivateField;
         public static int StaticField = 23;
         void OnCreate() {
             Creates++;

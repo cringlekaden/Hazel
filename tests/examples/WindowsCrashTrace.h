@@ -4,7 +4,7 @@
 #include <DbgHelp.h>
 #include <cstdio>
 // Test-only native diagnostics. Observe AVs on the probe thread without changing
-// exception handling, Mono behavior, or production application dependencies.
+// exception handling, managed behavior, or production application dependencies.
 struct WindowsCrashTrace {
     inline static HANDLE Process=nullptr;
     inline static DWORD Thread=0;

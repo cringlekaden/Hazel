@@ -12,10 +12,10 @@ namespace Hazel {
     }
     ApplicationResourceSpecification Resources::Defaults(const std::string& application,
         ApplicationResourceSpecification specification) {
-        if (specification.Root.empty() || specification.MonoRoot.empty()) {
+        if (specification.Root.empty() || specification.DotnetRoot.empty()) {
             const auto& layout=InstallationLayout::Current();
             if (specification.Root.empty()) specification.Root = ConfiguredPath("HAZEL_RESOURCES", layout.ResourceRoot);
-            if (specification.MonoRoot.empty()) specification.MonoRoot = ConfiguredPath("HAZEL_MONO", layout.MonoRoot);
+            if (specification.DotnetRoot.empty()) specification.DotnetRoot = ConfiguredPath("HAZEL_DOTNET", layout.DotnetRoot);
         }
         if (specification.UserData.empty()) {
             auto data = FileSystem::GetEnvironmentPath("HAZEL_DATA");
@@ -25,10 +25,10 @@ namespace Hazel {
         return specification;
     }
     void Resources::Configure(const ApplicationResourceSpecification& specification) {
-        if (specification.Root.empty() || specification.MonoRoot.empty() || specification.UserData.empty())
-            throw std::invalid_argument("Application resource, Mono and user-data roots must be configured");
+        if (specification.Root.empty() || specification.DotnetRoot.empty() || specification.UserData.empty())
+            throw std::invalid_argument("Application resource, .NET and user-data roots must be configured");
         s_Resources = { std::filesystem::absolute(specification.Root),
-            std::filesystem::absolute(specification.MonoRoot), std::filesystem::absolute(specification.UserData) };
+            std::filesystem::absolute(specification.DotnetRoot), std::filesystem::absolute(specification.UserData) };
         std::filesystem::create_directories(s_Resources.UserData);
     }
     const ApplicationResourceSpecification& Resources::Get() {

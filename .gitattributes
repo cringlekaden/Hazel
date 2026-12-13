@@ -44,3 +44,6 @@ examples/CairnRelay/Assets/Characters/Surveyor/source/** -text
 examples/CairnRelay/Assets/Coast/source/** -text
 
 tests/fixtures/Tutorial/Assets/Licenses/** -text -whitespace
+
+# Keep upstream patch context and line endings exact on every host.
+scripts/internal/coral/*.patch -text -whitespace

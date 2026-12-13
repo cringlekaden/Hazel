@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../../Hazel-ScriptCore/Hazel-ScriptCore.csproj" />
+    <PackageReference Include="Newtonsoft.Json" Version="[13.0.3]" />
+    <Compile Include="../../../../examples/VesperPost/Assets/Scripts/Source/Dispatch.cs" />
+    <Compile Include="../../../../examples/CairnRelay/Assets/Scripts/Source/Surveyor.cs" />
+  </ItemGroup>
+</Project>

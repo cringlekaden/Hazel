@@ -2,21 +2,12 @@
 #include "Hazel/Scene/RuntimeSession.h"
 #include "Hazel/Core/Resources.h"
 #include "ScriptEngine.h"
-#include "ManagedString.h"
-
 #include "ScriptGlue.h"
-
-#include "mono/jit/jit.h"
-#include "mono/metadata/assembly.h"
-#include "mono/metadata/object.h"
-#include "mono/metadata/attrdefs.h"
-#include "mono/metadata/tokentype.h"
-#include "mono/metadata/row-indexes.h"
-#include "mono/metadata/mono-debug.h"
-#include "mono/metadata/threads.h"
-
+#include <Coral/HostInstance.hpp>
+#include <Coral/GC.hpp>
+#include <set>
 #include "Hazel/Utils/FileWatcher.h"
-#include "mono/metadata/mono-config.h"
+
 #include <atomic>
 #include <limits>
 #include <stdexcept>
@@ -68,113 +59,104 @@ namespace Hazel {
         { "Hazel.SpriteAnimation", ScriptFieldType::SpriteAnimation },
 	};
 
-	namespace Utils {
+	namespace {
+        enum class Operation : int32_t { Discover, Construct, Create, Update, Destroy, Contact,
+            Sensor, Marker, Read, Write, Invoke, Retire };
 
-		static MonoAssembly* LoadMonoAssembly(const std::filesystem::path& assemblyPath, bool loadPDB = false, ScopedBuffer* snapshot = nullptr)
-		{
-			ScopedBuffer owned(snapshot ? Buffer{} : FileSystem::ReadFileBinary(assemblyPath));
-			ScopedBuffer& fileData = snapshot ? *snapshot : owned;
-			if (!fileData || fileData.Size() > std::numeric_limits<uint32_t>::max()) {
-				HZ_CORE_ERROR("Cannot read managed assembly {}", assemblyPath.generic_u8string());
-				return nullptr;
-			}
+        // Shared with RuntimeBridge.Call. All strings are borrowed UTF-8.
+        struct Call {
+            uint64_t Id = 0, Other = 0, Tick = 0;
+            const char* Name = nullptr;
+            const char* Text = nullptr;
+            void* Value = nullptr;
+            int (*Emit)(void*, const char*, const char*, const char*) = nullptr;
+            void* Owner = nullptr;
+            float Delta = 0;
+            int32_t Flag = 0;
+        };
+        static_assert(sizeof(Call)==72 && offsetof(Call, Delta)==64);
+        using Dispatch = int (*)(Operation, Call*);
 
-			// NOTE: We can't use this image for anything other than loading the assembly because this image doesn't have a reference to the assembly
-			MonoImageOpenStatus status;
-			MonoImage* image = mono_image_open_from_data_full(fileData.As<char>(), static_cast<uint32_t>(fileData.Size()), 1, &status, 0);
+        thread_local std::string s_Error;
+        bool s_Retained = false;
+        struct ProcessHost {
+            Coral::HostInstance Host;
+            std::set<unsigned> Slots;
+            ProcessHost() {
+                Coral::HostSettings settings;
+                auto directory = FileSystem::GetEnvironmentPath("HAZEL_CORAL");
+                if (directory.empty()) directory = Resources::Resolve("Scripts");
+                settings.CoralDirectory = directory.generic_u8string();
+                settings.DotnetRoot = Resources::Get().DotnetRoot.generic_u8string();
+                settings.ExceptionCallback = [](std::string_view message) { s_Error.assign(message); };
+                settings.MessageCallback = [](std::string_view message, Coral::MessageLevel level) {
+                    if (level == Coral::MessageLevel::Error) s_Error.assign(message);
+                };
+                if (Host.Initialize(settings) != Coral::CoralInitStatus::Success)
+                    throw std::runtime_error("Cannot initialize Coral with private .NET 10 at " + settings.DotnetRoot + " " + s_Error);
+            }
+            ~ProcessHost() { Host.Shutdown(); }
+        };
+        std::shared_ptr<ProcessHost> GetHost() {
+            static auto host = std::make_shared<ProcessHost>();
+            return host;
+        }
+        void RequireReload() {
+            if (s_Retained) throw std::runtime_error(ScriptEngine::ReloadWarning());
+            if (std::this_thread::get_id()!=s_RuntimeThread || s_ExecutingEntity)
+                throw std::logic_error("Script replacement requires a quiescent scene thread");
+        }
+        struct Generation {
+            std::shared_ptr<ProcessHost> Process = GetHost();
+            unsigned Slot = 0;
+            Coral::AssemblyLoadContext Context;
+            Dispatch Invoke = nullptr;
+            explicit Generation(const std::filesystem::path& directory) {
+                while (Process->Slots.count(Slot)) ++Slot;
+                Context = Process->Host.CreateAssemblyLoadContext("Hazel" + std::to_string(Slot), directory.generic_u8string());
+                if (Context.GetContextId()==-1) throw std::runtime_error("Cannot reserve Coral context");
+                Process->Slots.insert(Slot);
+            }
+            ~Generation() {
+                auto id = Context.GetContextId();
+                if (Invoke) {
+                    Call call;
+                    Invoke(Operation::Retire, &call);
+                    Invoke=nullptr;
+                }
+                auto& host = Process->Host;
+                host.UnloadAssemblyLoadContext(Context);
+                // Finalizable dynamic methods can precede the loader allocator.
+                // Check each boundary once, never spin waiting for user code.
+                Coral::GC::Collect();
+                Coral::GC::WaitForPendingFinalizers();
+                Coral::GC::Collect();
+                if (host.IsAssemblyLoadContextCollected(id) == false) {
+                    Coral::GC::WaitForPendingFinalizers();
+                    Coral::GC::Collect();
+                }
+                if (host.IsAssemblyLoadContextCollected(id).value_or(false)) Process->Slots.erase(Slot);
+                else {
+                    s_Retained=true;
+                    HZ_CORE_ERROR("{}", ScriptEngine::ReloadWarning());
+                }
+            }
+        };
+    }
 
-			if (status != MONO_IMAGE_OK)
-			{
-				const char* errorMessage = mono_image_strerror(status);
-				HZ_CORE_ERROR("Managed assembly {}: {}", assemblyPath.generic_u8string(), errorMessage);
-				return nullptr;
-			}
+    const char* ScriptEngine::ReloadWarning() {
+        return s_Retained ? "A script or dependency retained a retired assembly. Further script reloads and project switches are blocked. Save your work and restart Hazelnut. Check background tasks, event subscriptions and serializer caches." : nullptr;
+    }
 
-			if (loadPDB)
-			{
-				std::filesystem::path pdbPath = assemblyPath;
-				pdbPath.replace_extension(".pdb");
-
-				if (std::filesystem::exists(pdbPath))
-				{
-					ScopedBuffer pdbFileData = FileSystem::ReadFileBinary(pdbPath);
-					if (pdbFileData && pdbFileData.Size() <= std::numeric_limits<int>::max()) {
-                        mono_debug_open_image_from_memory(image, pdbFileData.As<const mono_byte>(), static_cast<int>(pdbFileData.Size()));
-                        HZ_CORE_INFO("Loaded PDB {}", pdbPath.generic_u8string());
-                    } else {
-                        HZ_CORE_WARN("Skipping unreadable or oversized debugger symbols {}", pdbPath.generic_u8string());
-                    }
-				}
-			}
-
-			std::string pathString = assemblyPath.generic_u8string();
-			MonoAssembly* assembly = mono_assembly_load_from_full(image, pathString.c_str(), &status, 0);
-			mono_image_close(image);
-
-			return assembly;
-		}
-
-		void PrintAssemblyTypes(MonoAssembly* assembly)
-		{
-			MonoImage* image = mono_assembly_get_image(assembly);
-			const MonoTableInfo* typeDefinitionsTable = mono_image_get_table_info(image, MONO_TABLE_TYPEDEF);
-			int32_t numTypes = mono_table_info_get_rows(typeDefinitionsTable);
-
-			for (int32_t i = 0; i < numTypes; i++)
-			{
-				uint32_t cols[MONO_TYPEDEF_SIZE];
-				mono_metadata_decode_row(typeDefinitionsTable, i, cols, MONO_TYPEDEF_SIZE);
-
-				const char* nameSpace = mono_metadata_string_heap(image, cols[MONO_TYPEDEF_NAMESPACE]);
-				const char* name = mono_metadata_string_heap(image, cols[MONO_TYPEDEF_NAME]);
-				HZ_CORE_TRACE("{}.{}", nameSpace, name);
-			}
-		}
-
-		ScriptFieldType MonoTypeToScriptFieldType(MonoType* monoType)
-		{
-			char* allocatedName = mono_type_get_name(monoType);
-			std::string typeName = allocatedName;
-			mono_free(allocatedName);
-
-			auto it = s_ScriptFieldTypeMap.find(typeName);
-			if (it == s_ScriptFieldTypeMap.end())
-			{
-				HZ_CORE_ERROR("Unknown type: {}", typeName);
-				return ScriptFieldType::None;
-			}
-
-			return it->second;
-		}
-
-	}
-
-	struct ScriptEngineData
-	{
-		~ScriptEngineData() {
-			ShuttingDown = true;
-			AppAssemblyFileWatcher.reset();
-			if (AppDomain && RootAlive->load()) {
-				auto* previous = mono_domain_get();
-				mono_domain_set(RootDomain, false);
-				mono_domain_unload(AppDomain);
-				if (previous != AppDomain) mono_domain_set(previous, true);
-			}
-		}
-		std::shared_ptr<std::atomic_bool> RootAlive = std::make_shared<std::atomic_bool>(true);
-		MonoDomain* RootDomain = nullptr;
-		MonoDomain* AppDomain = nullptr;
-
-		MonoAssembly* CoreAssembly = nullptr;
-		MonoImage* CoreAssemblyImage = nullptr;
-
-		MonoAssembly* AppAssembly = nullptr;
-		MonoImage* AppAssemblyImage = nullptr;
-
-		std::filesystem::path CoreAssemblyFilepath;
+    struct ScriptEngineData
+    {
+        ~ScriptEngineData() {
+            ShuttingDown = true;
+            AppAssemblyFileWatcher.reset();
+        }
+        Scope<Generation> Runtime;
+        std::filesystem::path CoreAssemblyFilepath;
 		std::filesystem::path AppAssemblyFilepath;
-
-		ScriptClass EntityClass;
 
 		std::unordered_map<std::string, Ref<ScriptClass>> EntityClasses;
 		std::unordered_map<UUID, Ref<ScriptInstance>> EntityInstances;
@@ -185,12 +167,7 @@ namespace Hazel {
 		std::atomic_bool ShuttingDown{false};
 		uint64_t Generation = 0;
 
-#ifdef HZ_DEBUG
-		bool EnableDebugging = true;
-#else
-		bool EnableDebugging = false;
-#endif
-		bool Initialized = false;
+        bool Initialized = false;
 		// Runtime
 
 		Scene* SceneContext = nullptr;
@@ -229,7 +206,7 @@ namespace Hazel {
 			s_Data = CreateScope<ScriptEngineData>();
 			s_Data->Generation = ++s_Generation;
 		}
-		if (!s_Data->RootDomain) { InitMono(); ScriptGlue::RegisterFunctions(); }
+		RequireReload();
         Scope<ScriptAssemblyCandidate> candidate(new ScriptAssemblyCandidate());
         candidate->m_Data=PrepareDomain(Resources::Resolve("Scripts/Hazel-ScriptCore.dll"),appPath);
         candidate->m_Generation=s_Data->Generation;
@@ -239,13 +216,12 @@ namespace Hazel {
     {
         if(!candidate || !candidate->m_Data || !s_Data || candidate->m_Generation!=s_Data->Generation)
             throw std::runtime_error("Script environment changed after assembly staging; retry");
+        RequireReload();
         if(beforeReplacement)beforeReplacement();
         s_Data->ShuttingDown=true;s_Data->AppAssemblyFileWatcher.reset();
         ReleaseDomainMetadata();
-        mono_domain_set(s_Data->RootDomain,false);
-        if(s_Data->AppDomain)mono_domain_unload(s_Data->AppDomain);
-        s_Data->AppDomain=nullptr;s_Data=std::move(candidate->m_Data);
-        mono_domain_set(s_Data->AppDomain,true);ScriptGlue::RegisterComponents();s_Data->ShuttingDown=false;
+        s_Data=std::move(candidate->m_Data);
+        s_Data->ShuttingDown=false;
     }
     void ScriptEngine::Init(const std::filesystem::path& applicationAssembly,const std::function<void()>& beforeReplacement)
     {
@@ -259,7 +235,7 @@ namespace Hazel {
 		s_Data->ShuttingDown = true;
 		s_Data->AppAssemblyFileWatcher.reset();
 		ReleaseDomainMetadata();
-		ShutdownMono();
+
 		s_Data.reset();
 	}
 	bool ScriptEngine::IsInitialized() { return s_Data && s_Data->Initialized; }
@@ -270,149 +246,70 @@ namespace Hazel {
         s_Data->ShuttingDown=true;
         s_Data->AppAssemblyFileWatcher.reset();
         ReleaseDomainMetadata();
-        if (s_Data->RootDomain) mono_domain_set(s_Data->RootDomain, false);
-        if (s_Data->AppDomain) mono_domain_unload(s_Data->AppDomain);
-        s_Data->AppDomain=nullptr;
-        s_Data->AppAssembly=nullptr;s_Data->AppAssemblyImage=nullptr;
-        s_Data->CoreAssembly=nullptr;s_Data->CoreAssemblyImage=nullptr;
-        s_Data->ReloadFields.clear();
-        s_Data->AppAssemblyFilepath.clear();s_Data->CoreAssemblyFilepath.clear();
-        s_Data->ShuttingDown=false;
-        ++s_Generation;s_Data->Generation=s_Generation;
+        s_Data = CreateScope<ScriptEngineData>();
+        s_Data->Generation=++s_Generation;
     }
 
-	void ScriptEngine::InitMono()
-	{
-		const auto root = Resources::Get().MonoRoot;
-        const auto assemblies = (root / "lib").generic_u8string();
-        const auto config = (root / "etc/mono/config").generic_u8string();
-        if (!std::filesystem::is_regular_file(root / "lib/mono/4.5/mscorlib.dll") ||
-            !std::filesystem::is_regular_file(root / "etc/mono/config"))
-            throw std::runtime_error("Incomplete Mono runtime at " + root.generic_u8string());
-        mono_set_dirs(assemblies.c_str(), (root / "etc").generic_u8string().c_str());
-        // The bundled profile has no global assembly cache on Windows. Ordinary
-        // BCL dependencies (e.g. System.Core/HashSet) must resolve beside mscorlib.
-        // mono_set_dirs still receives the lib root for Mono's own runtime layout.
-        mono_set_assemblies_path((root / "lib/mono/4.5").generic_u8string().c_str());
-        mono_config_parse(config.c_str());
-
-		if (s_Data->EnableDebugging)
-		{
-			const char* argv[2] = {
-				// Mono's debugger owns its logfile until process exit. Use its
-				// supported stdout sink so project directories remain removable
-				// after engine shutdown, while preserving debugger diagnostics.
-				"--debugger-agent=transport=dt_socket,address=127.0.0.1:2550,server=y,suspend=n,loglevel=3",
-				"--soft-breakpoints"
-			};
-
-			mono_jit_parse_options(2, (char**)argv);
-			mono_debug_init(MONO_DEBUG_FORMAT_MONO);
-		}
-
-		MonoDomain* rootDomain = mono_jit_init("HazelJITRuntime");
-		if (!rootDomain) throw std::runtime_error("Could not initialize Mono JIT runtime");
-
-		// Store the root domain pointer
-		s_Data->RootDomain = rootDomain;
-
-		if (s_Data->EnableDebugging)
-			mono_debug_domain_create(s_Data->RootDomain);
-
-		mono_thread_set_main(mono_thread_current());
-	}
-
-	void ScriptEngine::ShutdownMono()
-	{
-		if (!s_Data->RootDomain) return;
-		mono_domain_set(mono_get_root_domain(), false);
-
-		if (s_Data->AppDomain) mono_domain_unload(s_Data->AppDomain);
-		s_Data->AppDomain = nullptr;
-
-		s_Data->RootAlive->store(false); // Outstanding staging tickets must never touch the retired Mono root.
-		mono_jit_cleanup(s_Data->RootDomain);
-		s_Data->RootDomain = nullptr;
-	}
-
-	bool ScriptEngine::LoadAssembly(const std::filesystem::path& filepath)
-	{
-		// Create an App Domain
-		s_Data->AppDomain = mono_domain_create_appdomain(const_cast<char*>("HazelScriptRuntime"), nullptr);
-		if (!s_Data->AppDomain) throw std::runtime_error("Could not create script domain");
-		mono_domain_set(s_Data->AppDomain, true);
-
-		s_Data->CoreAssemblyFilepath = filepath;
-		s_Data->CoreAssembly = Utils::LoadMonoAssembly(filepath, s_Data->EnableDebugging);
-		if (s_Data->CoreAssembly == nullptr)
-			return false;
-
-		s_Data->CoreAssemblyImage = mono_assembly_get_image(s_Data->CoreAssembly);
-		return true;
-	}
-
-	bool ScriptEngine::LoadAppAssembly(const std::filesystem::path& filepath)
-	{
-		s_Data->AppAssemblyFilepath = filepath;
-		s_Data->AppAssembly = Utils::LoadMonoAssembly(filepath, s_Data->EnableDebugging);
-		if (s_Data->AppAssembly == nullptr)
-			return false;
-
-		s_Data->AppAssemblyImage = mono_assembly_get_image(s_Data->AppAssembly);
-
-		s_Data->AppAssemblyFileWatcher = FileWatcher::Create(filepath, OnAppAssemblyFileSystemEvent);
-		s_Data->AssemblyReloadPending = false;
-		return true;
-	}
-
-	Scope<ScriptEngineData> ScriptEngine::PrepareDomain(const std::filesystem::path& corePath, const std::filesystem::path& appPath)
+    Scope<ScriptEngineData> ScriptEngine::PrepareDomain(const std::filesystem::path& corePath, const std::filesystem::path& appPath)
 	{
 		ScopedBuffer core(FileSystem::ReadFileBinary(corePath)), app(FileSystem::ReadFileBinary(appPath));
 		if (!core || !app) throw std::runtime_error("Missing or empty script assembly: " + corePath.generic_u8string() + " / " + appPath.generic_u8string());
 		auto candidate = CreateScope<ScriptEngineData>();
-		candidate->RootDomain = s_Data->RootDomain;
-		candidate->RootAlive = s_Data->RootAlive;
-		candidate->EnableDebugging = s_Data->EnableDebugging;
 		candidate->CoreAssemblyFilepath = corePath;
 		candidate->AppAssemblyFilepath = appPath;
 		candidate->Generation = ++s_Generation;
 		candidate->ShuttingDown = true; // Candidate watcher cannot publish into the old session.
-		MonoDomain* previous = mono_domain_get();
-		try {
-			candidate->AppDomain = mono_domain_create_appdomain(const_cast<char*>("HazelScriptRuntime"), nullptr);
-			if (!candidate->AppDomain) throw std::runtime_error("Could not create candidate script domain");
-			mono_domain_set(candidate->AppDomain, true);
-			candidate->CoreAssembly = Utils::LoadMonoAssembly(corePath, candidate->EnableDebugging, &core);
-			candidate->AppAssembly = Utils::LoadMonoAssembly(appPath, candidate->EnableDebugging, &app);
-			if (!candidate->CoreAssembly || !candidate->AppAssembly) throw std::runtime_error("Invalid script assembly: " + corePath.generic_u8string() + " / " + appPath.generic_u8string());
-			candidate->CoreAssemblyImage = mono_assembly_get_image(candidate->CoreAssembly);
-            if(!mono_class_from_name(candidate->CoreAssemblyImage,"Hazel","APIContractV1"))
-                throw std::runtime_error("Incompatible ScriptCore API contract. Use matching editor/SDK and rebuild scripts; previous domain retained.");
-			candidate->AppAssemblyImage = mono_assembly_get_image(candidate->AppAssembly);
-			LoadAssemblyClasses(*candidate);
-			ScriptGlue::ValidateComponents(candidate->CoreAssemblyImage);
-			candidate->EntityClass.m_ClassNamespace = "Hazel";
-			candidate->EntityClass.m_ClassName = "Entity";
-			candidate->EntityClass.m_MonoClass = mono_class_from_name(candidate->CoreAssemblyImage, "Hazel", "Entity");
-			if (!candidate->EntityClass.GetMethod(".ctor", 1)) throw std::runtime_error("ScriptCore is missing Hazel.Entity(ulong)");
-			auto* owner = candidate.get();
-			candidate->AppAssemblyFileWatcher = FileWatcher::Create(appPath, [owner](const auto& path, auto event) {
-				if (!owner->ShuttingDown) OnAppAssemblyFileSystemEvent(path, event);
-			});
-			candidate->Initialized = true;
-			mono_domain_set(previous, true);
-			return candidate;
-		} catch (...) {
-			candidate->AppAssemblyFileWatcher.reset();
-			mono_domain_set(s_Data->RootDomain, false);
-			if (candidate->AppDomain) mono_domain_unload(candidate->AppDomain);
-			candidate->AppDomain = nullptr;
-			mono_domain_set(previous, true);
-			throw;
-		}
-	}
+		RequireReload();
+        s_Error.clear();
+        candidate->Runtime = CreateScope<Generation>(std::filesystem::absolute(appPath).parent_path());
+        auto& runtime = *candidate->Runtime;
+        auto load = [&](ScopedBuffer& bytes, const std::filesystem::path& path) -> Coral::ManagedAssembly& {
+            auto& assembly = runtime.Context.LoadAssemblyFromMemory(bytes.As<const std::byte>(), bytes.Size());
+            if (assembly.GetLoadStatus()!=Coral::AssemblyLoadStatus::Success || !s_Error.empty())
+                throw std::runtime_error("Invalid script assembly " + path.generic_u8string() + ": " + s_Error);
+            return assembly;
+        };
+        auto& api = load(core, corePath);
+        const auto& bridge = api.GetLocalType("Hazel.RuntimeBridge");
+        if (!bridge || !api.GetLocalType("Hazel.APIContractV1"))
+            throw std::runtime_error("Incompatible ScriptCore. Rebuild with the matching .NET 10 tools.");
+        ScriptGlue::RegisterFunctions(api);
+        if (!s_Error.empty()) throw std::runtime_error("ScriptCore binding failed: " + s_Error);
+        auto& game = load(app, appPath);
+        runtime.Invoke = reinterpret_cast<Dispatch>(bridge.InvokeStaticMethod<int64_t>("EntryPoint"));
+        if (!runtime.Invoke || !s_Error.empty()) throw std::runtime_error("Invalid ScriptCore entry point: " + s_Error);
+        Call call;
+        call.Owner = candidate.get();
+        call.Name = game.GetName().data();
+        call.Emit = [](void* owner, const char* name, const char* field, const char* type) -> int {
+            try {
+                if (std::strcmp(type,"error")==0) {
+                    s_Error = std::string(name) + ": " + field;
+                    return 1;
+                }
+                auto& classes = static_cast<ScriptEngineData*>(owner)->EntityClasses;
+                if (!*field) {
+                    auto script = CreateRef<ScriptClass>();
+                    script->m_ClassName = name;
+                    return classes.emplace(name, script).second;
+                }
+                auto it = s_ScriptFieldTypeMap.find(type);
+                if (it!=s_ScriptFieldTypeMap.end())
+                    classes.at(name)->m_Fields[field] = {it->second,field};
+                return 1;
+            } catch (...) { return 0; }
+        };
+        if (!runtime.Invoke(Operation::Discover,&call) || !s_Error.empty())
+            throw std::runtime_error("Script discovery failed: " + s_Error);
+        auto* owner = candidate.get();
+        candidate->AppAssemblyFileWatcher = FileWatcher::Create(appPath, [owner](const auto& path, auto event) {
+            if (!owner->ShuttingDown) OnAppAssemblyFileSystemEvent(path,event);
+        });
+        candidate->Initialized = true;
+        return candidate;
+    }
 
-	void ScriptEngine::ReplaceAssembly(const std::filesystem::path& core, const std::filesystem::path& app, bool preserveRuntime, const std::function<void()>& beforeReplacement)
+void ScriptEngine::ReplaceAssembly(const std::filesystem::path& core, const std::filesystem::path& app, bool preserveRuntime, const std::function<void()>& beforeReplacement)
 	{
 		// Fully load/reflect/validate and reserve the watcher before touching the old domain.
 		auto candidate = PrepareDomain(core, app);
@@ -431,8 +328,8 @@ namespace Hazel {
 				for (const auto& [name, field] : instance->GetScriptClass()->GetFields()) {
 					if (field.Type == ScriptFieldType::None) continue;
 					auto& saved = candidate->ReloadFields[id][name];
-					saved.Field = { field.Type, name, nullptr };
-					instance->GetFieldValueInternal(name, saved.Storage());
+					saved.Field = { field.Type, name };
+					if (!instance->GetFieldValueInternal(name, saved.Storage())) throw std::invalid_argument("Cannot snapshot field " + name);
 				}
 		}
 		// Project replacement stops the old scene only after validation, while its domain is still alive.
@@ -441,13 +338,8 @@ namespace Hazel {
 		s_Data->AppAssemblyFileWatcher.reset(); // Join before changing the global owner/metadata.
 		if(scene) { if(auto* session=GetRuntimeSession())session->CancelUIGestures(); scene->ResetUI(); scene->m_Stopping=true; scene->CancelPendingLifecycle(); OnRuntimeStop(); scene->CancelPendingLifecycle(); candidate->SceneContext=scene; }
         ReleaseDomainMetadata();
-		mono_domain_set(s_Data->RootDomain, false);
-		if (s_Data->AppDomain) mono_domain_unload(s_Data->AppDomain);
-		s_Data->AppDomain = nullptr;
 		s_Data = std::move(candidate);
-		mono_domain_set(s_Data->AppDomain, true);
-		ScriptGlue::RegisterComponents(); // These types were validated in PrepareDomain.
-		s_Data->ShuttingDown = false;
+        s_Data->ShuttingDown = false;
 		if (scene) {
             scene->m_Stopping=false;
             scene->ClearCharacterCommands();
@@ -572,351 +464,129 @@ namespace Hazel {
 		return entity.m_Scene->m_ScriptFields[entityID];
 	}
 
-	void ScriptEngine::LoadAssemblyClasses(ScriptEngineData& data)
-	{
-		data.EntityClasses.clear();
-
-		const MonoTableInfo* typeDefinitionsTable = mono_image_get_table_info(data.AppAssemblyImage, MONO_TABLE_TYPEDEF);
-		int32_t numTypes = mono_table_info_get_rows(typeDefinitionsTable);
-		MonoClass* entityClass = mono_class_from_name(data.CoreAssemblyImage, "Hazel", "Entity");
-		if (!entityClass) throw std::runtime_error("ScriptCore is missing Hazel.Entity");
-
-		for (int32_t i = 0; i < numTypes; i++)
-		{
-			uint32_t cols[MONO_TYPEDEF_SIZE];
-			mono_metadata_decode_row(typeDefinitionsTable, i, cols, MONO_TYPEDEF_SIZE);
-
-			const char* nameSpace = mono_metadata_string_heap(data.AppAssemblyImage, cols[MONO_TYPEDEF_NAMESPACE]);
-			const char* className = mono_metadata_string_heap(data.AppAssemblyImage, cols[MONO_TYPEDEF_NAME]);
-			std::string fullName;
-			if (strlen(nameSpace) != 0)
-				fullName = fmt::format("{}.{}", nameSpace, className);
-			else
-				fullName = className;
-
-			// TypeDef rows include nested/compiler-generated classes which cannot
-            // be resolved by namespace/name alone. Resolve the actual metadata token.
-            MonoClass* monoClass = mono_class_get(data.AppAssemblyImage, MONO_TOKEN_TYPE_DEF | (i + 1));
-            if (!monoClass) throw std::runtime_error("Unable to resolve managed TypeDef: " + fullName);
-
-			if (monoClass == entityClass)
-				continue;
-
-			bool isEntity = mono_class_is_subclass_of(monoClass, entityClass, false);
-			if (!isEntity)
-				continue;
-
-			Ref<ScriptClass> scriptClass = CreateRef<ScriptClass>();
-			scriptClass->m_ClassNamespace = nameSpace; scriptClass->m_ClassName = className;
-			scriptClass->m_MonoClass = monoClass;
-			// Match the ABI of the actual method that ScriptInstance will invoke.
-            for (const char* name : {"OnCreate", "OnUpdate", "OnDestroy"}) {
-                const bool update = std::strcmp(name, "OnUpdate") == 0;
-                auto* method = scriptClass->GetMethod(name, update ? 1 : 0);
-                if (!method) continue;
-                auto* signature = mono_method_signature(method);
-                void* iterator = nullptr;
-                auto* parameter = update ? mono_signature_get_params(signature, &iterator) : nullptr;
-                if (!mono_signature_is_instance(signature) ||
-                    mono_type_get_type(mono_signature_get_return_type(signature)) != MONO_TYPE_VOID ||
-                    (update && (!parameter || mono_type_is_byref(parameter) || mono_type_get_type(parameter) != MONO_TYPE_R4)))
-                    throw std::runtime_error("Invalid managed callback " + fullName + "." + name +
-                        ". Expected an instance method void " + name + (update ? "(float)." : "()."));
-            }
-            data.EntityClasses[fullName] = scriptClass;
-
-
-			// This routine is an iterator routine for retrieving the fields in a class.
-			// You must pass a gpointer that points to zero and is treated as an opaque handle
-			// to iterate over all of the elements. When no more values are available, the return value is NULL.
-
-			int fieldCount = mono_class_num_fields(monoClass);
-			HZ_CORE_TRACE("{} has {} fields:", className, fieldCount);
-			void* iterator = nullptr;
-			while (MonoClassField* field = mono_class_get_fields(monoClass, &iterator))
-			{
-				const char* fieldName = mono_field_get_name(field);
-				uint32_t flags = mono_field_get_flags(field);
-				if ((flags & MONO_FIELD_ATTR_FIELD_ACCESS_MASK) == MONO_FIELD_ATTR_PUBLIC && !(flags & MONO_FIELD_ATTR_STATIC))
-				{
-					MonoType* type = mono_field_get_type(field);
-					ScriptFieldType fieldType = Utils::MonoTypeToScriptFieldType(type);
-					HZ_CORE_TRACE("  {} ({})", fieldName, Utils::ScriptFieldTypeToString(fieldType));
-
-					scriptClass->m_Fields[fieldName] = { fieldType, fieldName, field };
-				}
-			}
-
-		}
-
-
-	}
-
-	MonoImage* ScriptEngine::GetCoreAssemblyImage()
-	{
-		return s_Data ? s_Data->CoreAssemblyImage : nullptr;
-	}
-
-
-	MonoObject* ScriptEngine::GetManagedInstance(UUID uuid)
-	{
-		const auto instance = GetEntityScriptInstance(uuid);
-		return instance ? instance->GetManagedObject() : nullptr;
-	}
-
-	MonoString* ScriptEngine::CreateString(const char* string)
-	{
-		return mono_string_new(s_Data->AppDomain, string);
-	}
-
-	MonoObject* ScriptEngine::InstantiateClass(MonoClass* monoClass)
-	{
-		if (!monoClass) throw std::runtime_error("Managed entity class is unavailable");
-		MonoObject* instance = mono_object_new(s_Data->AppDomain, monoClass);
-		if (!instance) throw std::runtime_error(std::string("Cannot allocate managed entity '") +
-            mono_class_get_namespace(monoClass) + "." + mono_class_get_name(monoClass) +
-            "'. Check its managed dependencies and bundled runtime.");
-		mono_runtime_object_init(instance);
-		return instance;
-	}
-
-	ScriptClass::ScriptClass(const std::string& classNamespace, const std::string& className, bool isCore)
-		: m_ClassNamespace(classNamespace), m_ClassName(className)
-	{
-		m_MonoClass = mono_class_from_name(isCore ? s_Data->CoreAssemblyImage : s_Data->AppAssemblyImage, classNamespace.c_str(), className.c_str());
-	}
-
-	MonoObject* ScriptClass::Instantiate()
-	{
-		return ScriptEngine::InstantiateClass(m_MonoClass);
-	}
-
-	MonoMethod* ScriptClass::GetMethod(const std::string& name, int parameterCount)
-	{
-		return m_MonoClass ? mono_class_get_method_from_name(m_MonoClass, name.c_str(), parameterCount) : nullptr;
-	}
-
-	MonoObject* ScriptClass::InvokeMethod(MonoObject* instance, MonoMethod* method, void** params)
-	{
-		if (!method || !m_MonoClass) throw std::logic_error("Managed method/class is no longer valid");
-		MonoObject* exception = nullptr;
-		auto* result = mono_runtime_invoke(method, instance, params, &exception);
-		if (exception) {
-			// Report the original exception without invoking another managed method
-			// (ToString can itself throw). Read Exception._message through its base.
-			auto* type = mono_object_get_class(exception);
-			MonoString* message = nullptr;
-			for (auto* base = type; base && !message; base = mono_class_get_parent(base))
-				if (auto* field = mono_class_get_field_from_name(base, "_message")) mono_field_get_value(exception, field, &message);
-            try {
-                const auto text = message
-                    ? ManagedStrings::Read(message, 32768, 131072, "Exception message",
-                                           ManagedStrings::NulPolicy::Preserve)
-                    : std::string("(no message)");
-                Log::GetCoreLogger()->log(spdlog::source_loc{"Managed",0,""}, spdlog::level::err,
-                    "Managed exception {}.{}: {}", mono_class_get_namespace(type), mono_class_get_name(type), text);
-            } catch (const std::exception& error) {
-                HZ_CORE_ERROR("Managed exception {}.{}: message unavailable ({})",
-                    mono_class_get_namespace(type), mono_class_get_name(type), error.what());
-            }
-		}
-		return result;
-	}
-
-	ScriptInstance::ScriptInstance(Ref<ScriptClass> scriptClass, Entity entity)
-		: m_ScriptClass(scriptClass), m_EntityID(entity.GetUUID())
-	{
-		m_GCHandle = mono_gchandle_new(scriptClass->Instantiate(), true);
-
-		m_Constructor = s_Data->EntityClass.GetMethod(".ctor", 1);
-		m_OnCreateMethod = scriptClass->GetMethod("OnCreate", 0);
-		m_OnUpdateMethod = scriptClass->GetMethod("OnUpdate", 1);
-        m_BodyContactMethod = s_Data->EntityClass.GetMethod("DispatchBodyContact", 3);
-        m_SensorMethod = s_Data->EntityClass.GetMethod("DispatchSensor", 3);
-        m_AnimationMarkerMethod = s_Data->EntityClass.GetMethod("DispatchAnimationMarker", 4);
-        m_OnDestroyMethod = scriptClass->GetMethod("OnDestroy", 0);
-
-		// Call Entity constructor
-		{
-			UUID entityID = entity.GetUUID();
-			void* param = &entityID;
-			m_ScriptClass->InvokeMethod(GetManagedObject(), m_Constructor, &param);
-		}
-	}
-
-	ScriptInstance::~ScriptInstance() { Invalidate(); }
-	void ScriptInstance::Invalidate()
-	{
-		if (m_GCHandle) mono_gchandle_free(m_GCHandle);
-		m_GCHandle = 0;
-		m_ScriptClass.reset();
-		m_Created = false;
-		m_Constructor = m_OnCreateMethod = m_OnUpdateMethod = m_OnDestroyMethod = nullptr;
-        m_BodyContactMethod = m_SensorMethod = m_AnimationMarkerMethod = nullptr;
-	}
-	MonoObject* ScriptInstance::GetManagedObject() { return m_GCHandle ? mono_gchandle_get_target(m_GCHandle) : nullptr; }
-
 	void ScriptEngine::ReleaseDomainMetadata()
-	{
-		s_Data->Initialized = false;
-		for (auto& [id, instance] : s_Data->EntityInstances) instance->Invalidate();
-		s_Data->EntityInstances.clear();
-		for (auto& [name, type] : s_Data->EntityClasses) {
-			type->m_MonoClass = nullptr;
-			type->m_Fields.clear();
-		}
-		s_Data->EntityClasses.clear();
-		s_Data->EntityClass = {};
-		for (auto& [id, fields] : s_Data->ReloadFields)
-			for (auto& [name, field] : fields) field.Field.ClassField = nullptr;
-	}
+    {
+        s_Data->Initialized = false;
+        for (auto& [id, instance] : s_Data->EntityInstances) instance->Invalidate();
+        s_Data->EntityInstances.clear();
+        for (auto& [name, type] : s_Data->EntityClasses) {
+            type->m_ClassName.clear();
+            type->m_Fields.clear();
+        }
+        s_Data->EntityClasses.clear();
+    }
 
-	void ScriptInstance::InvokeOnCreate()
-	{
-        ScriptInvocation invocation(m_EntityID);
-        m_Created=true;
-		if (m_OnCreateMethod)
-			m_ScriptClass->InvokeMethod(GetManagedObject(), m_OnCreateMethod);
-	}
+    static bool Send(Operation op, Call& call) {
+        ScriptInvocation invocation(call.Id);
+        call.Emit = [](void* owner, const char* text, const char* detail, const char* type) -> int {
+            try {
+                if (*type) s_Error = std::string(text) + ": " + detail;
+                else if (owner) static_cast<std::string*>(owner)->assign(text);
+                return 1;
+            } catch (...) { return 0; }
+        };
+        s_Error.clear();
+        if (s_Data->Runtime->Invoke(op,&call)) return true;
+        HZ_CORE_ERROR("Managed exception {}", s_Error);
+        return false;
+    }
 
-    void ScriptInstance::InvokeOnDestroy() {
-        ScriptInvocation invocation(m_EntityID);
-        if (!m_Created)
-            return;
+    ScriptInstance::ScriptInstance(Ref<ScriptClass> scriptClass, Entity entity)
+        : m_ScriptClass(scriptClass), m_EntityID(entity.GetUUID())
+    {
+        Call call{m_EntityID};
+        call.Name = scriptClass->m_ClassName.c_str();
+        if (!Send(Operation::Construct,call)) throw std::runtime_error("Script constructor failed: " + s_Error);
+    }
+
+    ScriptInstance::~ScriptInstance() { Invalidate(); }
+    void ScriptInstance::Invalidate() {
         m_Created = false;
-        if(m_OnDestroyMethod && GetManagedObject()) m_ScriptClass->InvokeMethod(GetManagedObject(),m_OnDestroyMethod);
+        m_ScriptClass.reset();
     }
 
-	void ScriptInstance::InvokeOnUpdate(float ts)
-	{
-        ScriptInvocation invocation(m_EntityID);
-		if (m_OnUpdateMethod)
-		{
-			void* param = &ts;
-			m_ScriptClass->InvokeMethod(GetManagedObject(), m_OnUpdateMethod, &param);
-		}
-	}
-
-    void ScriptInstance::InvokeOnBodyContact(uint64_t other, uint64_t tick, bool began)
-    {
-        if (!m_Created || !m_BodyContactMethod) return;
-        ScriptInvocation invocation(m_EntityID);
-        uint8_t flag = began;
-        void* args[] = {&other, &tick, &flag};
-        m_ScriptClass->InvokeMethod(GetManagedObject(), m_BodyContactMethod, args);
+    int ScriptClass::InvokeStatic(const std::string& method, const char* argument) const {
+        if (!IsValid()) throw std::logic_error("Retired script class");
+        Call call;
+        call.Name = method.c_str();
+        call.Text = m_ClassName.c_str();
+        call.Value = const_cast<char*>(argument);
+        if (!Send(Operation::Invoke,call)) throw std::runtime_error(s_Error);
+        return call.Flag;
+    }
+    void ScriptInstance::Invoke(const std::string& method) {
+        if (!IsValid()) throw std::logic_error("Retired script instance");
+        Call call{m_EntityID};
+        call.Name = method.c_str();
+        if (!Send(Operation::Invoke,call)) throw std::runtime_error(s_Error);
     }
 
-    void ScriptInstance::InvokeOnSensor(uint64_t actor, uint64_t tick, bool entered)
-    {
-        if (!m_Created || !m_SensorMethod) return;
-        ScriptInvocation invocation(m_EntityID);
-        uint8_t flag = entered;
-        void* args[] = {&actor, &tick, &flag};
-        m_ScriptClass->InvokeMethod(GetManagedObject(), m_SensorMethod, args);
+    void ScriptInstance::InvokeOnCreate() {
+        if (!IsValid() || m_Created) return;
+        m_Created = true;
+        Call call{m_EntityID};
+        Send(Operation::Create,call);
     }
-
+    void ScriptInstance::InvokeOnDestroy() {
+        if (!m_Created) return;
+        m_Created = false;
+        Call call{m_EntityID};
+        Send(Operation::Destroy,call);
+    }
+    void ScriptInstance::InvokeOnUpdate(float ts) {
+        if (!m_Created) return;
+        Call call{m_EntityID};
+        call.Delta = ts;
+        Send(Operation::Update,call);
+    }
+    void ScriptInstance::InvokeOnBodyContact(uint64_t other, uint64_t tick, bool began) {
+        if (!m_Created) return;
+        Call call{m_EntityID,other,tick};
+        call.Flag = began;
+        Send(Operation::Contact,call);
+    }
+    void ScriptInstance::InvokeOnSensor(uint64_t actor, uint64_t tick, bool entered) {
+        if (!m_Created) return;
+        Call call{m_EntityID,actor,tick};
+        call.Flag = entered;
+        Send(Operation::Sensor,call);
+    }
     void ScriptInstance::InvokeOnAnimationMarker(const std::string& name, const std::string& clip,
-                                                  uint64_t source, uint64_t tick)
-    {
-        if (!m_Created || !m_AnimationMarkerMethod) return;
-        ScriptInvocation invocation(m_EntityID);
-        auto* marker = ScriptEngine::CreateString(name.c_str());
-        auto* clipName = ScriptEngine::CreateString(clip.c_str());
-        void* args[] = {marker, clipName, &source, &tick};
-        m_ScriptClass->InvokeMethod(GetManagedObject(), m_AnimationMarkerMethod, args);
+                                                  uint64_t source, uint64_t tick) {
+        if (!m_Created) return;
+        Call call{m_EntityID,source,tick,name.c_str(),clip.c_str()};
+        Send(Operation::Marker,call);
     }
 
-	bool ScriptInstance::GetFieldValueInternal(const std::string& name, void* buffer)
-	{
-		if (!m_GCHandle || !m_ScriptClass) return false;
-		const auto& fields = m_ScriptClass->GetFields();
-		auto it = fields.find(name);
-		if (it == fields.end())
-			return false;
-
-		const ScriptField& field = it->second;
-        if(field.Type==ScriptFieldType::Sprite || field.Type==ScriptFieldType::SpriteAnimation) {
+    bool ScriptInstance::GetFieldValueInternal(const std::string& name, void* buffer) {
+        if (!IsValid() || !m_ScriptClass->GetFields().count(name)) return false;
+        Call call{m_EntityID};
+        call.Name = name.c_str();
+        call.Value = buffer;
+        auto type = m_ScriptClass->GetFields().at(name).Type;
+        if (type==ScriptFieldType::Prefab) call.Owner = buffer;
+        if (type==ScriptFieldType::Sprite || type==ScriptFieldType::SpriteAnimation) {
             auto& saved = *static_cast<ScriptFieldInstance*>(buffer);
-            std::string asset;
-            uint64_t id = 0;
-            MonoObject* reference = nullptr;
-            mono_field_get_value(GetManagedObject(), field.ClassField, &reference);
-            if (reference) {
-                auto* type = mono_class_from_name(s_Data->CoreAssemblyImage, "Hazel",
-                    field.Type == ScriptFieldType::Sprite ? "Sprite" : "SpriteAnimation");
-                MonoString* path = nullptr;
-                mono_field_get_value(reference, mono_class_get_field_from_name(type, "Sheet"), &path);
-                mono_field_get_value(reference, mono_class_get_field_from_name(type, "ID"), &id);
-                asset = ManagedStrings::Read(path, ManagedStrings::PathUnits,
-                                             ManagedStrings::PathBytes, "Snapshot sheet path");
-            }
-            saved.AssetReference = std::move(asset);
-            saved.AssetID = id;
-        } else if (field.Type == ScriptFieldType::Prefab) {
-            MonoObject* reference = nullptr;
-            mono_field_get_value(GetManagedObject(), field.ClassField, &reference);
-            std::string path;
-            if (reference) {
-                auto* type = mono_class_from_name(s_Data->CoreAssemblyImage, "Hazel", "Prefab");
-                MonoString* text = nullptr;
-                mono_field_get_value(reference, mono_class_get_field_from_name(type, "Path"), &text);
-                path = ManagedStrings::Read(text, ManagedStrings::PathUnits,
-                                            ManagedStrings::PathBytes, "Snapshot prefab path");
-            }
-            *static_cast<std::string*>(buffer) = std::move(path);
-        } else if (field.Type == ScriptFieldType::Entity) {
-            MonoObject* reference = nullptr;
-			mono_field_get_value(GetManagedObject(), field.ClassField, &reference);
-			uint64_t id = 0;
-			if (reference) {
-				MonoClass* type = mono_class_from_name(s_Data->CoreAssemblyImage, "Hazel", "Entity");
-				mono_field_get_value(reference, mono_class_get_field_from_name(type, "ID"), &id);
-			}
-			std::memcpy(buffer, &id, sizeof(id));
-		} else mono_field_get_value(GetManagedObject(), field.ClassField, buffer);
-		return true;
-	}
+            call.Owner = &saved.AssetReference;
+            if (!Send(Operation::Read,call)) return false;
+            saved.AssetID = call.Other;
+            return true;
+        }
+        return Send(Operation::Read,call);
+    }
 
-	bool ScriptInstance::SetFieldValueInternal(const std::string& name, const void* value)
-	{
-		if (!m_GCHandle || !m_ScriptClass) return false;
-		const auto& fields = m_ScriptClass->GetFields();
-		auto it = fields.find(name);
-		if (it == fields.end())
-			return false;
-
-		const ScriptField& field = it->second;
-        if(field.Type==ScriptFieldType::Sprite || field.Type==ScriptFieldType::SpriteAnimation) {
-            const auto& saved=*static_cast<const ScriptFieldInstance*>(value);
-            auto* type=mono_class_from_name(s_Data->CoreAssemblyImage,"Hazel",field.Type==ScriptFieldType::Sprite?"Sprite":"SpriteAnimation");
-            auto* reference=mono_object_new(s_Data->AppDomain,type);auto* text=ScriptEngine::CreateString(saved.AssetReference.c_str());uint64_t id=saved.AssetID;
-            void* parameters[]{text,&id};MonoObject* exception=nullptr;
-            mono_runtime_invoke(mono_class_get_method_from_name(type,".ctor",2),reference,parameters,&exception);
-            if(exception)return false;
-            mono_field_set_value(GetManagedObject(),field.ClassField,reference);
-        } else if(field.Type==ScriptFieldType::Prefab) {
-            const auto& path=*static_cast<const std::string*>(value);
-            auto* type=mono_class_from_name(s_Data->CoreAssemblyImage,"Hazel","Prefab");
-            auto* reference=mono_object_new(s_Data->AppDomain,type); auto* text=ScriptEngine::CreateString(path.c_str());
-            void* parameters[]{text}; MonoObject* exception=nullptr;
-            mono_runtime_invoke(mono_class_get_method_from_name(type,".ctor",1),reference,parameters,&exception);
-            if(exception) return false;
-            mono_field_set_value(GetManagedObject(),field.ClassField,reference);
-        } else if (field.Type == ScriptFieldType::Entity) {
-            uint64_t id = 0; std::memcpy(&id, value, sizeof(id));
-			MonoObject* reference = nullptr;
-			if (id) {
-				if (auto instance = ScriptEngine::GetEntityScriptInstance(id)) reference = instance->GetManagedObject();
-				else {
-					reference = s_Data->EntityClass.Instantiate();
-					void* arguments[]{ &id };
-					s_Data->EntityClass.InvokeMethod(reference, s_Data->EntityClass.GetMethod(".ctor", 1), arguments);
-				}
-			}
-			// Mono's published embedding sample passes reference pointers directly.
-			mono_field_set_value(GetManagedObject(), field.ClassField, reference);
-		} else mono_field_set_value(GetManagedObject(), field.ClassField, const_cast<void*>(value));
-		return true;
-	}
-
+    bool ScriptInstance::SetFieldValueInternal(const std::string& name, const void* value) {
+        if (!IsValid() || !m_ScriptClass->GetFields().count(name)) return false;
+        Call call{m_EntityID};
+        call.Name = name.c_str();
+        call.Value = const_cast<void*>(value);
+        auto type = m_ScriptClass->GetFields().at(name).Type;
+        if (type==ScriptFieldType::Prefab) call.Text = static_cast<const std::string*>(value)->c_str();
+        if (type==ScriptFieldType::Sprite || type==ScriptFieldType::SpriteAnimation) {
+            const auto& saved = *static_cast<const ScriptFieldInstance*>(value);
+            call.Text = saved.AssetReference.c_str();
+            call.Other = saved.AssetID;
+        }
+        return Send(Operation::Write,call);
+    }
 }

@@ -1,0 +1,210 @@
+diff --git a/Coral.Managed/Coral.Managed-Static.csproj b/Coral.Managed/Coral.Managed-Static.csproj
+index 259c2f2..e36d18f 100644
+--- a/Coral.Managed/Coral.Managed-Static.csproj
++++ b/Coral.Managed/Coral.Managed-Static.csproj
+@@ -12,5 +12,5 @@
+ 		     isn't installed. Without this the SDK writes rollForward=LatestMinor, which stays on
+ 		     10.x and fails to start the runtime on an 11-only machine. Matches Coral.Managed.csproj. -->
+-		<RollForward>Major</RollForward>
++		<RollForward>LatestPatch</RollForward>
+ 		<AppendTargetFrameworkToOutputPath>true</AppendTargetFrameworkToOutputPath>
+ 		<CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+diff --git a/Coral.Managed/Source/AssemblyLoader.cs b/Coral.Managed/Source/AssemblyLoader.cs
+index beb1ebe..9bc280e 100644
+--- a/Coral.Managed/Source/AssemblyLoader.cs
++++ b/Coral.Managed/Source/AssemblyLoader.cs
+@@ -157,5 +157,6 @@ public static class AssemblyLoader
+ 			{
+ 				LogMessage($"[AssemblyLoader] Found assembly {InAssemblyName.FullName}", MessageLevel.Trace);
+-				return InAssemblyLoadContext.LoadFromAssemblyPath(Path.GetFullPath(assemblyPath));
++				using var stream = File.OpenRead(assemblyPath);
++				return InAssemblyLoadContext.LoadFromStream(stream);
+ 			}
+ 
+@@ -163,5 +164,5 @@ public static class AssemblyLoader
+ 		};
+ 
+-		if ((resolved = tryResolve(AppContext.BaseDirectory)) != null) return resolved;
++
+ 
+ 		if (InAssemblyLoadContext != null && InAssemblyLoadContext.Name != null)
+@@ -210,4 +211,5 @@ public static class AssemblyLoader
+ 			return existingId;
+ 
++		if (existingId == -1 || s_AssemblyContexts.ContainsKey(existingId)) return -1;
+ 		var alc = new AssemblyLoadContext(name, collectible);
+ 		alc.Resolving += ResolveAssembly;
+@@ -228,5 +230,5 @@ public static class AssemblyLoader
+ 		var path = InDllPath.ToString();
+ 		LogMessage($"Added ALC '{name}' with ID '{contextId}'", MessageLevel.Trace);
+-		s_AlcDllPaths.Add(contextId, (path ?? "").Split(':'));
++		s_AlcDllPaths.Add(contextId, string.IsNullOrEmpty(path) ? [] : [path]);
+ 
+ 		return contextId;
+@@ -322,5 +324,5 @@ public static class AssemblyLoader
+ 		s_AssemblyContexts.Remove(InContextId);
+ 		s_AlcDllPaths.Remove(InContextId);
+-		s_UnloadedContexts[InContextId] = new WeakReference(alc);
++		s_UnloadedContexts[InContextId] = new WeakReference(alc, trackResurrection: true);
+ 		alc.Unload();
+ 	}
+diff --git a/Coral.Native/Include/Coral/Assembly.hpp b/Coral.Native/Include/Coral/Assembly.hpp
+index 1bcb3ac..39a451e 100644
+--- a/Coral.Native/Include/Coral/Assembly.hpp
++++ b/Coral.Native/Include/Coral/Assembly.hpp
+@@ -1,4 +1,5 @@
+ #pragma once
+ 
++#include <deque>
+ #include "Type.hpp"
+ 
+@@ -47,5 +48,5 @@ namespace Coral {
+ 		std::string m_Name;
+ 
+-		std::vector<UCString> m_InternalCallNameStorage;
++		std::deque<UCString> m_InternalCallNameStorage;
+ 
+ 		std::vector<InternalCall> m_InternalCalls;
+diff --git a/Coral.Native/Include/Coral/HostInstance.hpp b/Coral.Native/Include/Coral/HostInstance.hpp
+index 9a07271..5e669dd 100644
+--- a/Coral.Native/Include/Coral/HostInstance.hpp
++++ b/Coral.Native/Include/Coral/HostInstance.hpp
+@@ -1,4 +1,5 @@
+ #pragma once
+ 
++#include <filesystem>
+ #include "Core.hpp"
+ #include "MessageLevel.hpp"
+@@ -19,4 +20,5 @@ namespace Coral {
+ 		/// </summary>
+ 		std::string CoralDirectory;
++		std::string DotnetRoot;
+ 
+ 		MessageCallbackFn MessageCallback = nullptr;
+diff --git a/Coral.Native/Source/Coral/Assembly.cpp b/Coral.Native/Source/Coral/Assembly.cpp
+index d03c860..00e014d 100644
+--- a/Coral.Native/Source/Coral/Assembly.cpp
++++ b/Coral.Native/Source/Coral/Assembly.cpp
+@@ -92,11 +92,12 @@ namespace Coral {
+ 			for (auto typeId : typeIds)
+ 			{
+-				Type type;
+-				type.m_Id = typeId;
+-				result.m_Types.push_back(TypeCache::Get().CacheType(std::move(type)));
+-
+-				Type& inserted = result.m_LocalTypes.emplace_back(std::move(type));
++				// Hazel uses assembly-local lookup exclusively. The global cache
++				// cannot retire a generation while keeping its peers live.
++				Type& inserted = result.m_LocalTypes.emplace_back();
++				inserted.m_Id = typeId;
++				result.m_Types.push_back(&inserted);
+ 				result.m_LocalTypeIdCache[inserted.GetTypeId()] = &inserted;
+-				result.m_LocalTypeNameCache[inserted.GetFullName()] = &inserted;
++				ScopedString name = inserted.GetFullName();
++				result.m_LocalTypeNameCache[std::string(name)] = &inserted;
+ 			}
+ 		}
+@@ -133,13 +134,12 @@ namespace Coral {
+ 			for (auto typeId : typeIds)
+ 			{
+-				Type type;
+-				type.m_Id = typeId;
+-				result.m_Types.push_back(TypeCache::Get().CacheType(std::move(type)));
+-
+-				Type localType;
+-				localType.m_Id = typeId;
+-				Type& inserted = result.m_LocalTypes.emplace_back(std::move(localType));
++				// Hazel uses assembly-local lookup exclusively. The global cache
++				// cannot retire a generation while keeping its peers live.
++				Type& inserted = result.m_LocalTypes.emplace_back();
++				inserted.m_Id = typeId;
++				result.m_Types.push_back(&inserted);
+ 				result.m_LocalTypeIdCache[inserted.GetTypeId()] = &inserted;
+-				result.m_LocalTypeNameCache[inserted.GetFullName()] = &inserted;
++				ScopedString name = inserted.GetFullName();
++				result.m_LocalTypeNameCache[std::string(name)] = &inserted;
+ 			}
+ 		}
+diff --git a/Coral.Native/Source/Coral/HostInstance.cpp b/Coral.Native/Source/Coral/HostInstance.cpp
+index fef0792..8f222a9 100644
+--- a/Coral.Native/Source/Coral/HostInstance.cpp
++++ b/Coral.Native/Source/Coral/HostInstance.cpp
+@@ -60,4 +60,5 @@ namespace Coral {
+ 		CORAL_VERIFY(!m_Initialized);
+ 		m_Initialized = true;
++		m_Settings = std::move(InSettings);
+ 
+ 		if (!LoadHostFXR())
+@@ -66,6 +67,4 @@ namespace Coral {
+ 		}
+ 
+-		// Setup settings
+-		m_Settings = std::move(InSettings);
+ 
+ 		if (!m_Settings.MessageCallback)
+@@ -80,5 +79,5 @@ namespace Coral {
+ 		});
+ 
+-		m_CoralManagedAssemblyPath = std::filesystem::path(m_Settings.CoralDirectory) / "Coral.Managed.dll";
++		m_CoralManagedAssemblyPath = std::filesystem::u8path(m_Settings.CoralDirectory) / "Coral.Managed.dll";
+ 
+ 		if (!std::filesystem::exists(m_CoralManagedAssemblyPath))
+@@ -244,17 +243,24 @@ namespace Coral {
+ #endif
+ 
+-	static std::filesystem::path GetHostFXRPath()
++	static std::filesystem::path GetHostFXRPath(const std::filesystem::path& root)
+ 	{
++#ifdef __APPLE__
++		// Static nethost from the osx-arm64 pack overrides std::exception
++		// RTTI, breaking native catch handlers. Load the private host directly.
++		return root / "host/fxr" / CORAL_DOTNET_RUNTIME_VERSION / "libhostfxr.dylib";
++#else
+ 		std::basic_string<char_t> buffer{};
+ 		size_t buffer_size{};
+ 
+-		int result = get_hostfxr_path(nullptr, &buffer_size, nullptr);
++		get_hostfxr_parameters params{ sizeof(get_hostfxr_parameters), nullptr, root.c_str() };
++		int result = get_hostfxr_path(nullptr, &buffer_size, root.empty() ? nullptr : &params);
+ 		if (result && result != static_cast<int>(StatusCode::HostApiBufferTooSmall)) return "";
+ 
+ 		buffer.resize(buffer_size);
+-		result = get_hostfxr_path(buffer.data(), &buffer_size, nullptr);
++		result = get_hostfxr_path(buffer.data(), &buffer_size, root.empty() ? nullptr : &params);
+ 		if (result) return "";
+ 
+-		return std::filesystem::path(buffer);
++		return std::filesystem::path(buffer.c_str());
++#endif
+ 	}
+ 
+@@ -262,5 +268,5 @@ namespace Coral {
+ 	{
+ 		// Retrieve the file path to the CoreCLR library
+-		auto hostfxrPath = GetHostFXRPath();
++		auto hostfxrPath = GetHostFXRPath(std::filesystem::u8path(m_Settings.DotnetRoot));
+ 
+ 		if (hostfxrPath.empty())
+@@ -308,5 +314,5 @@ namespace Coral {
+ 		// Fetch load_assembly_and_get_function_pointer_fn from CoreCLR
+ 		{
+-			auto runtimeConfigPath = std::filesystem::path(m_Settings.CoralDirectory) / "Coral.Managed.runtimeconfig.json";
++			auto runtimeConfigPath = std::filesystem::u8path(m_Settings.CoralDirectory) / "Coral.Managed.runtimeconfig.json";
+ 
+ 			if (!std::filesystem::exists(runtimeConfigPath))
+@@ -316,5 +322,7 @@ namespace Coral {
+ 			}
+ 
+-			int status = s_CoreCLRFunctions.InitHostFXRForRuntimeConfig(runtimeConfigPath.c_str(), nullptr, &m_HostFXRContext);
++			auto root = std::filesystem::u8path(m_Settings.DotnetRoot);
++			hostfxr_initialize_parameters params{ sizeof(hostfxr_initialize_parameters), nullptr, root.c_str() };
++			int status = s_CoreCLRFunctions.InitHostFXRForRuntimeConfig(runtimeConfigPath.c_str(), root.empty() ? nullptr : &params, &m_HostFXRContext);
+ 			if (status != StatusCode::Success && status != StatusCode::Success_HostAlreadyInitialized && status != StatusCode::Success_DifferentRuntimeProperties)
+ 			{
+@@ -330,5 +338,5 @@ namespace Coral {
+ 			}
+ 
+-			std::filesystem::path coralDirectoryPath = m_Settings.CoralDirectory;
++			std::filesystem::path coralDirectoryPath = std::filesystem::u8path(m_Settings.CoralDirectory);
+ 			s_CoreCLRFunctions.SetRuntimePropertyValue(m_HostFXRContext, CORAL_STR("APP_CONTEXT_BASE_DIRECTORY"), coralDirectoryPath.c_str());
+ 

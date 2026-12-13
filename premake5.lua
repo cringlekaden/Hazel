@@ -618,13 +618,13 @@ include "scripts/dependencies/fonts.lua"
 include "scripts/dependencies/physics.lua"
 include "scripts/dependencies/jolt.lua"
 
-include "scripts/dependencies/mono.lua"
 include "scripts/dependencies/importers.lua"
 include "scripts/dependencies/animation.lua"
 
 include "scripts/dependencies/editor.lua"
 include "scripts/dependencies/typography.lua"
 if os.target() == "macosx" then include "scripts/dependencies/macos.lua" end
+include "scripts/dependencies/coral.lua"
 
 project "Hazel"
     filter "system:not macosx"

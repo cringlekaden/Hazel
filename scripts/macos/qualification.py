@@ -28,11 +28,13 @@ def native_console(destination):
         raise RuntimeError('BLOCKED: intended native GUI console is locked or unavailable')
 
 
-def environment(working,resources,mono):
+def environment(working,resources):
     from internal.package_tests import graphics_environment
     env=graphics_environment('native')
     for key in ('DYLD_LIBRARY_PATH','DYLD_FALLBACK_LIBRARY_PATH','HAZEL_FINAL_UI_PROJECT'):env.pop(key,None)
-    env.update(HAZEL_RESOURCES=str(resources),HAZEL_MONO=str(mono),HAZEL_DATA=str(working/'profile'),
+    scripts=resources/'Scripts'
+    env.update(HAZEL_RESOURCES=str(resources), HAZEL_DOTNET=str(scripts/'dotnet'), HAZEL_CORAL=str(scripts),
+               HAZEL_DATA=str(working/'profile'),
                HAZEL_SAVE_ROOT=str(working/'saves'),PATH='/usr/bin:/bin')
     return env
 
@@ -59,8 +61,7 @@ def games(configuration,profile,packages,output):
         projects={name:snapshot(name,working/name,name+'.hproj') for name in GAMES}
         for project in projects.values():hz.script_build(project,configuration)
         base=hz.binaries(configuration)
-        env=environment(working,base/'Nutella/Resources',base/'Nutella/mono')
-        env['DYLD_LIBRARY_PATH']=str(hz.mono_prefix()/'lib')
+        env=environment(working,base/'Nutella/Resources')
         evidence=logged([base/'MigrationExampleGamesSmoke/MigrationExampleGamesSmoke',projects['VesperPost'],projects['CairnRelay'],
                         logs/'captures',projects['Tutorial']],working,env,logs/'RuntimeSmoke.log')
         print('\n'.join(line for line in evidence.splitlines() if line.startswith('PASS:')),flush=True)
@@ -70,7 +71,7 @@ def games(configuration,profile,packages,output):
 def packaged_games(output):
     from internal.game_tests import GAMES
     from internal.package_tests import extract_verified
-    from macos.packaging import relocate_executable,sign
+    from macos.packaging import sign
     logs=hz.ROOT/'build/testing/games/Release-native'
     with tempfile.TemporaryDirectory(prefix='Hazel extracted games ü ') as folder:
         working=Path(folder);cwd=working/'unrelated cwd';cwd.mkdir()
@@ -82,8 +83,8 @@ def packaged_games(output):
             if contents is None:contents=app/'Contents'
         probe=contents/'MacOS/MigrationExampleGamesSmoke'
         hz.copy_changed(hz.binaries('Release')/'MigrationExampleGamesSmoke/MigrationExampleGamesSmoke',probe)
-        relocate_executable(probe);sign(probe)
-        env=environment(working,contents/'Resources',contents/'Resources/Mono');env['DYLD_PRINT_LIBRARIES']='1'
+        sign(probe)
+        env=environment(working,contents/'Resources');env['DYLD_PRINT_LIBRARIES']='1'
         text=logged(isolation_command([probe,projects['VesperPost'],projects['CairnRelay'],working/'captures',
                     projects['Tutorial']]),cwd,env,logs/'PackagedRuntimeSmoke.log')
         if any(str(hz.ROOT) in line or '/opt/homebrew/' in line for line in text.splitlines() if line.startswith(('dyld[','LOADED_IMAGE '))):
@@ -95,10 +96,10 @@ def packaged_games(output):
 
 def isolation_command(command,source_sdk=None,metal=False):
     # A per-process read restriction, never renaming/hiding real SDKs or changing
-    # global security settings. Children inherit it, including Mono's dlopens.
+    # global security settings. Children inherit it, including runtime dlopens.
     import json
     roots=[hz.ROOT.resolve(),Path('/opt/homebrew'),Path('/usr/local/Cellar'),
-           Path('/Library/Frameworks/Mono.framework'),Path('/usr/local/lib/mono')]
+           Path('/usr/local/share/dotnet'),Path('/usr/share/dotnet')]
     if source_sdk is not None:roots.append(source_sdk.resolve())
     profile='(version 1)(allow default)'+''.join('(deny file-read* (subpath '+json.dumps(str(p),ensure_ascii=False)+'))' for p in roots)
     if metal:
@@ -117,7 +118,7 @@ def product_acceptance(name,bundle,working,logs,source_sdk,interactive=False,met
     for key in list(env):
         if key.startswith(('HAZEL_', 'DYLD_', 'MTL_')):env.pop(key,None)
     env.update(DEVELOPER_DIR='/nonexistent',HAZEL_DATA=str(working/'profile'),HAZEL_SAVE_ROOT=str(working/'saves'),PATH='/usr/bin:/bin')
-    # No resource/Mono overrides: exercise the real product's installation layout.
+    # Exercise the installed resource and private runtime paths.
     mode=('Desktop' if interactive else 'Smoke')+('-Default' if default else '-Automatic' if automatic else '-Metal' if metal else '-OpenGL')
     backend=[] if default else ['--automatic'] if automatic else ['--metal'] if metal else ['--opengl']
     if metal:env.update(HAZEL_METAL_TRACE='1',MTL_DEBUG_LAYER='1',MTL_SHADER_VALIDATION='1')
@@ -178,7 +179,8 @@ def product_acceptance(name,bundle,working,logs,source_sdk,interactive=False,met
     if metal:
         from macos.metal_m5 import native_result
         native_result(text,imgui=name=='Hazelnut')
-    shipped=[bundle/'Contents/MacOS'/name,*((bundle/'Contents/Frameworks').glob('*.dylib'))]
+    contents = bundle/'Contents'
+    shipped=[*contents.joinpath('MacOS').iterdir(), *((contents/'Resources/Scripts/dotnet').rglob('*.dylib'))]
     identities={(p.stat().st_dev,p.stat().st_ino) for p in shipped}
     invalid=[]
     for path in images:
@@ -187,7 +189,7 @@ def product_acceptance(name,bundle,working,logs,source_sdk,interactive=False,met
                             '/System/Volumes/Preboot/Cryptexes/OS/usr/lib/')):continue
         info=Path(path).stat()
         if (info.st_dev,info.st_ino) not in identities:invalid.append(path)
-    if not any('libmonosgen' in line for line in images) or invalid:
+    if invalid:
         raise RuntimeError(mode+' product native closure failed: '+str(log)+'; unexpected images: '+str(invalid))
     hz.run(['codesign','--verify','--deep','--strict',bundle])
     print('PASS:',name,mode,'actual relocated product startup/normal shutdown, runtime-loaded closure and unchanged signature; human interaction details remain separately recorded',flush=True)
@@ -220,9 +222,9 @@ def missing_editor_shader(bundle,working,logs,source_sdk):
 def packages(output,profile,interactive=False,interactive_app=None,logs=None):
     native_profile(profile)
     hz.macos_toolchain()
-    sdk=hz.mono_prefix()
+    sdk=hz.dotnet.sdk_path(hz.ROOT)
     from internal.package_tests import extract_verified
-    from macos.packaging import audit_binary,relocate_executable,sign
+    from macos.packaging import audit_binary, runtime_binaries, sign
     logs=logs or hz.ROOT/'build/testing/packages/macos';logs.mkdir(parents=True,exist_ok=True)
     # Preserve each desktop attempt, including failures, without overwriting a
     # previous app's diagnostics when qualifying the products separately.
@@ -246,9 +248,11 @@ def packages(output,profile,interactive=False,interactive_app=None,logs=None):
         for name in ('Hazelnut','Nutella'):
             cwd=working/name/'unrelated cwd';cwd.mkdir(parents=True)
             root=extract_verified(output/f'{name}-macos-arm64-Release.zip',working)
-            bundle=root/(name+'.app');contents=bundle/'Contents';native=contents/'Frameworks';mono=contents/'Resources/Mono'
+            bundle=root/(name+'.app');contents=bundle/'Contents';native=contents/'MacOS'
+            scripts=contents/'Resources/Scripts'
             hz.run(['codesign','--verify','--deep','--strict',bundle])
-            for binary in [contents/'MacOS'/name,*native.glob('*.dylib')]:audit_binary(binary,native)
+            for binary in [*native.iterdir(), *runtime_binaries(scripts/'dotnet')]:
+                audit_binary(binary, native if binary.parent == native else scripts/'dotnet')
             for metal in (False,True):
                 product_acceptance(name,bundle,cwd,logs,sdk,metal=metal)
             product_acceptance(name,bundle,cwd,logs,sdk,metal=True,automatic=True)
@@ -259,7 +263,7 @@ def packages(output,profile,interactive=False,interactive_app=None,logs=None):
             if name=='Hazelnut':missing_editor_shader(bundle,cwd,logs,sdk)
             if interactive and (interactive_app is None or interactive_app==name):
                 product_acceptance(name,bundle,cwd,desktop_logs,sdk,interactive=True)
-            env=environment(working/name,contents/'Resources',mono)
+            env=environment(working/name,contents/'Resources')
             env.update(HAZEL_RENDERING_REFERENCE_PROJECT=str(reference),HAZEL_RENDERING_SHOWCASE_PROJECT=str(showcase))
             if name=='Hazelnut':
                 from internal.package_tests import native_import_helper
@@ -274,29 +278,21 @@ def packages(output,profile,interactive=False,interactive_app=None,logs=None):
                 for args,needle in [(['--help'],'StartScene'),(['--list-projects'],'.hproj')]:
                     result=subprocess.run(isolation_command([contents/'MacOS'/name,*args],sdk),cwd=cwd,env=env,capture_output=True,text=True,timeout=20)
                     if result.returncode or needle not in result.stdout:raise RuntimeError('Relocated runtime CLI failed: '+result.stderr)
-            managed=contents/'Resources/Scripts/MonoEmbeddingFixture.dll'
-            hz.run([*hz.mono_command(sdk),'-target:library','-out:'+str(managed),hz.ROOT/'tests/macos/feasibility/mono/ManagedFixture.cs'])
-            embedding=contents/'MacOS/MonoEmbeddingProbe'
-            hz.run(['xcrun','clang++','-std=c++17','-arch','arm64','-mmacosx-version-min=27.0',
-                    '-I'+str(sdk/'include/mono-2.0'),hz.ROOT/'tests/macos/feasibility/mono/host.cpp',
-                    '-L'+str(native),'-lmonosgen-2.0','-Wl,-rpath,@executable_path/../Frameworks','-o',embedding])
-            sign(embedding)
-            helpers=logged(isolation_command([embedding,mono,managed,contents/'Resources/Scripts/Hazel-ScriptCore.dll'],sdk),cwd,env,logs/(name+'-MonoHelpers.log'))
-            if not all(value in helpers for value in ('libmonosgen','libMonoPosixHelper','libmono-native')):
-                raise RuntimeError('Package dynamic Mono helper closure was not exercised')
             # Copies of maintained native regression executables consume exactly
             # the extracted runtime/resources. Original bundle signatures above
             # are checked before adding test-only probes to this disposable copy.
-            for test in ('MigrationRenderer2DSmoke','MigrationRuntimeSessionSmoke'):
+            for test in ('MigrationRenderer2DSmoke','MigrationCoralSmoke','MigrationRuntimeSessionSmoke'):
                 probe=contents/'MacOS'/test;hz.copy_changed(hz.binaries('Release')/test/test,probe)
-                relocate_executable(probe);sign(probe)
+                sign(probe)
                 args=[probe]
-                if test=='MigrationRuntimeSessionSmoke':
+                if test != 'MigrationRenderer2DSmoke':
                     args += [contents/'Resources/Scripts/Hazel-ScriptCore.dll',hz.binaries('Release')/'MigrationManagedFixture/MigrationManagedFixture.dll']
                     fixture=contents/'Resources/Scripts/Regression.dll';hz.copy_changed(args[-1],fixture);args[-1]=fixture
                 text=logged(isolation_command(args,sdk),cwd,env,logs/(name+'-'+test+'.log'))
                 loads=[line for line in text.splitlines() if line.startswith(('dyld[','LOADED_IMAGE '))]
                 forbidden=[line for line in loads if str(hz.ROOT) in line or '/opt/homebrew/' in line or '/Cellar/' in line]
-                if forbidden or not any('libmonosgen' in line for line in loads):raise RuntimeError('Relocated dynamic closure failed: '+str(forbidden))
+                if forbidden or (test != 'MigrationRenderer2DSmoke' and not any(
+                        str(scripts/'dotnet') in line and 'libcoreclr.dylib' in line for line in loads)):
+                    raise RuntimeError('Relocated dynamic closure failed: '+str(forbidden))
             print('PASS:',name,'extracted signature/checksums, arm64/static closure, denied-source Apple rendering/picking and managed RuntimeSession lifecycle',flush=True)
     if not interactive:print('MANUAL ACCEPTANCE: --interactive adds physical dialogs/input/window checks; automated product frames do not establish those interactions',flush=True)

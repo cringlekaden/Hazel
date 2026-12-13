@@ -28,7 +28,7 @@ def prepare(source, project, unwired):
   StartScene: ReachReview.hazel
   AssetDirectory: Assets
 """)
-    premake = assets / "Scripts/premake5.lua"
+    premake = assets / "Scripts/HazelScripts.csproj"
     premake.write_text(premake.read_text().replace("CharacterCourse", "ReachReview"))
     scripts = assets / "Scripts/Source"
     for script in scripts.glob("*.cs"):

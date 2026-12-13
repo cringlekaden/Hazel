@@ -5,16 +5,28 @@ namespace Hazel
 {
 	public class Entity
 	{
-		protected Entity() { ID = 0; }
+		protected Entity() {}
 
 		internal Entity(ulong id)
 		{
-			ID = id; SceneIdentity = InternalCalls.Entity_GetSceneIdentity();
+			ID = id;
+            SceneIdentity = InternalCalls.Entity_GetSceneIdentity();
 		}
+
+        // The runtime runs the derived constructor before attaching scene identity.
+        // Preserve the public readonly field and attach a script instance exactly once.
+        internal void Initialize(ulong id)
+        {
+            ulong identity = InternalCalls.Entity_GetSceneIdentity();
+            if (ID != 0 || id == 0 || identity == 0)
+                throw new InvalidOperationException("Script entity requires an unbound instance and a live scene");
+            Unsafe.AsRef(in ID) = id;
+            SceneIdentity = identity;
+        }
 
         protected virtual void OnBodyContactBegin(ulong other, ulong tick) { }
         protected virtual void OnBodyContactEnd(ulong other, ulong tick) { }
-        private void DispatchBodyContact(ulong other, ulong tick, bool began)
+        internal void DispatchBodyContact(ulong other, ulong tick, bool began)
         {
             if (began) OnBodyContactBegin(other, tick);
             else OnBodyContactEnd(other, tick);
@@ -22,7 +34,7 @@ namespace Hazel
 
         protected virtual void OnSensorEnter(ulong actor, ulong tick) { }
         protected virtual void OnSensorExit(ulong actor, ulong tick) { }
-        private void DispatchSensor(ulong actor, ulong tick, bool entered)
+        internal void DispatchSensor(ulong actor, ulong tick, bool entered)
         {
             if (entered) OnSensorEnter(actor, tick);
             else OnSensorExit(actor, tick);
@@ -31,13 +43,13 @@ namespace Hazel
         // Delivered on the scene thread before OnUpdate, with the fixed tick that crossed the marker.
         protected virtual void OnAnimationMarker(string marker, string clip, ulong sourceEntity, ulong tick) { }
 
-        private void DispatchAnimationMarker(string marker, string clip, ulong sourceEntity, ulong tick)
+        internal void DispatchAnimationMarker(string marker, string clip, ulong sourceEntity, ulong tick)
         {
             OnAnimationMarker(marker, clip, sourceEntity, tick);
         }
 
 		public readonly ulong ID;
-        private readonly ulong SceneIdentity;
+        private ulong SceneIdentity;
         public bool IsValid { get { return InternalCalls.Entity_IsValid(ID, SceneIdentity); } }
         internal ulong CheckedID { get { if (!IsValid) throw new InvalidOperationException("Entity is destroyed or its scene has retired"); return ID; } }
         // A detached scene-owned entity and its physics are usable immediately. As<T>() becomes available after startup at the next safe boundary.
@@ -119,7 +131,7 @@ namespace Hazel
 
 		public T As<T>() where T : Entity, new()
 		{
-			object instance = InternalCalls.GetScriptInstance(CheckedID);
+			Entity instance = RuntimeBridge.GetInstance(CheckedID);
 			return instance as T;
 		}
 

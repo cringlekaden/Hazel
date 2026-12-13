@@ -113,8 +113,7 @@ def package(config):
         dispatch('package', '--app', 'Nutella', '--project', project, '--name', name, '--output', 'dist/games')
     for profile in ('software', 'gl41'):
         dispatch('test-games', '--config', config, '--packages', '--profile', profile, graphics=True)
-    if hz.SYSTEM == 'windows':
-        dispatch('package-tooling')
+    dispatch('package-tooling')
     publish(smoke, report)
 
 

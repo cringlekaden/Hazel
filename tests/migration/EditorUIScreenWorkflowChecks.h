@@ -54,7 +54,7 @@ void UIScreenWorkflowChecks()
          {std::pair<const char *, Entity>{"Settings", settings}, {"Confirmation", confirmation}})
     {
         auto &field = ScriptEngine::GetScriptFieldMap(menu)[ref.first];
-        field.Field = {ScriptFieldType::Entity, ref.first, nullptr};
+        field.Field = {ScriptFieldType::Entity, ref.first};
         field.SetValue<uint64_t>(ref.second.GetUUID());
     }
     Entity settingsBody;
@@ -130,7 +130,7 @@ void UIScreenWorkflowChecks()
     }
     panel.SetSelectedEntity(settingsBody);Check(panel.AddUI(10),"Progress preset failed");auto progress=panel.GetSelectedEntity();
     edit(progress,"Progress range/default",[](auto &v){v.Rect->Offset={24,390};v.Rect->FixedSize.x=540;v.Progress->Minimum=0;v.Progress->Maximum=1;v.Progress->InitialValue=.25f;});
-    for(auto ref:{std::pair<const char*,Entity>{"Toggle",checkbox},{"Choices",radio},{"Progress",progress}}){auto &field=ScriptEngine::GetScriptFieldMap(menu)[ref.first];field.Field={ScriptFieldType::Entity,ref.first,nullptr};field.SetValue<uint64_t>(ref.second.GetUUID());}
+    for(auto ref:{std::pair<const char*,Entity>{"Toggle",checkbox},{"Choices",radio},{"Progress",progress}}){auto &field=ScriptEngine::GetScriptFieldMap(menu)[ref.first];field.Field={ScriptFieldType::Entity,ref.first};field.SetValue<uint64_t>(ref.second.GetUUID());}
     panel.SetSelectedEntity(settingsBody);Check(panel.AddUI(11),"Horizontal slider preset failed");auto volume=panel.GetSelectedEntity();
     edit(volume,"Stepped volume",[](auto &v){v.Rect->Offset={24,325};v.Rect->FixedSize={460,48};v.Slider->Minimum=0;v.Slider->Maximum=100;v.Slider->Step=5;v.Slider->InitialValue=50;v.Button->Action="volume";v.Button->TabOrder=30;});
     auto sliderAuthored=documents.SceneText();Check(documents.UndoRedo(false)&&volume.GetComponent<UISliderComponent>().Maximum==1,"Slider range history undo failed");Check(documents.UndoRedo(true)&&documents.SceneText()==sliderAuthored,"Slider history redo failed");
@@ -140,7 +140,7 @@ void UIScreenWorkflowChecks()
     edit(level,"Reverse vertical slider",[](auto &v){v.Rect->Offset={520,80};v.Rect->FixedSize={56,200};v.Slider->Minimum=-1;v.Slider->Maximum=1;v.Slider->Step=.25f;v.Slider->InitialValue=0;v.Button->Action="level";v.Button->TabOrder=31;});
     panel.SetSelectedEntity(settingsBody);Check(panel.AddUI(2),"Slider value label preset failed");auto feedback=panel.GetSelectedEntity();
     edit(feedback,"Slider feedback",[](auto &v){v.Rect->Offset={24,302};v.Style->Size=18;v.Text->Text="Volume 50 / Adjust: accept to edit";});
-    for(auto ref:{std::pair<const char*,Entity>{"Volume",volume},{"Level",level},{"Feedback",feedback}}){auto &field=ScriptEngine::GetScriptFieldMap(menu)[ref.first];field.Field={ScriptFieldType::Entity,ref.first,nullptr};field.SetValue<uint64_t>(ref.second.GetUUID());}
+    for(auto ref:{std::pair<const char*,Entity>{"Volume",volume},{"Level",level},{"Feedback",feedback}}){auto &field=ScriptEngine::GetScriptFieldMap(menu)[ref.first];field.Field={ScriptFieldType::Entity,ref.first};field.SetValue<uint64_t>(ref.second.GetUUID());}
     panel.SetSelectedEntity(menu);Check(panel.AddUI(7),"Scrollable screen preset failed");auto scrolling=panel.GetSelectedEntity();scrolling.GetComponent<TagComponent>().Tag="Scrollable settings";
     edit(scrolling,"Scrollable screen policy",[&](auto &v){v.Canvas->ReferenceSize={640,480};v.Canvas->SafeInsets={};v.Canvas->Screen.InitiallyOpen=false;v.Canvas->Screen.EventOwner=menu.GetUUID();v.Canvas->Screen.Cancel=ScreenCancel::Close;});
     panel.SetSelectedEntity(scrolling);Check(panel.AddUI(13),"ScrollView preset failed");auto scrollView=panel.GetSelectedEntity();
@@ -171,10 +171,10 @@ void UIScreenWorkflowChecks()
     auto dropdownOptions=scene->GetChildrenView(optionContent.GetUUID());auto firstOption=uint64_t(dropdownOptions.front()),lastOption=uint64_t(dropdownOptions.back());
     edit(scene->GetEntityByUUID(dropdownOptions[1]),"Disabled dropdown choice",[](auto &v){v.Button->Interactable=false;v.Text->Text="Unavailable choice";});
     edit(dropdown,"Dropdown default",[&](auto &v){v.Group->InitialSelection=lastOption;});
-    for(auto ref:{std::pair<const char*,Entity>{"Dropdown",dropdown},{"DropdownChoice",scene->GetEntityByUUID(firstOption)}}){auto &field=ScriptEngine::GetScriptFieldMap(menu)[ref.first];field.Field={ScriptFieldType::Entity,ref.first,nullptr};field.SetValue<uint64_t>(ref.second.GetUUID());}
+    for(auto ref:{std::pair<const char*,Entity>{"Dropdown",dropdown},{"DropdownChoice",scene->GetEntityByUUID(firstOption)}}){auto &field=ScriptEngine::GetScriptFieldMap(menu)[ref.first];field.Field={ScriptFieldType::Entity,ref.first};field.SetValue<uint64_t>(ref.second.GetUUID());}
     panel.SetSelectedEntity(scrolling);Check(panel.AddUI(3),"Reveal command preset failed");auto reveal=panel.GetSelectedEntity();edit(reveal,"Reveal command",[](auto &v){v.Rect->Offset={24,8};v.Rect->WidthMode=v.Rect->HeightMode=SizeMode::Fixed;v.Rect->FixedSize={280,40};v.Button->Action="scroll-reveal";v.Button->TabOrder=-1;v.Text->Text="Reveal last nested option";});
     panel.SetSelectedEntity(settingsBody);Check(panel.AddUI(3),"Scrollable settings command failed");auto scrollOpen=panel.GetSelectedEntity();edit(scrollOpen,"More settings",[](auto &v){v.Rect->Offset={320,250};v.Rect->WidthMode=v.Rect->HeightMode=SizeMode::Fixed;v.Rect->FixedSize={190,48};v.Button->Action="scroll-settings";v.Button->TabOrder=32;v.Text->Text="More settings…";v.Style->Size=18;});
-    for(auto ref:{std::pair<const char*,Entity>{"Scrolling",scrolling},{"ScrollView",scrollView},{"ScrollTarget",scene->GetEntityByUUID(farTarget)}}){auto &field=ScriptEngine::GetScriptFieldMap(menu)[ref.first];field.Field={ScriptFieldType::Entity,ref.first,nullptr};field.SetValue<uint64_t>(ref.second.GetUUID());}
+    for(auto ref:{std::pair<const char*,Entity>{"Scrolling",scrolling},{"ScrollView",scrollView},{"ScrollTarget",scene->GetEntityByUUID(farTarget)}}){auto &field=ScriptEngine::GetScriptFieldMap(menu)[ref.first];field.Field={ScriptFieldType::Entity,ref.first};field.SetValue<uint64_t>(ref.second.GetUUID());}
     auto scrollConfigured=documents.SceneText();Check(documents.UndoRedo(false)&&documents.UndoRedo(true)&&documents.SceneText()==scrollConfigured,"Scroll fixture history failed");
     // One additional screen keeps the pre-existing settings/confirmation flows intact.
     panel.SetSelectedEntity(menu);Check(panel.AddUI(7),"Tabbed settings screen creation failed");auto tabbed=panel.GetSelectedEntity();
@@ -209,7 +209,7 @@ void UIScreenWorkflowChecks()
     panel.SetSelectedEntity(listLast);Check(panel.AddUI(21),"List row tooltip creation failed");auto rowTip=panel.GetSelectedEntity();edit(rowTip,"Journal row explanation",[](auto &v){v.Text->Text="Select this entry to inspect its consequences. The list remembers one choice.";});
     panel.SetSelectedEntity(menu);Check(panel.AddUI(3),"Tabbed settings command failed");auto tabOpen=panel.GetSelectedEntity();edit(tabOpen,"Tabs and journal command",[](auto &v){v.Rect->Offset={24,350};v.Rect->WidthMode=v.Rect->HeightMode=SizeMode::Fixed;v.Rect->FixedSize={320,44};v.Text->Text="Settings and journal";v.Button->Action="tabs-settings";v.Button->TabOrder=90;});
     edit(tabbed,"Tabs opening focus",[&](auto &v){v.Canvas->Screen.InitialFocus=settingsTab.GetUUID();});
-    for(auto ref:{std::pair<const char*,Entity>{"Tabbed",tabbed},{"Tabs",tabs},{"JournalTab",journalTab},{"SettingsTab",settingsTab},{"JournalList",list},{"JournalChoice",listLast},{"NameField",nameField},{"NoteField",noteField},{"NotesTab",extraTab}}){auto &field=ScriptEngine::GetScriptFieldMap(menu)[ref.first];field.Field={ScriptFieldType::Entity,ref.first,nullptr};field.SetValue<uint64_t>(ref.second.GetUUID());}
+    for(auto ref:{std::pair<const char*,Entity>{"Tabbed",tabbed},{"Tabs",tabs},{"JournalTab",journalTab},{"SettingsTab",settingsTab},{"JournalList",list},{"JournalChoice",listLast},{"NameField",nameField},{"NoteField",noteField},{"NotesTab",extraTab}}){auto &field=ScriptEngine::GetScriptFieldMap(menu)[ref.first];field.Field={ScriptFieldType::Entity,ref.first};field.SetValue<uint64_t>(ref.second.GetUUID());}
     const auto tabsID=uint64_t(tabs.GetUUID()),tabbedID=uint64_t(tabbed.GetUUID()),settingsTabID=uint64_t(settingsTab.GetUUID()),journalTabID=uint64_t(journalTab.GetUUID()),settingsPageID=uint64_t(settingsPage.GetUUID()),listID=uint64_t(list.GetUUID()),listViewID=uint64_t(listView.GetUUID()),listLastID=uint64_t(listLast.GetUUID()),tabOpenID=uint64_t(tabOpen.GetUUID()),tabSliderID=uint64_t(tabSlider.GetUUID()),tabDropdownID=uint64_t(tabDropdown.GetUUID()),tabDropdownTrigger=tabDropdown.GetComponent<UIDropdownComponent>().Trigger;
     m_CompositionTabs=tabsID;m_CompositionScreen=tabbedID;m_CompositionJournal=journalTabID;m_CompositionList=listID;m_CompositionView=listViewID;m_CompositionRow=listLastID;
     // Explicit shared appearance, no implicit selector/canvas cascade.

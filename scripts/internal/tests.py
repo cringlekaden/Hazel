@@ -86,58 +86,15 @@ def sdk_readiness_checks(working, configuration):
     """Production preflight with controlled SDK paths, without changing host SDKs."""
     from unittest.mock import patch
     from internal.authoring import preflight
-    if hz.SYSTEM == 'linux':
-        installed=hz.mono_prefix()
-        selected=working/'Mono SDK space é'/'usr';selected.mkdir(parents=True)
-        for name in ('bin','lib','include'):
-            (selected/name).symlink_to(installed/name, target_is_directory=True)
-        config=installed.parent/'etc' if installed!=Path('/usr') else Path('/etc')
-        (selected.parent/'etc').symlink_to(config, target_is_directory=True)
-        defaults={base/name for base in (hz.ROOT/'build/dependencies/mono/linux/usr',Path('/usr'))
-                  for name in ('lib/mono/4.5/mcs.exe','lib/mono/4.7.2-api/mscorlib.dll')}
-        original=Path.is_file;consulted=[];unavailable=set()
-        def controlled(file):
-            if file in defaults:
-                consulted.append(file);return False
-            return file not in unavailable and original(file)
-        resolver=hz.mono_prefix
-        with patch.dict(os.environ,{'HAZEL_MONO_SDK':str(selected)}), patch.object(Path,'is_file',controlled):
-            with patch.object(hz,'mono_prefix',wraps=resolver) as resolve:
-                preflight('scripts',configuration)
-                assert resolve.call_count==1, 'Readiness resolved a second SDK'
-            assert resolver()==selected and not consulted, 'Custom SDK ignored or default SDK consulted'
-            from internal.authoring import create_project
-            descriptor=create_project('Custom SDK é','CustomSDKProbe',working/'custom compiler project é')
-            hz.script_build(descriptor,configuration)
-            assert (descriptor.parent/'Assets/Scripts/Binaries/CustomSDKProbe.dll').is_file()
-            for name in ('lib/mono/4.5/mcs.exe','lib/mono/4.7.2-api/mscorlib.dll'):
-                unavailable.add(selected/name)
-                try:preflight('scripts',configuration)
-                except RuntimeError as error:
-                    assert str(selected) in str(error) and name in str(error), str(error)
-                else:raise RuntimeError('Incomplete explicitly selected SDK was accepted')
-                runtime=hz.mono_command(selected)[:-1]
-                assert subprocess.run(list(map(str,[*runtime,'--version'])),capture_output=True).returncode==0
-                unavailable.clear()
-            assert not consulted, 'Incomplete override silently fell back to a default SDK'
-        print('PASS: real custom Mono SDK with spaces/Unicode, default candidates unavailable, one readiness resolution, compiled project scripts, missing compiler/profile rejection and independent runtime',flush=True)
-    elif hz.SYSTEM == 'windows':
-        # Windows compilation uses MSBuild/reference assemblies, not Mono mcs.
-        from internal import authoring
-        pack=working/'Targeting SDK space é'
-        reference=pack/'Reference Assemblies/Microsoft/Framework/.NETFramework/v4.7.2/mscorlib.dll'
-        reference.parent.mkdir(parents=True);reference.write_bytes(b'controlled targeting availability')
-        with patch.dict(os.environ,{'ProgramFiles(x86)':str(pack)}), \
-             patch.object(authoring,'native_contract',return_value=hz.mono_prefix()), \
-             patch.object(hz,'vs_toolchain') as compiler, patch.object(hz,'diagnose') as diagnose:
-            preflight('scripts',configuration);compiler.assert_called_with(False)
-            preflight('export',configuration);compiler.assert_called_with(True);diagnose.assert_called_once()
-            reference.unlink()
-            try:preflight('scripts',configuration)
-            except RuntimeError as error:assert '.NET Framework 4.7.2' in str(error)
-            else:raise RuntimeError('Missing Windows targeting pack accepted')
-        print('PASS: Windows script/export compiler selection and missing managed targeting-pack diagnostics',flush=True)
-    elif hz.SYSTEM == 'macos':
+    from internal import managed_tools
+    preflight('scripts',configuration)
+    incomplete=working/'Missing .NET SDK é'
+    with patch.object(managed_tools, 'sdk_root', return_value=incomplete):
+        try: preflight('scripts',configuration)
+        except RuntimeError as error:
+            assert str(incomplete) in str(error),str(error)
+        else: raise RuntimeError('Missing private SDK silently fell back to a global runtime')
+    if hz.SYSTEM == 'macos':
         env=os.environ.copy();env['PATH']='/usr/bin:/bin'
         hz.run([hz.binaries(configuration)/'MacOSSDKIntegration/MacOSSDKIntegration',hz.ROOT,working/'sdk','initial'],env=env)
         hz.run([hz.binaries(configuration)/'MacOSPlatformServices/MacOSPlatformServices'],env=env)
@@ -238,14 +195,17 @@ def test(configuration, profile='native', suite='all', only=None):
         if profile=='gl41': env.update(MESA_GL_VERSION_OVERRIDE='4.1',MESA_GLSL_VERSION_OVERRIDE='410')
         if profile=='software':env.update(LIBGL_ALWAYS_SOFTWARE='1',GALLIUM_DRIVER='llvmpipe',LP_NUM_THREADS='2')
         env['HAZEL_RESOURCES']=str(working/'assets')
-        env['HAZEL_MONO']=str(base/'Nutella/mono')
+        env['HAZEL_DOTNET']=str(hz.ROOT/'build/dependencies/dotnet')
+        env['HAZEL_CORAL']=str(base/'Coral.Managed')
         env['HAZEL_SAVE_ROOT']=str(working/'saves')
         if hz.SYSTEM=='macos':
-            env['DYLD_LIBRARY_PATH']=str(hz.mono_prefix()/'lib')
             if 'EditorSmoke' in names and not focused_editor:
                 env['HAZEL_FINAL_UI_PROJECT']=str(tutorial)
-        if hz.SYSTEM=='linux':env['LD_LIBRARY_PATH']=str(hz.mono_prefix()/'lib')
         private=working/'executables';private.mkdir()
+        if hz.SYSTEM=='windows':
+            from internal import dotnet
+            host=dotnet.nethost_path(dotnet.sdk_path(hz.ROOT),hz.SYSTEM,hz.PINS['dotnet'])
+            hz.copy_changed(host/'nethost.dll',private/'nethost.dll')
         if hz.SYSTEM=='windows' and profile in ('software','gl41') and any(r['graphics'] and r['name'] in names for r in records):
             for dll in software_driver().glob('*.dll'): hz.copy_changed(dll,private/dll.name)
             env.update(GALLIUM_DRIVER='llvmpipe',LP_NUM_THREADS='2',MESA_SHADER_CACHE_DIR=str(working/'mesa-cache'))
@@ -263,7 +223,7 @@ def test(configuration, profile='native', suite='all', only=None):
             if not executable.is_file():raise RuntimeError('Missing '+target+'; run build --tests first')
             if hz.SYSTEM=='windows': hz.copy_changed(executable,private/executable.name);executable=private/executable.name
             command=[executable]
-            if name in ('SpriteSmoke','MonoSmoke','SceneSmoke','SceneGPUSmoke','RuntimeSessionSmoke'):command += [base/'Hazel-ScriptCore/Hazel-ScriptCore.dll',base/'MigrationManagedFixture/MigrationManagedFixture.dll']
+            if name in ('SpriteSmoke','CoralSmoke','SceneSmoke','SceneGPUSmoke','RuntimeSessionSmoke'):command += [base/'Hazel-ScriptCore/Hazel-ScriptCore.dll',base/'MigrationManagedFixture/MigrationManagedFixture.dll']
             if name=='EditorSmoke':
                 helper=base/'HazelProject'/('HazelProject'+hz.EXECUTABLE_SUFFIX)
                 hz.copy_changed(helper,executable.parent/helper.name)

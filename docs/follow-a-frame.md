@@ -61,7 +61,7 @@ solid-angle proposals; the renderer consumes only accepted data. See the
 quality contract for recipes and measured limits.
 
 **Shutdown:** Layers stop Scene/RuntimeSession and release per-view targets while
-Mono is alive. Application stops ScriptEngine, releases project realizations, then
+CoreCLR is alive. Application stops ScriptEngine, releases project realizations, then
 Renderer shuts down Renderer3D, Renderer2D batches/font resources and RenderCommand
 before destroying the GLFW context/window. See
 [Application::~Application](../Hazel/src/Hazel/Core/Application.cpp) and

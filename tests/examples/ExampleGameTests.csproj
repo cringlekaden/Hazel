@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>ExampleGameTests</AssemblyName>
+    <TargetFramework>net10.0</TargetFramework>
+    <UseAppHost>false</UseAppHost>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="LightkeeperTests.cs;FlightTests.cs;../fixtures/GameRules/Rules.cs;../fixtures/GameRules/Flight.cs" />
+  </ItemGroup>
+</Project>

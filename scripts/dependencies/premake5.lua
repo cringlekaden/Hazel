@@ -59,7 +59,7 @@ if _OPTIONS["migration-tests"] then
     table.insert(consumers, "MigrationFontSmoke")
     table.insert(consumers, "MigrationRenderer2DSmoke")
     table.insert(consumers, "MigrationProjectPhysicsSmoke")
-    table.insert(consumers, "MigrationMonoSmoke")
+    table.insert(consumers, "MigrationCoralSmoke")
     table.insert(consumers, "MigrationSceneSmoke")
     table.insert(consumers, "MigrationSceneGPUSmoke")
     table.insert(consumers, "MigrationEditorSmoke")

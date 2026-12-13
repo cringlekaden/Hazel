@@ -278,6 +278,11 @@ namespace Hazel {
 		}
 
         if(m_Authoring)m_Authoring->Status();
+        if (const char* warning = ScriptEngine::ReloadWarning()) {
+            ImGui::PushTextWrapPos(ImGui::GetContentRegionAvail().x);
+            ImGui::TextColored(ImVec4(1.0f,0.72f,0.28f,1.0f), "%s", warning);
+            ImGui::PopTextWrapPos();
+        }
 		if (io.ConfigFlags & ImGuiConfigFlags_DockingEnable)
 		{
 			ImGuiID dockspace_id = ImGui::GetID("MyDockSpace");

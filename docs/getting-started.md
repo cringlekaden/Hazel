@@ -21,7 +21,7 @@ All platforms require Git and Python **3.9+**, with pip available unless the sel
 
 ### Apple Silicon macOS 27.0+
 
-Install full Xcode with a macOS 27 SDK and complete its license/first-launch setup yourself. Hazel uses pinned Premake's `xcode4` generator and command-scoped developer-tool selection; it does not change global `xcode-select`. `HAZEL_DEVELOPER_DIR=/absolute/Xcode.app/Contents/Developer` explicitly selects a nonstandard installation. Generation remembers the validated choice for Xcode GUI build phases. Homebrew, Rosetta, global Mono and CMake are not required.
+Install full Xcode with a macOS 27 SDK and complete its license/first-launch setup yourself. Hazel uses pinned Premake's `xcode4` generator and command-scoped developer-tool selection; it does not change global `xcode-select`. `HAZEL_DEVELOPER_DIR=/absolute/Xcode.app/Contents/Developer` explicitly selects a nonstandard installation. Generation remembers the validated choice for Xcode GUI build phases. Homebrew, Rosetta, a global .NET SDK and CMake are not required.
 
 ```sh
 python3 scripts/hazel.py diagnose
@@ -33,13 +33,13 @@ python3 scripts/hazel.py open
 Xcode GUI builds use the IDE-selected DerivedData location; keep it distinct
 from other checkouts and avoid overlapping builds against the same outputs.
 
-For explicit preparation/generation, use `dependencies`, then `generate --tests`, then `build --config Debug --tests`. Dependencies are checkout-owned: native classic Mono 6.14.1 comes from the checksum-pinned candidate, including mcs and the 4.7.2 profile. Source SDK selection means this checkout root, not its `bin`, `.app` or Resources directory. A prepared runtime alone cannot compile scripts. See [development](development.md) and [packaging](packaging.md) for the separate qualification commands and current limits.
+For explicit preparation/generation, use `dependencies`, then `generate --tests`, then `build --config Debug --tests`. Setup prepares the pinned .NET 10 SDK and Coral inside the checkout. Source SDK selection means this checkout root, not its `bin`, `.app` or Resources directory. A prepared runtime alone cannot compile scripts. See [development](development.md) and [packaging](packaging.md) for the separate qualification commands and current limits.
 
 ### Windows
 
-Install [Visual Studio 2022 Build Tools](https://visualstudio.microsoft.com/vs/older-downloads/) (or Visual Studio 2022) with **Desktop development with C++**, the MSVC x64/x86 tools, MSBuild and a Windows SDK. Also install the [.NET Framework 4.7.2 Developer Pack](https://dotnet.microsoft.com/en-us/download/dotnet-framework/net472), including its targeting/reference assemblies. A runtime-only .NET installation does not supply that targeting pack. The IDE itself is optional. Install Python with pip and make `python` and Git available to the shell.
+Install [Visual Studio 2022 Build Tools](https://visualstudio.microsoft.com/vs/older-downloads/) (or Visual Studio 2022) with **Desktop development with C++**, the MSVC x64/x86 tools, MSBuild and a Windows SDK. The IDE itself is optional. Install Python with pip and make `python` and Git available to the shell.
 
-The matching Windows Mono native SDK and managed runtime profile are already tracked under `Hazel/vendor/mono` and `Hazelnut/mono`. Do not install an unrelated Mono or switch CRTs to solve an include/link error. Native Debug uses the dynamic Debug CRT; Release uses the dynamic Release CRT. MSVC source/execution encoding is UTF-8.
+Native Debug uses the dynamic Debug CRT; Release uses the dynamic Release CRT. MSVC source/execution encoding is UTF-8.
 
 From PowerShell in the checkout:
 
@@ -54,11 +54,11 @@ The maintained CI uses this development-package set (installing packages require
 
 ```sh
 sudo apt-get update
-sudo apt-get install -y build-essential git python3 python3-pip pkg-config mono-devel uuid-dev libgtk-3-dev libx11-dev libxext-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev libegl1-mesa-dev
+sudo apt-get install -y build-essential git python3 python3-pip pkg-config uuid-dev libgtk-3-dev libx11-dev libxext-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev libegl1-mesa-dev
 scripts/setup.sh --tests
 ```
 
-`mono-devel` supplies the native headers/library, `mono`, `mcs.exe`, framework assemblies and 4.7.2 reference profile. Graphics tests need a display. For the existing headless CI-style tests additionally install `xvfb xauth libxtst6`; optional compilation-database/debug tools are `bear gdb`.
+Graphics tests need a display. For the existing headless CI-style tests additionally install `xvfb xauth libxtst6`; optional compilation-database/debug tools are `bear gdb`.
 
 ### Arch / CachyOS
 
@@ -69,21 +69,11 @@ sudo pacman -S --needed base-devel git python python-pip pkgconf gtk3 util-linux
 scripts/setup.sh --tests
 ```
 
-The UUID headers/pkg-config data come from util-linux-libs; `libarchive` supplies `bsdtar`. If a complete system Mono SDK is unavailable, setup uses the checksum-pinned isolated SDK recorded in [mono.json](../scripts/dependencies/mono.json). It downloads/extracts into the checkout, without changing `/usr`. Optional tools: `bear gdb`; Xvfb testing uses `xorg-server-xvfb xorg-xauth libxtst`. These are local rolling-distribution builds, not the Ubuntu deployment baseline.
-
-### Mono selection and missing prerequisites
-
-On Linux `HAZEL_MONO_SDK=/absolute/sdk/prefix` explicitly selects a complete SDK. Otherwise an existing `build/dependencies/mono/linux/usr` is selected, then `/usr`; if system Mono is incomplete and `bsdtar` exists, the recorded isolated SDK is acquired. An explicitly selected or already present incomplete SDK fails with its missing-file list rather than falling back silently.
-
-A complete prefix needs `bin/mono`, `include/mono-2.0/mono/jit/jit.h`, `lib/libmonosgen-2.0.so`, `lib/mono/4.5/{mscorlib.dll,mcs.exe}` and `lib/mono/4.7.2-api/mscorlib.dll`, with the corresponding Mono config beside the prefix (`../etc/mono/config`, or `/etc/mono/config` for `/usr`). A runtime-only Mono profile can run prepared scripts but cannot compile new ones.
-
-Use the canonical Python build command: invoking system Premake directly without `--mono-root` defaults to `/usr`, even when setup prepared an isolated SDK. Editor readiness and CLI `script-build` use the same `mono_prefix` selection. Preflight reuses that resolved prefix for `mcs.exe` and the 4.7.2 reference profile; it does not check unrelated default SDKs after accepting `HAZEL_MONO_SDK`. A selected SDK with missing compiler/profile files fails with its path and missing-file list, even if another SDK is installed. Paths may contain spaces/Unicode. Precompiled Play needs the runtime; readiness for compiling scripts additionally requires the complete compiler SDK.
-
-Setup reports missing tools, pkg-config development modules, targeting packs, incomplete SDKs and checksum mismatches. Install the named prerequisite or select a complete existing SDK, then rerun. Do not install system GLM to compensate for a generated target missing the pinned include directory; GLM is a submodule. For checksum errors preserve the downloaded file and check the recorded source/hash before replacing it. Never edit vendor headers to bypass compiler diagnostics.
+The UUID headers/pkg-config data come from util-linux-libs; `libarchive` supplies `bsdtar`. Setup reports missing tools, pkg-config development modules, targeting packs, incomplete SDKs and checksum mismatches. Install the named prerequisite or select a complete existing SDK, then rerun. Do not install system GLM to compensate for a generated target missing the pinned include directory; GLM is a submodule. For checksum errors preserve the downloaded file and check the recorded source/hash before replacing it. Never edit vendor headers to bypass compiler diagnostics.
 
 ## What setup acquires and each command does
 
-Setup checks prerequisites, initializes pinned submodules, prepares pinned Premake/shader tools and PyYAML, selects/prepares Mono, then builds the selected configuration (Debug by default). It **does build**, but does not install system packages. Network access is needed for missing checkout-owned inputs. PyYAML is installed with pip into `build/tools/python`; no global pip install is required. Shader dependencies are built from the recorded source pins through Premake. Unchanged builds are incremental and use at most two compiler jobs.
+Setup checks prerequisites, initializes pinned submodules, prepares pinned Premake/shader tools and PyYAML, prepares Coral and .NET 10, then builds the selected configuration (Debug by default). It **does build**, but does not install system packages. Network access is needed for missing checkout-owned inputs. PyYAML is installed with pip into `build/tools/python`; no global pip install is required. Shader dependencies are built from the recorded source pins through Premake. Unchanged builds are incremental and use at most two compiler jobs.
 
 | Command | Behavior |
 | --- | --- |

@@ -232,10 +232,10 @@ namespace Hazel {
                 "  Nutella --project <file.hproj>  Run a selected project (relative to invocation directory)\n"
                 "  Nutella --fps-limit 30          Limit Metal presentation to 30 FPS; use the macOS Window menu for full screen\n"
                 "  Nutella --inspect-camera        Opt in to transient perspective inspection; Home restores the authored view\n"
-                "  Nutella --list-projects         List sorted root-level candidates, without graphics/Mono\n"
-                "  Nutella --help                  Show usage, without graphics/Mono\n"
+                "  Nutella --list-projects         List sorted root-level candidates, without graphics/CoreCLR\n"
+                "  Nutella --help                  Show usage, without graphics/CoreCLR\n"
                 "A project descriptor configures StartScene and its asset root. Loose assets cannot start a game.\n"
-                "Resources/Mono/project locations follow the installation layout; writable data uses platform user data.\n"
+                "Resources/CoreCLR/project locations follow the installation layout; writable data uses platform user data.\n"
                 "HAZEL_RESOURCES, HAZEL_MONO and HAZEL_DATA explicitly override those roots.\n";
             return nullptr;
         }

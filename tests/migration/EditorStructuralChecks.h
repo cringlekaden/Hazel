@@ -168,7 +168,7 @@ static void EditorStructuralChecks()
         auto control=scene->GetEntityByUUID(controlID);
         control.AddComponent<ScriptComponent>().ClassName="Regression.Player";
         auto& incoming=ScriptEngine::GetScriptFieldMap(control)["RepairTarget"];
-        incoming.Field={ScriptFieldType::Entity,"RepairTarget",nullptr};incoming.SetValue<uint64_t>(indicator);
+        incoming.Field={ScriptFieldType::Entity,"RepairTarget"};incoming.SetValue<uint64_t>(indicator);
         const auto indicatorLife=scene->GetAuthoringLifetime(indicator);
         const auto start = SceneSerializer(scene).CaptureAuthoredState();
         editor.RestoreHistorySelection(indicator);
