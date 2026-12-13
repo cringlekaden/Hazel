@@ -44,6 +44,11 @@ compile_commands.json
 /Hazelnut/HazelProfile-*.json
 /Hazelnut/assets/cache/
 
+# test-games compiles the tutorial fixture alongside the example games.
+/tests/fixtures/Tutorial/Assets/Scripts/Binaries/Tutorial.dll
+/tests/fixtures/Tutorial/Assets/Scripts/Binaries/Tutorial.pdb
+
+
 # Protect against older test workspace generation beside source.
 /tests/examples/Makefile
 /tests/examples/*.make
