@@ -41,3 +41,8 @@ tests/fixtures/Tutorial/Assets/Licenses/** -text -whitespace
 
 # Keep upstream patch context and line endings exact on every host.
 scripts/internal/coral/*.patch -text -whitespace
+
+# Cross-host checks compare the approved SVG bytes with the derivative manifest.
+docs/brand/*.svg text eol=lf
+Hazel/Hazel.ico binary
+Hazel/Resources/Brand/*.png binary

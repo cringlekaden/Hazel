@@ -8,7 +8,7 @@ import subprocess
 import tempfile
 import zlib
 import hazel as hz
-from internal.package_tests import wait_for,unavailable_sources,extract_verified,graphics_environment,cli
+from internal.package_tests import wait_for,unavailable_sources,extract_verified,graphics_environment,cli,player_title
 from internal.testing.desktop import Desktop
 from internal.tests import software_driver
 from internal import dotnet
@@ -46,7 +46,8 @@ def exercise(desktop,executable,project,app,game,working,env,logs,shots,packaged
         process=subprocess.Popen(command,cwd=working,env=env,stdout=stream,stderr=subprocess.STDOUT)
         def content():return log.read_text(errors='replace')
         try:
-            window=wait_for(process,lambda:desktop.find(process.pid,app),app+' window missing')
+            title = player_title(project) if app == 'Nutella' else app
+            window=wait_for(process,lambda:desktop.find(process.pid,title),app+' window missing')
             wait_for(process,lambda:app+' ready:' in content(),app+' packaged/content startup missing')
             if packaged and hz.SYSTEM=='linux' and str(hz.ROOT) in (Path('/proc')/str(process.pid)/'maps').read_text():
                 raise RuntimeError('Game package loaded checkout libraries')
@@ -110,6 +111,7 @@ def game_tests(configuration,profile,packages,output):
             suffix='.zip' if hz.SYSTEM=='windows' else '.tar.gz'
             for game in GAMES:roots.append(extract_verified(output/f'{game}-{hz.SYSTEM}-x86_64-Release{suffix}',working))
             descriptors={name:next(root.glob('*.hproj')) for name,root in zip(GAMES,roots)}
+        hz.yaml_tools()
         env=graphics_environment(profile);desktop=Desktop()
         try:
             with unavailable_sources() if packages else contextlib.nullcontext():

@@ -262,6 +262,7 @@ std::optional<std::string> RelocateDocumentReferences(const fs::path& file, cons
         const auto project = doc["Project"];
         ValidateManagedRelocation(project, assetRoot, from, to);
         for (auto key : {"StartScene", "CameraTour", "ScriptModulePath"}) plan.Field(project, key);
+        for (auto key : {"Icon", "SplashImage"}) plan.Field(Child(project, "Application"), key);
         plan.Presentation(Child(Child(project, "NewSceneDefaults"), "Presentation"));
     }
     else if (ext == ".hazel" || ext == ".hprefab") plan.Scene(doc);

@@ -37,6 +37,13 @@ void NavigationCamera::SetNavigation(EditorNavigation mode)
     m_Navigation = mode;
     Update();
 }
+void NavigationCamera::SetFieldOfView(float degrees)
+{
+    if (std::isfinite(degrees) && degrees >= 10 && degrees <= 120) {
+        m_FOV = glm::radians(degrees);
+        Update();
+    }
+}
 void NavigationCamera::SetViewportSize(float width, float height)
 {
     if (width > 0 && height > 0)

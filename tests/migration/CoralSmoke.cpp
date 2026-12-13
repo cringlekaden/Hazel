@@ -21,6 +21,10 @@ int main(int argc,char** argv) {
         Fixture fixture;
         auto settings=Resources::Defaults("CoralSmoke");
         settings.Root=fixture.Path;
+#ifdef HZ_PLATFORM_WINDOWS
+        // Exercise a portable override. CoreCLR still needs native absolute assembly paths.
+        settings.DotnetRoot = std::filesystem::u8path(settings.DotnetRoot.generic_u8string());
+#endif
         Resources::Configure(settings);
         const auto game=fixture.Path/std::filesystem::u8path("Fixture-é.dll");
         std::filesystem::create_directory(fixture.Path/"Scripts");

@@ -92,6 +92,9 @@ def apple(config):
 def test(config):
     args = ['--config', config]
     dispatch('test', *args, '--suite', 'cpu')
+    if config == 'Release':
+        from internal.branding_checks import check_identity
+        check_identity()
     if hz.SYSTEM == 'macos':
         apple(config)
         return

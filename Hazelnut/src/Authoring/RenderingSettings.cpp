@@ -1,3 +1,4 @@
+#include "UI/EditorIcons.h"
 #include "UI/CameraExposureUI.h"
 #include "AuthoringPanel.h"
 #include "EditorLayer.h"
@@ -48,9 +49,8 @@ namespace Hazel {
             m_RenderingAuthored = true;
             m_Editor.m_ActionError.clear();
             const auto reason = RenderingRestartReason();
-            Notify(reason.empty() ? "Rendering requests saved; current GPU policy already meets "
-                                    "them. Runtime VSync applies on Play/Simulate."
-                                  : "Rendering requests saved. " + reason);
+            Notify(reason.empty() ? "Rendering settings saved."
+                                  : "Rendering settings saved. " + reason);
             return true;
         } catch (const std::exception &e) {
             return m_Editor.ActionFailed(e.what());
@@ -63,270 +63,342 @@ namespace Hazel {
             auto project=Project::GetActive();auto candidate=CreateRef<Project>();candidate->GetConfig()=project->GetConfig();candidate->GetConfig().SceneDefaults=canonical;
             auto file=m_Editor.m_ProjectFile;file.Save(ProjectSerializer(candidate).SerializeText(),Resources::Get().UserData/"recovery");
             project->GetConfig().SceneDefaults=canonical;m_Editor.m_ProjectFile=std::move(file);m_Editor.m_ProjectLoad.Saved();
-            Notify("New-scene defaults saved. Existing scenes and workspaces retain their authored values.");return true;
+            Notify("New scene defaults saved.");return true;
         }catch(const std::exception& error){return m_Editor.ActionFailed(error.what());}
     }
     void AuthoringPanel::DrawSceneReconstruction(ScenePresentation& settings) {
-        int choice = settings.Reconstruction == ReconstructionMode::MetalFXTemporal ? 3 :
-            settings.Reconstruction == ReconstructionMode::MetalFX ? 2 : settings.TemporalAA ? 1 : 0;
-        if (PropertyUI::Combo("scene-reconstruction", "World reconstruction", choice,
-                              "Native (no AA)\0Native TAA\0MetalFX spatial\0MetalFX temporal\0")) {
-            settings.Reconstruction = choice == 3 ? ReconstructionMode::MetalFXTemporal :
-                choice == 2 ? ReconstructionMode::MetalFX : ReconstructionMode::Basic;
+        int choice = settings.Reconstruction == ReconstructionMode::MetalFXTemporal ? 3
+                     : settings.Reconstruction == ReconstructionMode::MetalFX       ? 2
+                     : settings.TemporalAA                                          ? 1
+                                                                                    : 0;
+        if (PropertyUI::Combo("scene-reconstruction", "Reconstruction", choice,
+                              "Native (no AA)\0Native TAA\0MetalFX Spatial\0MetalFX Temporal\0")) {
+            settings.Reconstruction = choice == 3   ? ReconstructionMode::MetalFXTemporal
+                                      : choice == 2 ? ReconstructionMode::MetalFX
+                                                    : ReconstructionMode::Basic;
             settings.TemporalAA = choice == 1 || choice == 3;
         }
         int scale = int(settings.RenderScalePercent);
-        if (PropertyUI::SliderInt("world-render-scale","World render scale (%)",scale,50,100))
-            settings.RenderScalePercent=unsigned(scale);
+        {
+            PropertyUI::Row row("world-render-scale", "Render scale");
+            row.Width(false);
+            if (row.Result(ImGui::SliderInt("##value", &scale, 50, 100, "%d%%", ImGuiSliderFlags_AlwaysClamp)))
+                settings.RenderScalePercent = unsigned(scale);
+        }
         int quality = settings.OpaqueSamples == 4 ? 2 : settings.OpaqueSamples == 2 ? 1 : 0;
-        if (PropertyUI::Combo("opaque-msaa", "Opaque geometry MSAA", quality, "Off\0" "2 samples\0" "4 samples\0"))
+        if (PropertyUI::Combo("opaque-msaa", "MSAA", quality,
+                              "Off\0"
+                              "2 samples\0"
+                              "4 samples\0"))
             settings.OpaqueSamples = 1u << quality;
         if (choice == 2 || choice == 3)
-            PropertyUI::Checkbox("native-aa-fallback", choice == 3 ? "Use native TAA on MetalFX fallback" :
-                                 "Native TAA before spatial scaling", settings.TemporalAA);
+            PropertyUI::Checkbox("native-aa-fallback", choice == 3 ? "TAA fallback" : "Native TAA",
+                                 settings.TemporalAA);
+    }
+    const char* AuthoringPanel::EffectiveReconstruction() const {
+        if (!m_Editor.m_Framebuffer)
+            return "Unavailable";
+        const auto& status = m_Editor.m_Framebuffer->ReconstructionStatus();
+        if (status.find("active=metalfx-temporal") != std::string::npos)
+            return "MetalFX Temporal";
+        if (status.find("active=metalfx") != std::string::npos)
+            return "MetalFX Spatial";
+        if (m_Editor.m_RenderView.Temporal.Submitted)
+            return "Native TAA";
+        if (status.find("active=basic") != std::string::npos)
+            return "Basic scaling";
+        return "Native";
+    }
+    void AuthoringPanel::PublishPresentation(const ScenePresentation& settings, bool continuous) {
+        if (!Require(EditorAction::EditScene))
+            return;
+        auto& scene = *m_Editor.m_EditorScene;
+        try {
+            settings.Validate();
+            auto* edit = dynamic_cast<ScenePresentationCommand*>(m_SceneHistory.Transaction());
+            if (!edit) {
+                PrepareSave();
+                if (!m_SceneHistory.Begin(scene, CreateScope<ScenePresentationCommand>(scene, settings)))
+                    throw std::runtime_error(m_SceneHistory.TakeDiagnostic());
+                edit = static_cast<ScenePresentationCommand*>(m_SceneHistory.Transaction());
+            }
+            const bool reconstruction = scene.Presentation().Reconstruction != settings.Reconstruction;
+            edit->Update(scene, settings);
+            m_ActiveDocument = EditorDocument::Scene;
+            if (reconstruction && m_Editor.m_Framebuffer)
+                m_Editor.m_Framebuffer->ConfigureSceneReconstruction();
+            if (!continuous && !m_SceneHistory.Commit(scene))
+                throw std::runtime_error(m_SceneHistory.TakeDiagnostic());
+        } catch (const std::exception& e) {
+            m_Editor.ActionFailed(e.what());
+        }
     }
     void AuthoringPanel::SceneSettings() {
-        if(!m_ShowSceneSettings || !m_Editor.m_EditorScene)return;
-        ImGui::SetNextWindowSize({540,340},ImGuiCond_FirstUseEver);
-        ImGui::Begin("Scene Settings",&m_ShowSceneSettings);
-        ImGui::TextDisabled("Applies to this scene");
-        ImGui::TextWrapped("Apply previews the changes. Save the scene to keep them for Play and export.");
-        auto& scene=*m_Editor.m_EditorScene;
-        if(m_PresentationScene!=scene.GetIdentity()){m_PresentationScene=scene.GetIdentity();m_ScenePresentationDraft=scene.Presentation();}
-        // Keep Apply/Revert visible as the renderer form grows; only fields scroll.
-        ImGui::BeginChild("Scene settings fields",{0,-ImGui::GetFrameHeightWithSpacing()*4});
-        int mode = m_ScenePresentationDraft.SceneReferred ? 1 : 0;
-        if (PropertyUI::Combo("presentation-mode", "World presentation", mode,
-                              "Display-referred\0Scene-referred (Neutral)\0"))
-        {
-            m_ScenePresentationDraft.SceneReferred = mode == 1;
-            m_ScenePresentationDraft.Exposure = {};
-            if (mode) m_ScenePresentationDraft.Exposure.Mode = ExposureMode::Automatic;
-            if(!mode) {
-                m_ScenePresentationDraft.TemporalAA=false;
-                m_ScenePresentationDraft.Reconstruction=ReconstructionMode::Basic;
-                m_ScenePresentationDraft.OpaqueSamples=1;
-                m_ScenePresentationDraft.ScreenReflections.Enabled=false;
-                m_ScenePresentationDraft.Bloom.Enabled = false;
+        if (!m_ShowSceneSettings || !m_Editor.m_EditorScene)
+            return;
+        Icons::SettingsWindow();
+        if (ImGui::Begin("Scene Settings", &m_ShowSceneSettings)) {
+            if (ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows)) {
+                m_ActiveDocument = EditorDocument::Scene;
+                if (!ImGui::IsAnyItemActive() && !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId) &&
+                    ImGui::IsKeyPressed(ImGuiKey_Escape))
+                    m_ShowSceneSettings = false;
             }
-        }
-        if (mode) DrawCameraExposure(m_ScenePresentationDraft.Exposure);
-        ImGui::SeparatorText("HDR presentation");
-        ImGui::BeginDisabled(!mode);
-        auto& bloom = m_ScenePresentationDraft.Bloom;
-        PropertyUI::Checkbox("bloom-enable", "HDR bloom", bloom.Enabled);
-        if (bloom.Enabled) {
-            PropertyUI::SliderFloat("bloom-intensity", "Bloom intensity", bloom.Intensity, 0, .25f);
-            PropertyUI::SliderFloat("bloom-radius", "Bloom radius", bloom.Radius, 0, 1);
-        }
-        ImGui::SeparatorText("Antialiasing and reconstruction");
-        DrawSceneReconstruction(m_ScenePresentationDraft);
-        ImGui::EndDisabled();
-        if (m_Editor.m_Framebuffer && !m_Editor.m_Framebuffer->ReconstructionStatus().empty()) {
-            auto layout=m_Editor.m_Framebuffer->PresentationResolution();
-            ImGui::Text("World %u x %u   Output %u x %u",layout.Scene.Extent.x,layout.Scene.Extent.y,layout.Output.Extent.x,layout.Output.Extent.y);
-            ImGui::TextDisabled("%s",m_Editor.m_Framebuffer->ReconstructionStatus().c_str());
-        }
-        ImGui::TextWrapped("MetalFX temporal provides its own antialiasing. Native TAA requires scene-referred HDR. World 2D and screen UI stay unjittered. History rejects cuts and newly exposed geometry.");
-        if(Renderer::GetAPI()!=RendererAPI::API::Metal)ImGui::TextWrapped("OpenGL uses its native single-sample path for these settings.");
-        ImGui::SeparatorText("Screen-space reflections");
-        auto& ssr=m_ScenePresentationDraft.ScreenReflections;
-        ImGui::BeginDisabled(!mode);
-        PropertyUI::Checkbox("ssr-enable","Screen-space reflections",ssr.Enabled);
-        ImGui::BeginDisabled(!ssr.Enabled);
-        int reflectionQuality=int(ssr.Quality), reflectionSteps=int(ssr.Steps);
-        if (PropertyUI::Combo("ssr-quality","Trace quality",reflectionQuality,"Low\0Medium\0High\0"))
-            ssr.Quality=unsigned(reflectionQuality);
-        if (PropertyUI::SliderInt("ssr-steps","Maximum trace steps",reflectionSteps,8,96))
-            ssr.Steps=unsigned(reflectionSteps);
-        PropertyUI::DragFloat("ssr-distance","Ray distance (world units)",ssr.Distance,.1f,.1f,100);
-        PropertyUI::DragFloat("ssr-thickness","Depth thickness (world units)",ssr.Thickness,.005f,.005f,1);
-        ImGui::EndDisabled();
-        ImGui::EndDisabled();
-        ImGui::SeparatorText("Directional shadows");
-        auto& shadows=m_ScenePresentationDraft.Shadows;
-        PropertyUI::Checkbox("shadows-enable","Cascaded shadows",shadows.Enabled);
-        int shadowResolution=shadows.Resolution==256?0:shadows.Resolution==512?1:shadows.Resolution==1024?2:3;
-        if(PropertyUI::Combo("shadow-resolution","Cascade resolution",shadowResolution,"256\0 512\0 1024\0 2048 (Ultra)\0"))shadows.Resolution=256u<<shadowResolution;
-        PropertyUI::DragFloat("shadow-distance","Shadow distance",shadows.Distance,.1f,.1f,10000);
-        PropertyUI::SliderFloat("shadow-split","Split distribution",shadows.SplitLambda,0,1);
-        PropertyUI::SliderFloat("shadow-normal","Normal bias (texels)",shadows.NormalBias,0,2);
-        PropertyUI::SliderFloat("shadow-depth","Depth bias (texels)",shadows.DepthBias,0,1);
-        ImGui::TextWrapped("Ultra uses four 2048 maps in a 64 MiB depth atlas. Bias values use each cascade's world texel size.");
-        PropertyUI::SliderFloat("shadow-blend","Cascade blend / fade",shadows.Blend,.01f,.25f);
-        ImGui::TextWrapped("Four cascades with fixed PCF for the directional key. Static opaque and masked meshes cast and receive shadows on Metal and OpenGL.");
-        ImGui::SeparatorText("Screen-space ambient occlusion");
-        auto& ao=m_ScenePresentationDraft.AmbientOcclusion;
-        PropertyUI::Checkbox("ao-enable","XeGTAO (Metal 4)",ao.Enabled);
-        int quality=int(ao.Quality);
-        if(PropertyUI::Combo("ao-quality","Quality",quality,"Low\0Medium\0High\0Ultra\0"))ao.Quality=unsigned(quality);
-        PropertyUI::DragFloat("ao-radius","Radius (world units)",ao.Radius,.01f,.001f,100);
-        PropertyUI::SliderFloat("ao-strength","Strength",ao.Strength,0,1);
-        PropertyUI::SliderFloat("ao-falloff","Falloff fraction",ao.Falloff,.05f,1);
-        if(Renderer::GetAPI()!=RendererAPI::API::Metal)ImGui::TextWrapped("XeGTAO is unavailable on OpenGL; the saved request is inactive.");
-        PropertyUI::ReadOnly("presentation-source","Source","Authored scene; applies on Apply / Save");
-        ImGui::TextWrapped(
-            "Scene-referred world surfaces use exposure and fixed Neutral tone mapping. Screen UI "
-            "stays display-linear and independent of exposure. Both camera projections are "
-            "supported. Prepared image lighting is separate from the directional key.");
-        PropertyUI::Color("scene-background","Background",&m_ScenePresentationDraft.Background.x,{},false);
-        if(mode && Project::GetActive()) {
-            ImGui::SeparatorText("Environment instance");
-            auto &environment=m_ScenePresentationDraft.Environment;
-            auto previous=environment.Asset;
-            AssetPicker("environment","Environment asset",environment.Asset,".henv",Project::GetActive()->GetAssets(),m_EnvironmentPicker,[this](const auto &path){SelectAsset(path);});
-            if(environment.Asset.empty() && !previous.empty())environment=SceneEnvironment{};
-            if(!environment.Asset.empty()) {
-                float degrees=glm::degrees(environment.Yaw);
-                if(PropertyUI::SliderFloat("environment-yaw","Yaw (degrees)",degrees,-360,360))environment.Yaw=glm::radians(degrees);
-                PropertyUI::DragFloat("environment-gain","Radiance gain",environment.Gain,.01f,0,1000);
-                int contribution = (environment.Lighting ? 1 : 0) | (environment.Background ? 2 : 0);
-                if (PropertyUI::Combo("environment-contribution", "Environment contribution", contribution,
-                        "Disabled\0Lighting only (hidden sky)\0Background only\0Lighting and visible sky\0"))
-                {
-                    environment.Lighting = (contribution & 1) != 0;
-                    environment.Background = (contribution & 2) != 0;
-                }
-                if (contribution == 1)
-                    ImGui::TextWrapped("The hidden image still lights the scene and appears in reflections.");
-                auto status=Project::GetActive()->GetAssets()->Environment(environment.Asset);
-                PropertyUI::ReadOnly("environment-effective","Effective generation",status.Accepted?(AssetKey(status.Accepted->Generation)+" / "+status.Accepted->Identity).c_str():"None; prepare the environment asset");
-                PropertyUI::Validation(status.Error.c_str());
+            static constexpr Icons::Category pages[] = {{Icons::Quality, "Rendering"},
+                                                        {Icons::Sun, "Environment"},
+                                                        {Icons::Camera, "Exposure"},
+                                                        {Icons::Layers, "Effects"},
+                                                        {Icons::Bulb, "Shadows"}};
+            Icons::Categories(pages, m_SceneCategory, "Scene settings fields",
+                              ImGui::GetFrameHeightWithSpacing() + 8);
+            ImGui::BeginDisabled(!Availability(EditorAction::EditScene));
+            EditPresentation(false);
+            ImGui::EndDisabled();
+            ImGui::EndChild();
+            ImGui::Separator();
+            ImGui::BeginDisabled(!Availability(EditorAction::SaveScene));
+            if (PropertyUI::PrimaryButton("Save Scene")) {
+                m_ActiveDocument = EditorDocument::Scene;
+                SaveActive();
             }
-            if(ImGui::Button("New environment..."))m_Environments.BeginCreate("Environments");
-            ImGui::TextWrapped("The image uses the same orientation and gain for lighting and the visible sky. Yaw and gain take effect without preparing the environment again.");
+            ImGui::EndDisabled();
+            ImGui::SameLine();
+            ImGui::TextDisabled("%s", m_SceneHistory.Dirty(SceneText()) ? "Unsaved changes" : "Saved");
         }
-        if(!mode&&!m_ScenePresentationDraft.Environment.Asset.empty()&&ImGui::Button("Clear scene environment"))m_ScenePresentationDraft.Environment={};
-        ImGui::EndChild();
-        bool valid=true;try{m_ScenePresentationDraft.Validate();}catch(const std::exception &e){PropertyUI::Validation(e.what());valid=false;}
-        const auto can=Availability(EditorAction::EditScene);ImGui::BeginDisabled(!can||!valid);
-        if(PropertyUI::PrimaryButton("Apply scene settings")) {
-            PrepareSave();m_ActiveDocument=EditorDocument::Scene;
-            if(!m_SceneHistory.Execute(scene,CreateScope<ScenePresentationCommand>(scene,m_ScenePresentationDraft)))m_Editor.ActionFailed(m_SceneHistory.TakeDiagnostic());
-            else if(m_Editor.m_Framebuffer) m_Editor.m_Framebuffer->ConfigureSceneReconstruction();
-        }
-        ImGui::EndDisabled();ImGui::SameLine();
-        if(ImGui::Button("Revert form"))m_ScenePresentationDraft=scene.Presentation();
-        ImGui::TextWrapped("Picker displays sRGB; scene stores linear RGB. Apply participates in Undo/Redo; Save writes the scene.");
         ImGui::End();
     }
-    void AuthoringPanel::ProjectRendering() {
-        if (!ImGui::CollapsingHeader("Runtime performance / advanced renderer requests", ImGuiTreeNodeFlags_DefaultOpen))
+    void AuthoringPanel::ViewportRendering() {
+        if (!m_Editor.m_EditorScene)
             return;
+        ImGui::SeparatorText("Scene quality");
+        ImGui::BeginDisabled(!Availability(EditorAction::EditScene));
+        EditPresentation(true);
+        ImGui::EndDisabled();
+        if (ImGui::Button("Scene Settings...")) {
+            m_ShowSceneSettings = true;
+            m_SceneCategory = 0;
+            ImGui::SetWindowFocus("Scene Settings");
+            ImGui::CloseCurrentPopup();
+        }
+    }
+    void AuthoringPanel::EditPresentation(bool quick) {
+        const auto& current = m_Editor.m_EditorScene->Presentation();
+        auto settings = current;
+        PropertyUI::EditActivity activity;
+        PropertyUI::ActivityScope scope(activity);
+        const int page = quick ? 0 : m_SceneCategory;
+        if (page == 0) {
+            if (!quick) {
+                int mode = settings.SceneReferred ? 1 : 0;
+                if (PropertyUI::Combo("presentation-mode", "Presentation", mode,
+                                      "Display-referred\0Scene-referred (Neutral)\0")) {
+                    settings.SceneReferred = mode == 1;
+                    settings.Exposure = {};
+                    if (mode)
+                        settings.Exposure.Mode = ExposureMode::Automatic;
+                    if (!mode) {
+                        if (!settings.Environment.Asset.empty()) {
+                            m_Editor.ActionFailed(
+                                "Clear the environment before switching to display-referred rendering.");
+                            return;
+                        }
+                        settings.TemporalAA = false;
+                        settings.Reconstruction = ReconstructionMode::Basic;
+                        settings.OpaqueSamples = 1;
+                        settings.ScreenReflections.Enabled = false;
+                        settings.Bloom.Enabled = false;
+                    }
+                }
+            }
+            if (settings.SceneReferred) {
+                // Presets are ordinary edits to visible fields, never a second stored policy.
+                int preset = 0;
+                if (PropertyUI::Combo("preset", "Preset", preset,
+                                      "Choose preset...\0Performance\0Balanced\0Quality\0",
+                                      {"Sets render scale, MSAA, bloom, shadows, occlusion and reflections. "
+                                       "Keeps reconstruction."}) &&
+                    preset) {
+                    settings.RenderScalePercent = preset == 1 ? 60 : preset == 2 ? 80 : 100;
+                    settings.OpaqueSamples = 1;
+                    settings.Shadows.Enabled = settings.Bloom.Enabled = settings.AmbientOcclusion.Enabled =
+                        preset >= 2;
+                    settings.ScreenReflections.Enabled = preset == 3;
+                }
+                DrawSceneReconstruction(settings);
+                PropertyUI::ReadOnly("effective", "Active", EffectiveReconstruction());
+                if (m_Editor.m_Framebuffer)
+                    PropertyUI::Help(m_Editor.m_Framebuffer->ReconstructionStatus().c_str());
+                if (Renderer::GetAPI() != RendererAPI::API::Metal)
+                    ImGui::TextWrapped("MetalFX, TAA and MSAA require Metal. Your choices are saved.");
+            } else
+                ImGui::TextDisabled("Display-referred rendering");
+        }
+        const bool mode = settings.SceneReferred;
+        if (page == 1) {
+            PropertyUI::Color("scene-background", "Background", &settings.Background.x, {}, false);
+            if (mode && Project::GetActive()) {
+                ImGui::SeparatorText("Environment lighting");
+                auto& environment = settings.Environment;
+                auto previous = environment.Asset;
+                AssetPicker("environment", "Environment asset", environment.Asset, ".henv",
+                            Project::GetActive()->GetAssets(), m_EnvironmentPicker,
+                            [this](const auto& path) { SelectAsset(path); });
+                if (environment.Asset.empty() && !previous.empty())
+                    environment = SceneEnvironment{};
+                if (!environment.Asset.empty()) {
+                    float degrees = glm::degrees(environment.Yaw);
+                    if (PropertyUI::SliderFloat("environment-yaw", "Yaw (degrees)", degrees, -360, 360))
+                        environment.Yaw = glm::radians(degrees);
+                    PropertyUI::DragFloat("environment-gain", "Radiance gain", environment.Gain, .01f, 0, 1000);
+                    int contribution = (environment.Lighting ? 1 : 0) | (environment.Background ? 2 : 0);
+                    if (PropertyUI::Combo("environment-contribution", "Contribution", contribution,
+                                          "Disabled\0Lighting only (hidden sky)\0Background only\0Lighting and "
+                                          "visible sky\0")) {
+                        environment.Lighting = (contribution & 1) != 0;
+                        environment.Background = (contribution & 2) != 0;
+                    }
+                    auto status = Project::GetActive()->GetAssets()->Environment(environment.Asset);
+                    if (!status.Accepted)
+                        ImGui::TextDisabled("Prepare the environment to preview it.");
+                    PropertyUI::Validation(status.Error.c_str());
+                }
+                if (ImGui::Button("New environment..."))
+                    m_Environments.BeginCreate("Environments");
+            }
+            if (!mode)
+                ImGui::TextDisabled("Use scene-referred presentation for image lighting.");
+        }
+        if (page == 2 && mode)
+            DrawCameraExposure(settings.Exposure);
+        if (!mode && (page == 2 || page == 3))
+            ImGui::TextWrapped("Choose scene-referred presentation in Rendering to edit these settings.");
+        if ((quick || page == 3) && mode) {
+            auto& bloom = settings.Bloom;
+            PropertyUI::Checkbox("bloom-enable", "Bloom", bloom.Enabled);
+            if (!quick && bloom.Enabled) {
+                PropertyUI::SliderFloat("bloom-intensity", "Intensity", bloom.Intensity, 0, .25f);
+                PropertyUI::SliderFloat("bloom-radius", "Radius", bloom.Radius, 0, 1);
+            }
+            auto& ssr = settings.ScreenReflections;
+            PropertyUI::Checkbox("ssr-enable", "Screen reflections", ssr.Enabled);
+            if (!quick && ssr.Enabled) {
+                int reflectionQuality = int(ssr.Quality), reflectionSteps = int(ssr.Steps);
+                if (PropertyUI::Combo("ssr-quality", "Trace quality", reflectionQuality, "Low\0Medium\0High\0"))
+                    ssr.Quality = unsigned(reflectionQuality);
+                if (PropertyUI::SliderInt("ssr-steps", "Maximum trace steps", reflectionSteps, 8, 96))
+                    ssr.Steps = unsigned(reflectionSteps);
+                PropertyUI::DragFloat("ssr-distance", "Ray distance", ssr.Distance, .1f, .1f, 100);
+                PropertyUI::DragFloat("ssr-thickness", "Thickness", ssr.Thickness, .005f, .005f, 1);
+            }
+        }
+        if (quick || page == 4) {
+            auto& shadows = settings.Shadows;
+            PropertyUI::Checkbox("shadows-enable", "Cascaded shadows", shadows.Enabled);
+            if (!quick && shadows.Enabled) {
+                int shadowResolution = shadows.Resolution == 256    ? 0
+                                       : shadows.Resolution == 512  ? 1
+                                       : shadows.Resolution == 1024 ? 2
+                                                                    : 3;
+                if (PropertyUI::Combo("shadow-resolution", "Cascade resolution", shadowResolution,
+                                      "256\0 512\0 1024\0 2048 (Ultra)\0"))
+                    shadows.Resolution = 256u << shadowResolution;
+                PropertyUI::DragFloat("shadow-distance", "Shadow distance", shadows.Distance, .1f, .1f, 10000);
+                PropertyUI::SliderFloat("shadow-split", "Split distribution", shadows.SplitLambda, 0, 1);
+                PropertyUI::SliderFloat("shadow-normal", "Normal bias (texels)", shadows.NormalBias, 0, 2);
+                PropertyUI::SliderFloat("shadow-depth", "Depth bias (texels)", shadows.DepthBias, 0, 1);
+                PropertyUI::SliderFloat("shadow-blend", "Cascade blend / fade", shadows.Blend, .01f, .25f);
+            }
+        }
+        if (quick || page == 3) {
+            auto& ao = settings.AmbientOcclusion;
+            PropertyUI::Checkbox("ao-enable", "Ambient occlusion", ao.Enabled);
+            if (!quick && ao.Enabled) {
+                int quality = int(ao.Quality);
+                if (PropertyUI::Combo("ao-quality", "Quality", quality, "Low\0Medium\0High\0Ultra\0"))
+                    ao.Quality = unsigned(quality);
+                PropertyUI::DragFloat("ao-radius", "Radius", ao.Radius, .01f, .001f, 100);
+                PropertyUI::SliderFloat("ao-strength", "Strength", ao.Strength, 0, 1);
+                PropertyUI::SliderFloat("ao-falloff", "Falloff fraction", ao.Falloff, .05f, 1);
+            }
+            if (ao.Enabled && Renderer::GetAPI() != RendererAPI::API::Metal)
+                ImGui::TextDisabled("Ambient occlusion requires Metal 4.");
+        }
+        if (settings != current)
+            PublishPresentation(settings, activity.Changed && !activity.Committed);
+    }
+    void AuthoringPanel::ProjectRendering() {
         ImGui::PushID("runtime-rendering");
-        ImGui::TextWrapped("Portable requests for Play/Simulate and Nutella. GPU policies apply at "
-                           "launch; no live renderer recreation.");
-        PropertyUI::ReadOnly("request-source","Request source",Project::GetActive()->GetConfig().Rendering?"Authored project .hproj":"Built-in runtime defaults");
-        PropertyUI::ReadOnly("effective-source","Effective source","Launch policy + detected context; batching/shaders require restart");
-        const auto saved = Project::GetActive()->GetRendererRequests();
-        const bool dirty = saved.Backend != m_RenderingDraft.Backend || saved.VSync != m_RenderingDraft.VSync ||
-                           saved.TextureSlots != m_RenderingDraft.TextureSlots ||
-                           saved.ShaderLoading != m_RenderingDraft.ShaderLoading;
-        ImGui::TextDisabled(dirty ? "Unsaved rendering draft"
-                                  : "Saved project requests (or engine defaults)");
         const auto can = Availability(EditorAction::EditAsset);
         int backend = int(m_RenderingDraft.Backend);
         if (PropertyUI::Combo("backend", "Backend request", backend, "Automatic\0OpenGL\0Metal 4\0",
-                              {"CLI override > saved project > Automatic platform policy. Applies after restart.", nullptr, can.Reason})) {
+                              {"CLI override > saved project > Automatic platform policy. Applies after restart.",
+                               nullptr, can.Reason})) {
             m_RenderingDraft.Backend = RendererBackend(backend);
             m_RenderingAuthored = true;
         }
         const auto& launch = Application::Get().GetSpecification();
-        PropertyUI::ReadOnly("backend-requested", "Launch request", RendererPolicy::BackendName(launch.RequestedBackend));
-        PropertyUI::ReadOnly("backend-active", "Active backend", Renderer::GetAPI()==RendererAPI::API::Metal ? "Metal 4" : "OpenGL");
-        ImGui::TextWrapped("%s", launch.BackendCLIOverride ? "CLI override active; remove it to honor the saved project request." : "Launch uses saved project request or Automatic platform policy.");
+        PropertyUI::ReadOnly("backend-requested", "Launch request",
+                             RendererPolicy::BackendName(launch.RequestedBackend));
+        PropertyUI::ReadOnly("backend-active", "Active backend",
+                             Renderer::GetAPI() == RendererAPI::API::Metal ? "Metal 4" : "OpenGL");
+        if (launch.BackendCLIOverride)
+            ImGui::TextDisabled("Command line overrides the saved backend.");
         // Availability is probed once, without opening an inactive context/queue.
         static const auto availability = RendererAPI::GetBackendAvailability();
-        ImGui::TextWrapped("Metal 4 availability: %s", availability.Metal ? "Native device family checked; Apple Silicon / macOS 27+" : availability.MetalReason.c_str());
-        ImGui::TextWrapped("OpenGL availability: %s. Inactive backend limits are not queried.", availability.OpenGLReason.c_str());
         if (m_RenderingDraft.Backend == RendererBackend::Metal && !availability.Metal)
-            ImGui::TextWrapped("Explicit Metal request is unsupported here: %s. It can be saved for another machine; launch here with --opengl.", availability.MetalReason.c_str());
-        const auto& device = Renderer::GetCapabilities();
-        ImGui::SeparatorText("Active renderer capabilities");
-        PropertyUI::ReadOnly("active-device", "GPU", device.Device.c_str());
-        PropertyUI::ReadOnly("active-vendor", "Vendor", device.Vendor.c_str());
-        PropertyUI::ReadOnly("active-driver", "API / driver", device.Driver.c_str());
-        ImGui::TextWrapped("Limits source: %s", device.LimitsSource.c_str());
-        ImGui::TextWrapped("Texture slots / bindings / 2D / cube: %u / %u / %u / %u", device.MaxTextureSlots, device.MaxTextureBindings, device.MaxTextureSize, device.MaxCubeSize);
-        ImGui::TextWrapped("Uniform bindings / bytes / attributes: %u / %u / %u; color attachments / draw buffers: %u / %u", device.MaxUniformBindings, device.MaxUniformBlockBytes, device.MaxVertexAttributes, device.MaxColorAttachments, device.MaxDrawBuffers);
-        ImGui::TextWrapped("Device sample ceiling: %u; engine targets: 1 sample. Compute: %s", device.MaxSamples, device.Compute ? "Available" : "Unavailable in Hazel OpenGL 4.1 backend");
-        ImGui::TextWrapped("Targets: %s", device.TargetFormats.c_str());
-        ImGui::TextWrapped("Features: %s. HDR attachments and tone mapping; SDR display output.", device.Features.c_str());
-        ImGui::TextWrapped("Shader loading: %s", device.ShaderLoading.c_str());
+            ImGui::TextWrapped("Explicit Metal request is unsupported here: %s. It can be saved for another "
+                               "machine; launch here with --opengl.",
+                               availability.MetalReason.c_str());
+        PropertyUI::ReadOnly("active-device", "GPU", Renderer::GetCapabilities().Device.c_str());
         const bool resetVSync = true;
-        if (PropertyUI::Checkbox(
-                "vsync", "Runtime VSync", m_RenderingDraft.VSync, &resetVSync,
-                {"Requests swap interval 1 or 0. Driver/compositor timing is not measured.",
-                 nullptr, can.Reason}))
+        if (PropertyUI::Checkbox("vsync", "Runtime VSync", m_RenderingDraft.VSync, &resetVSync,
+                                 {"Requests swap interval 1 or 0. Driver/compositor timing is not measured.",
+                                  nullptr, can.Reason}))
             m_RenderingAuthored = true;
-        PropertyUI::ReadOnly("interval", "Current window interval",
-                             Application::Get().GetWindow().IsVSync() ? "1 submitted"
-                                                                      : "0 submitted");
-        ImGui::TextWrapped(
-            "Edit uses editor preference; Play/Simulate uses saved project request.");
-        int shader = int(m_RenderingDraft.ShaderLoading),
-            slots = int(m_RenderingDraft.TextureSlots);
-        const int resetSlots = 32;
-        if (PropertyUI::Combo(
-                "shader", "Shader loading", shader, "Automatic\0GLSL compatibility\0",
-                {"Auto chooses SPIR-V when available, otherwise shaderc/Cross to GLSL 410.",
-                 nullptr, can.Reason})) {
-            m_RenderingDraft.ShaderLoading = ShaderLoadingRequest(shader);
-            m_RenderingAuthored = true;
-        }
-        const auto &caps = Renderer::GetCapabilities();
-        const auto &current = Renderer::GetResolution();
-        PropertyUI::ReadOnly("shader-available", "Available paths",
-                             caps.ShaderLoading.c_str());
-        const auto loaded = Renderer2D::GetQuadShaderLoadingPath();
-        PropertyUI::ReadOnly("shader-effective", "Effective 2D program",
-                             caps.Metal ? "Offline Metal library" : loaded == Shader::ProgramLoadingPath::SPIRV ? "SPIR-V specialization"
-                             : loaded == Shader::ProgramLoadingPath::GeneratedGLSL
-                                 ? "Generated GLSL 410"
-                                 : "Legacy GLSL");
-        if (ImGui::CollapsingHeader("Advanced batching")) {
+        const auto& caps = Renderer::GetCapabilities();
+        const auto& current = Renderer::GetResolution();
+        if (ImGui::CollapsingHeader("Shaders and batching")) {
+            int shader = int(m_RenderingDraft.ShaderLoading), slots = int(m_RenderingDraft.TextureSlots);
+            const int resetSlots = 32;
+            if (PropertyUI::Combo("shader", "Shader loading", shader, "Automatic\0GLSL compatibility\0",
+                                  {"Auto chooses SPIR-V when available, otherwise shaderc/Cross to GLSL 410.",
+                                   nullptr, can.Reason})) {
+                m_RenderingDraft.ShaderLoading = ShaderLoadingRequest(shader);
+                m_RenderingAuthored = true;
+            }
+            PropertyUI::ReadOnly("shader-available", "Available paths", caps.ShaderLoading.c_str());
+            const auto loaded = Renderer2D::GetQuadShaderLoadingPath();
+            PropertyUI::ReadOnly("shader-effective", "Effective 2D program",
+                                 caps.Metal                                            ? "Offline Metal library"
+                                 : loaded == Shader::ProgramLoadingPath::SPIRV         ? "SPIR-V specialization"
+                                 : loaded == Shader::ProgramLoadingPath::GeneratedGLSL ? "Generated GLSL 410"
+                                                                                       : "Legacy GLSL");
+
             if (PropertyUI::DragInt(
                     "slots", "Texture batch slots", slots, 1, 2, 32, &resetSlots,
-                    {"Includes white. A smaller limit can increase draw calls; no quality change.",
-                     nullptr, can.Reason})) {
+                    {"Includes white. A smaller limit can increase draw calls; no quality change.", nullptr,
+                     can.Reason})) {
                 m_RenderingDraft.TextureSlots = uint32_t(slots);
                 m_RenderingAuthored = true;
             }
-            PropertyUI::ReadOnly(
-                "slot-available", "Available limit",
-                ("Device " + std::to_string(caps.MaxTextureSlots) + "; engine 32").c_str());
+            PropertyUI::ReadOnly("slot-available", "Available limit",
+                                 ("Device " + std::to_string(caps.MaxTextureSlots) + "; engine 32").c_str());
             PropertyUI::ReadOnly("slot-effective", "Effective now",
                                  std::to_string(current.Effective.TextureSlots).c_str());
         }
-        bool valid = true;
         try {
-            const auto desired =
-                RendererPolicy::Resolve(RendererPolicy::Settings(m_RenderingDraft), caps);
+            const auto desired = RendererPolicy::Resolve(RendererPolicy::Settings(m_RenderingDraft), caps);
+            if (m_RenderingDraft.ShaderLoading != ShaderLoadingRequest{} && !desired.ShaderReason.empty())
+                ImGui::TextWrapped("%s", desired.ShaderReason.c_str());
             if (!desired.TextureReason.empty())
                 ImGui::TextWrapped("%s; launch limit %u. Authored request retained.",
                                    desired.TextureReason.c_str(), desired.Effective.TextureSlots);
-            ImGui::TextWrapped("%s", desired.ShaderReason.c_str());
-            const auto pending = RendererPolicy::RestartReason(m_RenderingDraft, current, caps, launch.ProjectBackend);
+            const auto pending =
+                RendererPolicy::RestartReason(m_RenderingDraft, current, caps, launch.ProjectBackend);
             if (!pending.empty())
-                ImGui::TextWrapped("%s. Save requests, save wanted documents, close normally, and "
-                                   "launch this project again.",
-                                   pending.c_str());
-        } catch (const std::exception &e) {
-            valid = false;
+                ImGui::TextWrapped("Restart required. %s", pending.c_str());
+        } catch (const std::exception& e) {
             PropertyUI::Validation(e.what());
-        }
-        ImGui::BeginDisabled(!valid || !can);
-        if (ImGui::Button("Save rendering requests"))
-            SaveRenderingRequests(m_RenderingDraft);
-        ImGui::EndDisabled();
-        PropertyUI::Help(can.Reason);
-        ImGui::TextWrapped("This save preserves scene/asset drafts and other configuration. "
-                           "General Project Settings still stages reopening when saved below.");
-        if (ImGui::SmallButton("Detected device / editor graphics")) {
-            m_ShowPreferences = true;
-            m_PreferenceCategory = 2;
-            m_PreferenceSearch.clear();
-            m_Draft = m_Preferences;
         }
         ImGui::PopID();
     }
@@ -335,13 +407,8 @@ namespace Hazel {
         PropertyUI::Help(
             "Live for the main editor window in Edit; restored after Stop. Detached windows follow "
             "their existing ImGui swap behavior. Timing is not measured.");
-        PropertyUI::ReadOnly("swap-current", "Current submitted interval",
-                             Application::Get().GetWindow().IsVSync() ? "1" : "0");
         if (m_Editor.m_SceneState != EditorLayer::SceneState::Edit)
-            ImGui::TextWrapped("The current runtime uses the project's VSync request; editor "
-                               "preference applies after Stop.");
-        if (Project::GetActive() && ImGui::SmallButton("Project runtime rendering"))
-            m_ShowProject = true;
+            ImGui::TextWrapped("Editor VSync takes effect after Stop.");
         if (ImGui::CollapsingHeader("Advanced editor diagnostics")) {
             int debug = int(m_Draft.DebugOutput);
             if (PropertyUI::Combo(

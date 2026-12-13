@@ -1,3 +1,4 @@
+#include "UI/EditorIcons.h"
 #include "Hazel/ImGui/ImGuiLayer.h"
 #include "AuthoringPanel.h"
 #include "EditorLayer.h"
@@ -43,46 +44,22 @@ void AuthoringPanel::Toolbar()
 {
     const bool editing = m_Editor.m_SceneState == EditorLayer::SceneState::Edit;
     const bool paused = !editing && m_Editor.m_ActiveScene && m_Editor.m_ActiveScene->IsPaused();
-    const int count = paused ? 3 : 2;
-    const float gap = ImGui::GetStyle().ItemSpacing.x;
-    const float width = (ImGui::GetContentRegionAvail().x - (count+1)*gap) / count;
-    const float size = ImGui::GetFontSize();
-    ImGui::SetCursorPos({gap,2.f});
-    const auto actionButton = [&](const char *label, const Ref<Texture2D> &icon, RuntimeAction action, const char *help)
-    {
-        const auto available = RuntimeAvailability(action);
-        ImGui::BeginDisabled(!available);
-        const bool primary = action==RuntimeAction::Play || action==RuntimeAction::Stop;
-        if(primary) ImGui::PushStyleColor(ImGuiCol_Button,ImVec4(.16f,.33f,.42f,1));
-        const bool clicked = width>=ImGui::CalcTextSize(label).x + 6.f
-                           ? ImGui::Button(label,{width,0})
-                           : ImGui::ImageButton(label,ImGuiLayer::Texture(icon->GetEditorTexture()),{size,size});
-        if(primary) ImGui::PopStyleColor();
-        ImGui::EndDisabled();
-        PropertyUI::Help(available.Reason ? available.Reason : help);
-        if(clicked) InvokeRuntime(action);
+    const auto action = [&](const char* id, Icons::Icon icon, RuntimeAction command,
+                            const char* help, bool active = false) {
+        auto available = RuntimeAvailability(command);
+        if (Icons::Button(id,icon,available.Reason && !active ? available.Reason : help,
+                          active,bool(available),command==RuntimeAction::Play && editing))
+            InvokeRuntime(command);
     };
-    if (editing)
-    {
-        actionButton("Play", m_Editor.m_IconPlay, RuntimeAction::Play,
-              "Run the current scene draft; referenced assets use saved files. Unsaved assets prompt first.");
-        ImGui::SameLine();
-        actionButton("Simulate", m_Editor.m_IconSimulate, RuntimeAction::Simulate,
-              "Preview physics without scripts; uses the scene draft and saved assets. Unsaved assets prompt first.");
-    }
-    else
-    {
-        actionButton("Stop", m_Editor.m_IconStop, RuntimeAction::Stop,
-              "Stop runtime and return to the retained authored scene and selection.");
-        ImGui::SameLine();
-        actionButton(paused ? "Resume" : "Pause", paused ? m_Editor.m_IconPlay : m_Editor.m_IconPause,
-              RuntimeAction::TogglePause, paused ? "Resume runtime updates." : "Pause runtime updates; enables single-step.");
-        if (paused)
-        {
-            ImGui::SameLine();
-            actionButton("Step", m_Editor.m_IconStep, RuntimeAction::Step, "Advance one update while remaining paused.");
-        }
-    }
+    action("##play",Icons::Play,RuntimeAction::Play,"Play",m_Editor.m_SceneState==EditorLayer::SceneState::Play);
+    ImGui::SameLine();
+    action("##simulate",Icons::Simulate,RuntimeAction::Simulate,"Simulate physics",m_Editor.m_SceneState==EditorLayer::SceneState::Simulate);
+    ImGui::SameLine();
+    action("##pause",Icons::Pause,RuntimeAction::TogglePause,paused?"Resume":"Pause",paused);
+    ImGui::SameLine();
+    action("##step",Icons::Step,RuntimeAction::Step,"Step one frame");
+    ImGui::SameLine();
+    action("##stop",Icons::Stop,RuntimeAction::Stop,"Stop");
 }
 void AuthoringPanel::Caption() {
     auto &window = Application::Get().GetWindow();
@@ -223,7 +200,7 @@ void AuthoringPanel::Status()
         ImGui::SameLine();
     }
     if(!RenderingRestartReason().empty()) {
-        if(ImGui::SmallButton("Renderer restart pending"))m_ShowProject=true;
+        if(ImGui::SmallButton("Renderer restart pending")) { OpenProjectSettings(); m_ProjectCategory=3; }
         PropertyUI::Help(RenderingRestartReason().c_str());ImGui::SameLine();
     }
     ImGui::TextUnformatted(identity.c_str());

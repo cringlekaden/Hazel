@@ -27,7 +27,7 @@ Use disposable project copies and unique `HAZEL_DATA`/`HAZEL_SAVE_ROOT` for test
 
 ## Persistence and recovery
 
-Preferences/settings apply on explicit actions rather than rewriting each frame. Malformed/future preference files are preserved while defaults are used; explicit **Apply and Save** can preserve the original in `recovery/` before replacement. Concurrent/external preference changes are reported and require reloading the saved values. Session ownership uses a lease; secondary editor instances use private instance state instead of overwriting the primary session. Workspace identity is path-based, so relocating a project can select a new workspace.
+Use **Save** in Editor Preferences or Project Settings to keep edits and **Revert** to discard them. Malformed/future preference files are preserved while defaults are used; explicit **Save** can preserve the original in `recovery/` before replacement. Concurrent/external preference changes are reported and require reloading the saved values. Session ownership uses a lease; secondary editor instances use private instance state instead of overwriting the primary session. Workspace identity is path-based, so relocating a project can select a new workspace.
 
 Scene/prefab history is document-owned and survives Play/Stop; it resets on document replacement/recovery. Its cursor is not the sole dirty-state authority: native edits are compared exactly. Safe saves use checked sibling temporaries and atomic replacement, without promising power-loss durability or multi-writer merging. See [authoring contracts](authoring-reliability.md).
 
@@ -45,7 +45,7 @@ CPU faces/layouts and GPU glyph pages have separate admission/accounting. Active
 
 ## New scenes and presentation
 
-Project Settings exposes **New scene defaults**: content seed, runtime camera
+**Project Settings → New scenes** sets the content seed, runtime camera
 projection, world presentation/background/exposure and initial Planar/Orbit
 navigation. New Project offers working **2D** and **PBR** presets. The
 shared native scene factory writes camera FOV 45 degrees or orthographic size 10,
@@ -62,7 +62,11 @@ world content. Scene-referred supports direct PBR, prepared IBL and unlit world 
 fixed Neutral presentation, followed by exposure-independent screen UI. An
 incompatible lit/display combination reports its status. See [runtime color](color.md).
 
-Runtime performance/advanced renderer requests keep the existing project request
+The viewport **Rendering** popover and **Scene Settings** edit the same scene document. Changes take effect immediately and participate in Undo/Redo. Save the scene before closing. Presets set render scale, MSAA, bloom, shadows, occlusion and reflections together. They leave reconstruction unchanged.
+
+**Reconstruction** shows the saved choice. **Active** reports the current viewport path. MetalFX needs a compatible Metal device and eligible dimensions. On OpenGL a reduced render scale uses basic scaling, and TAA is inactive. Saving there preserves the requested provider and fallback. F9 temporarily changes viewport reconstruction without editing the scene. The editor camera, grid and object visibility belong to the project workspace. Exposure preview and Game view are temporary.
+
+Project rendering requests keep the existing project request
 and actual-context capability policy. Requested/effective batch/shader/debug
 values, limitation reasons and restart boundaries remain visible. Editor VSync
 and debug preferences have editor scope; the project's VSync request applies on

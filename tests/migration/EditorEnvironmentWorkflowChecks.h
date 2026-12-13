@@ -76,20 +76,20 @@ void EnvironmentWorkflowUpdate()
               "Preparation failed complete mips or dirtied authored history");
         ImGui::SetWindowPos("Scene Settings", {20, 20}, ImGuiCond_Always);
         ImGui::SetWindowSize("Scene Settings", {760, 650}, ImGuiCond_Always);
-        const auto settings = m_Editor.m_EditorScene->Presentation();
         a.m_ShowSceneSettings = true;
-        a.m_PresentationScene = m_Editor.m_EditorScene->GetIdentity();
-        a.m_ScenePresentationDraft = settings;
+        a.m_SceneCategory = 1;
         m_ImportPhase = 213;
         return;
     }
     if (m_ImportPhase == 215)
     {
-        Check(a.m_ScenePresentationDraft.Environment.Asset ==
+        Check(m_Editor.m_EditorScene->Presentation().Environment.Asset ==
                   "Native/Environments/NewEnvironment.henv",
               "Native scene environment named selector failed");
-        a.m_ScenePresentationDraft.Environment.Yaw = glm::radians(90.f);
-        a.m_ScenePresentationDraft.Environment.Gain = .75f;
+        auto settings=m_Editor.m_EditorScene->Presentation();
+        settings.Environment.Yaw = glm::radians(90.f);
+        settings.Environment.Gain = .75f;
+        a.PublishPresentation(settings);
         m_ImportPhase = 216;
         return;
     }
@@ -100,8 +100,8 @@ void EnvironmentWorkflowUpdate()
         Check(instance.Asset == "Native/Environments/NewEnvironment.henv" && instance.Gain == .75f,
               "Native scene environment Apply did not author values");
         a.m_ActiveDocument = EditorDocument::Scene;
-        Check(a.UndoRedo(false) && scene->Presentation().Environment.Asset.empty() &&
-                  a.UndoRedo(true) && scene->Presentation().Environment == instance,
+        Check(a.UndoRedo(false) && a.UndoRedo(false) && scene->Presentation().Environment.Asset.empty() &&
+                  a.UndoRedo(true) && a.UndoRedo(true) && scene->Presentation().Environment == instance,
               "Scene environment Undo/Redo");
         auto state = SceneSerializer(scene).CaptureAuthoredState();
         Check(m_Editor.SaveScene() && m_Editor.OpenScene(m_Editor.m_EditorScenePath) &&
@@ -415,7 +415,7 @@ void DrawEnvironmentWorkflow()
     }
     else if (m_ImportPhase == 216)
     {
-        if (activate("Scene Settings", "Apply scene settings"))
+        if (m_Editor.m_EditorScene->Presentation().Environment.Gain == .75f)
             m_ImportPhase = 217;
     }
     else if (m_ImportPhase == 218)

@@ -151,7 +151,7 @@ project "Hazel"
     -- The pinned Xcode generator omits file-filtered buildoptions. Use the
     -- native target setting so every Objective-C++ bridge has explicit ARC.
     xcodebuildsettings { ["GCC_PREFIX_HEADER"] = root .. "/Hazel/src/hzpch.h", ["CLANG_ENABLE_OBJC_ARC"] = "YES" }
-    removefiles { root .. "/Hazel/src/Platform/Windows/**", root .. "/Hazel/src/Platform/Linux/**" }
+    removefiles { root .. "/Hazel/src/Platform/GLFW/GLFWStartup.cpp", root .. "/Hazel/src/Platform/Windows/**", root .. "/Hazel/src/Platform/Linux/**" }
     defines { "HZ_PLATFORM_MACOS", "GL_SILENCE_DEPRECATION" }
     externalincludedirs { root .. "/Hazel/vendor/metal-cpp" }
     buildoptions { "-fblocks" } -- Metal-cpp completion/presentation callbacks

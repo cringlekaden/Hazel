@@ -14,6 +14,9 @@ class NavigationCamera : public Camera
                      float farClip = 1000);
     EditorNavigation Navigation() const { return m_Navigation; }
     void SetNavigation(EditorNavigation mode);
+    float FieldOfView() const { return glm::degrees(m_FOV); }
+    void SetFieldOfView(float degrees);
+    float ExposurePreviewStops = 0;
     void SetViewportSize(float width, float height);
     void RestorePlanar(glm::vec2 focus, float size);
     glm::vec2 PlanarFocus() const { return m_Planar.Focus; }

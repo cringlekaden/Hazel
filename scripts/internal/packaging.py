@@ -24,11 +24,15 @@ def load_project(path, configuration=None):
     native=subprocess.run([str(native_generator(configuration)),'validate',str(descriptor)],cwd=hz.ROOT,env=native_environment(),capture_output=True,text=True,encoding='utf-8',timeout=15)
     if native.returncode:raise RuntimeError(native.stderr.strip() or 'Native project schema validation failed')
     try:
-        data = yaml.safe_load(descriptor.read_text(encoding='utf-8'))
+        text = descriptor.read_text(encoding='utf-8')
+        data = yaml.safe_load(text)
     except yaml.YAMLError as error: raise RuntimeError('Cannot parse project ' + str(descriptor) + ': ' + str(error)) from error
     config = data.get('Project') if isinstance(data, dict) else None
     if not isinstance(config, dict) or any(not isinstance(config.get(k), str) or not config[k] for k in ('Name', 'StartScene', 'AssetDirectory', 'ScriptModulePath')):
         raise RuntimeError('Project requires Name, StartScene, AssetDirectory and ScriptModulePath')
+    if 'Application' in config:
+        # yaml-cpp treats these as strings, including display names like "On" or "2026".
+        config['Application'] = yaml.load(text, Loader=yaml.BaseLoader)['Project']['Application']
     assets = resolve_owned(descriptor.parent, config['AssetDirectory'])
     if not assets.is_dir(): raise RuntimeError('Missing asset root: ' + str(assets))
     for key in ('StartScene', 'ScriptModulePath'):
@@ -405,7 +409,7 @@ def copy_project(descriptor, assets, destination, files):
         relative = source.relative_to(assets)
         hz.copy_changed(source, destination/relative_root/relative)
     relocated = destination/relative_root
-    validate_sprites(relocated,list(project_files(relocated)))
+    validate_sprites(relocated, list(project_files(relocated)), destination/descriptor.name)
 
 
 @contextmanager
@@ -461,6 +465,8 @@ def package(app, project, output, archive_name=None):
         raise RuntimeError('Export/package support is not yet implemented for '+hz.SYSTEM)
     if archive_name and (app=='all' or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]*',archive_name)):
         raise RuntimeError('--name requires one application and a portable archive name')
+    from internal.branding import apply_identity, check_art
+    check_art(hz.ROOT)
     if hz.SYSTEM=='macos':
         from macos.packaging import package as macos_package
         return macos_package(app,project,output,archive_name)
@@ -498,6 +504,7 @@ def package(app, project, output, archive_name=None):
                 if not helper.is_file():raise RuntimeError('Build/stage matching HazelProject for native import authoring')
                 hz.copy_changed(helper,path/helper.name)
                 executables.append(path/helper.name)
+            apply_identity(path, name, config if project is not None else None)
             closure = native_closure(executables, path, runtime)
             metadata = {'commit': commit, 'configuration': 'Release', 'platform': hz.SYSTEM, 'architecture': hz.ARCHITECTURE, 'project': descriptor.name if project is not None else None, 'native_dependencies': closure, 'managed_runtime': managed_provenance(), 'source_dirty': bool(hz.output(['git', '-C', hz.ROOT, 'status', '--porcelain'])), 'libc': list(platform.libc_ver()) if hz.SYSTEM=='linux' else None, 'shader_tools': json.loads((hz.ROOT/'build/dependencies/install'/f'Release-{hz.SYSTEM}-{hz.ARCHITECTURE}/shader-tools.json').read_text())}
             if name == 'Hazelnut':

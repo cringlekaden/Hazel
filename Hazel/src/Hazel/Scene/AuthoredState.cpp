@@ -108,7 +108,22 @@ std::string SceneSerializer::CaptureAuthoredState(Entity only, const std::type_i
     State state;state.Filter=component;
     if (!only)
     {
-        state.Value(m_Scene->Presentation().Background);
+        const auto& presentation = m_Scene->Presentation();
+        state.Value(int(presentation.Reconstruction));
+        state.Value(presentation.TemporalAA);
+        state.Value(presentation.RenderScalePercent);
+        state.Value(presentation.OpaqueSamples);
+        const auto& ao = presentation.AmbientOcclusion;
+        state.Value(ao.Enabled); state.Value(ao.Quality); state.Value(ao.Radius);
+        state.Value(ao.Strength); state.Value(ao.Falloff);
+        const auto& shadows = presentation.Shadows;
+        state.Value(shadows.Enabled); state.Value(shadows.Resolution); state.Value(shadows.Distance);
+        state.Value(shadows.SplitLambda); state.Value(shadows.NormalBias);
+        state.Value(shadows.DepthBias); state.Value(shadows.Blend);
+        const auto& reflections = presentation.ScreenReflections;
+        state.Value(reflections.Enabled); state.Value(reflections.Quality); state.Value(reflections.Steps);
+        state.Value(reflections.Distance); state.Value(reflections.Thickness);
+        state.Value(presentation.Background);
         state.Value(m_Scene->Presentation().SceneReferred);
         state.Value(m_Scene->Presentation().Exposure);
         const auto& bloom = m_Scene->Presentation().Bloom;

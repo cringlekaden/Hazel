@@ -1,3 +1,4 @@
+#include "UI/EditorIcons.h"
 #include "UI/MaterialPreview.h"
 #include "UI/CameraExposureUI.h"
 #include "AuthoringPanel.h"
@@ -15,6 +16,8 @@
 #include "Hazel/Utils/PlatformUtils.h"
 #include "Hazel/Utils/Process.h"
 #include "LoadingUI.h"
+#include "EditorBrand.h"
+#include "Hazel/Project/ApplicationImage.h"
 #include "ScenePresentationCommand.h"
 #include "UI/PropertyUI.h"
 #include <ImGuizmo.h>
@@ -128,6 +131,7 @@ AuthoringPanel::AuthoringPanel(EditorLayer &editor) : m_Editor(editor), m_Consol
     Application::Get().GetWindow().SetVSync(m_Preferences.VSync);
     if(!m_State->Diagnostic.empty())Notify(m_State->Diagnostic,spdlog::level::warn);
     ImGui::GetIO().FontGlobalScale = m_Preferences.UIScale*std::clamp(Application::Get().GetWindow().GetContentScale(),.75f,2.f);
+    PropertyUI::ApplyEditorStyle();
     m_Editor.m_ShowPhysicsColliders = m_Preferences.ShowColliders;
     if (!m_PreferenceRecovery.empty())
         Notify(m_PreferenceRecovery,spdlog::level::warn);
@@ -185,6 +189,10 @@ void AuthoringPanel::BindProject(const ProjectWorkspace* relocatedWorkspace)
     m_RestoreRelocatedAssets = relocatedWorkspace != nullptr;
     m_RelocationNeedsReopen = false;
     ++m_ProjectGeneration;
+    m_IconPreview = {};
+    m_SplashPreview = {};
+    m_IconPicker = {};
+    m_SplashPicker = {};
     m_PinnedSetupOperation = 0;
     m_RepairInstructions = SetupOperation::None;
     if (!relocatedWorkspace)
@@ -364,7 +372,6 @@ void AuthoringPanel::BindProject(const ProjectWorkspace* relocatedWorkspace)
         if (!m_SceneHistory.Execute(scene,CreateScope<ScenePresentationCommand>(scene,settings)))
             return m_Editor.ActionFailed(m_SceneHistory.TakeDiagnostic());
         m_ActiveDocument = EditorDocument::Scene;
-        m_PresentationScene = 0;
         Notify("Environment applied. Save the scene to keep this assignment.");
         return true;
     };
@@ -581,21 +588,11 @@ void AuthoringPanel::BindProject(const ProjectWorkspace* relocatedWorkspace)
     m_PrefabSourceID = m_PrefabSourceScene = 0;
     m_ActiveDocument = EditorDocument::Scene;
     m_DocumentFocus.reset();
-    if (m_ShowProject && !relocatedWorkspace)
-    {
-        const auto &config = Project::GetActive()->GetConfig();
-        m_ProjectName = config.Name;
-        m_SceneDefaultsDraft=config.SceneDefaults;
-        m_ScriptProject = config.ScriptProject;
-        m_SaveNamespace = config.SaveNamespace;
-        m_CollisionLayers = config.CollisionLayers;
-        m_Startup = config.StartScene.generic_u8string();
-        m_AssetDirectory = config.AssetDirectory.generic_u8string();
-        m_Module = config.ScriptModulePath.generic_u8string();
-    }
+    if (m_ShowProject && !relocatedWorkspace) OpenProjectSettings();
     MarkSceneSaved();
     RememberProject();
     if(!m_MissingProject.empty()){m_PreviousWorkspace=m_MissingProject;m_MissingProject.clear();}
+    m_Editor.m_GameView=false;
     m_WorkspaceProject=m_Editor.m_ProjectPath;
     m_Workspace=relocatedWorkspace ? *relocatedWorkspace : m_State->LoadWorkspace(m_WorkspaceProject);
     if(!m_Workspace.HasNavigation)m_Workspace.Navigation=Project::GetActive()->GetConfig().SceneDefaults.Navigation;
@@ -641,7 +638,11 @@ void AuthoringPanel::Tick(double timestep)
     const auto snapshot=EditorState::Encode(m_State->Session)+EditorState::Encode(m_Workspace);
     if(snapshot!=m_PendingState){m_PendingState=snapshot;m_StateChanged=m_StateClock;}
     else if(snapshot!=m_WrittenState && m_StateClock-m_StateChanged>=1){FlushWorkspace();m_WrittenState=snapshot;}
-    ImGui::GetIO().FontGlobalScale=m_Preferences.UIScale*std::clamp(Application::Get().GetWindow().GetContentScale(),.75f,2.f);
+    const float scale=m_Preferences.UIScale*std::clamp(Application::Get().GetWindow().GetContentScale(),.75f,2.f);
+    if (ImGui::GetIO().FontGlobalScale!=scale) {
+        ImGui::GetIO().FontGlobalScale=scale;
+        PropertyUI::ApplyEditorStyle();
+    }
 }
 void AuthoringPanel::PollTools()
 {
@@ -822,6 +823,8 @@ void AuthoringPanel::Shortcuts()
             m_Editor.ReloadScripts();
         return;
     }
+    if (viewportFocused && ImGui::IsKeyPressed(ImGuiKey_G,false) && m_Editor.m_SceneState!=EditorLayer::SceneState::Play)
+        m_Editor.m_GameView=!m_Editor.m_GameView;
     if (viewportFocused && Availability(EditorAction::EditScene) && !ImGuizmo::IsUsing())
     {
         if (ImGui::IsKeyPressed(ImGuiKey_Q, false))
@@ -846,26 +849,31 @@ void AuthoringPanel::Shortcuts()
 }
 void AuthoringPanel::ProjectLauncher()
 {
-    if (m_ShowNew)
+    if (m_ShowNew || m_ShowAbout)
         return;
     const auto min = ImGui::GetWindowContentRegionMin();
     const auto max = ImGui::GetWindowContentRegionMax();
-    const float width = std::min(350.f, max.x - min.x);
-    if (width < ImGui::GetFontSize() * 8)
-        return;
-    ImGui::SetCursorPos({min.x + (max.x - min.x - width) * .5f,
-                         min.y + (max.y - min.y) * .33f});
+    const float width = std::min(490.f, max.x - min.x - 16);
+    if (width < ImGui::GetFontSize() * 8) return;
     const auto recent = std::min<size_t>(3, m_Preferences.RecentProjects.size());
-    const float rows = recent ? 4.f + float(recent) : 3.f;
-    ImGui::BeginChild("Project launcher", {width, ImGui::GetFrameHeightWithSpacing() * rows}, true);
-    ImGui::SeparatorText("Projects");
+    const float height = std::min(max.y-min.y, width*262/1200 + 112 + (recent ? (recent+1)*ImGui::GetFrameHeightWithSpacing() : 0));
+    ImGui::SetCursorPos({min.x + (max.x-min.x-width)*.5f, min.y + (max.y-min.y-height)*.42f});
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(.083f,.103f,.115f,1));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {16, 14});
+    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 7.f);
+    ImGui::BeginChild("Project launcher", {width,height}, true);
+    ImGui::PopStyleVar(2);
+    ImGui::PopStyleColor();
+    EditorBrand::Image(m_Hero, "Brand/hero.png", ImGui::GetContentRegionAvail().x);
+    ImGui::Spacing();
+    const float half = (ImGui::GetContentRegionAvail().x-ImGui::GetStyle().ItemSpacing.x)*.5f;
     ImGui::BeginDisabled(!Availability(EditorAction::CreateProject));
-    if (PropertyUI::PrimaryButton("New Project..."))
+    if (EditorBrand::Action("New Project...", {half, 32}))
         m_ShowNew = true;
     ImGui::EndDisabled();
-    PropertyUI::WrapButton("Open Project...");
+    ImGui::SameLine();
     ImGui::BeginDisabled(!Availability(EditorAction::ReplaceProject));
-    if (ImGui::Button("Open Project..."))
+    if (ImGui::Button("Open Project...", {-1,32}))
         Guard(OperationIntent::OpenProject, [this] { return m_Editor.OpenProject(); });
     if (!m_Preferences.RecentProjects.empty())
     {
@@ -886,6 +894,8 @@ void AuthoringPanel::ProjectLauncher()
         }
     }
     ImGui::EndDisabled();
+    ImGui::Spacing();
+    ImGui::TextColored({.64f,.71f,.70f,1}, "Hazelnut  /  %s", EditorBrand::BuildLabel().c_str());
     ImGui::EndChild();
 }
 
@@ -996,22 +1006,11 @@ void AuthoringPanel::Menus()
     {
         bool project = bool(Project::GetActive());
         if(ImGui::MenuItem("Scene Settings...",nullptr,false,bool(Availability(EditorAction::EditScene)))) {
-            m_ShowSceneSettings=true;m_PresentationScene=0;
+            m_ShowSceneSettings=true;
         }
-        if (ImGui::MenuItem("Project Settings...", nullptr, false, project))
-        {
-            auto &config = Project::GetActive()->GetConfig();
-            m_ProjectName = config.Name;
-        m_SceneDefaultsDraft=config.SceneDefaults;
-            m_ScriptProject = config.ScriptProject;
-            m_SaveNamespace = config.SaveNamespace;
-            m_CollisionLayers = config.CollisionLayers;
-            m_Startup = config.StartScene.generic_u8string();
-            m_AssetDirectory = config.AssetDirectory.generic_u8string();
-            m_Module = config.ScriptModulePath.generic_u8string();
-            m_UIBindings.Values=Project::GetActive()->GetUIBindings();m_UIBindings.CancelCapture();
-            m_ShowProject = true;
-            m_ProjectChoicesLoaded = false;
+        if (ImGui::MenuItem("Project Settings...", nullptr, false, project)) {
+            if (!m_ShowProject) OpenProjectSettings();
+            ImGui::SetWindowFocus("Project Settings");
         }
         if (ImGui::MenuItem("Create Script...", nullptr, false,
                             bool(Availability(EditorAction::EditAsset))))
@@ -1086,6 +1085,7 @@ void AuthoringPanel::Menus()
         ImGui::MenuItem("Scene Hierarchy",nullptr,&m_Editor.m_SceneHierarchyPanel.HierarchyVisible);
         ImGui::MenuItem("Properties",nullptr,&m_Editor.m_SceneHierarchyPanel.PropertiesVisible);
         if(m_Editor.m_ContentBrowserPanel)ImGui::MenuItem("Content Browser",nullptr,&m_Editor.m_ContentBrowserPanel->Visible);
+        ImGui::MenuItem("Game view","G",&m_Editor.m_GameView);
         ImGui::MenuItem("Statistics",nullptr,&m_Editor.m_ShowStats);
         if (ImGui::MenuItem("Diagnostics...", nullptr, m_ShowDiagnostics))
         {
@@ -1124,50 +1124,77 @@ void AuthoringPanel::Menus()
         }
         ImGui::EndMenu();
     }
+    if (ImGui::BeginMenu("Help"))
+    {
+        if (ImGui::MenuItem("About Hazelnut")) m_ShowAbout = true;
+        ImGui::EndMenu();
+    }
 }
 void AuthoringPanel::Preferences()
 {
     if (!m_ShowPreferences)
         return;
-    ImGui::SetNextWindowPos(
-        ImVec2(ImGui::GetMainViewport()->WorkPos.x + 40, ImGui::GetMainViewport()->WorkPos.y + 40),
-        ImGuiCond_FirstUseEver);
-    ImGui::SetNextWindowSize({580, 500}, ImGuiCond_FirstUseEver);
+    Icons::SettingsWindow();
     ImGui::Begin("Editor Preferences", &m_ShowPreferences);
     if (!m_PreferenceRecovery.empty())
     {
         ImGui::TextWrapped("%s", m_PreferenceRecovery.c_str());
-        ImGui::TextWrapped("Recent projects stay in memory until recovery. Apply "
-                           "and Save explicitly "
-                           "replaces the preserved file with these preferences.");
+        ImGui::TextWrapped("Save backs up the unreadable file before replacing it.");
         ImGui::Separator();
     }
-    ImGui::TextDisabled("Applies to this editor profile");
-    if (ImGui::CollapsingHeader("Storage"))
+    if (ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows) && !ImGui::IsAnyItemActive() &&
+        !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel) &&
+        ImGui::IsKeyPressed(ImGuiKey_Escape))
+        m_ShowPreferences = false;
+    static constexpr Icons::Category pages[] = {{Icons::Palette, "Appearance"},
+                                                {Icons::Code, "Tools"},
+                                                {Icons::Monitor, "Graphics"},
+                                                {Icons::Application, "Workspace"}};
+    PropertyUI::Text("preference-search", "Find settings", m_PreferenceSearch);
+    const float footer = ImGui::GetFrameHeightWithSpacing() + 8;
+    if (m_PreferenceSearch.empty())
+        Icons::Categories(pages, m_PreferenceCategory, "Preferences body", footer);
+    else
+    {
+        ImGui::BeginChild("Preferences results", {0, -footer});
+        ImGui::SeparatorText("Search results");
+    }
+    auto matches = [&](const char* names, int category)
+    {
+        if (m_PreferenceSearch.empty())
+            return m_PreferenceCategory == category;
+        std::string query = m_PreferenceSearch;
+        std::transform(query.begin(), query.end(), query.begin(),
+                       [](unsigned char c) { return char(std::tolower(c)); });
+        return std::string(names).find(query) != std::string::npos;
+    };
+    const bool general = matches("general appearance ui scale colliders caption native window", 0);
+    const bool tools = matches("tools python sdk script editor executable compiler", 1);
+    const bool graphics = matches("graphics renderer api version vendor device driver texture samples debug "
+                                  "shader capabilities vsync swap interval diagnostics",
+                                  2);
+    const bool workspace =
+        matches("workspace restore startup session storage project scene layout folder reset", 3);
+    if (!general && !tools && !graphics && !workspace)
+        ImGui::TextWrapped("No matching settings. Clear search to choose a category.");
+    if (general)
+    {
+        PropertyUI::SliderFloat("ui-scale", "UI scale", m_Draft.UIScale, .8f, 2, "%.2f");
+        PropertyUI::Checkbox("colliders", "Collider overlay", m_Draft.ShowColliders);
+    }
+    if (workspace)
+    {
         PropertyUI::ReadOnly("location", "Settings file",
                              EditorPreferences::Location().generic_u8string().c_str());
-    PropertyUI::Text("preference-search","Find settings",m_PreferenceSearch);
-    if(!m_PreferenceSearch.empty() && ImGui::SmallButton("Clear search"))m_PreferenceSearch.clear();
-    for(int category=0;category<3;++category){const char* names[]={"General","Developer Tools","Graphics"};if(category)PropertyUI::WrapButton(names[category]);if(ImGui::Button(names[category]))m_PreferenceCategory=category;}
-    auto matches=[&](const char* names,int category){if(m_PreferenceSearch.empty())return m_PreferenceCategory==category;std::string query=m_PreferenceSearch;std::transform(query.begin(),query.end(),query.begin(),[](unsigned char c){return char(std::tolower(c));});return std::string(names).find(query)!=std::string::npos;};
-    const bool general=matches("general startup workspace project scene layout ui scale colliders caption native window",0);
-    const bool tools=matches("tools python sdk script editor executable compiler",1);
-    const bool graphics=matches("graphics renderer api version vendor device driver texture samples debug shader capabilities vsync swap interval diagnostics",2);
-    if(!general&&!tools&&!graphics)ImGui::TextWrapped("No matching settings. Clear search to choose a category.");
-    if(general) {
-    PropertyUI::SliderFloat("ui-scale", "UI scale", m_Draft.UIScale, .8f, 2, "%.2f");
-    PropertyUI::Checkbox("colliders", "Collider overlay", m_Draft.ShowColliders);
-    if(ImGui::CollapsingHeader("Workspace / startup",ImGuiTreeNodeFlags_DefaultOpen)) {
-        PropertyUI::Checkbox("restore-session","Reopen last project / scene",m_Draft.RestoreSession);
+        PropertyUI::Checkbox("restore-session", "Reopen last project / scene", m_Draft.RestoreSession);
 
         WorkspaceControls();
-    }
     }
     if (tools)
     {
         const bool automatic = m_Draft.SDK.empty() && m_Draft.Python.empty();
         ImGui::TextUnformatted(automatic ? "Automatic tool selection" : "Custom tool selection");
-        ImGui::TextWrapped("Build and Export check their tools when started. Saved changes apply to the next operation.");
+        PropertyUI::Help("Build and Export check these tools at launch.");
         if (ImGui::CollapsingHeader("Machine overrides", automatic ? 0 : ImGuiTreeNodeFlags_DefaultOpen))
         {
             PathInput("Build tools folder", m_Draft.SDK, true);
@@ -1188,42 +1215,57 @@ void AuthoringPanel::Preferences()
             ImGui::SetWindowFocus("Diagnostics");
         }
     }
-    if(general) {
-        PropertyUI::Checkbox("custom-caption","Custom editor caption",m_Draft.CustomCaption);
-        PropertyUI::Help("Opt-in Windows frame integration. Unsupported platforms keep native decorations; detached windows always retain their own native frame.");
-        const auto& caption=Application::Get().GetWindow().GetCaptionState();
-        PropertyUI::ReadOnly("caption-effective","Effective caption",caption.Custom?"Custom":"Native");
-        ImGui::TextWrapped("%s",caption.Reason.c_str());
+    if (general)
+    {
+        PropertyUI::Checkbox("custom-caption", "Custom editor caption", m_Draft.CustomCaption);
+        PropertyUI::Help("Opt-in Windows frame integration. Unsupported platforms keep native decorations; "
+                         "detached windows always retain their own native frame.");
+        const auto& caption = Application::Get().GetWindow().GetCaptionState();
+        PropertyUI::ReadOnly("caption-effective", "Effective caption", caption.Custom ? "Custom" : "Native");
+        PropertyUI::Help(caption.Reason.c_str());
     }
-    if (graphics) EditorRendering();
+    if (graphics)
+        EditorRendering();
+    ImGui::EndChild();
+    ImGui::Separator();
     bool paths = (m_Draft.Python.empty() || Path(m_Draft.Python).is_absolute()) &&
                  (m_Draft.SDK.empty() || Path(m_Draft.SDK).is_absolute()) &&
                  (m_Draft.ScriptEditor.empty() || Path(m_Draft.ScriptEditor).is_absolute());
     if (!paths)
         ImGui::TextWrapped("Tool locations must be absolute paths.");
     ImGui::BeginDisabled(!paths || m_Tools.Busy());
-    if (PropertyUI::PrimaryButton("Apply and Save"))
+    if (PropertyUI::PrimaryButton("Save"))
         try
         {
+            // Opening a project and saving Console preferences can advance our own
+            // accepted file while this form is open. Save still checks disk under lease.
+            m_Draft.AcceptedBytes = m_Preferences.AcceptedBytes;
+            m_Draft.ObservedExists = m_Preferences.ObservedExists;
+            m_Draft.Invalid = m_Preferences.Invalid;
             m_Draft.RecentProjects = m_Preferences.RecentProjects;
             m_Draft.Save(true);
             m_PreferenceRecovery.clear();
             m_Preferences = m_Draft;
             Application::Get().GetWindow().SetCustomCaption(m_Preferences.CustomCaption);
-            ImGui::GetIO().FontGlobalScale = m_Preferences.UIScale*std::clamp(Application::Get().GetWindow().GetContentScale(),.75f,2.f);
+
             m_Editor.m_ShowPhysicsColliders = m_Preferences.ShowColliders;
-            if(m_Editor.m_SceneState==EditorLayer::SceneState::Edit)RestoreEditorVSync();
-            else ApplyRuntimeVSync();
+            if (m_Editor.m_SceneState == EditorLayer::SceneState::Edit)
+                RestoreEditorVSync();
+            else
+                ApplyRuntimeVSync();
             Notify("Preferences saved.");
-            m_Console.CaptureLevel=m_Preferences.ConsoleCapture;
+            m_Console.CaptureLevel = m_Preferences.ConsoleCapture;
         }
-        catch (const std::exception &error)
+        catch (const std::exception& error)
         {
             m_Editor.ActionFailed(error.what());
         }
     ImGui::EndDisabled();
     ImGui::SameLine();
-    if(ImGui::Button("Revert draft")){m_Draft=m_Preferences;}
+    if (ImGui::Button("Revert"))
+    {
+        m_Draft = m_Preferences;
+    }
     PropertyUI::WrapButton("Reset to defaults");
     if (ImGui::Button("Reset to defaults"))
     {
@@ -1253,7 +1295,7 @@ void AuthoringPanel::DeviceDiagnostics()
         PropertyUI::ReadOnly("debug-output","GL debug callback",caps.DebugOutput?"Supported":"Unavailable");
         PropertyUI::ReadOnly("line-range","Line width range",(std::to_string(caps.MinLineWidth)+" to "+std::to_string(caps.MaxLineWidth)).c_str());
         if(ImGui::Button("Copy device report"))CopyDeviceReport();
-        ImGui::TextWrapped("Select opaque geometry MSAA in Scene Settings. Picking and UI use the native pixel grid.");
+
     }
 }
 
@@ -1289,11 +1331,19 @@ void AuthoringPanel::RefreshProjectChoices()
 }
 void AuthoringPanel::ProjectSettings()
 {
-    if (!m_ShowProject || !Project::GetActive()){m_UIBindings.CancelCapture();return;}
-    ImGui::SetNextWindowPos(
-        ImVec2(ImGui::GetMainViewport()->WorkPos.x + 40, ImGui::GetMainViewport()->WorkPos.y + 40),
-        ImGuiCond_FirstUseEver);
-    ImGui::SetNextWindowSize({580, 500}, ImGuiCond_FirstUseEver);
+    if (!m_ShowProject || !Project::GetActive())
+    {
+        m_UIBindings.CancelCapture();
+        if (m_IconPicker.Assets || m_SplashPicker.Assets)
+        {
+            m_IconPreview = {};
+            m_SplashPreview = {};
+            m_IconPicker = {};
+            m_SplashPicker = {};
+        }
+        return;
+    }
+    Icons::SettingsWindow();
     if (!ImGui::Begin("Project Settings", &m_ShowProject))
     {
         m_UIBindings.CancelCapture();
@@ -1301,131 +1351,52 @@ void AuthoringPanel::ProjectSettings()
         return;
     }
     ImGui::PushID(m_Editor.m_ProjectPath.generic_u8string().c_str());
-    ImGui::TextDisabled("Applies to everyone who opens this project");
-    ImGui::TextWrapped("Save writes the project descriptor and reopens the project. Rendering changes that need a restart are marked below.");
-    PropertyUI::Text("Display name", "Display name", m_ProjectName);
-    PropertyUI::ReadOnly("script-build", "Script identifier", m_ScriptProject.c_str());
-    PropertyUI::Help("Set at creation to match the Premake workspace and "
-                     "assembly. Renaming requires SDK changes.");
-    PropertyUI::Text("Save namespace", "Save namespace", m_SaveNamespace);
-    PropertyUI::Help("Stable game identity for durable player saves; blank disables SaveData. Editor Play uses isolated memory. Renaming starts a separate save history.");
-    PropertyUI::Text("Assets folder", "Assets folder", m_AssetDirectory);
-    auto root = m_Editor.m_ProjectPath.parent_path() / Path(m_AssetDirectory);
-    if (!m_ProjectChoicesLoaded || m_ProjectChoiceRoot != root)
+    if (ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows) && !ImGui::IsAnyItemActive() &&
+        !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel) &&
+        ImGui::IsKeyPressed(ImGuiKey_Escape))
+        m_ShowProject = false;
+    static constexpr Icons::Category pages[] = {
+        {Icons::Application, "Application"}, {Icons::Folder, "General"}, {Icons::Box, "New scenes"},
+        {Icons::Quality, "Rendering"},       {Icons::Input, "Input"},    {Icons::Physics, "Physics"},
+        {Icons::Code, "Scripting"}};
+    Icons::Categories(pages, m_ProjectCategory,
+                      m_ProjectCategory == 0 ? "Application settings" : "Project options",
+                      ImGui::GetFrameHeightWithSpacing() + 8);
+    if (m_ProjectCategory != 4)
+        m_UIBindings.CancelCapture();
+    if (m_ProjectCategory == 0)
+        ApplicationSettings();
+    else
+        ProjectOptions();
+    ImGui::EndChild();
+    bool renderingValid = true;
+    try
     {
-        m_ProjectChoiceRoot = root;
-        m_ProjectChoicesLoaded = false;
-        // Typing a path invalidates choices, but never scans on every keystroke.
-        if (ImGui::Button("Load scene / assembly choices"))
-            RefreshProjectChoices();
+        RendererPolicy::Validate(m_RenderingDraft);
     }
-    else if (ImGui::Button("Refresh scene / assembly choices"))
-        RefreshProjectChoices();
+    catch (const std::exception&)
     {
-        PropertyUI::Row row("startup", "Startup scene");
-        if (ImGui::BeginCombo("##value", m_Startup.c_str()))
-        {
-            if (!m_ProjectChoicesLoaded)
-                RefreshProjectChoices();
-            for (const auto &choice : m_SceneChoices)
-                if (ImGui::Selectable(choice.c_str(), choice == m_Startup))
-                    m_Startup = choice;
-            ImGui::EndCombo();
-        }
+        renderingValid = false;
     }
-    {
-        PropertyUI::Row row("module", "Script assembly");
-        if (ImGui::BeginCombo("##value", m_Module.c_str()))
-        {
-            if (!m_ProjectChoicesLoaded)
-                RefreshProjectChoices();
-            for (const auto &choice : m_ModuleChoices)
-                if (ImGui::Selectable(choice.c_str(), choice == m_Module))
-                    m_Module = choice;
-            ImGui::EndCombo();
-        }
-    }
-    if(ImGui::CollapsingHeader("New scene defaults",ImGuiTreeNodeFlags_DefaultOpen)) {
-        ImGui::TextWrapped("Seeds future scenes and fresh workspaces. Existing scenes, cameras and editor views keep their own values.");
-        int projection=m_SceneDefaultsDraft.Perspective?1:0;
-        if (PropertyUI::Combo("initial-projection", "Camera projection", projection,
-                              "Orthographic\0Perspective\0"))
-            m_SceneDefaultsDraft.Perspective = projection == 1;
-        int navigation=int(m_SceneDefaultsDraft.Navigation);
-        if(PropertyUI::Combo("initial-navigation","Editor navigation",navigation,"Planar\0Orbit\0"))m_SceneDefaultsDraft.Navigation=EditorNavigation(navigation);
-        int content = m_SceneDefaultsDraft.DirectStarter ? 1 : 0;
-        if (PropertyUI::Combo("initial-content", "Starter content", content,
-                              "Unlit 2D\0Native PBR cube + neutral environment\0"))
-        {
-            m_SceneDefaultsDraft.DirectStarter = content == 1;
-            if (content == 1) {
-                if (!m_SceneDefaultsDraft.Presentation.SceneReferred)
-                    m_SceneDefaultsDraft.Presentation.Exposure.Mode = ExposureMode::Automatic;
-                m_SceneDefaultsDraft.Presentation.SceneReferred = true;
-                if(m_SceneDefaultsDraft.Presentation.Environment.Asset.empty())m_SceneDefaultsDraft.Presentation.Environment.Asset="Native/Environment_v1/Neutral.henv";
-            }
-        }
-        int mode = m_SceneDefaultsDraft.Presentation.SceneReferred ? 1 : 0;
-        if (PropertyUI::Combo("initial-presentation", "World presentation", mode,
-                              "Display-referred\0Scene-referred (Neutral)\0"))
-        {
-            m_SceneDefaultsDraft.Presentation.SceneReferred = mode == 1;
-            m_SceneDefaultsDraft.Presentation.Exposure = {};
-            if (mode) m_SceneDefaultsDraft.Presentation.Exposure.Mode = ExposureMode::Automatic;
-            if (!mode) {
-                m_SceneDefaultsDraft.Presentation.TemporalAA=false;
-                m_SceneDefaultsDraft.Presentation.Reconstruction=ReconstructionMode::Basic;
-                m_SceneDefaultsDraft.Presentation.OpaqueSamples=1;
-                m_SceneDefaultsDraft.Presentation.ScreenReflections.Enabled=false;
-                m_SceneDefaultsDraft.Presentation.Bloom.Enabled = false;
-            }
-        }
-        if (mode) DrawCameraExposure(m_SceneDefaultsDraft.Presentation.Exposure);
-        if(mode) DrawSceneReconstruction(m_SceneDefaultsDraft.Presentation);
-        if (mode) PropertyUI::Checkbox("initial-bloom", "HDR bloom", m_SceneDefaultsDraft.Presentation.Bloom.Enabled);
-        if (mode) PropertyUI::Checkbox("initial-ssr","Screen-space reflections",m_SceneDefaultsDraft.Presentation.ScreenReflections.Enabled);
-        if(mode){auto &environment=m_SceneDefaultsDraft.Presentation.Environment;auto prior=environment.Asset;
-            AssetPicker("initial-environment","Initial environment",environment.Asset,".henv",Project::GetActive()->GetAssets(),m_DefaultEnvironmentPicker);
-            if(environment.Asset.empty()&&!prior.empty())environment=SceneEnvironment{};
-            ImGui::TextWrapped("The bundled neutral environment is copied when creating native PBR content. Existing scenes retain their own environment.");}
-        if(!mode&&!m_SceneDefaultsDraft.Presentation.Environment.Asset.empty()&&ImGui::Button("Clear initial environment"))m_SceneDefaultsDraft.Presentation.Environment={};
-        PropertyUI::Color("initial-background","Background",&m_SceneDefaultsDraft.Presentation.Background.x,{},false);
-        ImGui::TextWrapped("Picker displays sRGB; stored linear RGB. New cameras use size 10 or 45 degrees and near .1/far 100. Native cube content is framed at z=3; 2D uses z=10.");
-        ImGui::BeginDisabled(!Availability(EditorAction::EditAsset));
-        if(ImGui::Button("Save new-scene defaults"))SaveNewSceneDefaults();
-        ImGui::EndDisabled();
-    }
-    ProjectRendering();
-    if(ImGui::CollapsingHeader("UI / input")){
-        ImGui::TextWrapped("Project defaults for Play and Nutella. Player overrides use project-scoped user data. Ctrl/Alt/Super chords remain editor-owned.");
-        m_UIBindings.Draw(bool(Availability(EditorAction::EditAsset)));
-        if(ImGui::Button("Revert binding form")){m_UIBindings.Values=Project::GetActive()->GetUIBindings();m_UIBindings.CancelCapture();}
-    }else m_UIBindings.CancelCapture();
-    bool renderingValid=true;try{RendererPolicy::Validate(m_RenderingDraft);}catch(const std::exception&){renderingValid=false;}
-    if (ImGui::CollapsingHeader("3D collision layers"))
-    {
-        for (size_t index = 0; index < m_CollisionLayers.size(); ++index)
-        {
-            const std::string label = "Bit " + std::to_string(index);
-            PropertyUI::Text(label.c_str(), label.c_str(), m_CollisionLayers[index]);
-        }
-        if (m_CollisionLayers.size() < 32 && ImGui::Button("Add collision layer"))
-            m_CollisionLayers.emplace_back("Layer " + std::to_string(m_CollisionLayers.size()));
-        if (!ProjectConfig::ValidCollisionLayers(m_CollisionLayers)) ImGui::TextWrapped("Use a unique name of 1–64 bytes for each bit.");
-    }
-    bool valid = ProjectConfig::ValidCollisionLayers(m_CollisionLayers) && m_UIBindings.Valid() && renderingValid && (m_SaveNamespace.empty() || RuntimeStorage::ValidName(m_SaveNamespace)) && !m_ProjectName.empty() && Portable(m_AssetDirectory) && Portable(m_Startup) &&
+    bool valid = ProjectConfig::ValidCollisionLayers(m_CollisionLayers) && m_UIBindings.Valid() &&
+                 renderingValid && (m_SaveNamespace.empty() || RuntimeStorage::ValidName(m_SaveNamespace)) &&
+                 !m_ProjectName.empty() && Portable(m_AssetDirectory) && Portable(m_Startup) &&
                  Portable(m_Module);
     if (!valid)
         ImGui::TextWrapped("Choose project-relative assets, startup scene "
                            "and intended script assembly, "
                            "and a valid script build identifier.");
-    ImGui::BeginDisabled(!valid || !Availability(EditorAction::EditAsset));
-    if (PropertyUI::PrimaryButton("Save Project Settings"))
+    valid = valid && ApplicationValid();
+    const auto draft = [&]
     {
         auto config = Project::GetActive()->GetConfig();
-        if(m_RenderingAuthored)config.Rendering=m_RenderingDraft;
-        config.SceneDefaults=m_SceneDefaultsDraft;
-        config.UIBindings=m_UIBindings.Values;
+        if (m_RenderingAuthored)
+            config.Rendering = m_RenderingDraft;
+        config.SceneDefaults = m_SceneDefaultsDraft;
+        config.UIBindings = m_UIBindings.Values;
+        config.Application = m_ApplicationDraft;
+        if (config.Application.Splash != SplashMode::Custom)
+            config.Application.SplashImage.clear();
         config.Name = m_ProjectName;
         config.ScriptProject = m_ScriptProject;
         config.SaveNamespace = m_SaveNamespace;
@@ -1433,8 +1404,14 @@ void AuthoringPanel::ProjectSettings()
         config.StartScene = Path(m_Startup);
         config.AssetDirectory = Path(m_AssetDirectory);
         config.ScriptModulePath = Path(m_Module);
+        return config;
+    };
+    ImGui::Separator();
+    ImGui::BeginDisabled(!valid || !Availability(EditorAction::EditAsset));
+    if (EditorBrand::Action("Save"))
+    {
         Guard(OperationIntent::OpenProject,
-              [this, config]
+              [this, config = draft()]
               {
                   try
                   {
@@ -1442,55 +1419,220 @@ void AuthoringPanel::ProjectSettings()
                       if (!Contained(m_Editor.m_ProjectPath.parent_path(), root) ||
                           !Contained(root, root / config.StartScene) ||
                           !Contained(root, root / config.ScriptModulePath))
-                          throw std::runtime_error(
-                              "Project paths must remain within the project asset root");
+                          throw std::runtime_error("Project paths must remain within the project asset root");
+                      const auto& app = config.Application;
+                      if (!app.Icon.empty())
+                          ReadApplicationImage(root, app.Icon, true);
+                      if (app.Splash == SplashMode::Custom)
+                          ReadApplicationImage(root, app.SplashImage, false);
                       EditorLayer::ProjectOpenOptions options;
-                      options.Config=config;options.SaveDescriptor=true;
-                      if(!m_Editor.OpenProject(m_Editor.m_ProjectPath,options))return false;
-                      const auto reason=RenderingRestartReason();
-                      Notify(reason.empty()?"Project settings saved; staged content opened and current GPU policy matches.":"Project settings saved; staged content opened. "+reason);
+                      options.Config = config;
+                      options.SaveDescriptor = true;
+                      if (!m_Editor.OpenProject(m_Editor.m_ProjectPath, options))
+                          return false;
+                      const auto reason = RenderingRestartReason();
+                      Notify(reason.empty() ? "Project settings saved." : "Project settings saved. " + reason);
                       return true;
                   }
-                  catch (const std::exception &error)
+                  catch (const std::exception& error)
                   {
                       return m_Editor.ActionFailed(error.what());
                   }
               });
     }
     ImGui::EndDisabled();
-    if(m_Editor.m_ActionError.find("changed on disk")!=std::string::npos) {
-        ImGui::TextWrapped("Descriptor changed externally. Keep both versions: save this form to a new descriptor, or cancel the pending operation and reopen normally.");
+    ImGui::SameLine();
+    if (ImGui::Button("Revert"))
+        OpenProjectSettings();
+    ImGui::SameLine();
+    ImGui::TextDisabled("Save reopens the project");
+    if (m_Editor.m_ActionError.find("changed on disk") != std::string::npos)
+    {
+        ImGui::TextWrapped("Descriptor changed externally. Keep both versions: save this form to a new "
+                           "descriptor, or cancel the pending operation and reopen normally.");
         ImGui::BeginDisabled(!valid || !Availability(EditorAction::SaveAsset));
-        if(ImGui::Button("Save descriptor draft copy")) {
-            const auto path=FileDialogs::SaveFile("Hazel project\0*.hproj\0");
-            if(!path.empty() && Require(EditorAction::SaveAsset))try {
-                auto candidate=CreateRef<Project>();auto& config=candidate->GetConfig();
-                config=Project::GetActive()->GetConfig();if(m_RenderingAuthored)config.Rendering=m_RenderingDraft;
-        config.SceneDefaults=m_SceneDefaultsDraft;
-        config.UIBindings=m_UIBindings.Values;config.Name=m_ProjectName;config.ScriptProject=m_ScriptProject;config.SaveNamespace=m_SaveNamespace;
-        config.CollisionLayers=m_CollisionLayers;
-                config.StartScene=Path(m_Startup);config.AssetDirectory=Path(m_AssetDirectory);config.ScriptModulePath=Path(m_Module);
-                const auto text=ProjectSerializer(candidate).SerializeText();
-                FileSystem::WriteFileAtomically(Path(path),[&](auto& out){out<<text;},WriteMode::CreateNew);
-                Notify("Saved descriptor copy: "+path+". Session/form/original retained; relative paths are interpreted beside the copied descriptor.");
-            }catch(const std::exception& error){m_Editor.ActionFailed(error.what());}
+        if (ImGui::Button("Save descriptor draft copy"))
+        {
+            const auto path = FileDialogs::SaveFile("Hazel project\0*.hproj\0");
+            if (!path.empty() && Require(EditorAction::SaveAsset))
+                try
+                {
+                    auto candidate = CreateRef<Project>();
+                    candidate->GetConfig() = draft();
+                    const auto text = ProjectSerializer(candidate).SerializeText();
+                    FileSystem::WriteFileAtomically(
+                        Path(path), [&](auto& out) { out << text; }, WriteMode::CreateNew);
+                    Notify("Saved descriptor copy: " + path +
+                           ". Session/form/original retained; relative paths are interpreted beside the copied "
+                           "descriptor.");
+                }
+                catch (const std::exception& error)
+                {
+                    m_Editor.ActionFailed(error.what());
+                }
         }
         ImGui::EndDisabled();
     }
     ImGui::PopID();
     ImGui::End();
 }
+void AuthoringPanel::ProjectOptions()
+{
+    if (m_ProjectCategory == 1)
+    {
+        PropertyUI::Text("Project name", "Project name", m_ProjectName);
+        PropertyUI::Text("Save namespace", "Save namespace", m_SaveNamespace);
+        PropertyUI::Help("Stable game identity for durable player saves; blank disables SaveData. Editor Play "
+                         "uses isolated memory. Renaming starts a separate save history.");
+        PropertyUI::Text("Assets folder", "Assets folder", m_AssetDirectory);
+    }
+    if (m_ProjectCategory == 1 || m_ProjectCategory == 6)
+    {
+        if (m_ProjectChoiceRoot != m_Editor.m_ProjectPath.parent_path() / Path(m_AssetDirectory))
+            m_ProjectChoicesLoaded = false;
+        if (ImGui::Button("Refresh choices"))
+            RefreshProjectChoices();
+    }
+    if (m_ProjectCategory == 1)
+    {
+        {
+            PropertyUI::Row row("startup", "Startup scene");
+            if (ImGui::BeginCombo("##value", m_Startup.c_str()))
+            {
+                if (!m_ProjectChoicesLoaded)
+                    RefreshProjectChoices();
+                for (const auto& choice : m_SceneChoices)
+                    if (ImGui::Selectable(choice.c_str(), choice == m_Startup))
+                        m_Startup = choice;
+                ImGui::EndCombo();
+            }
+        }
+        if (ImGui::Button("Export Game..."))
+            ShowSetupOperation(SetupOperation::Export);
+    }
+    if (m_ProjectCategory == 6)
+    {
+        PropertyUI::ReadOnly("script-build", "Script identifier", m_ScriptProject.c_str());
+        PropertyUI::Help("Set at creation to match the Premake workspace and "
+                         "assembly. Renaming requires SDK changes.");
+        PropertyUI::Row row("module", "Script assembly");
+        if (ImGui::BeginCombo("##value", m_Module.c_str()))
+        {
+            if (!m_ProjectChoicesLoaded)
+                RefreshProjectChoices();
+            for (const auto& choice : m_ModuleChoices)
+                if (ImGui::Selectable(choice.c_str(), choice == m_Module))
+                    m_Module = choice;
+            ImGui::EndCombo();
+        }
+    }
+    if (m_ProjectCategory == 2)
+    {
+        ImGui::TextWrapped("Defaults for new scenes only.");
+        int projection = m_SceneDefaultsDraft.Perspective ? 1 : 0;
+        if (PropertyUI::Combo("initial-projection", "Camera projection", projection,
+                              "Orthographic\0Perspective\0"))
+            m_SceneDefaultsDraft.Perspective = projection == 1;
+        int navigation = int(m_SceneDefaultsDraft.Navigation);
+        if (PropertyUI::Combo("initial-navigation", "Editor navigation", navigation, "Planar\0Orbit\0"))
+            m_SceneDefaultsDraft.Navigation = EditorNavigation(navigation);
+        int content = m_SceneDefaultsDraft.DirectStarter ? 1 : 0;
+        if (PropertyUI::Combo("initial-content", "Starter content", content,
+                              "Unlit 2D\0Native PBR cube + neutral environment\0"))
+        {
+            m_SceneDefaultsDraft.DirectStarter = content == 1;
+            if (content == 1)
+            {
+                if (!m_SceneDefaultsDraft.Presentation.SceneReferred)
+                    m_SceneDefaultsDraft.Presentation.Exposure.Mode = ExposureMode::Automatic;
+                m_SceneDefaultsDraft.Presentation.SceneReferred = true;
+                if (m_SceneDefaultsDraft.Presentation.Environment.Asset.empty())
+                    m_SceneDefaultsDraft.Presentation.Environment.Asset = "Native/Environment_v1/Neutral.henv";
+            }
+        }
+        int mode = m_SceneDefaultsDraft.Presentation.SceneReferred ? 1 : 0;
+        const bool requiresHDR = m_SceneDefaultsDraft.DirectStarter ||
+                                 !m_SceneDefaultsDraft.Presentation.Environment.Asset.empty();
+        ImGui::BeginDisabled(requiresHDR);
+        if (PropertyUI::Combo("initial-presentation", "Presentation", mode,
+                              "Display-referred\0Scene-referred (Neutral)\0"))
+        {
+            m_SceneDefaultsDraft.Presentation.SceneReferred = mode == 1;
+            m_SceneDefaultsDraft.Presentation.Exposure = {};
+            if (mode)
+                m_SceneDefaultsDraft.Presentation.Exposure.Mode = ExposureMode::Automatic;
+            if (!mode)
+            {
+                m_SceneDefaultsDraft.Presentation.TemporalAA = false;
+                m_SceneDefaultsDraft.Presentation.Reconstruction = ReconstructionMode::Basic;
+                m_SceneDefaultsDraft.Presentation.OpaqueSamples = 1;
+                m_SceneDefaultsDraft.Presentation.ScreenReflections.Enabled = false;
+                m_SceneDefaultsDraft.Presentation.Bloom.Enabled = false;
+            }
+        }
+        ImGui::EndDisabled();
+        if (requiresHDR)
+            PropertyUI::Help("For display-referred rendering, choose Unlit 2D and clear the environment.");
+        if (mode)
+            DrawCameraExposure(m_SceneDefaultsDraft.Presentation.Exposure);
+        if (mode)
+            DrawSceneReconstruction(m_SceneDefaultsDraft.Presentation);
+        if (mode)
+            PropertyUI::Checkbox("initial-bloom", "Bloom", m_SceneDefaultsDraft.Presentation.Bloom.Enabled);
+        if (mode)
+            PropertyUI::Checkbox("initial-ssr", "Screen reflections",
+                                 m_SceneDefaultsDraft.Presentation.ScreenReflections.Enabled);
+        if (mode)
+        {
+            auto& environment = m_SceneDefaultsDraft.Presentation.Environment;
+            auto prior = environment.Asset;
+            AssetPicker("initial-environment", "Initial environment", environment.Asset, ".henv",
+                        Project::GetActive()->GetAssets(), m_DefaultEnvironmentPicker);
+            if (environment.Asset.empty() && !prior.empty())
+                environment = SceneEnvironment{};
+            PropertyUI::Help("New PBR scenes include a neutral environment.");
+        }
+        if (!mode && !m_SceneDefaultsDraft.Presentation.Environment.Asset.empty() &&
+            ImGui::Button("Clear initial environment"))
+            m_SceneDefaultsDraft.Presentation.Environment = {};
+        PropertyUI::Color("initial-background", "Background", &m_SceneDefaultsDraft.Presentation.Background.x, {},
+                          false);
+    }
+    if (m_ProjectCategory == 3)
+        ProjectRendering();
+    if (m_ProjectCategory == 4)
+    {
+        m_UIBindings.Draw(bool(Availability(EditorAction::EditAsset)));
+    }
+    if (m_ProjectCategory == 5)
+    {
+        ImGui::SeparatorText("3D collision layers");
+        for (size_t index = 0; index < m_CollisionLayers.size(); ++index)
+        {
+            const std::string label = "Bit " + std::to_string(index);
+            PropertyUI::Text(label.c_str(), label.c_str(), m_CollisionLayers[index]);
+        }
+        if (m_CollisionLayers.size() < 32 && ImGui::Button("Add collision layer"))
+            m_CollisionLayers.emplace_back("Layer " + std::to_string(m_CollisionLayers.size()));
+        if (!ProjectConfig::ValidCollisionLayers(m_CollisionLayers))
+            ImGui::TextWrapped("Use a unique name of 1–64 bytes for each bit.");
+    }
+}
 void AuthoringPanel::NewProject()
 {
     if (!m_ShowNew)
         return;
-    SetupWindow({528, 405});
+    SetupWindow({528, 390});
     if (!ImGui::Begin("New Project", &m_ShowNew))
     {
         ImGui::End();
         return;
     }
-    ImGui::TextUnformatted("Starter");
+    EditorBrand::Image(m_Mark, "Brand/mark.png", 28);
+    ImGui::SameLine();
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Choose a starter");
+    ImGui::Spacing();
     if (ImGui::RadioButton("2D Sprite Scene", &m_NewStarter, 0))
         m_NewProjectError.clear();
     PropertyUI::WrapButton("3D Lit Scene");
@@ -1570,7 +1712,7 @@ void AuthoringPanel::NewProject()
     {
         const auto canCreate = Availability(EditorAction::CreateProject);
         ImGui::BeginDisabled(!valid || !canCreate);
-        if (PropertyUI::PrimaryButton("Create and Open"))
+        if (EditorBrand::Action("Create and Open"))
         {
             const auto name = m_Name;
             const auto identifier = m_Identifier;
@@ -1595,16 +1737,8 @@ void AuthoringPanel::Scripts()
         ImGui::Begin("Create Script", &m_ShowScripts);
         PropertyUI::Text("Class name", "Class name", m_ScriptName);
         PropertyUI::Text("Namespace", "Namespace", m_Namespace);
-        ImGui::TextWrapped("Creates Assets/Scripts/Source/<class>.cs with startup/update/cleanup "
-                           "and a "
-                           "prefab Instantiate/Destroy sample. Write gameplay C# in your external "
-                           "editor, "
-                           "then Build Scripts and select the compiled class in Properties.");
-        ImGui::TextWrapped("Instantiate returns a valid entity with physics ready. Its script "
-                           "starts at "
-                           "the next safe boundary; use As<T>() after startup. Destroy "
-                           "invalidates the "
-                           "handle immediately and runs cleanup outside callbacks.");
+        ImGui::TextDisabled("Assets/Scripts/Source/%s.cs",m_ScriptName.c_str());
+        PropertyUI::Help("Build Scripts to make the new class available in Properties.");
         bool valid =
             ScriptSource::ValidIdentifier(m_ScriptName) && ScriptSource::ValidNamespace(m_Namespace);
         if (!valid)
@@ -1910,10 +2044,7 @@ void AuthoringPanel::Prefabs()
             ImGuiCond_FirstUseEver);
         ImGui::SetNextWindowSize({560, 340}, ImGuiCond_FirstUseEver);
         ImGui::Begin("Create Prefab", &m_CreatePrefab);
-        ImGui::TextWrapped("Detached subtree; internal entity references remap. "
-                           "External entity references and native scripts "
-                           "are rejected. Future instances inherit edits; existing "
-                           "instances remain independent.");
+        ImGui::TextWrapped("Include all referenced entities. Native scripts are unsupported.");
         PropertyUI::Text("Asset path inside Assets", "Asset path inside Assets", m_PrefabName);
         if (ImGui::Button("Browse asset folder"))
         {
@@ -1979,8 +2110,7 @@ void AuthoringPanel::Prefabs()
     bool dirty = m_PrefabHistory.Dirty(SceneSerializer(m_PrefabScene).CaptureAuthoredState());
     ImGui::TextWrapped("%s%s", m_PrefabReference.c_str(), dirty ? " * Unsaved" : "");
     if(m_PrefabFile.NeedsBackup())ImGui::TextWrapped("First Save preserves the opened original before writing supported content/defaults. Unresolved references remain authored values.");
-    ImGui::TextWrapped("Detached instances. Saving affects future instances "
-                       "only; no overrides or automatic propagation.");
+    ImGui::TextDisabled("Changes affect new instances only.");
     const auto saveAvailable = Availability(EditorAction::SaveAsset);
     ImGui::BeginDisabled(!saveAvailable);
     if (ImGui::Button("Save Prefab"))
@@ -2009,8 +2139,6 @@ void AuthoringPanel::Prefabs()
     if(auto selected=m_PrefabInspector.GetSelectedEntity())m_PrefabInspector.DrawAssetProperties(selected);
     else ImGui::TextWrapped("Select an entity in this asset's hierarchy to edit its local properties.");
     ImGui::Separator();
-    ImGui::TextWrapped("Viewport drops use the asset's authored transform. Set "
-                       "placement below for Instantiate and Select. Instances are detached structures; style references stay shared.");
     ImGui::TextUnformatted("Initial instance transform");
     const TransformComponent defaults;
     PropertyUI::Vector("position", "Position", glm::value_ptr(m_InitialTransform.Translation), 3, .1f,
@@ -2022,7 +2150,7 @@ void AuthoringPanel::Prefabs()
     PropertyUI::Vector("scale", "Scale", glm::value_ptr(m_InitialTransform.Scale), 3, .1f,
                        glm::value_ptr(defaults.Scale), "%.2f", {}, .001f, 1000);
     ImGui::BeginDisabled(dirty || !Availability(EditorAction::EditScene));
-    ImGui::TextWrapped("UI templates: select a scene Canvas or container first. Rect roots instantiate there; selecting a control uses its parent. Instances are detached structures; style references continue to share appearance.");
+    PropertyUI::Help("For UI templates, select a Canvas or container. Viewport drops use the saved transform.");
     if (ImGui::Button("Instantiate and Select"))
         InstantiatePrefab(Project::GetAssetDirectory() / Path(m_PrefabReference), true);
     ImGui::EndDisabled();
@@ -2035,8 +2163,15 @@ void AuthoringPanel::Render()
     SaveConflictControls();
     Preferences();
     Diagnostics();
+    About();
     ProjectSettings();
     SceneSettings();
+    if (m_Editor.m_EditorScene && dynamic_cast<ScenePresentationCommand*>(m_SceneHistory.Transaction())) {
+        auto& scene=*m_Editor.m_EditorScene;
+        if (ImGui::IsKeyPressed(ImGuiKey_Escape,false)) m_SceneHistory.Cancel(scene);
+        else if (!ImGui::IsAnyItemActive() && !m_SceneHistory.Commit(scene))
+            m_Editor.ActionFailed(m_SceneHistory.TakeDiagnostic());
+    }
     NewProject();
     Scripts();
     Export();

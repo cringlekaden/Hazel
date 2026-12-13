@@ -183,7 +183,30 @@ bool Project(const YAML::Node& root)
     Structure(root);
     Keys(root, {"Project"}, "root");
     auto project = root["Project"];
-    Keys(project, {"NewSceneDefaults", "Version", "Name", "ScriptProject", "StartScene", "AssetDirectory", "ScriptModulePath", "AuthoringVersion", "Rendering", "SaveNamespace", "UIBindings", "CameraTour", "CollisionLayers"}, "Project");
+    Keys(project, {"NewSceneDefaults", "Version", "Name", "ScriptProject", "StartScene", "AssetDirectory", "ScriptModulePath", "AuthoringVersion", "Rendering", "SaveNamespace", "UIBindings", "CameraTour", "CollisionLayers", "Application"}, "Project");
+    if (auto app = project["Application"])
+    {
+        Keys(app, {"DisplayName", "Icon", "Splash", "SplashImage"}, "Project.Application");
+        for (auto field : {"DisplayName", "Icon", "SplashImage"})
+            if (auto value = app[field])
+            {
+                auto text = value.as<std::string>();
+                if (!value.IsScalar() || text.find_first_not_of(' ') == std::string::npos ||
+                    std::any_of(text.begin(), text.end(), [](unsigned char c) { return c < 32; }))
+                    throw std::runtime_error(std::string("Invalid application ") + field);
+                if (std::string(field) != "DisplayName") {
+                    auto path = Hazel::Project::NormalizeAssetPath(std::filesystem::u8path(text));
+                    if (path.has_root_path() || text.find(':') != std::string::npos ||
+                        std::find(path.begin(), path.end(), "..") != path.end())
+                        throw std::runtime_error("Application images must be relative to Assets");
+                }
+            }
+        auto mode = app["Splash"] ? app["Splash"].as<std::string>() : "Hazel";
+        if (mode != "Hazel" && mode != "Disabled" && mode != "Custom")
+            throw std::runtime_error("Application splash must be Hazel, Custom or Disabled");
+        if ((mode == "Custom") != bool(app["SplashImage"]))
+            throw std::runtime_error("Only a custom splash requires a SplashImage");
+    }
     if (auto layers = project["CollisionLayers"])
         if (!layers.IsSequence() || !ProjectConfig::ValidCollisionLayers(layers.as<std::vector<std::string>>()))
             throw std::runtime_error("CollisionLayers requires up to 32 unique names of 1–64 bytes");

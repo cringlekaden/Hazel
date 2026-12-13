@@ -117,8 +117,7 @@ void ConsolePanel::Render()
         ImGui::OpenPopup("Console settings");
     if (ImGui::BeginPopup("Console settings"))
     {
-        ImGui::TextWrapped("Native capture admits new engine/application records; display filters only hide "
-                           "retained records. Tool output is always collected.");
+        ImGui::TextWrapped("Capture sets the minimum log level. Filters only change what you see.");
         PropertyUI::Combo("capture", "Native capture", CaptureLevel,
                           "trace\0debug\0info\0warning\0error\0critical\0");
         ImGui::BeginDisabled(!CapturePreferenceAvailable);
@@ -128,9 +127,8 @@ void ConsolePanel::Render()
         if (!CapturePreferenceAvailable)
             PropertyUI::Help(
                 "Preferences were recovered from an unreadable/unsupported file. Review them in Edit > "
-                "Preferences and explicitly Apply and Save before saving this preference.");
-        ImGui::TextWrapped("Clear removes retained and queued messages and resets log-error/drop counts. "
-                           "Operation results and the pinned failure remain.");
+                "Editor Preferences and choose Save first.");
+        ImGui::TextWrapped("Clear keeps operation results and the pinned error.");
         ImGui::EndPopup();
     }
     const float resetWidth = ImGui::CalcTextSize("Reset filters").x + ImGui::GetStyle().FramePadding.x * 2;

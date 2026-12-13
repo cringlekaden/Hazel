@@ -15,6 +15,13 @@ public:
             throw std::runtime_error("Scene presentation changed outside history; cancel/retry");
     }
     void Apply(Scene& scene,bool undo) override {Check(scene);scene.Presentation()=undo?m_Before:m_After;m_Applied=!undo;}
+    void Update(Scene& scene,const ScenePresentation& next) {
+        Check(scene);
+        next.Validate();
+        m_After = next;
+        scene.Presentation() = next;
+        m_Applied = true;
+    }
     void Cancel(Scene& scene) override {if(m_Applied)Apply(scene,true);}
 };
 }

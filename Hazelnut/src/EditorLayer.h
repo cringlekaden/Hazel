@@ -17,7 +17,7 @@
 #include "Hazel/Core/FileDocument.h"
 #include "Hazel/Core/DocumentLoadReport.h"
 
-struct ImVec2;
+#include <imgui.h>
 
 namespace Hazel {
 
@@ -142,7 +142,13 @@ namespace Hazel {
 
 		Ref<Texture2D> m_GridTexture;
         bool m_CheckedLegacyToolbar = false;
-        bool m_ShowGrid = true;
+        bool m_ShowGrid = true, m_ObjectIcons = true, m_SelectionDetails = true, m_GameView = false;
+        float m_CameraSpeed = 3;
+        int m_ViewportPage = 0;
+        void ViewportMenu();
+        void DrawObjectIcons();
+        void ViewportStatus(ImVec2 at, float width);
+        ImVec2 m_ToolbarMin{}, m_ToolbarMax{};
         bool m_ShowPhysicsColliders = false;
         bool m_ShowStats = true;
         bool m_ResetWorkspaceLayout = false;
@@ -162,7 +168,7 @@ namespace Hazel {
         bool m_CloseAfterLoading=false;
 
 		// Editor resources
-		Ref<Texture2D> m_IconPlay, m_IconPause, m_IconStep, m_IconSimulate, m_IconStop;
+		Ref<Texture2D> m_IconAtlas;
 	};
 
 }

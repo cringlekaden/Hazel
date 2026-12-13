@@ -9,11 +9,11 @@ namespace Hazel
 void AuthoringPanel::DocumentGuard()
 {
     if (m_Documents.Pending())
-        ImGui::OpenPopup("Document operation");
+        ImGui::OpenPopup("Unsaved changes");
     auto *viewport = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(viewport->GetCenter(), ImGuiCond_Appearing, {.5f, .5f});
     ImGui::SetNextWindowSize({std::min(640.f, viewport->WorkSize.x - 24.f), 0}, ImGuiCond_Appearing);
-    if (!ImGui::BeginPopupModal("Document operation", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+    if (!ImGui::BeginPopupModal("Unsaved changes", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
         return;
     if (!m_Documents.Pending())
     {
@@ -24,7 +24,6 @@ void AuthoringPanel::DocumentGuard()
     const auto intent = m_Documents.Intent();
     ImGui::TextWrapped("%s", EditorDocuments::Description(intent));
     ImGui::Separator();
-    ImGui::TextUnformatted("Affected dirty documents:");
     const auto current = Documents();
     for (const auto &doc : m_Documents.Affected())
     {
@@ -37,21 +36,13 @@ void AuthoringPanel::DocumentGuard()
             ImGui::TextWrapped("Save unavailable: %s", found->SaveUnavailable.c_str());
     }
     if (intent == OperationIntent::Play || intent == OperationIntent::Simulate)
-        ImGui::TextWrapped("The current scene draft runs in a copy. Referenced "
-                           "assets come from disk. Use "
-                           "Saved Assets retains these asset drafts unchanged.");
+        ImGui::TextWrapped("Use saved assets to keep editing your unsaved changes after Stop.");
     else if (intent == OperationIntent::Export)
-        ImGui::TextWrapped("Export packages saved files. Export Saved Files "
-                           "retains every unsaved draft; it "
-                           "does not discard work.");
+        ImGui::TextWrapped("Export uses files on disk. Unsaved changes stay open.");
     else if (EditorDocuments::AllowsDiscard(intent))
-        ImGui::TextWrapped("Discard applies only when the replacement or close "
-                           "succeeds. A failed or "
-                           "cancelled Open keeps the current session and drafts.");
+        ImGui::TextDisabled("Changes are discarded only if the operation succeeds.");
     else
-        ImGui::TextWrapped("Each file is saved independently. Successful saves "
-                           "remain saved if another file "
-                           "fails or Save As is cancelled.");
+        ImGui::TextWrapped("If a save fails, earlier saves are kept.");
     PropertyUI::Validation(m_Documents.Error().c_str());
     for (const auto &result : m_Documents.Results())
         ImGui::TextWrapped("%s: %s", result.Document.Name.c_str(), result.Message.c_str());
@@ -75,20 +66,24 @@ void AuthoringPanel::DocumentGuard()
                             : intent == OperationIntent::Play     ? "Save Assets and Play"
                             : intent == OperationIntent::Simulate ? "Save Assets and Simulate"
                                                                   : "Save and Continue";
-    if (ImGui::Button(saveLabel))
+    ImGui::Spacing();
+    if (PropertyUI::PrimaryButton(saveLabel))
         resolve(GuardChoice::SaveAndContinue);
     if (EditorDocuments::AllowsSaved(intent))
     {
-        if (ImGui::Button(intent == OperationIntent::Export ? "Export Saved Files (Keep Drafts)"
-                                                            : "Use Saved Assets (Keep Drafts)"))
+        const char* label = intent == OperationIntent::Export ? "Export Saved Files" : "Use Saved Assets";
+        PropertyUI::WrapButton(label);
+        if (ImGui::Button(label))
             resolve(GuardChoice::UseSaved);
     }
     if (EditorDocuments::AllowsDiscard(intent))
     {
-        if (ImGui::Button("Discard Listed Drafts on Success"))
+        PropertyUI::WrapButton("Discard");
+        if (ImGui::Button("Discard"))
             resolve(GuardChoice::Discard);
     }
-    if (ImGui::Button("Cancel"))
+    PropertyUI::WrapButton("Cancel");
+    if (ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape))
         resolve(GuardChoice::Cancel);
     ImGui::EndPopup();
 }

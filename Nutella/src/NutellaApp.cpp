@@ -263,6 +263,12 @@ namespace Hazel {
         // is optional for native content; RuntimeSession rejects assigned classes
         // that are unavailable. Do not impose scripting readiness at CLI launch.
         ApplicationSpecification spec; spec.Name = "Nutella"; spec.CommandLineArgs = args; spec.EnableImGui = false;
+        spec.WindowTitle = config.DisplayName();
+        spec.ApplicationAssets = project->GetAssetRoot();
+        spec.Icon = config.Application.Icon;
+        spec.ShowSplash = config.Application.Splash != SplashMode::Disabled;
+        if (config.Application.Splash == SplashMode::Custom)
+            spec.SplashImage = config.Application.SplashImage;
         spec.ProjectBackend = project->GetRendererRequests().Backend;
         spec.RequestedBackend = backend.value_or(spec.ProjectBackend);
         spec.BackendCLIOverride = backend.has_value();

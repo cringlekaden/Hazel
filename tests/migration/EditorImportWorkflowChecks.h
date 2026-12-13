@@ -232,15 +232,13 @@ void ImportWorkflowUpdate()
                   m_Editor.m_ActionError.find("Scene-referred") != std::string::npos,
               "Lit imported scene bypassed scene-referred validation");
         owner.m_ShowSceneSettings = true;
-        owner.m_PresentationScene = 0;
+        owner.m_SceneCategory = 0;
         m_ImportPhase = 130;
         m_ImportWait = 2;
         return;
     }
     if (m_ImportPhase == 130)
     {
-        owner.m_ScenePresentationDraft.SceneReferred = true;
-        owner.m_ScenePresentationDraft.Exposure.CompensationStops = 0;
         m_ImportPhase = 131;
         return;
     }
@@ -443,7 +441,7 @@ void ImportWorkflowUpdate()
             << "PASS: native editor GLB form/job without Python/SDK, ImGui material "
                "create/property/texture assignment/save/duplicate, independent material history, "
                "mesh-slot/transform history interleaving, prefab instantiate/save/reopen, "
-               "explicit presentation readiness, native Scene Settings Apply, "
+               "explicit presentation readiness, native Scene Settings edit, "
                "light/history/save/reopen/Play, native reimport/conflict feedback and retained "
                "metadata "
                "reload\n";
@@ -462,8 +460,19 @@ void DrawImportWorkflow()
     };
     if (m_ImportPhase == 131)
     {
-        if (activate("Scene Settings", "Apply scene settings"))
-            m_ImportPhase = 132;
+        auto* fields = SpriteChild(ImGui::FindWindowByName("Scene Settings"), "/Scene settings fields");
+        Check(fields && fields->Active,"Missing rendering controls");
+        auto row=ImHashStr("##property",0,fields->GetID("presentation-mode"));
+        if (ActivateWorkflowProperty(fields,row)) m_ImportPhase=133;
+    }
+    else if (m_ImportPhase==133 && !m_ImportWait)
+    {
+        auto& stack=ImGui::GetCurrentContext()->OpenPopupStack;
+        Check(!stack.empty(),"Presentation combo did not open");
+        auto* w=stack.back().Window;
+        const int index=1;
+        if (ActivateWorkflowItem(w,ImHashStr("Scene-referred (Neutral)",0,ImHashData(&index,sizeof(index),w->ID))))
+            m_ImportPhase=132;
     }
     else if (m_ImportPhase == 100)
     {

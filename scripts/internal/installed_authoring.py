@@ -27,7 +27,7 @@ def package_tools(output):
         (staging/f'NutellaRuntime-{hz.SYSTEM}-{hz.ARCHITECTURE}-Release').rename(root/'Runtime')
         inputs = ('scripts/hazel.py', 'scripts/internal/target.py', 'scripts/internal/toolchain.json',
                   'scripts/internal/child_tools.py', 'scripts/internal/authoring.py',
-                  'scripts/internal/packaging.py', 'scripts/internal/installed_authoring.py',
+                  'scripts/internal/branding.py', 'scripts/internal/packaging.py', 'scripts/internal/installed_authoring.py',
                   'scripts/internal/dotnet.py', 'scripts/internal/managed_tools.py', 'LICENSE')
         for name in inputs:
             source = hz.ROOT/name
@@ -133,6 +133,8 @@ def export_installed(project, destination, name):
         mac = hz.SYSTEM == 'macos'
         resources = root/'Nutella.app/Contents/Resources' if mac else root
         copy_project(descriptor, assets, resources/'Project' if mac else root, files)
+        from internal.branding import apply_identity
+        apply_identity(root, 'Nutella', config)
         metadata = resources/'build.json'
         data = json.loads(metadata.read_text(encoding='utf-8'))
         data['project'] = descriptor.name

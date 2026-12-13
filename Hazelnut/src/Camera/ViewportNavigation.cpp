@@ -48,6 +48,7 @@ void EditorLayer::UpdateNavigation(Timestep ts)
     s.Movement = {float(Input::IsKeyPressed(Key::D)) - float(Input::IsKeyPressed(Key::A)),
                   float(Input::IsKeyPressed(Key::E)) - float(Input::IsKeyPressed(Key::Q)),
                   float(Input::IsKeyPressed(Key::W)) - float(Input::IsKeyPressed(Key::S))};
+    s.Speed = m_CameraSpeed;
     if (io.KeyCtrl)
         s.Speed *= .2f;
     s.Focused = Input::IsFocused();

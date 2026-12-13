@@ -126,10 +126,9 @@ void AuthoringPanel::HistoryMenu()
         UndoRedo(true);
     if (history)
     {
-        ImGui::TextDisabled("%zu edits | %.1f KiB retained", history->Operations(),
-                            history->UsedBytes() / 1024.0);
+        PropertyUI::Help("History is kept while this document stays open.");
         if (!history->SavePointRetained())
-            ImGui::TextDisabled("Save point evicted; exact content still determines dirty state");
+            ImGui::TextDisabled("The last save is outside undo history.");
         if (ImGui::MenuItem("Clear this document's history", nullptr, false,
                             allowed && history->Operations()))
             history->Clear();

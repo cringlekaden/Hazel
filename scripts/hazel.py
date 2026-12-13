@@ -204,6 +204,8 @@ def generate_macos(tests=False):
 
 
 def build(configuration, tests=False, database=False, targets=None):
+    from internal.branding import check_art
+    check_art(ROOT)
     if SYSTEM == 'macos':
         if database: raise RuntimeError('The Bear database workflow is Linux-only; use Xcode indexing on macOS')
         yaml_tools()

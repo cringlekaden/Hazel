@@ -22,6 +22,8 @@ project "Hazelnut"
         links { "GL", "X11", "Xrandr", "Xi", "Xcursor", "Xinerama", "pthread", "dl", "m" }
     filter "system:windows"
         defines { "HZ_PLATFORM_WINDOWS" }
+        files { _MAIN_SCRIPT_DIR .. "/Hazel/Hazel.rc" }
+        resincludedirs { _MAIN_SCRIPT_DIR .. "/Hazel" }
         systemversion "latest"
         links { "opengl32", "Comdlg32", "Shell32", "Ole32", "Advapi32", "Shell32" }
     filter { "system:windows", "action:vs*" }

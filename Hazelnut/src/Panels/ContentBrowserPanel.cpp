@@ -348,7 +348,7 @@ void ContentBrowserPanel::DrawBreadcrumbs(float width, bool compact)
         const auto name = caption(path);
         const auto size = ImGui::CalcTextSize(name.c_str());
         const auto padding = ImGui::GetStyle().FramePadding;
-        ImGui::PushStyleColor(ImGuiCol_Button, path == m_CurrentDirectory ? ImVec4(.15f,.19f,.24f,1) :
+        ImGui::PushStyleColor(ImGuiCol_Button, path == m_CurrentDirectory ? ImGui::GetStyleColorVec4(ImGuiCol_Header) :
                                                                             ImVec4(0, 0, 0, 0));
         const bool open = Invoked(ImGui::Button("##folder", {std::min(limit, size.x + 2 * padding.x),
                                                             ImGui::GetFrameHeight()}));
@@ -682,16 +682,16 @@ void ContentBrowserPanel::DrawResults(const std::vector<Result>& results, bool r
         if (drawn)
         {
             auto* draw = ImGui::GetWindowDrawList();
-            const float rounding = 5 * scale;
-            const ImU32 fill = selectedTile ? IM_COL32(45,72,96,255) :
-                               hovered ? IM_COL32(50,58,70,255) : IM_COL32(36,43,53,255);
+            const float rounding = ImGui::GetStyle().FrameRounding;
+            const ImU32 fill = selectedTile ? ImGui::GetColorU32(PropertyUI::Selected) :
+                               hovered ? ImGui::GetColorU32(ImGuiCol_FrameBgHovered) : ImGui::GetColorU32(ImGuiCol_FrameBg);
             draw->AddRectFilled(tile.Min, tile.Max, fill, rounding);
             const float available = std::max(1.f, tileWidth - padding * 2);
             const float imageBox = std::min(previewSize, available);
             const float wellWidth = m_List ? imageBox : available;
             const ImVec2 wellMin{tile.Min.x + padding, tile.Min.y + padding};
             const ImVec2 wellMax{wellMin.x + wellWidth, wellMin.y + previewSize};
-            draw->AddRectFilled(wellMin, wellMax, IM_COL32(24,29,37,255), rounding - scale);
+            draw->AddRectFilled(wellMin, wellMax, ImGui::GetColorU32(ImGuiCol_WindowBg), rounding - scale);
             auto icon = entry.Directory ? m_DirectoryIcon : m_FileIcon;
             const auto image = preview.Image.Handle ? preview.Image : icon->GetEditorTexture();
             const float imageWidth = preview.Image.Handle ? float(preview.Width) : float(icon->GetWidth());
@@ -742,7 +742,7 @@ void ContentBrowserPanel::DrawResults(const std::vector<Result>& results, bool r
             }
             if (keyboardFocus || selectedTile)
                 draw->AddRect({tile.Min.x + 1,tile.Min.y + 1}, {tile.Max.x - 1,tile.Max.y - 1},
-                    keyboardFocus ? IM_COL32(172,222,255,255) : IM_COL32(101,158,203,255), rounding, 0,
+                    ImGui::GetColorU32(keyboardFocus ? ImGuiCol_Text : ImGuiCol_CheckMark), rounding, 0,
                     keyboardFocus ? 2 * scale : scale);
         }
 

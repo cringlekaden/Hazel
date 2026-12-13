@@ -1732,7 +1732,7 @@ void SceneHierarchyPanel::DrawComponents(Entity entity)
             int resolution = light.ShadowResolution == 256 ? 0 : 1;
             if (PropertyUI::Combo("shadow-resolution", "Shadow resolution per face", resolution, "256\0" "512\0"))
                 light.ShadowResolution = 256u << resolution;
-            ImGui::TextWrapped("The first enabled, emitting point light with shadows gets a map, ordered by entity ID.");
+            PropertyUI::Help("The first active point light with shadows in entity order gets a map.");
             ImGui::TreePop();
         }
     });
@@ -1751,7 +1751,7 @@ void SceneHierarchyPanel::DrawComponents(Entity entity)
             int resolution = light.ShadowResolution == 256 ? 0 : light.ShadowResolution == 512 ? 1 : 2;
             if (PropertyUI::Combo("shadow-resolution", "Shadow resolution", resolution, "256\0" "512\0" "1024\0"))
                 light.ShadowResolution = 256u << resolution;
-            ImGui::TextWrapped("Up to four enabled, emitting spotlights cast shadows, ordered by entity ID.");
+            PropertyUI::Help("The first four active spotlights in entity order cast shadows.");
             ImGui::TreePop();
         }
     });
@@ -1785,8 +1785,7 @@ void SceneHierarchyPanel::DrawComponents(Entity entity)
             PropertyUI::DragFloat("blend-distance", "Blend distance", probe.BlendDistance, .05f);
             PropertyUI::Vector("projection-size", "Projection half size", &probe.ProjectionHalfSize.x, 3);
             PropertyUI::Vector("projection-offset", "Projection offset", &probe.ProjectionOffset.x, 3);
-            ImGui::TextWrapped("The entity position is the capture point and influence center. Box dimensions "
-                               "and projection offset use world axes. The projection box must enclose the influence box.");
+            PropertyUI::Help("World-space offset from the capture point. The projection box must contain the influence box.");
             if (assets && !probe.Environment.empty())
             {
                 const auto environment = assets->Environment(probe.Environment);
@@ -2099,7 +2098,7 @@ void SceneHierarchyPanel::DrawComponents(Entity entity)
                     if(!font.Actual->TextWarning().empty())ImGui::TextWrapped("%s",font.Actual->TextWarning().c_str());
                     if(ImGui::SmallButton("Reload family"))assets->Reload(component.Font.Family);
                     if(!component.Font.Family.empty() && OpenAsset){ImGui::SameLine();if(ImGui::SmallButton("Edit family"))OpenAsset(Project::ResolveOwnedAsset(assets->Root(),component.Font.Family));}
-                    ImGui::TextWrapped("Shaped Latin/Greek/Cyrillic/Arabic/Hebrew corpus; no cross-family fallback, CJK, color or vertical text. Inspect coverage in the family asset editor.");
+                    ImGui::TextWrapped("Check glyph coverage in the font family. CJK, color and vertical text are unsupported.");
                     ImGui::TreePop();
                 }
             }

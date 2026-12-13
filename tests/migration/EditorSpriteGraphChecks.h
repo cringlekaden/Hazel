@@ -418,7 +418,7 @@ void SpriteGraphWorkflow()
               !authoring.m_Documents.Pending(), "Dirty-close Cancel failed to preserve the draft");
         Check(panel.m_PreviewValid && panel.m_Preview.Active == run.Ember && !panel.m_Preview.Value,
               "Editor preview did not start at Entry with false");
-        if (const auto* modal = ImGui::FindWindowByName("Document operation"); modal && modal->Active) return;
+        if (const auto* modal = ImGui::FindWindowByName("Unsaved changes"); modal && modal->Active) return;
         if (!SpriteCapture("graph")) return;
         if (graphItem("Play preview")) advance();
         return;

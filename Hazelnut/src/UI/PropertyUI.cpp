@@ -1,5 +1,7 @@
 #include "Hazel/Renderer/Color.h"
 #include "PropertyUI.h"
+#include "EditorIcons.h"
+#include "Authoring/EditorBrand.h"
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
@@ -14,22 +16,37 @@ ActivityScope::~ActivityScope(){s_Activity=m_Previous;}
 void ApplyEditorStyle()
 {
     auto &style = ImGui::GetStyle();
-    style.FramePadding = {7, 4};
-    style.ItemSpacing = {7, 6};
-    style.CellPadding = {5, 3};
-    style.FrameRounding = 3;
-    style.GrabRounding = 3;
-    style.PopupRounding = 4;
-    auto &colors = style.Colors;
-    colors[ImGuiCol_WindowBg] = {.083f, .093f, .108f, 1};
-    colors[ImGuiCol_PopupBg] = {.105f, .12f, .14f, 1};
-    colors[ImGuiCol_FrameBg] = {.14f, .16f, .18f, 1};
-    colors[ImGuiCol_FrameBgHovered] = {.19f, .23f, .26f, 1};
-    colors[ImGuiCol_FrameBgActive] = {.21f, .29f, .34f, 1};
-    colors[ImGuiCol_Header] = {.14f, .23f, .29f, 1};
-    colors[ImGuiCol_HeaderHovered] = {.18f, .30f, .39f, 1};
-    colors[ImGuiCol_HeaderActive] = {.18f, .36f, .47f, 1};
-    colors[ImGuiCol_TabActive] = {.15f, .24f, .30f, 1};
+    const float scale = ImGui::GetIO().FontGlobalScale;
+    style.FramePadding = {std::round(8*scale), std::round(5*scale)};
+    style.WindowPadding = {std::round(10*scale),std::round(10*scale)};
+    style.ItemSpacing = {std::round(7*scale),std::round(6*scale)};
+    style.CellPadding = {std::round(5*scale),std::round(3*scale)};
+    style.FrameRounding = style.GrabRounding = style.TabRounding = 6*scale;
+    style.ChildRounding = style.WindowRounding = style.PopupRounding = 9*scale;
+    style.ScrollbarRounding = 8*scale;
+    style.ScrollbarSize = 12*scale;
+    style.DisabledAlpha = .47f;
+    auto& c = style.Colors;
+    c[ImGuiCol_WindowBg] = {.087f,.101f,.11f,1};
+    c[ImGuiCol_PopupBg] = {.106f,.122f,.132f,1};
+    c[ImGuiCol_Text] = {.91f,.94f,.93f,1};
+    c[ImGuiCol_TextDisabled] = {.59f,.65f,.64f,1};
+    c[ImGuiCol_Border] = {.25f,.30f,.30f,.57f};
+    c[ImGuiCol_TitleBg] = c[ImGuiCol_TitleBgActive] = c[ImGuiCol_MenuBarBg] = Surface;
+    c[ImGuiCol_FrameBg] = {.145f,.17f,.18f,1};
+    c[ImGuiCol_FrameBgHovered] = {.19f,.23f,.23f,1};
+    c[ImGuiCol_Button] = {.18f,.21f,.22f,1};
+    c[ImGuiCol_ButtonHovered] = c[ImGuiCol_HeaderHovered] = {.19f,.32f,.28f,1};
+    c[ImGuiCol_FrameBgActive] = c[ImGuiCol_ButtonActive] = c[ImGuiCol_HeaderActive] = Selected;
+    c[ImGuiCol_Header] = {.135f,.235f,.205f,1};
+    c[ImGuiCol_Tab] = c[ImGuiCol_TabUnfocused] = Surface;
+    c[ImGuiCol_TabActive] = c[ImGuiCol_TabUnfocusedActive] = {.17f,.205f,.21f,1};
+    c[ImGuiCol_TabHovered] = c[ImGuiCol_SeparatorActive] = Selected;
+    c[ImGuiCol_CheckMark] = c[ImGuiCol_SliderGrabActive] = c[ImGuiCol_NavHighlight] = Emerald;
+    c[ImGuiCol_SliderGrab] = {.48f,.78f,.67f,1};
+    c[ImGuiCol_Separator] = c[ImGuiCol_Border];
+    c[ImGuiCol_SeparatorHovered] = c[ImGuiCol_ResizeGripHovered] = c[ImGuiCol_ResizeGripActive] = Emerald;
+    c[ImGuiCol_ResizeGrip] = c[ImGuiCol_TextSelectedBg] = c[ImGuiCol_DockingPreview] = {.2f,.85f,.59f,.32f};
 }
 void Help(const char *text)
 {
@@ -44,12 +61,7 @@ void Help(const char *text)
 }
 bool PrimaryButton(const char *label)
 {
-    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(.18f, .32f, .42f, 1));
-    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(.23f, .41f, .52f, 1));
-    ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(.15f, .27f, .36f, 1));
-    const bool pressed = ImGui::Button(label);
-    ImGui::PopStyleColor(3);
-    return pressed;
+    return EditorBrand::Action(label);
 }
 void Validation(const char *text)
 {
@@ -78,7 +90,7 @@ Row::Row(const char *key, const char *label, Options options) : m_Options(option
                                 ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_NoSavedSettings);
     if (m_Table)
     {
-        const float labelWidth = std::min(std::clamp(width * .29f, font * 4.5f, font * 12.f),
+        const float labelWidth = std::min(std::clamp(width * (width < font*18 ? .29f : .35f), font * 4.5f, font * 12.f),
                                           std::max(font * 3.f, width * .45f));
         ImGui::TableSetupColumn("Label", ImGuiTableColumnFlags_WidthFixed, labelWidth);
         // Explicit weight avoids content-derived 0/0 sizing on a newly appearing row.
@@ -121,7 +133,7 @@ EditResult Row::Result(bool changed, bool immediate) const
 }
 void Row::Width(bool reset) const
 {
-    const float reserve = reset ? ImGui::GetFrameHeight() + ImGui::GetStyle().ItemSpacing.x : 0;
+    const float reserve = reset ? Icons::ButtonSize() + ImGui::GetStyle().ItemSpacing.x : 0;
     ImGui::SetNextItemWidth(std::max(1.f, ImGui::GetContentRegionAvail().x - reserve));
 }
 bool Row::Reset(bool available) const
@@ -129,9 +141,9 @@ bool Row::Reset(bool available) const
     if (!available)
         return false;
     ImGui::SameLine();
-    const bool clicked = ImGui::Button("R##reset", {ImGui::GetFrameHeight(), 0});
+    const bool clicked = Icons::Button("##reset",Icons::Reset,"Reset to default");
     if(clicked && s_Activity){s_Activity->Item=ImGui::GetItemID();s_Activity->Label=m_Label?m_Label:"";s_Activity->Changed=s_Activity->Committed=true;}
-    Help("Reset to the owner-provided default");
+
     return clicked;
 }
 template <typename T>
@@ -217,7 +229,7 @@ EditResult Vector(const char *key, const char *label, float *value, int axes, fl
     Row row(key, label, options);
     EditResult result;
     const float width = ImGui::GetContentRegionAvail().x;
-    const float button = ImGui::CalcTextSize("W").x + 4.f;
+    const float button = ImGui::CalcTextSize(axes==4?"W":"X").x + 4.f;
     const float spacing = ImGui::GetStyle().ItemInnerSpacing.x;
     const float minimumNumber = ImGui::CalcTextSize("-0.00").x + 6.f;
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {2.f, ImGui::GetStyle().FramePadding.y});
@@ -246,8 +258,8 @@ EditResult Vector(const char *key, const char *label, float *value, int axes, fl
             result.ResetRequested |= reset.ResetRequested;
         }
         char hint[128];
-        if (defaults) std::snprintf(hint, sizeof(hint), "Reset %s to the owner default: %.3f", names[axis], defaults[axis]);
-        else std::snprintf(hint, sizeof(hint), "%s axis; no reset default supplied", names[axis]);
+        if (defaults) std::snprintf(hint, sizeof(hint), "Reset %s to %.3f", names[axis], defaults[axis]);
+        else std::snprintf(hint, sizeof(hint), "%s axis", names[axis]);
         Help(options.DisabledReason ? options.DisabledReason : hint);
         ImGui::EndDisabled();
         ImGui::PopFont();

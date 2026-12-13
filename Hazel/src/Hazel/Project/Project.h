@@ -17,9 +17,20 @@ namespace Hazel {
     class Scene;
     class ProjectAssets;
 
+    enum class SplashMode { Hazel, Custom, Disabled };
+
+    struct ApplicationIdentity
+    {
+        std::string DisplayName; // Empty follows the project name.
+        std::filesystem::path Icon, SplashImage;
+        SplashMode Splash = SplashMode::Hazel;
+    };
+
 	struct ProjectConfig
 	{
 		std::string Name = "Untitled";
+        ApplicationIdentity Application;
+        const std::string& DisplayName() const { return Application.DisplayName.empty() ? Name : Application.DisplayName; }
         NewSceneDefaults SceneDefaults;
         // Entry index is the persistent bit number in authored 3D category masks.
         std::vector<std::string> CollisionLayers;

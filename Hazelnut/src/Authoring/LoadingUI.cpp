@@ -1,4 +1,5 @@
 #include "LoadingUI.h"
+#include "EditorBrand.h"
 #include "Hazel/Core/Application.h"
 #include "Hazel/Core/Log.h"
 #include "Hazel/Core/OperationProgress.h"
@@ -62,25 +63,25 @@ void LoadingUI::Report(const std::string &stage, size_t done, size_t total) {
     auto *viewport = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(viewport->Pos);
     ImGui::SetNextWindowSize(viewport->Size);
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(16.f/255, 25.f/255, 28.f/255, 1));
     ImGui::Begin("Loading workspace", nullptr,
                  ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
                      ImGuiWindowFlags_NoSavedSettings);
-    ImGui::TextUnformatted("Hazelnut");
-    ImGui::Separator();
-    ImGui::TextWrapped("%s", m_Operation.c_str());
-    ImGui::Spacing();
-    ImGui::TextUnformatted(m_Stage.c_str());
-    if (m_Total) {
-      ImGui::ProgressBar(float(m_Done) / float(m_Total), {0, 0});
-      ImGui::Text("%zu of %zu", m_Done, m_Total);
-    } else {
-      const char *dots[] = {"Working.", "Working..", "Working..."};
-      ImGui::TextUnformatted(dots[int(ImGui::GetTime() * 3) % 3]);
+    const float width = std::min(660.f, viewport->Size.x*.82f);
+    const float left = (viewport->Size.x-width)*.5f;
+    ImGui::SetCursorPos({left, std::max(0.f, (viewport->Size.y-width*262/1200)*.5f)});
+    EditorBrand::Image(m_Banner, "Brand/hero.png", width);
+    ImGui::SetCursorPosX(left + width*.072f);
+    ImGui::BeginGroup();
+    ImGui::TextColored({.216f,.902f,.635f,1}, "%s", m_Stage.c_str());
+    ImGui::TextDisabled("%s", m_Operation.c_str());
+    if (m_Total && m_Total > 1) {
+      ImGui::PushStyleColor(ImGuiCol_PlotHistogram, {.216f,.902f,.635f,1});
+      ImGui::ProgressBar(float(m_Done)/float(m_Total), {width*.85f, 3}, "");
+      ImGui::PopStyleColor();
     }
-    ImGui::TextDisabled("Elapsed %.1f seconds",
-                        std::chrono::duration<double>(now - m_Start).count());
-    ImGui::TextWrapped("The workspace is being checked. Editing resumes when "
-                       "this operation finishes.");
+    ImGui::EndGroup();
+    ImGui::PopStyleColor();
     ImGui::End();
   });
 }

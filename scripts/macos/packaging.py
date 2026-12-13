@@ -118,15 +118,18 @@ def package(app, project, destination, archive_name=None):
             if name == 'Hazelnut':
                 hz.copy_changed(hz.ROOT/'Hazelnut/vendor/imgui-node-editor/LICENSE',
                                 resources/'licenses/imgui-node-editor/LICENSE')
+            version, build = (resources/'Version.txt').read_text().split()
             with (contents/'Info.plist').open('wb') as stream:
                 plistlib.dump({'CFBundleIdentifier':'com.kadencringle.hazel.'+name.lower(),
                     'CFBundleName':name,'CFBundleDisplayName':name,'CFBundleExecutable':name,
-                    'CFBundlePackageType':'APPL','CFBundleShortVersionString':'0.1.0',
+                    'CFBundlePackageType':'APPL','CFBundleShortVersionString':version,
                     # A Git hash is not an Apple bundle version. These are local
                     # development snapshots; build.json carries exact identity.
-                    'CFBundleVersion':'1', 'LSMinimumSystemVersion':'27.0',
+                    'CFBundleVersion':build, 'LSMinimumSystemVersion':'27.0',
                     'LSArchitecturePriority':['arm64'],'NSHighResolutionCapable':True,
                     'NSPrincipalClass':'NSApplication'},stream)
+            from internal.branding import apply_identity
+            apply_identity(root, name, config if project is not None else None)
             runtime_native = runtime_binaries(runtime)
             closure = {str(p.relative_to(contents)):audit_binary(p, binary.parent if p not in runtime_native else runtime)
                        for p in [binary, *native_tools, *runtime_native]}

@@ -1,3 +1,4 @@
+#include "UI/EditorIcons.h"
 #include "SceneHierarchyPanel.h"
 #include "UI/PropertyUI.h"
 #include "Hazel/Scripting/ScriptEngine.h"
@@ -16,46 +17,6 @@ std::string Lower(std::string text) {
     for (auto &c : text)
         c = char(std::tolower(static_cast<unsigned char>(c)));
     return text;
-}
-void DrawEntityIcon(Entity entity, ImVec2 center, float radius)
-{
-    auto* draw = ImGui::GetWindowDrawList();
-    const auto color = ImGui::GetColorU32(ImGuiCol_TextDisabled);
-    const auto point = [&](float x, float y) {
-        return ImVec2(center.x + x * radius, center.y + y * radius);
-    };
-    if (entity.HasComponent<CameraComponent>())
-    {
-        draw->AddRect(point(-1, -.55f), point(.4f, .55f), color);
-        draw->AddTriangle(point(.4f, 0), point(1, -.55f), point(1, .55f), color);
-    }
-    else if (entity.HasComponent<DirectionalLightComponent>() || entity.HasComponent<PointLightComponent>() ||
-             entity.HasComponent<SpotLightComponent>())
-    {
-        draw->AddCircle(center, radius * .5f, color, 12);
-        for (int direction : {-1, 1})
-        {
-            draw->AddLine(point(.7f * direction, 0), point(float(direction), 0), color);
-            draw->AddLine(point(0, .7f * direction), point(0, float(direction)), color);
-        }
-    }
-    else if (entity.HasComponent<MeshRendererComponent>())
-    {
-        draw->AddQuad(point(-.9f, -.45f), point(0, -.9f), point(.9f, -.45f), point(0, 0), color);
-        draw->AddLine(point(0, 0), point(0, 1), color);
-        for (int side : {-1, 1})
-        {
-            draw->AddLine(point(.9f * side, -.45f), point(.9f * side, .55f), color);
-            draw->AddLine(point(.9f * side, .55f), point(0, 1), color);
-        }
-    }
-    else if (entity.HasComponent<SpriteRendererComponent>())
-    {
-        draw->AddRect(point(-.9f, -.75f), point(.9f, .75f), color);
-        draw->AddTriangle(point(-.75f, .55f), point(0, -.3f), point(.75f, .55f), color);
-    }
-    else
-        draw->AddQuad(point(0, -.75f), point(.75f, 0), point(0, .75f), point(-.75f, 0), color);
 }
 std::string Types(Entity e) {
     std::string result;
@@ -297,7 +258,7 @@ void SceneHierarchyPanel::DrawHierarchy() {
         return;
     ImGui::PushID(std::to_string(m_Context->GetIdentity()).c_str());
     ImGui::SetNextItemWidth(-ImGui::GetFrameHeightWithSpacing());
-    ImGui::InputTextWithHint("##search", "Find name or component...", &m_Search);
+    ImGui::InputTextWithHint("##search", "Search entities", &m_Search);
     ImGui::SameLine();
     if (ImGui::Button("X##clear-search"))
         m_Search.clear();
@@ -310,8 +271,8 @@ void SceneHierarchyPanel::DrawHierarchy() {
     PropertyUI::Help(can.Reason);
     if (!PrefabDocument)
     {
-        ImGui::SameLine();
-        ImGui::Checkbox("Select multiple", &m_SelectMultiple);
+        PropertyUI::WrapButton("Multi-select    ");
+        ImGui::Checkbox("Multi-select", &m_SelectMultiple);
     }
     const auto *dragging = ImGui::GetDragDropPayload();
     if (dragging && dragging->IsDataType("HAZEL_HIERARCHY_ENTITY") &&
@@ -411,10 +372,13 @@ void SceneHierarchyPanel::DrawEntityNode(Entity entity) {
         ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
     const auto start = ImGui::GetCursorScreenPos();
     const float indent = ImGui::GetTreeNodeToLabelSpacing();
-    const float iconSpace = ImGui::CalcTextSize("    ").x;
-    const bool open = ImGui::TreeNodeEx("##entity", flags, "    %s", entity.GetName().c_str());
+    const float iconSpace = ImGui::CalcTextSize("     ").x;
+    const bool open = ImGui::TreeNodeEx("##entity", flags, "     %s", entity.GetName().c_str());
     if (ImGui::IsItemVisible())
-        DrawEntityIcon(entity, {start.x + indent + iconSpace * .4f, ImGui::GetItemRectMin().y + ImGui::GetItemRectSize().y * .5f}, iconSpace * .34f);
+    {
+        auto icon = Icons::ForEntity(entity);
+        Icons::Draw(icon, {start.x + indent + iconSpace * .4f, ImGui::GetItemRectMin().y + ImGui::GetItemRectSize().y * .5f}, ImGui::GetFontSize()*.9f, Icons::Tint(icon));
+    }
     if (source)
         ImGui::PopStyleColor();
     if ((ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen()) ||

@@ -201,10 +201,22 @@ index fef0792..8f222a9 100644
 +			int status = s_CoreCLRFunctions.InitHostFXRForRuntimeConfig(runtimeConfigPath.c_str(), root.empty() ? nullptr : &params, &m_HostFXRContext);
  			if (status != StatusCode::Success && status != StatusCode::Success_HostAlreadyInitialized && status != StatusCode::Success_DifferentRuntimeProperties)
  			{
-@@ -330,5 +338,5 @@ namespace Coral {
+@@ -330,10 +338,16 @@ namespace Coral {
  			}
  
 -			std::filesystem::path coralDirectoryPath = m_Settings.CoralDirectory;
 +			std::filesystem::path coralDirectoryPath = std::filesystem::u8path(m_Settings.CoralDirectory);
  			s_CoreCLRFunctions.SetRuntimePropertyValue(m_HostFXRContext, CORAL_STR("APP_CONTEXT_BASE_DIRECTORY"), coralDirectoryPath.c_str());
  
+ 			status = s_CoreCLRFunctions.GetRuntimeDelegate(m_HostFXRContext, hdt_load_assembly_and_get_function_pointer, (void**) &s_CoreCLRFunctions.GetManagedFunctionPtr);
+-			CORAL_VERIFY(status == StatusCode::Success);
++			if (status != StatusCode::Success || !s_CoreCLRFunctions.GetManagedFunctionPtr)
++			{
++				s_CoreCLRFunctions.CloseHostFXR(m_HostFXRContext);
++				m_HostFXRContext = nullptr;
++				ReportHostError("CoreCLR startup failed (hostfxr status " + std::to_string(status) + "). Check the private runtime path.");
++				return false;
++			}
+ 		}
+ 
+ 		using InitializeFn = void(*)(void(*)(String, MessageLevel), void(*)(String));

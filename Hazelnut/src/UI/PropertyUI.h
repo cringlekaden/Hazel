@@ -5,6 +5,9 @@
 
 namespace Hazel::PropertyUI
 {
+inline const ImVec4 Emerald{.216f,.902f,.635f,1};
+inline const ImVec4 Selected{.115f,.31f,.245f,1};
+inline const ImVec4 Surface{.122f,.145f,.157f,1};
 void ApplyEditorStyle();
 
 // Optional scoped observation used by document owners, not a history system.

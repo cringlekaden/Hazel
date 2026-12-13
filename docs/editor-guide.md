@@ -24,6 +24,16 @@ With no project open, choose **New Project…**, **Open Project…** or a recent
 
 Open scenes by double-clicking them in Content Browser or using **File > Open Scene…**. Normal Open reports repairable missing resources while retaining their authored references. Invalid/unsupported documents keep the previous session available.
 
+### Set the game identity
+
+Open **Project → Project Settings… → Application**. The display name follows the project name until you enter a different one. Leave it blank to follow the project again. The script identifier and save namespace stay separate.
+
+Copy 8-bit PNG or JPEG files into the project's Assets folder. Choose a square **Application icon** (16–2048 px, ideally 1024 px). For **Startup splash**, choose **Hazel default**, **Custom** or **Disabled**. Custom shows an image picker. Use up to 4096 px per side and 32 MiB per file. Check the previews and click **Save** to reopen the saved project. **Restore defaults** resets the application fields before saving.
+
+![Application settings with a custom icon and splash on Apple M4](images/hazelnut-application.png)
+
+Move or rename images through the Content Browser to update their references. If an image goes missing, replace it or choose another before export. **Help → About Hazelnut** shows the running editor version, build and graphics backend.
+
 ### Move or rename project assets
 
 In the Content Browser, drag a file or folder onto a folder tile or a breadcrumb. Right-click an entry (or focus it and press **Shift+F10**) for **Rename…** and **Move to folder…**. Enter a destination relative to Assets, or enter `.` for the project asset root. Keep the existing file extension. If documents have unsaved edits, choose **Save and Continue** to save them before moving, or cancel to keep editing.
@@ -36,7 +46,14 @@ Serialized managed Prefab, Sprite and SpriteAnimation fields follow their assets
 
 Search the hierarchy by entity name or by a component such as “point light” or “character controller”. Matching ancestors stay visible. Select an entity to edit its **Name** and **Transform** in Properties. Choose **Add Component** and type to filter the available choices. Right-click a hierarchy entry for duplication, parenting and prefab creation. In the Content Browser, **Filter** includes skeletal graphs and skeletal clip collections.
 
-Open **…** in the viewport for navigation, grid, preview aspect and transform tools. **Q/W/E/R** select, move, rotate and scale while the viewport has focus. Move and Rotate can use **World axes**. Scale uses local axes. **Rendering diagnostics** contains surface, shadow and temporal inspection. Point and spot lights expose map resolution under **Shadow settings** when shadows are enabled.
+Use the left viewport tools or **Q/W/E/R** to select, move, rotate and scale. Move and Rotate support local and world axes. Scale uses local axes. In a narrow dock, open the selected tool or the gear for the full set.
+
+- **Camera** changes the editor projection, field of view, flying speed and preview aspect. Exposure preview adjusts the editor image until reset or a scene change.
+- **Rendering** edits the current scene. Choose a preset or change reconstruction, scale, MSAA and effects individually. **Save** keeps these changes.
+- **View** switches surface views. Open **Rendering diagnostics** for temporal, shadow, light and occlusion inspection.
+- **Visibility** controls object icons, selection details and the grid. Press **G** in the viewport or use **View > Game view** to hide or restore editor overlays.
+
+Camera, light, reflection probe and audio icons stay visible through geometry. Click an icon to select its entity. The nearest icon wins an overlap, with the lower entity handle breaking depth ties. Use the hierarchy for covered objects or turn off icons to pick the geometry underneath. The editor draws up to 512 visible markers. In spacious views, up to six markers show names where they fit. Select an object to inspect its frustum, range, cone or probe bounds.
 
 Use **Scene Hierarchy > Add Entity** to create a root. Drag onto an entity to parent it; drag onto **Scene Root** to detach it. Reparenting preserves world pose and rejects nonrepresentable transforms. Properties edits local transforms; rigidbody/collider owners must remain roots.
 
@@ -50,7 +67,7 @@ Select an entity to edit its components and typed script fields in **Properties*
 
 UI property edits and structural creation, duplicate, delete, reparent/reorder, component edits and prefab instantiation share scene/prefab history. Use **Edit > Undo/Redo**, **Ctrl+Z**, **Ctrl+Shift+Z** or **Ctrl+Y**. Text fields retain their local editing undo. History is bounded; [the UI reference](runtime-game-ui.md#inspect-and-edit-ui) describes its coverage and exact conflict guards.
 
-The floating controls at the top center of the viewport or **Scene** menu controls **Play, Simulate, Stop, Pause / Resume and Step**. Play runs a scene copy with scripts; Simulate runs physics without game scripts. Stop returns to the authored document. Runtime edits are not saved into it. Editor Play uses isolated in-memory game saves, cleared on Stop.
+Use the centered viewport buttons or the **Scene** menu to **Play, Simulate, Pause / Resume, Step and Stop**. Play runs a scene copy with scripts; Simulate runs physics without game scripts. Stop returns to the authored document. Runtime edits are not saved into it. Editor Play uses isolated in-memory game saves, cleared on Stop.
 
 ## Build scripts and export
 
@@ -60,7 +77,9 @@ The floating controls at the top center of the viewport or **Scene** menu contro
 
 ## Settings and useful panels
 
-**Project > Project Settings…** saves portable startup scene, asset/module paths, rendering requests and UI defaults in the `.hproj`. **Scene Settings…** applies to the current scene. Apply previews a change and saving the scene keeps it. **Edit > Editor Preferences…** stores personal tools, scale, session behavior and optional Windows custom caption. Tool choices apply when the next operation starts. **View > Diagnostics…** shows prepared Play and tool readiness, effective renderer and installation paths. Project Settings and Graphics preferences call out changes that need a restart. Linux uses native window decorations.
+**Project > Project Settings…** groups Application, General, New scenes, Rendering, Input, Physics and Scripting. **Save** reopens the project. **Revert** reloads the saved settings. Use **Scene Settings…** for the current scene. Changes participate in Undo and Redo immediately. Use **Save Scene** or the usual document save.
+
+**Edit > Editor Preferences…** stores personal tools, scale, session behavior and the optional Windows custom caption. Tool choices apply when the next operation starts. **View > Diagnostics…** shows Play and tool readiness, renderer capabilities and installation paths. Project Settings and Graphics preferences flag changes that need a restart.
 
 **View** restores hidden Hierarchy, Properties, Content Browser, Console and Runtime UI Debugger panels. Open `.hsprites`, `.hsgraph`, `.hstyle` and `.hfont` assets from Content Browser to edit sprite sheets, sprite graphs, styles and font families. Follow [Sprite authoring](sprite-authoring.md) or [Runtime UI](runtime-game-ui.md).
 
@@ -104,10 +123,10 @@ versioned separately. See the mathematics and qualification record
 for measured numerical limits, pending owner visual acceptance and the unchanged
 directional split-sum approximation.
 
-Use the viewport Planar/Orbit selector to change editor navigation independently
-of runtime cameras. Planar pans with middle drag and zooms with the wheel; Orbit
+Use **Camera > Projection** to change editor navigation independently
+of runtime cameras. Orthographic pans with middle drag and zooms with the wheel; Perspective
 uses Alt-left orbit, Alt-middle pan and Alt-right/wheel dolly. Project workspaces
-retain both poses and the grid/tool choice. Scene Settings applies a linear-color
+retain both poses, FOV, speed, grid, icons, details and tool choices. Scene Settings edits a linear-color
 background through Undo/Redo; the picker displays familiar sRGB values. See
 [settings](settings-and-resources.md) and [color](color.md).
 
@@ -186,8 +205,8 @@ behavior. The current silhouette operation requires matching single-sample targe
 
 The [XeGTAO contact study](../examples/RenderingReference/README.md#xegtao-contact-study-metal-4)
 demonstrates the current Metal-only AO implementation. Scene Settings authors
-its enable, quality, world radius, strength and falloff. Apply/Undo/Redo and Save
-use the ordinary scene presentation settings. The viewport **AO...** popup shows
+its enable, quality, world radius, strength and falloff. Undo/Redo and Save
+use the ordinary scene presentation settings. The **View > Rendering diagnostics > AO...** popup shows
 visibility/intermediate views and the last completed native GPU timing sample.
 These inspection choices are private to the view. Timing intervals include GPU
 synchronization; forward/world time also includes world 2D. They are not exclusive
@@ -200,10 +219,10 @@ qualification are recorded in XeGTAO.
 
 ### HDR bloom and manual exposure (development branch)
 
-In **Scene Settings**, use scene-referred presentation and enable **HDR bloom**.
+In **Scene Settings**, use scene-referred presentation and enable **Effects > Bloom**.
 **Bloom intensity** scales the added highlight light. **Bloom radius** shifts
 more of the filter weight to wider scales. The default intensity is 0.08 and
-existing scenes keep bloom off. **Apply** participates in Undo/Redo, and
+existing scenes keep bloom off. Edits support Undo/Redo, and
 **Save** persists the controls. New-scene defaults can seed the enable switch.
 
 **Exposure compensation (EV)** scales the scene by two per positive stop
@@ -219,12 +238,11 @@ evidence, and steps to produce matched camera captures.
 
 ### HDR temporal antialiasing (development branch)
 
-Scene Settings offers **HDR TAA (Metal 4)** for scene-referred presentation.
-Apply participates in Undo/Redo; Save persists the request. Project Settings >
-new-scene defaults can seed the same setting. Existing scenes default to off.
+Choose **Scene Settings > Rendering > Reconstruction > Native TAA** for scene-referred presentation.
+Save persists the request. **Project Settings > New scenes** can seed the same setting. Existing scenes default to off.
 OpenGL keeps its ordinary rendering and reports the saved TAA request inactive.
 
-The viewport **TAA...** popup shows rigid-mesh motion, projection jitter, history
+The **View > Rendering diagnostics > TAA...** popup shows rigid-mesh motion, projection jitter, history
 acceptance/rejection, history contribution and resolved HDR clamped for display,
 and raw jittered input (which isolates projection sampling),
 plus completed resolve timing and retained HDR/depth/ID history memory/reuse counts.
@@ -256,8 +274,8 @@ for a reproducible scene and launch commands, and its linked qualification statu
 
 ## Directional cascaded shadows (development foundation)
 
-On `feature/3d-foundations`, **Scene Settings → Directional shadows** enables an
-opt-in four-cascade mesh shadow atlas. Apply/Save uses the existing scene history.
+On `feature/3d-foundations`, **Scene Settings → Shadows → Cascaded shadows** enables an
+opt-in four-cascade mesh shadow atlas. Changes use the scene history.
 Choose 256/512/1024 or **2048 (Ultra)** texels per cascade and a finite world shadow distance; split
 distribution trades near resolution against uniform coverage. Bias values are in
 world texels: use the smallest normal/depth bias that avoids self-shadowing on
@@ -305,7 +323,7 @@ Select a **Point Light**, enable **Cast shadows**, and choose 256 or 512
 for **Shadow resolution per face**. The default is off at 256. The first
 enabled, emitting request in ascending entity ID order gets omnidirectional
 shadows. Additional point lights retain their full unshadowed contribution.
-The viewport **Lights…** popup shows admission, atlas memory, and Metal GPU
+The **View > Rendering diagnostics > Lights…** popup shows admission, atlas memory, and Metal GPU
 generation time. The current atlas uses 1.5 MiB at 256 or 6 MiB at 512 per
 view, plus pending replacement generations.
 
@@ -322,7 +340,7 @@ Open **State Machine → Open states** in the animation document. Add a clip sta
 
 Add **Collider 3D** to an entity with a rigid world transform. Select Static for level geometry, Kinematic for a commanded or translating platform, or Dynamic for a responding solid. Set dimensions on the collider and put a scaled visual mesh on a child. Shapes include boxes, spheres, capsules and convex hulls with 4–64 points. A dynamic solid needs an inner radius of at least 0.05 m. Its inspector exposes mass in kilograms, friction, restitution, damping, gravity, initial activation and sleeping.
 
-Use Project Settings to name collision bits. Existing bit indices stay attached to the same masks when renamed. Both objects' masks must admit the other's category to interact. Select Sensor for gameplay overlap events or Query only for shapes used solely by casts. A sensor reports occupancy at the fixed tick endpoint. A fast object can cross the entire sensor between endpoints.
+Use Physics in Project Settings to name collision bits. Existing bit indices stay attached to the same masks when renamed. Both objects' masks must admit the other's category to interact. Select Sensor for gameplay overlap events or Query only for shapes used solely by casts. A sensor reports occupancy at the fixed tick endpoint. A fast object can cross the entire sensor between endpoints.
 
 In C#, get a `Body3DComponent` to set velocity, apply a world-space impulse, wake, sleep, teleport or reset. Commands take effect on a gameplay physics tick. For an untracked kinematic body, `MoveKinematic` requests continuous translation of up to 3.2 m per tick. Teleport cuts the trajectory. Reset restores the authored spawn and initial activation. `Physics3D.Layer` resolves a project name. `Physics3D.RayCast` and `SweepSphere` accept displacement, category mask, participation layers and an optional ignored entity, and return the entity ID, hit fraction, point and normal. Virtual controllers have no rigid inner body and do not appear in these casts.
 

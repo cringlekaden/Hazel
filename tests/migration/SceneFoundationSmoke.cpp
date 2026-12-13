@@ -19,6 +19,7 @@
 #include "Hazel/Scene/Prefab.h"
 #include "Hazel/Scene/RuntimeSession.h"
 #include "Hazel/Project/ProjectSerializer.h"
+#include "Hazel/Project/ApplicationImage.h"
 #include "Hazel/Assets/ProjectAssets.h"
 #include "Hazel/Assets/SpriteSheetDocument.h"
 #include "Hazel/Assets/FontFamilyDocument.h"
@@ -37,6 +38,50 @@ static void Check(bool condition, const char* message)
 {
     if (!condition) throw std::runtime_error(message);
 }
+static void PresentationContracts()
+{
+    using namespace Hazel;
+    auto scene = CreateRef<Scene>();
+    auto& settings = scene->Presentation();
+    settings.SceneReferred = true;
+    settings.TemporalAA = true;
+    const auto original = settings;
+    SceneSerializer writer(scene);
+    const auto baseline = writer.CaptureAuthoredState();
+    const auto roundTrip = [&](const ScenePresentation& value) {
+        settings = value;
+        Check(writer.CaptureAuthoredState() != baseline, "Presentation edit did not dirty the scene");
+        auto copy = CreateRef<Scene>();
+        SceneSerializer reader(copy);
+        Check(reader.DeserializeText(writer.SerializeText()) && copy->Presentation() == settings &&
+              reader.CaptureAuthoredState() == writer.CaptureAuthoredState(), "Scene presentation round trip");
+        NewSceneDefaults defaults;
+        defaults.Presentation = value;
+        Check(SceneDefaults::Read(YAML::Load(YAML::Dump(SceneDefaults::Encode(defaults)))).Presentation == value,
+              "New scene defaults lost a presentation request");
+    };
+    for (auto mode : {ReconstructionMode::Basic, ReconstructionMode::MetalFX, ReconstructionMode::MetalFXTemporal})
+        for (bool taa : {true, false}) {
+            auto changed = original;
+            changed.Reconstruction = mode;
+            changed.TemporalAA = taa;
+            if (changed != original) roundTrip(changed);
+        }
+    using Edit = void(*)(ScenePresentation&);
+    const Edit edits[] = {
+        [](auto& p){ p.RenderScalePercent = 67; }, [](auto& p){ p.OpaqueSamples = 4; },
+        [](auto& p){ p.AmbientOcclusion.Enabled = true; }, [](auto& p){ p.AmbientOcclusion.Radius = .7f; },
+        [](auto& p){ p.Shadows.Enabled = true; }, [](auto& p){ p.Shadows.Resolution = 512; },
+        [](auto& p){ p.ScreenReflections.Enabled = true; }, [](auto& p){ p.ScreenReflections.Steps = 80; },
+        [](auto& p){ p.Bloom.Intensity = .15f; }, [](auto& p){ p.Exposure.CompensationStops = 2; }
+    };
+    for (auto change : edits) {
+        auto changed = original;
+        change(changed);
+        roundTrip(changed);
+    }
+}
+
 static void PhysicalCameraContracts()
 {
     using namespace Hazel;
@@ -601,6 +646,32 @@ static void RecoveryContracts()
     Check(!projectLoader.Deserialize(descriptor) && config->GetConfig().Name=="Retained" &&
           projectLoader.Report().Error.find("Unsupported Project Version")!=std::string::npos,
           "Future project changed accepted configuration or lacked version diagnostic");
+    const TextureImage edge{2, 1, ImageFormat::RGBA8, {255, 0, 0, 255, 0, 255, 0, 0}};
+    Check(ResizeApplicationImage(edge, 1, 1).Pixels == std::vector<uint8_t>({255, 0, 0, 128}) &&
+          ResizeApplicationImage(edge, 3, 1).Pixels[5] == 0, "Transparent colour bled through an icon edge");
+    const auto branded = root/"application.hproj";
+    auto& app = config->GetConfig().Application;
+    config->GetConfig().StartScene = "Scenes/Start.hazel";
+    config->GetConfig().ScriptModulePath = "Scripts/Game.dll";
+    config->GetConfig().AssetDirectory = "Assets";
+    Check(projectLoader.Serialize(branded) && projectLoader.Deserialize(branded) &&
+          config->GetConfig().DisplayName() == "Retained" && app.Splash == SplashMode::Hazel,
+          "Missing Application must use the project name and Hazel artwork");
+    app = {"Moon Garden", "Art/Icon.png", "Art/Splash.jpg", SplashMode::Custom};
+    Check(projectLoader.Serialize(branded), "Cannot serialize custom application");
+    auto moved = RelocateDocumentReferences(branded, "Art", "New Art");
+    Check(bool(moved), "Missing application relocation edits");
+    FileSystem::WriteFileAtomically(branded, [&](auto& out) { out << *moved; });
+    Check(projectLoader.Deserialize(branded) && app.DisplayName == "Moon Garden" &&
+          app.Icon == "New Art/Icon.png" && app.SplashImage == "New Art/Splash.jpg" &&
+          app.Splash == SplashMode::Custom, "Relocation lost custom application settings");
+    app.Splash = SplashMode::Disabled;
+    Check(projectLoader.Serialize(branded) && projectLoader.Deserialize(branded) &&
+          app.SplashImage.empty() && app.Splash == SplashMode::Disabled, "Disabled image retained a dependency");
+    app.Icon = "../External.png";
+    Check(projectLoader.Serialize(branded) && !projectLoader.Deserialize(branded),
+          "Traversal accepted for a project icon");
+    std::filesystem::remove(branded);
     // An exclusive prefab write must preserve an existing destination.
     auto entity=scene->GetEntityByUUID(72);
     Prefab::Save(root,"retained.hprefab",scene,entity,true,WriteMode::CreateNew);
@@ -782,7 +853,7 @@ int main(int argc, char **argv)
         StorageChecks();
         AssetCookingChecks();ImportCookingChecks();
         Hazel::Log::Init();
-        PhysicalCameraContracts();CameraDefocusContracts();CameraShutterContracts();CameraLensContracts();CameraGradeContracts();CameraExposureMigration();LocalLightContracts();AuthoredComparisonContracts();ImportPublicationChecks();
+        PresentationContracts();PhysicalCameraContracts();CameraDefocusContracts();CameraShutterContracts();CameraLensContracts();CameraGradeContracts();CameraExposureMigration();LocalLightContracts();AuthoredComparisonContracts();ImportPublicationChecks();
         CPUFontFamilyDocument();
         const std::filesystem::path course = "CapsuleCourse/Assets/CapsuleCourse.hazel";
         Physics3DChecks(std::filesystem::exists(course) ? course : std::filesystem::path{});

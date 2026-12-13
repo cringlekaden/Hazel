@@ -33,8 +33,8 @@ is read without activating it before graphics startup. The editor's VSync prefer
 continues to apply in Edit, with saved runtime VSync on Play/Simulate. Texture slots
 and shader loading requests retain their existing serialization and precedence.
 
-In **Project → Project Settings → Runtime rendering**, select the backend and
-**Save rendering requests**. Save wanted documents, close normally and launch that
+In **Project → Project Settings → Rendering**, select the backend and
+choose **Save**. This reopens the project. Close normally and launch that
 project again. No live GPU-device replacement is attempted. The selector shows the
 saved/draft request; the launch request and actual active backend are separate.
 A CLI override remains effective after restart until removed. Opening another
@@ -48,7 +48,7 @@ machine; use an explicit OpenGL CLI override to open them here.
 
 ## Active capabilities and limitations
 
-Project Settings reports active GPU name, vendor and API/driver identity, texture
+**View → Diagnostics** reports active GPU name, vendor and API/driver identity, texture
 and binding limits, uniforms, vertex attributes, attachments, sample support,
 compute, target formats, shader loading and available rendering features. Requested
 and effective texture/shader policies include limitation reasons. Metal's driver

@@ -2289,7 +2289,7 @@ void SkeletalGraphPanel::Render(const Ref<const MeshAsset>& sceneMesh, SkeletalG
             ImGui::BeginChild("Inspector",{0,0});
             auto tab = [&](const char* label,Tool tool) {
                 const bool active = m_Tool == tool;
-                if (active) ImGui::PushStyleColor(ImGuiCol_Button,{.22f,.36f,.40f,1});
+                if (active) ImGui::PushStyleColor(ImGuiCol_Button,ImGui::GetStyleColorVec4(ImGuiCol_HeaderActive));
                 if (ImGui::SmallButton(label)) m_Tool = tool;
                 if (active) ImGui::PopStyleColor();
             };

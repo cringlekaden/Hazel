@@ -3,11 +3,61 @@
 #include "Platform/macOS/MacOSWindow.h"
 #include <GLFW/glfw3native.h>
 #import <Cocoa/Cocoa.h>
+#import <QuartzCore/QuartzCore.h>
+#include "Hazel/Renderer/Resources/Texture.h"
 #include <cstring>
 #include <filesystem>
 #include <stdexcept>
 
 namespace Hazel {
+static NSImage* NativeImage(const TextureImage& image) {
+    auto* bitmap = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:nil pixelsWide:image.Width
+        pixelsHigh:image.Height bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES isPlanar:NO
+        colorSpaceName:NSCalibratedRGBColorSpace bitmapFormat:NSBitmapFormatAlphaNonpremultiplied
+        bytesPerRow:image.Width*4 bitsPerPixel:32];
+    if (!bitmap) throw std::runtime_error("Could not allocate the application image");
+    std::memcpy(bitmap.bitmapData, image.Pixels.data(), image.Pixels.size());
+    auto* result = [[NSImage alloc] initWithSize:NSMakeSize(image.Width, image.Height)];
+    [result addRepresentation:[bitmap bitmapImageRepByRetaggingWithColorSpace:NSColorSpace.sRGBColorSpace] ?: bitmap];
+    return result;
+}
+
+void Window::SetIcon(const TextureImage& image) {
+    @autoreleasepool { [NSApp setApplicationIconImage:NativeImage(image)]; }
+}
+
+// A sibling view covers renderer and project initialization without a second
+// graphics context. The window owns it until the first swap or failed startup.
+static constexpr NSInteger SplashTag = 0x485a53;
+void Window::ShowStartupImage(const TextureImage& image, bool banner) {
+    @autoreleasepool {
+        NSWindow* window = glfwGetCocoaWindow(static_cast<GLFWwindow*>(GetNativeWindow()));
+        NSView* host = window.contentView;
+        auto* picture = NativeImage(image);
+        auto* overlay = [[NSView alloc] initWithFrame:host.bounds];
+        overlay.wantsLayer = YES;
+        overlay.layer.backgroundColor = [NSColor colorWithSRGBRed:16./255 green:25./255 blue:28./255 alpha:1].CGColor;
+        overlay.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+        auto size = host.bounds.size;
+        CGFloat w = banner ? std::min(660., size.width*.82) : size.width;
+        auto* view = [[NSImageView alloc] initWithFrame:NSMakeRect((size.width-w)/2, 0, w, size.height)];
+        view.tag = SplashTag;
+        view.imageScaling = NSImageScaleProportionallyUpOrDown;
+        view.image = picture;
+        view.autoresizingMask = NSViewMinXMargin | NSViewMaxXMargin | NSViewHeightSizable;
+        [overlay addSubview:view];
+        [host addSubview:overlay];
+        [window displayIfNeeded];
+        [CATransaction flush];
+        m_StartupImage = true;
+    }
+}
+
+void RemoveStartupImage(GLFWwindow* window) {
+    NSWindow* native = glfwGetCocoaWindow(window);
+    [[[native.contentView viewWithTag:SplashTag] superview] removeFromSuperview];
+}
+
 void SetBorderlessFramebufferWindow(GLFWwindow* window) {
     glfwSetWindowAttrib(window, GLFW_DECORATED, GLFW_FALSE);
     // GLFW drops the Cocoa resizable bit with the title bar. AppKit needs it

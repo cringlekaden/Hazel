@@ -970,6 +970,11 @@ namespace Hazel {
         {
             SceneCameraView cameraView{camera.GetViewProjection(),camera.GetPosition(),-camera.GetForwardDirection(),camera.Navigation()==EditorNavigation::Planar};
             cameraView.View=camera.GetViewMatrix();cameraView.Projection=camera.GetProjection();
+            if (m_Presentation.SceneReferred && camera.ExposurePreviewStops != 0) {
+                cameraView.ExposureOverride = m_Presentation.Exposure;
+                auto& stops = cameraView.ExposureOverride->CompensationStops;
+                stops = std::clamp(stops + camera.ExposurePreviewStops, -16.f, 16.f);
+            }
             DrawView(cameraView, view, display, ts, &m_RenderError);
         }
         catch (const std::exception &e)

@@ -205,6 +205,10 @@ namespace Hazel {
         HZ_PROFILE_FUNCTION();
         glfwPollEvents();
         m_Context->SwapBuffers();
+        if (m_StartupImage) {
+            RemoveStartupImage(m_Window);
+            m_StartupImage = false;
+        }
     }
 
     void MacOSWindow::RequestClose() {

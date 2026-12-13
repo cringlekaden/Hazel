@@ -39,6 +39,10 @@ namespace Hazel {
 	{
 		std::string Name = "Hazel Application";
 		bool EnableImGui = true;
+        // Presentation is independent of the host's resource and writable-data namespace.
+        std::string WindowTitle;
+        std::filesystem::path ApplicationAssets, Icon, SplashImage;
+        bool ShowSplash = false;
         bool WindowVSync = true; // Submitted interval, not measured display timing.
         ApplicationResourceSpecification Resources;
 		ApplicationCommandLineArgs CommandLineArgs;

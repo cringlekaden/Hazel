@@ -357,8 +357,7 @@ void MaterialPanel::Render(bool editable)
         ImGui::BeginDisabled(!editable);
         PropertyUI::Text("destination", "Project .hmat", m_Destination);
         PropertyUI::Text("name", "Name", m_CreateValues.Name);
-        ImGui::TextWrapped("Creates an editable native material. Metallic/roughness uses direct "
-                           "lighting and scene-referred presentation.");
+        PropertyUI::Help("Metallic and roughness maps require scene-referred presentation.");
         if (ImGui::Button("Create"))
         {
             auto path = std::filesystem::u8path(m_Destination);
@@ -402,7 +401,7 @@ void MaterialPanel::Render(bool editable)
     }
     if (contents)
     {
-        ImGui::TextColored({.53f,.75f,.85f,1},"SHARED MATERIAL");
+        ImGui::TextColored(PropertyUI::Emerald,"Shared material");
         ImGui::SameLine();
         ImGui::TextDisabled("%s", Dirty() ? "Unsaved changes" : "Saved");
         PropertyUI::Help(Name().c_str());
@@ -414,7 +413,7 @@ void MaterialPanel::Render(bool editable)
         if (ImGui::Button("Duplicate..."))
             BeginCreate(m_Document->Reference().parent_path(), true);
         ImGui::SameLine();
-        if (ImGui::Button("Reopen / discard") && ReplaceDocument)
+        if (ImGui::Button("Revert") && ReplaceDocument)
         {
             auto path = m_Document->File().Path();
             ReplaceDocument([this, path] { return Open(path); });

@@ -13,6 +13,11 @@ namespace
 bool Matches(const std::filesystem::path &path, const std::string &kind)
 {
     auto ext = path.extension();
+    if (kind == "ApplicationIcon" || kind == "SplashImage") {
+        auto text = ext.generic_u8string();
+        for (auto& c : text) c = char(std::tolower(static_cast<unsigned char>(c)));
+        return text == ".png" || text == ".jpg" || text == ".jpeg";
+    }
     return kind == "Image" ? (ext == ".png" || ext == ".jpg" || ext == ".jpeg" || ext == ".bmp" ||
                               ext == ".tga" || ext == ".htex")
                            : ext == kind;
@@ -61,7 +66,10 @@ bool AssetPicker(const char *key, const char *label, std::filesystem::path &valu
                                   : assets      ? AssetDisplayName(assets->Root(), value)
                                                 : value.generic_u8string();
         }
-        auto selected = value.empty() ? std::string("None") : state.SelectedLabel;
+        const bool application = state.Kind == "ApplicationIcon" || state.Kind == "SplashImage";
+        auto empty = state.Kind == "ApplicationIcon" ? "Hazel default" :
+                     state.Kind == "SplashImage" ? "Choose image..." : "None";
+        auto selected = value.empty() ? std::string(empty) : state.SelectedLabel;
         const bool materialPicker = state.Kind == ".hmat";
         bool openPicker = false;
         if (materialPicker)
@@ -129,7 +137,7 @@ bool AssetPicker(const char *key, const char *label, std::filesystem::path &valu
                 }
             if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
             ImGui::InputTextWithHint("##filter", "Search names or paths", &state.Search);
-            if (ImGui::Selectable("None", value.empty()))
+            if (ImGui::Selectable(empty, value.empty()))
             {
                 value.clear();
                 changed = true;
@@ -141,7 +149,7 @@ bool AssetPicker(const char *key, const char *label, std::filesystem::path &valu
                         != choice.Label.end())
                 {
                     ImGui::PushID(choice.Path.generic_u8string().c_str());
-                    const bool illustrated = state.Kind == ".hmat" || state.Kind == ".hmesh" ||
+                    const bool illustrated = application || state.Kind == ".hmat" || state.Kind == ".hmesh" ||
                         state.Kind == "Image" || state.Kind == ".hsprites" || state.Kind == ".hdr" || state.Kind == ".henv";
                     const float side = ImGui::GetFontSize()*3.1f;
                     const auto origin = ImGui::GetCursorScreenPos();

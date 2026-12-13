@@ -26,6 +26,8 @@ namespace Hazel {
             CreateScope<ConsoleSession>(); // Captures CPU prelaunch and renderer startup alike.
         ApplicationSpecification spec;
         spec.Name = "Hazelnut";
+        spec.WindowTitle = spec.Name;
+        spec.ShowSplash = true;
         spec.CommandLineArgs = args;
 
         spec.Resources = Resources::Defaults(spec.Name, spec.Resources);

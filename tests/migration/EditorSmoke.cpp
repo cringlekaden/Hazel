@@ -896,6 +896,8 @@ private:
     #include "EditorReachMarkerChecks.h"
     #include "EditorBrowserPresentationChecks.h"
 #ifdef HZ_PLATFORM_MACOS
+    #include "EditorBrandingChecks.h"
+    #include "EditorRefinementChecks.h"
     #include "EditorRelocationChecks.h"
     #include "EditorSurveyorChecks.h"
 #endif
@@ -908,6 +910,8 @@ public:
     void OnImGuiRender() override {
         if (m_InstalledSetup) {
 #ifdef HZ_PLATFORM_MACOS
+            if (std::getenv("HAZEL_TEST_REFINEMENT")) { RefinementWorkflow(); return; }
+            if (std::getenv("HAZEL_TEST_BRANDING")) { BrandingWorkflow(); return; }
             if (std::getenv("HAZEL_TEST_ASSET_RELOCATION")) { RelocationWorkflow(); return; }
             if (std::getenv("HAZEL_TEST_SURVEYOR")) { SurveyorWorkflow(); return; }
 #endif
@@ -1691,16 +1695,16 @@ public:
         Check(SceneSerializer(scene).DeserializeText(SceneDefaults::CreateDocument("Settings UI",{})),"Settings UI native factory");
         e.m_EditorScene=e.m_ActiveScene=scene;e.m_SceneHierarchyPanel.SetContext(scene);a.m_SceneHistory=DocumentHistory{};a.m_SceneHistory.Bind(scene->GetIdentity());a.m_SceneHistory.MarkSaved(SceneSerializer(scene).CaptureAuthoredState());a.m_ActiveDocument=EditorDocument::Scene;
         e.m_SceneFile={};e.m_SceneLoad={};e.m_EditorScenePath=m_Directory/"native-scene-settings.hazel";
-        const auto before=scene->Presentation();a.m_ShowSceneSettings=true;a.m_PresentationScene=scene->GetIdentity();a.m_ScenePresentationDraft.Background={.21404114f,.03310477f,.07323896f,1};
-        a.m_ScenePresentationDraft.SceneReferred=true;a.m_ScenePresentationDraft.TemporalAA=true;
-        a.m_ScenePresentationDraft.Exposure.CompensationStops = -1.25f;
-        a.m_ScenePresentationDraft.Bloom = {true, .12f, .72f};
-        ImGui::SetNextWindowPos({20,40},ImGuiCond_Always);ImGui::SetNextWindowSize({650,460},ImGuiCond_Always);ImGui::SetNextWindowCollapsed(false,ImGuiCond_Always);
-        ImGui::Begin("Scene Settings");const auto button=ImGui::GetID("Apply scene settings");ImGui::End();
-        auto& gui=*ImGui::GetCurrentContext();gui.NavActivateId=gui.NavActivateDownId=button;
-        a.SceneSettings();gui.NavActivateId=gui.NavActivateDownId=0;ImGui::ClearActiveID();
-        Check(scene->Presentation()==a.m_ScenePresentationDraft && a.m_SceneHistory.Operations()==1,"Actual Scene Settings Apply button did not author through history");
-        Check(a.UndoRedo(false)&&scene->Presentation()==before&&a.UndoRedo(true)&&scene->Presentation()==a.m_ScenePresentationDraft,"Scene settings Undo/Redo lost values");
+        const auto before=scene->Presentation();
+        auto next=before;
+        next.Background={.21404114f,.03310477f,.07323896f,1};
+        next.SceneReferred=true;
+        next.TemporalAA=true;
+        next.Exposure.CompensationStops=-1.25f;
+        next.Bloom={true,.12f,.72f};
+        a.PublishPresentation(next);
+        Check(scene->Presentation()==next && a.m_SceneHistory.Operations()==1,"Scene Settings change did not author through history");
+        Check(a.UndoRedo(false)&&scene->Presentation()==before&&a.UndoRedo(true)&&scene->Presentation()==next,"Scene settings Undo/Redo lost values");
         Check(e.SaveScene(),"Actual scene settings Save failed");auto reopened=CreateRef<Scene>();Check(SceneSerializer(reopened).Deserialize(e.m_EditorScenePath.generic_u8string())&&reopened->Presentation()==scene->Presentation(),"Scene settings Save/reopen lost authored values");
         for(int i=0;i<2;++i){Check(e.OnScenePlay(true)&&e.m_ActiveScene->Presentation()==scene->Presentation(),"Scene settings Play copy lost presentation");e.OnSceneStop();}
         const auto authored=SceneSerializer(scene).CaptureAuthoredState();auto& camera=e.m_NavigationCamera;
@@ -1730,8 +1734,8 @@ public:
                   SceneSerializer(scene).CaptureAuthoredState() == authored,
               "Orbit bounds framing changed authored state or missed extent");
         e.m_EditorScene=original;e.m_ActiveScene=active;e.m_SceneFile=std::move(file);e.m_SceneLoad=std::move(report);e.m_EditorScenePath=path;a.m_SceneHistory=std::move(history);a.m_ActiveDocument=document;e.m_SceneHierarchyPanel.SetContext(original);e.m_SceneHierarchyPanel.SetSelectedEntity(original->GetEntityByUUID(selection));
-        a.m_ShowSceneSettings=false;a.m_PresentationScene=0;e.m_ActionError.clear();
-        std::cout<<"PASS: actual native Scene Settings Apply, document Undo/Redo, Save/reopen, Play/Stop and independent planar/orbit poses\n";
+        a.m_ShowSceneSettings=false;e.m_ActionError.clear();
+        std::cout<<"PASS: Scene Settings history, document Undo/Redo, Save/reopen, Play/Stop and independent planar/orbit poses\n";
     }
     void NativeCreationChecks() {
         auto& e=m_Editor;auto& a=*e.m_Authoring;const auto previousProject=e.m_ProjectPath;
@@ -2218,7 +2222,7 @@ int main(int argc, char** argv) {
                 char noRestore[] = "--no-restore";
                 char *arguments[] = {argv[0], noRestore};
                 spec.CommandLineArgs = {(std::getenv("HAZEL_TEST_SKELETAL_RELAUNCH") || std::getenv("HAZEL_TEST_CAPSULE_RELAUNCH") || std::getenv("HAZEL_TEST_CHARACTER_RELAUNCH") ||
-                                         std::getenv("HAZEL_TEST_REACH_RELAUNCH")) ? 1 : 2, arguments};
+                                         std::getenv("HAZEL_TEST_REACH_RELAUNCH") || std::getenv("HAZEL_TEST_REFINEMENT")) ? 1 : 2, arguments};
                 if (std::getenv("HAZEL_TEST_GRAPH_CANVAS") || std::getenv("HAZEL_TEST_POSE_SCALE")) CountGraphImGuiAllocations();
                 Application application(spec);
                 if (MetalEditorTest() && (std::getenv("HAZEL_EDITOR_RECORD") || std::getenv("HAZEL_EDITOR_CAPTURE")))

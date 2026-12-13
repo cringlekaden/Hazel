@@ -24,6 +24,12 @@ def wait_for(process,condition,message,timeout=90):
     raise RuntimeError(message)
 
 
+def player_title(project):
+    import yaml
+    config = yaml.load(project.read_text(encoding='utf-8'), Loader=yaml.BaseLoader)['Project']
+    return config.get('Application', {}).get('DisplayName') or config['Name']
+
+
 def cli(executable,working,env):
     headless=env.copy();headless.pop('DISPLAY',None)
     def invoke(args,success,needle=None):
@@ -147,6 +153,7 @@ def package_tests(output,profile='native',interactive=False,interactive_app=None
         from macos.qualification import packages
         return packages(output,profile,interactive,interactive_app)
     if interactive:raise RuntimeError('--interactive is the macOS product acceptance path; Windows/Linux use their maintained desktop harness')
+    hz.yaml_tools()
     suffix='.zip' if hz.SYSTEM=='windows' else '.tar.gz'
     archives=[output/f'{name}-{hz.SYSTEM}-x86_64-Release{suffix}' for name in ('Nutella','Hazelnut')]
     logs=hz.ROOT/'build/testing/packages';logs.mkdir(parents=True,exist_ok=True)
@@ -173,7 +180,8 @@ def package_tests(output,profile='native',interactive=False,interactive_app=None
                     with log.open('w',encoding='utf-8') as stream:
                         process=subprocess.Popen([str(executable)],cwd=unrelated,env=env,stdout=stream,stderr=subprocess.STDOUT)
                         try:
-                            window=wait_for(process,lambda:desktop.find(process.pid,name),name+' did not create a native window')
+                            title = player_title(next(path.glob('*.hproj'))) if name == 'Nutella' else name
+                            window=wait_for(process,lambda:desktop.find(process.pid,title),name+' did not create a native window')
                             desktop.resize(window,960,640)
                             wait_for(process,lambda:desktop.geometry(window)[2:]==(960,640),name+' did not apply resize',20)
                             wait_for(process,lambda:name+' ready:' in log.read_text(errors='replace'),name+' did not finish packaged startup')

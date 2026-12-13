@@ -1,5 +1,7 @@
 #pragma once
 #include "EditorDocuments.h"
+#include "Hazel/Project/Project.h"
+#include "UI/AssetPicker.h"
 #include "UI/UIBindingEditor.h"
 #include "EditorPreferences.h"
 #include "HazelSDK.h"
@@ -56,6 +58,8 @@ class AuthoringPanel
     void SaveAll();
     void ObserveSceneFocus();
     void Toolbar();
+    void ViewportRendering();
+    const char* EffectiveReconstruction() const;
     void Status();
     void Caption();
     enum class RuntimeAction { Play, Simulate, Stop, TogglePause, Step };
@@ -86,8 +90,30 @@ private:
     void WorkspaceControls();
     void CaptureWorkspace();
     void ProjectSettings();
+    void ProjectOptions();
+    void OpenProjectSettings();
+    void ApplicationSettings();
+    void About();
+    bool m_ShowAbout = false;
+    Ref<Texture2D> m_Hero, m_Mark, m_Wordmark;
+    ApplicationIdentity m_ApplicationDraft;
+    AssetPickerState m_IconPicker, m_SplashPicker;
+    struct ApplicationPreview {
+        std::filesystem::path Root, Reference;
+        uint64_t Epoch = 0;
+        std::string Error;
+        Ref<Texture2D> Image;
+        void Load(const std::filesystem::path& root, const std::filesystem::path& reference,
+                  bool icon, uint64_t epoch);
+        void Draw(float width, float height, bool icon) const;
+    };
+    ApplicationPreview m_IconPreview, m_SplashPreview;
+    bool ApplicationValid() const;
     static void DrawSceneReconstruction(ScenePresentation& settings);
-        void SceneSettings();
+    void SceneSettings();
+    void EditPresentation(bool quick);
+    void PublishPresentation(const ScenePresentation& settings, bool continuous = false);
+    int m_SceneCategory = 0, m_ProjectCategory = 0;
     bool SaveNewSceneDefaults();
     void ProjectRendering();
     void EditorRendering();
@@ -186,8 +212,7 @@ private:
     NewSceneDefaults m_SceneDefaultsDraft;
     std::vector<std::string> m_CollisionLayers;
     int m_NewStarter = 0;
-    ScenePresentation m_ScenePresentationDraft;
-    uint64_t m_PresentationScene=0;
+
     bool m_ShowSceneSettings=false, m_IdentifierEdited=false;
     std::string m_NewProjectError, m_NewProjectParent;
     std::string m_Name = "My Game", m_Identifier = "MyGame", m_Startup, m_AssetDirectory,

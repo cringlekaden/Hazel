@@ -229,7 +229,7 @@ void InstalledSetupWorkflow()
         else if (a.m_Documents.Pending())
         {
             auto *modal = ImGui::GetTopMostPopupModal();
-            if (modal) ActivateWorkflowItem(modal, modal->GetID("Export Saved Files (Keep Drafts)"));
+            if (modal) ActivateWorkflowItem(modal, modal->GetID("Export Saved Files"));
         }
         else if (const auto *report = a.SetupReport(SetupOperation::Export))
         {

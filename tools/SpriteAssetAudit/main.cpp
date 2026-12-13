@@ -1,6 +1,7 @@
 #include "Hazel/Assets/ProjectAssets.h"
 #include "Hazel/Assets/ImportedAssetAudit.h"
 #include "Hazel/Project/Project.h"
+#include "Hazel/Project/ApplicationImage.h"
 #include "Hazel/Core/Log.h"
 #include "Hazel/Core/Resources.h"
 #include <iostream>
@@ -18,6 +19,18 @@ int main(int argc,char** argv) {
 #else
         for(int i=0;i<argc;++i)arguments.emplace_back(argv[i]);
 #endif
+        if (arguments.size() == 5 && arguments[1] == "--icon") {
+            const auto image = Hazel::ReadApplicationImage(std::filesystem::u8path(arguments[2]),
+                                                           std::filesystem::u8path(arguments[3]), true);
+            for (unsigned size : {16u, 32u, 48u, 64u, 128u, 256u, 512u, 1024u}) {
+                auto level = Hazel::ResizeApplicationImage(image, size, size);
+                std::ofstream output(std::filesystem::u8path(arguments[4]) / std::to_string(size), std::ios::binary);
+                output.write(reinterpret_cast<const char*>(level.Pixels.data()), std::streamsize(level.Pixels.size()));
+                output.close();
+                if (!output) throw std::runtime_error("Failed to stage application icon");
+            }
+            return 0;
+        }
         if(arguments.size()==3 && arguments[1]=="--engine-fonts") {
             const auto root=std::filesystem::u8path(arguments[2]);const auto& family=Hazel::DefaultFontFamily();
             (void)Hazel::InspectFontFamily(root,family);
@@ -40,6 +53,14 @@ int main(int argc,char** argv) {
             if(!project)throw std::runtime_error(report.Error);
             if(std::filesystem::weakly_canonical(project->GetAssetRoot())!=std::filesystem::weakly_canonical(std::filesystem::u8path(arguments[1])))
                 throw std::runtime_error("Project asset root changed during export validation");
+            const auto& app = project->GetConfig().Application;
+            auto require = [&](const std::filesystem::path& reference, bool icon) {
+                if (reference.empty()) return;
+                Hazel::ReadApplicationImage(project->GetAssetRoot(), reference, icon);
+                std::cout << "DEPENDENCY " << reference.generic_u8string() << '\n';
+            };
+            require(app.Icon, true);
+            require(app.SplashImage, false);
         }
         // CPU tools share the normal resource-root boundary. The caller supplies
         // HAZEL_RESOURCES; use its inventory directory for transient tool data.

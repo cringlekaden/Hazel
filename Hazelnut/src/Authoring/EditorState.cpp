@@ -76,6 +76,9 @@ namespace Hazel {
                 !std::isfinite(s.Yaw) || !std::isfinite(s.Distance) || s.Distance < .1f ||
                 s.Distance > 100000)
                 throw std::runtime_error("Invalid workspace controls/camera");
+            if (!std::isfinite(s.FieldOfView) || s.FieldOfView < 10 || s.FieldOfView > 120 ||
+                !std::isfinite(s.CameraSpeed) || s.CameraSpeed < .1f || s.CameraSpeed > 30)
+                throw std::runtime_error("Invalid viewport camera settings");
             if (s.SurfaceView < 0 || s.SurfaceView > 8)
                 throw std::runtime_error("Invalid workspace surface inspection");
             if(s.Gizmo < -1 || s.Gizmo > 3)throw std::runtime_error("Invalid workspace tool");
@@ -241,7 +244,7 @@ namespace Hazel {
                     "Thumbnail", "BrowserList", "ImportFailures", "Entity",      "Sheet",         "Region",        "Clip",
                     "SheetVisible", "Prefab",      "PrefabVisible", "Sections",      "Focus",
                     "Pitch",        "Navigation",  "PlanarFocus",   "PlanarSize",    "Gizmo", "WorldGizmo",
-                    "Grid",         "SurfaceView", "Yaw",           "Distance",      "ExportFolder",
+                    "Grid", "FieldOfView", "CameraSpeed", "ObjectIcons", "SelectionDetails", "SurfaceView", "Yaw",           "Distance",      "ExportFolder",
                     "ExportName", "Material", "Environment", "SpriteGraph", "SkeletalGraph", "ActiveAsset"},
                 "Project workspace");
             Field(n, "Scene", s.Scene);
@@ -281,6 +284,10 @@ namespace Hazel {
             Field(n, "Gizmo", s.Gizmo);
             Field(n, "WorldGizmo", s.WorldGizmo);
             Field(n, "Grid", s.Grid);
+            Field(n, "FieldOfView", s.FieldOfView);
+            Field(n, "CameraSpeed", s.CameraSpeed);
+            Field(n, "ObjectIcons", s.ObjectIcons);
+            Field(n, "SelectionDetails", s.SelectionDetails);
             Field(n, "SurfaceView", s.SurfaceView);
             Field(n, "Pitch", s.Pitch);
             Field(n, "Yaw", s.Yaw);
@@ -353,6 +360,10 @@ namespace Hazel {
         n["Gizmo"] = s.Gizmo;
         n["WorldGizmo"] = s.WorldGizmo;
         n["Grid"] = s.Grid;
+        n["FieldOfView"] = s.FieldOfView;
+        n["CameraSpeed"] = s.CameraSpeed;
+        n["ObjectIcons"] = s.ObjectIcons;
+        n["SelectionDetails"] = s.SelectionDetails;
         n["SurfaceView"] = s.SurfaceView;
         n["Pitch"] = s.Pitch;
         n["Yaw"] = s.Yaw;

@@ -79,6 +79,10 @@ namespace Hazel {
             m_Editor.m_GizmoType = saved.Gizmo;
             m_Editor.m_WorldGizmo = saved.WorldGizmo;
             m_Editor.m_ShowGrid = saved.Grid;
+            m_Editor.m_NavigationCamera.SetFieldOfView(saved.FieldOfView);
+            m_Editor.m_CameraSpeed = saved.CameraSpeed;
+            m_Editor.m_ObjectIcons = saved.ObjectIcons;
+            m_Editor.m_SelectionDetails = saved.SelectionDetails;
             m_Editor.m_RenderView.Debug = SurfaceView(saved.SurfaceView);
             m_Editor.m_NavigationCamera.RestoreOrbit(saved.Focus, saved.Pitch, saved.Yaw,
                                                  saved.Distance);
@@ -198,6 +202,10 @@ namespace Hazel {
             m_Workspace.Gizmo = m_Editor.m_GizmoType;
             m_Workspace.WorldGizmo = m_Editor.m_WorldGizmo;
             m_Workspace.Grid = m_Editor.m_ShowGrid;
+            m_Workspace.FieldOfView = std::clamp(camera.FieldOfView(),10.f,120.f);
+            m_Workspace.CameraSpeed = m_Editor.m_CameraSpeed;
+            m_Workspace.ObjectIcons = m_Editor.m_ObjectIcons;
+            m_Workspace.SelectionDetails = m_Editor.m_SelectionDetails;
             m_Workspace.SurfaceView = int(m_Editor.m_RenderView.Debug);
             m_Workspace.Focus = camera.GetFocalPoint();
             m_Workspace.Pitch = camera.GetPitch();
@@ -281,6 +289,8 @@ namespace Hazel {
             if (m_ShowProject)
             {
                 m_Startup = relocated(m_Startup);
+                for (auto* image : {&m_ApplicationDraft.Icon, &m_ApplicationDraft.SplashImage})
+                    if (!image->empty()) *image = std::filesystem::u8path(relocated(image->generic_u8string()));
                 m_Module = relocated(m_Module);
                 auto& environment = m_SceneDefaultsDraft.Presentation.Environment.Asset;
                 environment = std::filesystem::u8path(relocated(environment.generic_u8string()));

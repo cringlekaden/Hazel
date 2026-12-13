@@ -45,7 +45,7 @@ writable scratch location before making edits.
    Console operation and run Nutella from the extracted archive.
 4. Repeat with the matching authoring tools absent, then installed. On a profile
    with a stale SDK override, choose **Edit > Editor Preferences… > Developer
-   Tools > Use Automatic > Apply and Save**, then retry export.
+   Tools > Use Automatic > Save**, then retry export.
 
 Record OS, backend, input device, scale and outcome for each pass. Keep the
 physical owner verdict separate from automated editor smoke results.

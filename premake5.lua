@@ -498,9 +498,10 @@ project "Nutella"
 
         systemversion "latest"
 
-        --
+        files { _MAIN_SCRIPT_DIR .. "/Hazel/Hazel.rc" }
+        resincludedirs { _MAIN_SCRIPT_DIR .. "/Hazel" }
+
         -- Nutella must use the same CRT as Hazel and GLFW.
-        --
         staticruntime "Off"
 
         defines

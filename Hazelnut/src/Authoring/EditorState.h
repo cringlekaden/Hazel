@@ -36,6 +36,8 @@ namespace Hazel {
         float PlanarSize=10;
         int Gizmo = -1, SurfaceView = 0;
         bool WorldGizmo = false;
+        float FieldOfView = 30, CameraSpeed = 3;
+        bool ObjectIcons = true, SelectionDetails = true;
         bool Grid=true, HasNavigation=false;
         bool SheetVisible = false, PrefabVisible = false;
         std::map<std::string, bool> Sections;

@@ -79,6 +79,12 @@ namespace Hazel {
 
         thread_local std::string s_Error;
         bool s_Retained = false;
+        // CoreCLR treats a Windows drive prefix with a forward slash as relative.
+        // Keep native separators at the host boundary, including private .NET probing.
+        std::string HostDirectory(const std::filesystem::path& path) {
+            return std::filesystem::absolute(path).make_preferred().u8string();
+        }
+
         struct ProcessHost {
             Coral::HostInstance Host;
             std::set<unsigned> Slots;
@@ -86,8 +92,8 @@ namespace Hazel {
                 Coral::HostSettings settings;
                 auto directory = FileSystem::GetEnvironmentPath("HAZEL_CORAL");
                 if (directory.empty()) directory = Resources::Resolve("Scripts");
-                settings.CoralDirectory = directory.generic_u8string();
-                settings.DotnetRoot = Resources::Get().DotnetRoot.generic_u8string();
+                settings.CoralDirectory = HostDirectory(directory);
+                settings.DotnetRoot = HostDirectory(Resources::Get().DotnetRoot);
                 settings.ExceptionCallback = [](std::string_view message) { s_Error.assign(message); };
                 settings.MessageCallback = [](std::string_view message, Coral::MessageLevel level) {
                     if (level == Coral::MessageLevel::Error) s_Error.assign(message);
@@ -106,18 +112,18 @@ namespace Hazel {
             if (std::this_thread::get_id()!=s_RuntimeThread || s_ExecutingEntity)
                 throw std::logic_error("Script replacement requires a quiescent scene thread");
         }
-        struct Generation {
+        struct AssemblyGeneration {
             std::shared_ptr<ProcessHost> Process = GetHost();
             unsigned Slot = 0;
             Coral::AssemblyLoadContext Context;
             Dispatch Invoke = nullptr;
-            explicit Generation(const std::filesystem::path& directory) {
+            explicit AssemblyGeneration(const std::filesystem::path& directory) {
                 while (Process->Slots.count(Slot)) ++Slot;
-                Context = Process->Host.CreateAssemblyLoadContext("Hazel" + std::to_string(Slot), directory.generic_u8string());
+                Context = Process->Host.CreateAssemblyLoadContext("Hazel" + std::to_string(Slot), HostDirectory(directory));
                 if (Context.GetContextId()==-1) throw std::runtime_error("Cannot reserve Coral context");
                 Process->Slots.insert(Slot);
             }
-            ~Generation() {
+            ~AssemblyGeneration() {
                 auto id = Context.GetContextId();
                 if (Invoke) {
                     Call call;
@@ -154,7 +160,7 @@ namespace Hazel {
             ShuttingDown = true;
             AppAssemblyFileWatcher.reset();
         }
-        Scope<Generation> Runtime;
+        Scope<AssemblyGeneration> Runtime;
         std::filesystem::path CoreAssemblyFilepath;
 		std::filesystem::path AppAssemblyFilepath;
 
@@ -261,7 +267,7 @@ namespace Hazel {
 		candidate->ShuttingDown = true; // Candidate watcher cannot publish into the old session.
 		RequireReload();
         s_Error.clear();
-        candidate->Runtime = CreateScope<Generation>(std::filesystem::absolute(appPath).parent_path());
+        candidate->Runtime = CreateScope<AssemblyGeneration>(std::filesystem::absolute(appPath).parent_path());
         auto& runtime = *candidate->Runtime;
         auto load = [&](ScopedBuffer& bytes, const std::filesystem::path& path) -> Coral::ManagedAssembly& {
             auto& assembly = runtime.Context.LoadAssemblyFromMemory(bytes.As<const std::byte>(), bytes.Size());

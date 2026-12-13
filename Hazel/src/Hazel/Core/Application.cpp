@@ -6,6 +6,7 @@
 
 #include "Hazel/Renderer/Renderer.h"
 #include "Hazel/Project/Project.h"
+#include "Hazel/Project/ApplicationImage.h"
 #include "Hazel/Scripting/ScriptEngine.h"
 
 #include "Hazel/Core/Input.h"
@@ -44,7 +45,30 @@ namespace Hazel {
             m_Specification.Resources = Resources::Defaults(m_Specification.Name, m_Specification.Resources);
             Resources::Configure(m_Specification.Resources);
 
-			m_Window = Window::Create(WindowProps(m_Specification.Name));
+			m_Window = Window::Create(WindowProps(specification.WindowTitle.empty() ?
+                specification.Name : specification.WindowTitle));
+            if (!specification.WindowTitle.empty()) {
+                const auto& root = specification.ApplicationAssets;
+                try {
+                    if (specification.Icon.empty())
+                        m_Window->SetIcon(ReadApplicationImage(Resources::Get().Root, "Brand/icon.png", true));
+                    else
+                        m_Window->SetIcon(ReadApplicationImage(root, specification.Icon, true));
+                } catch (const std::exception& error) {
+                    HZ_CORE_WARN("Keeping the installed icon. {}", error.what());
+                }
+                if (specification.ShowSplash) {
+                    try {
+                        bool banner = specification.SplashImage.empty();
+                        auto image = banner ? ReadApplicationImage(Resources::Get().Root, "Brand/hero.png", false)
+                                            : ReadApplicationImage(root, specification.SplashImage, false);
+                        m_Window->ShowStartupImage(image, banner);
+                        HZ_CORE_INFO("Startup splash: {}", banner ? "Hazel" : specification.SplashImage.generic_u8string());
+                    } catch (const std::exception& error) {
+                        HZ_CORE_WARN("Skipping startup splash. {}", error.what());
+                    }
+                }
+            }
 			m_Window->SetEventCallback(HZ_BIND_EVENT_FN(Application::OnEvent));
             m_Window->SetVSync(m_Specification.WindowVSync);
             HZ_CORE_INFO("Main-window requested swap interval: {} (submitted; driver/compositor timing unmeasured)",m_Specification.WindowVSync?1:0);

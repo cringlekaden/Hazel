@@ -11,6 +11,7 @@
 
 namespace Hazel {
 
+    struct TextureImage;
     struct WindowProps
     {
         std::string Title;
@@ -52,6 +53,8 @@ namespace Hazel {
         const CaptionState& GetCaptionState() const {return m_CaptionState;}
         void SetCaptionLayout(const CaptionLayout& layout) {m_CaptionLayout=layout;}
         const CaptionLayout& GetCaptionLayout() const {return m_CaptionLayout;}
+        void SetIcon(const TextureImage& image);
+        void ShowStartupImage(const TextureImage& image, bool banner);
         void Minimize();
         void ToggleMaximize();
         bool IsFocused() const;
@@ -63,6 +66,7 @@ namespace Hazel {
     protected:
         // Native-equivalent client geometry keeps persisted placement stable across caption modes.
         virtual void ReadNormalPlacement(WindowPlacement& value) const;
+        bool m_StartupImage = false;
         CaptionState m_CaptionState;
         CaptionLayout m_CaptionLayout;
     private:

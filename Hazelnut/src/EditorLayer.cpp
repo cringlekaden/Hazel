@@ -1,3 +1,4 @@
+#include "UI/EditorIcons.h"
 #include <Hazel/Renderer/Scene/PresentationResolution.h>
 #include "UI/MaterialPreview.h"
 #include "Hazel/ImGui/ImGuiLayer.h"
@@ -22,6 +23,8 @@
 #include "Platform/macOS/Metal/MetalMemoryAdmissionError.h"
 
 #include <imgui.h>
+#include <array>
+#include <cstdio>
 #include <imgui_internal.h>
 
 #include <glm/gtc/matrix_transform.hpp>
@@ -48,12 +51,9 @@ namespace Hazel {
 
 
         PropertyUI::ApplyEditorStyle();
-        m_IconPlay = Texture2D::Create(Resources::Resolve("Icons/PlayButton.png").generic_u8string(),TextureSpecification::ImGuiFile());
-		m_IconPause = Texture2D::Create(Resources::Resolve("Icons/PauseButton.png").generic_u8string(),TextureSpecification::ImGuiFile());
-		m_IconSimulate = Texture2D::Create(Resources::Resolve("Icons/SimulateButton.png").generic_u8string(),TextureSpecification::ImGuiFile());
-		m_IconStep = Texture2D::Create(Resources::Resolve("Icons/StepButton.png").generic_u8string(),TextureSpecification::ImGuiFile());
-		m_IconStop = Texture2D::Create(Resources::Resolve("Icons/StopButton.png").generic_u8string(),TextureSpecification::ImGuiFile());
-
+        auto icons = TextureSpecification::ImGuiFile();
+        icons.MagFilter = icons.MinFilter = TextureFilter::Linear;
+        m_IconAtlas = Texture2D::Create(Resources::Resolve("Icons/Lucide.png").generic_u8string(),icons);
 		FramebufferSpecification fbSpec;
 		fbSpec.Attachments = { FramebufferTextureFormat::RGBA16F, FramebufferTextureFormat::RED_INTEGER, FramebufferTextureFormat::Depth };
 		fbSpec.Width = 1280;
@@ -96,12 +96,15 @@ namespace Hazel {
         m_SceneHierarchyPanel.BindHistory(nullptr);
         MaterialPreview::Bind(nullptr);
         m_Authoring.reset();
+        m_Loading.reset();
         if (m_SceneState != SceneState::Edit) OnSceneStop();
         ClearSceneObservers();
         m_ActiveScene.reset(); m_EditorScene.reset(); m_Font.reset();
         m_RenderView.Reset();
         m_Framebuffer.reset();
         m_ViewportOutput.reset();
+        m_IconAtlas.reset();
+        Icons::Atlas=nullptr;
         m_OutputComposition.reset();
     }
 
@@ -199,7 +202,7 @@ namespace Hazel {
 
 		composed->Unbind();
         composed->EncodeOutput(m_ViewportOutput);
-        if(m_SceneState!=SceneState::Play){
+        if(!m_GameView && m_SceneState!=SceneState::Play){
             auto selected=m_SceneHierarchyPanel.GetSelectedEntity();
             if(selected&&selected.BelongsTo(m_ActiveScene.get())&&selected.HasComponent<MeshRendererComponent>())
                 composed->DrawEntityOutlineTo(m_ViewportOutput,int(entt::entity(selected)),std::clamp(int(std::ceil(2*std::max(m_ViewportPixelScale.x,m_ViewportPixelScale.y))),1,8),ColorSpace::ToSRGB(glm::vec4(1,.5f,0,1)));
@@ -219,6 +222,7 @@ namespace Hazel {
 
 		HZ_PROFILE_FUNCTION();
         ImGuizmo::BeginFrame();
+        Icons::Atlas = ImGuiLayer::Texture(m_IconAtlas->GetEditorTexture());
 
 		// Note: Switch this to true to enable dockspace
 		static bool dockspaceOpen = true;
@@ -373,7 +377,15 @@ namespace Hazel {
             ? (!m_ViewportFocused || RuntimeUIWidgetBlocksInput())
             : (!m_ViewportFocused || (!m_ViewportHovered&&!runtimePointer&&!m_Navigation.Active()) || io.WantTextInput || ImGui::IsAnyItemActive()));
 
+        m_ToolbarMin = m_ToolbarMax = {};
+        const bool chrome = !m_PresentationViewport && Project::GetActive() && !m_GameView;
+        if (chrome) UI_Toolbar();
         ImVec2 viewportPanelSize=ImGui::GetContentRegionAvail();
+        if (chrome && viewportPanelSize.y > ImGui::GetFontSize()*10 && viewportPanelSize.x > ImGui::GetFontSize()*15) {
+            auto pos = ImGui::GetCursorScreenPos();
+            viewportPanelSize.y -= ImGui::GetFrameHeight();
+            ViewportStatus({pos.x,pos.y+viewportPanelSize.y},viewportPanelSize.x);
+        }
         glm::vec2 available=glm::max(glm::vec2(viewportPanelSize.x,viewportPanelSize.y),glm::vec2(0));
         m_ViewportSize=available;
         const auto pixelScale=Application::Get().GetImGuiLayer()->CurrentWindowFramebufferScale();
@@ -396,7 +408,7 @@ namespace Hazel {
         }
         m_ViewportBounds[1]=m_ViewportBounds[0]+m_ViewportSize;
         ImGuiLayer::Image(m_ViewportOutput->GetEditorTexture(),m_ViewportImageSize.x,m_ViewportImageSize.y);
-        m_Authoring->DrawAnimationOverlay(m_ViewportBounds[0],m_ViewportSize);
+        if (!m_GameView) m_Authoring->DrawAnimationOverlay(m_ViewportBounds[0],m_ViewportSize);
         m_ViewportHovered=ImGui::IsItemHovered() && !OverViewportControls(ImGui::GetMousePos());
         if (m_ActiveScene && !m_ActiveScene->RenderError().empty())
         {
@@ -407,8 +419,11 @@ namespace Hazel {
 
         if(m_ViewportFocused && !NavigationBlocked() && !m_Navigation.Active() &&
            ImGui::IsKeyPressed(ImGuiKey_Home,false)) m_NavigationCamera.Reset();
-        UI_RectEditing();
-        UI_DebugOverlay();
+        if (!m_GameView && !m_PresentationViewport && Project::GetActive()) DrawObjectIcons();
+        if (!m_GameView) {
+            UI_RectEditing();
+            UI_DebugOverlay();
+        }
 
 		if (ImGui::BeginDragDropTarget())
 		{
@@ -427,7 +442,7 @@ namespace Hazel {
             m_SceneState==SceneState::Edit,Input::IsFocused(),ImGui::IsKeyPressed(ImGuiKey_Escape,false),ImGuizmo::IsUsing()?1:0);
 		// Gizmos
 		Entity selectedEntity = m_SceneHierarchyPanel.GetSelectedEntity();
-		if (selectedEntity && !OverViewportControls(ImGui::GetMousePos()) && !m_Navigation.Active() && !ImGui::GetIO().KeyAlt && !ImGui::GetIO().KeyShift && !Input::IsKeyPressed(Key::Space) && !selectedEntity.HasComponent<UIRectComponent>() && !selectedEntity.HasComponent<UICanvasComponent>() && m_GizmoType != -1 && m_Authoring->Availability(EditorAction::EditScene))
+		if (!m_GameView && selectedEntity && !OverViewportControls(ImGui::GetMousePos()) && !m_Navigation.Active() && !ImGui::GetIO().KeyAlt && !ImGui::GetIO().KeyShift && !Input::IsKeyPressed(Key::Space) && !selectedEntity.HasComponent<UIRectComponent>() && !selectedEntity.HasComponent<UICanvasComponent>() && m_GizmoType != -1 && m_Authoring->Availability(EditorAction::EditScene))
 		{
 			ImGuizmo::SetOrthographic(m_NavigationCamera.Navigation()==EditorNavigation::Planar);
 			ImGuizmo::SetDrawlist();
@@ -485,8 +500,7 @@ namespace Hazel {
 
         if (!m_PresentationViewport)
         {
-            if (Project::GetActive()) UI_Toolbar();
-            else m_Authoring->ProjectLauncher();
+            if (!Project::GetActive()) m_Authoring->ProjectLauncher();
         }
 
 
@@ -499,143 +513,446 @@ namespace Hazel {
 	}
 
     bool EditorLayer::OverViewportControls(ImVec2 point) const {
-        const float pad=6.f*ImGui::GetIO().FontGlobalScale, height=ImGui::GetFrameHeight()+pad;
-        const float width=std::min(m_ViewportSize.x*.48f,ImGui::GetFontSize()*14.f);
-        const float top=m_ViewportBounds[0].y+pad, middle=m_ViewportBounds[0].x+m_ViewportSize.x*.5f;
-        const float right=m_ViewportBounds[1].x-pad;
-        return width>=1 && m_ViewportSize.y>=height+pad && point.y>=top && point.y<top+height &&
-            ((point.x>=middle-width*.5f && point.x<middle+width*.5f) ||
-             (point.x>=right-ImGui::GetFrameHeight()*1.6f && point.x<right));
+        return (point.x >= m_ToolbarMin.x && point.x < m_ToolbarMax.x && point.y >= m_ToolbarMin.y &&
+                point.y < m_ToolbarMax.y) ||
+               ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel);
     }
 
     void EditorLayer::UI_Toolbar() {
-        const float pad = 6.f * ImGui::GetIO().FontGlobalScale;
-        const float height = ImGui::GetFrameHeight() + pad;
-        const float width = std::min(m_ViewportSize.x * .48f, ImGui::GetFontSize()*14.f);
-        if (width < 1 || m_ViewportSize.y < height+pad) return;
-        ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(.085f,.10f,.125f,.95f));
-        ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, pad);
-        ImGui::SetCursorScreenPos({m_ViewportBounds[0].x+(m_ViewportSize.x-width)*.5f,m_ViewportBounds[0].y+pad});
-        ImGui::BeginChild("Scene transport",{width,height},false,ImGuiWindowFlags_NoScrollbar|ImGuiWindowFlags_NoScrollWithMouse);
-        if(m_Authoring) m_Authoring->Toolbar();
-        bool blocked = ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem);
-        ImGui::EndChild();
-        ImGui::PopStyleVar();
-        ImGui::PopStyleColor();
-        const float settingsWidth = ImGui::GetFrameHeight()*1.6f;
-        ImGui::SetCursorScreenPos({m_ViewportBounds[1].x-settingsWidth-pad,m_ViewportBounds[0].y+pad});
-        if(ImGui::Button("...###viewport-options",{settingsWidth,height})) ImGui::OpenPopup("Viewport settings");
-        PropertyUI::Help("Viewport settings");
-        blocked |= ImGui::IsItemHovered() || ImGui::IsItemActive();
-        if(ImGui::BeginPopup("Viewport settings"))
-        {
-            blocked = true;
-            ImGui::SeparatorText("Viewport settings");
-        if(m_SceneState!=SceneState::Play) {
-            if (m_Authoring->Availability(EditorAction::EditScene))
-            {
-                const char* tools[] = {"Select (Q)", "Move (W)", "Rotate (E)", "Scale (R)"};
-                int tool = m_GizmoType + 1;
-                ImGui::SetNextItemWidth(145.f);
-                if (ImGui::Combo("Transform tool", &tool, tools, IM_ARRAYSIZE(tools)))
-                    m_GizmoType = tool - 1;
-                if (m_GizmoType == ImGuizmo::TRANSLATE || m_GizmoType == ImGuizmo::ROTATE)
-                    ImGui::Checkbox("World axes", &m_WorldGizmo);
+        const float side = Icons::ButtonSize(), gap = std::round(side * .08f), pad = gap * 2;
+        const float group = side * 5 + gap * 4 + pad * 2;
+        const auto start = ImGui::GetCursorScreenPos();
+        const auto available = ImGui::GetContentRegionAvail();
+        const bool full = available.x >= 3 * group + pad * 6;
+        const bool split = available.x < group + 4 * side + pad * 4;
+        const float height = side + 4 * pad;
+        const float total = split ? height * 2 : height;
+        if (available.x < group || available.y < total + side)
+            return;
+        m_ToolbarMin = start;
+        m_ToolbarMax = {start.x + available.x, start.y + total};
+        auto* draw = ImGui::GetWindowDrawList();
+        draw->AddRectFilled(start, m_ToolbarMax, ImGui::GetColorU32(PropertyUI::Surface));
+        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {gap, gap});
+        const auto strip = [&](float x, float y, int buttons) {
+            float width = buttons * side + (buttons - 1) * gap + pad * 2;
+            ImGui::SetCursorScreenPos({x + pad, y + pad * 2});
+            draw->AddRectFilled({x, y + pad}, {x + width, y + height - pad}, IM_COL32(43, 52, 56, 255),
+                                pad * 2);
+        };
+        const bool edit = bool(m_Authoring->Availability(EditorAction::EditScene));
+        const auto transforms = [&] {
+            constexpr Icons::Icon icons[] = {Icons::Select, Icons::Move, Icons::Rotate, Icons::Scale};
+            const char* tips[] = {"Select (Q)", "Move (W)", "Rotate (E)", "Scale (R)"};
+            for (int i = 0; i < 4; ++i) {
+                ImGui::PushID(i);
+                if (Icons::Button("##tool", icons[i], tips[i], m_GizmoType == i - 1, edit))
+                    m_GizmoType = i - 1;
+                ImGui::PopID();
+                ImGui::SameLine();
             }
-            int navigation=int(m_NavigationCamera.Navigation());ImGui::SetNextItemWidth(110);
-            if(ImGui::Combo("Navigation",&navigation,"Planar\0Orbit\0")){m_Navigation.Cancel();m_NavigationCamera.SetNavigation(EditorNavigation(navigation));}
+            const bool axes = edit && (m_GizmoType == ImGuizmo::TRANSLATE || m_GizmoType == ImGuizmo::ROTATE);
+            if (Icons::Button("##space", axes && m_WorldGizmo ? Icons::Globe : Icons::Axes,
+                              axes ? (m_WorldGizmo ? "World axes" : "Local axes")
+                                   : "Choose Move or Rotate to change axes",
+                              false, axes))
+                m_WorldGizmo = !m_WorldGizmo;
+        };
+        const float y = start.y + (split ? height : 0);
+        strip(start.x + pad, y, full ? 5 : 1);
+        if (full)
+            transforms();
+        else if (Icons::Button("##transforms", Icons::Icon(std::clamp(m_GizmoType + 1, 0, 3)),
+                               "Transform tools", false, edit))
+            ImGui::OpenPopup("Transform tools");
+        strip(start.x + std::floor((available.x - group) * .5f), start.y, 5);
+        m_Authoring->Toolbar();
+        const int count = full && m_SceneState != SceneState::Play ? 4 : 1;
+        strip(start.x + available.x - 3 * pad - count * side - (count - 1) * gap, y, count);
+        const char* tips[] = {"Camera and navigation", "Rendering and quality", "View modes", "Visibility"};
+        const Icons::Icon buttons[] = {Icons::Camera, Icons::Quality, Icons::Layers, Icons::Eye};
+        for (int i = 0; i < count; ++i) {
+            if (i)
+                ImGui::SameLine();
+            const char* ids[] = {"##camera", "##quality", "##views", "##visibility"};
+            if (Icons::Button(ids[i], full ? buttons[i] : Icons::Settings,
+                              full ? tips[i] : "Viewport settings")) {
+                if (full)
+                    m_ViewportPage = i;
+                ImGui::OpenPopup("Viewport options");
+            }
+        }
+        ImGui::PopStyleVar();
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {pad * 3, pad * 3});
+        if (ImGui::BeginPopup("Transform tools")) {
+            transforms();
+            ImGui::EndPopup();
+        }
+        const float width = std::min(ImGui::GetFontSize() * 24, ImGui::GetMainViewport()->WorkSize.x);
+        ImGui::SetNextWindowSizeConstraints({width, 0}, {width, ImGui::GetMainViewport()->WorkSize.y * .82f});
+        ImGui::SetNextWindowPos({m_ToolbarMax.x - pad, m_ToolbarMax.y + pad}, ImGuiCond_Appearing, {1, 0});
+        if (ImGui::BeginPopup("Viewport options")) {
+            ViewportMenu();
+            ImGui::EndPopup();
+        }
+        ImGui::PopStyleVar();
+        ImGui::SetCursorScreenPos(start);
+        ImGui::Dummy({available.x, total});
+        ImGui::SetCursorScreenPos({start.x, start.y + total});
+    }
 
-            ImGui::Checkbox("Grid",&m_ShowGrid);
-            if (ImGui::BeginMenu("Rendering diagnostics"))
-            {
-                int inspect = int(m_RenderView.Debug);
-                ImGui::SetNextItemWidth(145);
-                if (ImGui::Combo("Surface view", &inspect,
-                                 "Shaded\0Base color\0World normal\0World tangent\0Metal / rough / "
-                                 "AO\0Raw radiance (SDR clamp)\0Direct (SDR clamp)\0Diffuse IBL (SDR clamp)\0Specular IBL (SDR clamp)\0"))
-                    m_RenderView.Debug = SurfaceView(inspect);
+    void EditorLayer::ViewportStatus(ImVec2 at, float width) {
+        auto* draw = ImGui::GetWindowDrawList();
+        const float unit = ImGui::GetFontSize();
+        const auto color = ImGui::GetColorU32(ImGuiCol_TextDisabled);
+        draw->AddRectFilled(at, {at.x + width, at.y + ImGui::GetFrameHeight()},
+                            ImGui::GetColorU32(PropertyUI::Surface));
+        at.y += ImGui::GetStyle().FramePadding.y;
+        draw->AddText({at.x + unit * .6f, at.y}, color,
+                      Renderer::GetAPI() == RendererAPI::API::Metal ? "Metal 4" : "OpenGL");
+        const char* active = m_Authoring->EffectiveReconstruction();
+        draw->AddText({at.x + width - unit * .6f - ImGui::CalcTextSize(active).x, at.y}, color, active);
+    }
 
-                if(ImGui::Button("TAA..."))ImGui::OpenPopup("Temporal inspection");
-                if(ImGui::BeginPopup("Temporal inspection")) {
+    void EditorLayer::ViewportMenu() {
+        constexpr const char* pages[] = {"Camera", "Rendering", "View", "Visibility"};
+        const bool play = m_SceneState == SceneState::Play;
+        if (play)
+            m_ViewportPage = 0;
+        if (!play) {
+            ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, ImGui::GetFrameHeight() * .5f);
+            for (int i = 0; i < 4; ++i) {
+                if (i)
+                    ImGui::SameLine();
+                ImGui::PushStyleColor(ImGuiCol_Button,
+                                      i == m_ViewportPage ? PropertyUI::Selected : ImVec4(0, 0, 0, 0));
+                if (ImGui::Button(pages[i]))
+                    m_ViewportPage = i;
+                ImGui::PopStyleColor();
+            }
+            ImGui::PopStyleVar();
+            ImGui::Spacing();
+        }
+        if (m_ViewportPage == 0) {
+            if (play) {
+                bool inspect = m_RuntimeSession.IsCameraInspectionEnabled();
+                if (ImGui::Checkbox("Inspect camera", &inspect))
+                    try {
+                        m_RuntimeSession.SetCameraInspection(inspect);
+                    } catch (const std::exception& e) {
+                        ActionFailed(e.what());
+                    }
+                if (inspect && ImGui::Button("Restore authored view"))
+                    m_RuntimeSession.ResetCameraInspection();
+            } else {
+                int mode = int(m_NavigationCamera.Navigation());
+                ImGui::TextDisabled("Projection");
+                ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, ImGui::GetFrameHeight() * .5f);
+                ImGui::SetNextItemWidth(-1);
+                if (ImGui::Combo("##projection", &mode, "Orthographic\0Perspective\0")) {
+                    m_Navigation.Cancel();
+                    m_NavigationCamera.SetNavigation(EditorNavigation(mode));
+                }
+                ImGui::PopStyleVar();
+                auto slider = [&](const char* label, float& value, float lo, float hi, const char* format) {
+                    ImGui::PushID(label);
+                    ImGui::TextUnformatted(label);
+                    char text[40];
+                    std::snprintf(text, sizeof(text), format, double(value));
+                    ImGui::SameLine(ImGui::GetWindowContentRegionMax().x - ImGui::CalcTextSize(text).x);
+                    ImGui::TextUnformatted(text);
+                    ImGui::SetNextItemWidth(-1);
+                    const float grip = ImGui::GetFrameHeight() - 4;
+                    ImGui::PushStyleVar(ImGuiStyleVar_GrabMinSize, grip);
+                    ImGui::PushStyleVar(ImGuiStyleVar_GrabRounding, grip * .5f);
+                    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, grip * .5f);
+                    bool changed =
+                        ImGui::SliderFloat("##value", &value, lo, hi, "", ImGuiSliderFlags_AlwaysClamp);
+                    ImGui::PopStyleVar(3);
+                    ImGui::PopID();
+                    return changed;
+                };
+                if (mode) {
+                    auto fov = m_NavigationCamera.FieldOfView();
+                    if (slider("Field of view", fov, 10, 120, "%.0f\xc2\xb0"))
+                        m_NavigationCamera.SetFieldOfView(fov);
+                    slider("Camera speed", m_CameraSpeed, .1f, 30, "%.1f");
+                } else {
+                    auto size = m_NavigationCamera.PlanarSize();
+                    if (slider("View height", size, .1f, 100, "%.1f"))
+                        m_NavigationCamera.RestorePlanar(m_NavigationCamera.PlanarFocus(), size);
+                }
+                if (m_ActiveScene->Presentation().SceneReferred) {
+                    ImGui::Separator();
+                    slider("Exposure preview", m_NavigationCamera.ExposurePreviewStops, -8, 8, "%.1f EV");
+                    if (ImGui::Button("Reset exposure"))
+                        m_NavigationCamera.ExposurePreviewStops = 0;
+                }
+            }
+            ImGui::Separator();
+            PropertyUI::Combo("aspect", "Preview aspect", m_UIPreview,
+                              "Window\0Small 1024 x 600\0Widescreen 16:9\0Classic 4:3\0");
+        } else if (m_ViewportPage == 1)
+            m_Authoring->ViewportRendering();
+        else if (m_ViewportPage == 3) {
+            PropertyUI::Checkbox("icons", "Object icons", m_ObjectIcons);
+            PropertyUI::Checkbox("lines", "Selection details", m_SelectionDetails);
+            PropertyUI::Checkbox("grid", "Grid", m_ShowGrid);
+            if (ImGui::MenuItem("Game view", "G"))
+                m_GameView = true;
+        } else {
+            int inspect = int(m_RenderView.Debug);
+            ImGui::SetNextItemWidth(-1);
+            if (ImGui::Combo("##surface", &inspect,
+                             "Lit\0Base color\0World normal\0World tangent\0Metal / roughness / "
+                             "AO\0Radiance\0Direct lighting\0Diffuse IBL\0Specular IBL\0"))
+                m_RenderView.Debug = SurfaceView(inspect);
+            if (ImGui::BeginMenu("Rendering diagnostics")) {
+                if (ImGui::Button("TAA..."))
+                    ImGui::OpenPopup("Temporal inspection");
+                if (ImGui::BeginPopup("Temporal inspection")) {
                     ImGui::TextUnformatted(m_Framebuffer->ReconstructionStatus().c_str());
                     const bool provider = m_RenderView.Temporal.MetalFX;
                     ImGui::BeginDisabled(provider);
-                    int temporal=int(m_RenderView.TemporalDebug);
-                    if(ImGui::Combo("View",&temporal,"Resolved\0Motion (pixels / 32)\0Jitter\0History accepted / rejected\0History contribution\0Resolved HDR (SDR clamp)\0Jittered input (no resolve)\0"))m_RenderView.TemporalDebug=unsigned(temporal);
-                    const auto& timing=*m_RenderView.TemporalMetrics;
-                    if(timing.Valid)ImGui::Text("Shading %.3f / motion %.3f ms",timing.ShadingMilliseconds,timing.MotionMilliseconds);
-                    if(timing.Valid)ImGui::Text("Resolve %.3f ms; history %.2f MiB",timing.ResolveMilliseconds,double(timing.HistoryBytes)/(1024*1024));
-                    ImGui::Text("History allocations %llu / reuses %llu",(unsigned long long)timing.Allocations,(unsigned long long)timing.Reuses);
+                    int temporal = int(m_RenderView.TemporalDebug);
+                    if (ImGui::Combo(
+                            "View", &temporal,
+                            "Resolved\0Motion (pixels / 32)\0Jitter\0History accepted / rejected\0History "
+                            "contribution\0Resolved HDR (SDR clamp)\0Jittered input (no resolve)\0"))
+                        m_RenderView.TemporalDebug = unsigned(temporal);
+                    const auto& timing = *m_RenderView.TemporalMetrics;
+                    if (timing.Valid)
+                        ImGui::Text("Shading %.3f / motion %.3f ms", timing.ShadingMilliseconds,
+                                    timing.MotionMilliseconds);
+                    if (timing.Valid)
+                        ImGui::Text("Resolve %.3f ms; history %.2f MiB", timing.ResolveMilliseconds,
+                                    double(timing.HistoryBytes) / (1024 * 1024));
+                    ImGui::Text("History allocations %llu / reuses %llu",
+                                (unsigned long long)timing.Allocations, (unsigned long long)timing.Reuses);
                     ImGui::EndDisabled();
-                    ImGui::TextUnformatted(provider ? "MetalFX owns temporal accumulation." : "Native HDR TAA follows Scene Settings.");
+                    ImGui::TextUnformatted(provider ? "MetalFX owns temporal accumulation."
+                                                    : "Native HDR TAA follows Scene Settings.");
                     ImGui::EndPopup();
                 }
 
-                if(ImGui::Button("Lights..."))ImGui::OpenPopup("Local lighting inspection");
-                if(ImGui::BeginPopup("Local lighting inspection")) {
-                    const bool tiled=RendererAPI::GetAPI()==RendererAPI::API::Metal;
-                    if(!tiled && m_RenderView.LocalLightingView>1)m_RenderView.LocalLightingView=0;
-                    int lights=int(m_RenderView.LocalLightingView);
-                    if(ImGui::Combo("View",&lights,tiled?"Shaded\0Local radiance\0Tile occupancy\0Tile overflow\0":"Shaded\0Local radiance\0"))m_RenderView.LocalLightingView=unsigned(lights);
-                    if(!tiled)ImGui::TextUnformatted("OpenGL uses the complete loop; tile views and culling GPU timestamps require Metal 4.");
-                    const auto &metrics=*m_RenderView.LocalMetrics;
-                    ImGui::Text("%u lights; collect %.3f / light prep %.3f CPU ms",metrics.Count,metrics.CollectionMilliseconds,metrics.UploadMilliseconds);
+                if (ImGui::Button("Lights..."))
+                    ImGui::OpenPopup("Local lighting inspection");
+                if (ImGui::BeginPopup("Local lighting inspection")) {
+                    const bool tiled = RendererAPI::GetAPI() == RendererAPI::API::Metal;
+                    if (!tiled && m_RenderView.LocalLightingView > 1)
+                        m_RenderView.LocalLightingView = 0;
+                    int lights = int(m_RenderView.LocalLightingView);
+                    if (ImGui::Combo("View", &lights,
+                                     tiled ? "Shaded\0Local radiance\0Tile occupancy\0Tile overflow\0"
+                                           : "Shaded\0Local radiance\0"))
+                        m_RenderView.LocalLightingView = unsigned(lights);
+                    if (!tiled)
+                        ImGui::TextUnformatted("OpenGL uses the complete loop; tile views and culling GPU "
+                                               "timestamps require Metal 4.");
+                    const auto& metrics = *m_RenderView.LocalMetrics;
+                    ImGui::Text("%u lights; collect %.3f / light prep %.3f CPU ms", metrics.Count,
+                                metrics.CollectionMilliseconds, metrics.UploadMilliseconds);
                     if (metrics.RequestedPointShadows) {
                         ImGui::Text("Point shadows %u / %u requested, %.2f MiB", metrics.PointShadows,
-                            metrics.RequestedPointShadows, double(metrics.PointShadowBytes) / (1024 * 1024));
-                        if (metrics.Valid) ImGui::Text("Point map generation %.3f GPU ms", metrics.PointShadowMilliseconds);
+                                    metrics.RequestedPointShadows,
+                                    double(metrics.PointShadowBytes) / (1024 * 1024));
+                        if (metrics.Valid)
+                            ImGui::Text("Point map generation %.3f GPU ms", metrics.PointShadowMilliseconds);
                     }
                     if (metrics.RequestedSpotShadows) {
                         ImGui::Text("Spot shadows %u / %u requested, %.2f MiB", metrics.SpotShadows,
-                            metrics.RequestedSpotShadows, double(metrics.SpotShadowBytes) / (1024 * 1024));
-                        if (metrics.Valid) ImGui::Text("Spot map generation %.3f GPU ms", metrics.SpotShadowMilliseconds);
+                                    metrics.RequestedSpotShadows,
+                                    double(metrics.SpotShadowBytes) / (1024 * 1024));
+                        if (metrics.Valid)
+                            ImGui::Text("Spot map generation %.3f GPU ms", metrics.SpotShadowMilliseconds);
                     }
-                    if(metrics.Valid){
-                        ImGui::Text("Cull %.3f / forward %.3f GPU ms",metrics.CullMilliseconds,metrics.ForwardMilliseconds);
-                        ImGui::Text("%u tiles / %llu candidates / %llu overflow",metrics.Tiles,(unsigned long long)metrics.Candidates,(unsigned long long)metrics.OverflowTiles);
-                        ImGui::Text("Lights %.1f KiB / lists %.2f MiB",double(metrics.LightBytes)/1024,double(metrics.TileBytes)/(1024*1024));
+                    if (metrics.Valid) {
+                        ImGui::Text("Cull %.3f / forward %.3f GPU ms", metrics.CullMilliseconds,
+                                    metrics.ForwardMilliseconds);
+                        ImGui::Text("%u tiles / %llu candidates / %llu overflow", metrics.Tiles,
+                                    (unsigned long long)metrics.Candidates,
+                                    (unsigned long long)metrics.OverflowTiles);
+                        ImGui::Text("Lights %.1f KiB / lists %.2f MiB", double(metrics.LightBytes) / 1024,
+                                    double(metrics.TileBytes) / (1024 * 1024));
                     }
-                    ImGui::TextUnformatted("320 enabled lights maximum; 64 entries per tile. Overflow evaluates the complete light loop.");
+                    ImGui::TextUnformatted("320 enabled lights maximum; 64 entries per tile. Overflow "
+                                           "evaluates the complete light loop.");
                     ImGui::EndPopup();
                 }
 
-                if(ImGui::Button("Shadows..."))ImGui::OpenPopup("Directional shadow inspection");
-                if(ImGui::BeginPopup("Directional shadow inspection")) {
-                    int inspection=int(m_RenderView.ShadowView);
-                    if(ImGui::Combo("View",&inspection,"Shaded\0Visibility\0Cascade / overlap\0Cascade 0\0Cascade 1\0Cascade 2\0Cascade 3\0Current / next / blend\0World texel width\0Normal offset (world)\0Unbiased current / next / blend\0"))m_RenderView.ShadowView=unsigned(inspection);
-                    ImGui::TextUnformatted("Transient inspection; TAA history is inactive while inspecting shadows.");
+                if (ImGui::Button("Shadows..."))
+                    ImGui::OpenPopup("Directional shadow inspection");
+                if (ImGui::BeginPopup("Directional shadow inspection")) {
+                    int inspection = int(m_RenderView.ShadowView);
+                    if (ImGui::Combo("View", &inspection,
+                                     "Shaded\0Visibility\0Cascade / overlap\0Cascade 0\0Cascade 1\0Cascade "
+                                     "2\0Cascade 3\0Current / next / blend\0World texel width\0Normal offset "
+                                     "(world)\0Unbiased current / next / blend\0"))
+                        m_RenderView.ShadowView = unsigned(inspection);
+                    ImGui::TextUnformatted(
+                        "Transient inspection; TAA history is inactive while inspecting shadows.");
                     ImGui::EndPopup();
                 }
 
-                if(ImGui::Button("AO..."))ImGui::OpenPopup("Ambient occlusion inspection");
-                if(ImGui::BeginPopup("Ambient occlusion inspection")) {
-                    int aoInspect=int(m_RenderView.AmbientOcclusionView);
-                    if(ImGui::Combo("View",&aoInspect,"Shaded\0Visibility\0Raw visibility\0Edges\0View depth\0"))
-                        m_RenderView.AmbientOcclusionView=unsigned(aoInspect);
-                    if(m_RenderView.AmbientTiming->Valid) {
-                        const auto& timing=*m_RenderView.AmbientTiming;
-                        ImGui::Text("GPU ms: depth %.3f / prefilter %.3f",timing.Milliseconds[0],timing.Milliseconds[1]);
-                        ImGui::Text("Main %.3f / denoise %.3f",timing.Milliseconds[2],timing.Milliseconds[3]);
-                        ImGui::Text("Forward/world %.3f ms; AO textures %.2f MiB",timing.Milliseconds[4],double(timing.WorkingBytes)/(1024*1024));
-                    } else ImGui::TextUnformatted("No completed AO timing sample.");
-                    ImGui::TextUnformatted("Enable XeGTAO in Scene Settings. Metal 4 only.");
+                if (ImGui::Button("AO..."))
+                    ImGui::OpenPopup("Ambient occlusion inspection");
+                if (ImGui::BeginPopup("Ambient occlusion inspection")) {
+                    int aoInspect = int(m_RenderView.AmbientOcclusionView);
+                    if (ImGui::Combo("View", &aoInspect,
+                                     "Shaded\0Visibility\0Raw visibility\0Edges\0View depth\0"))
+                        m_RenderView.AmbientOcclusionView = unsigned(aoInspect);
+                    if (m_RenderView.AmbientTiming->Valid) {
+                        const auto& timing = *m_RenderView.AmbientTiming;
+                        ImGui::Text("GPU ms: depth %.3f / prefilter %.3f", timing.Milliseconds[0],
+                                    timing.Milliseconds[1]);
+                        ImGui::Text("Main %.3f / denoise %.3f", timing.Milliseconds[2],
+                                    timing.Milliseconds[3]);
+                        ImGui::Text("Forward/world %.3f ms; AO textures %.2f MiB", timing.Milliseconds[4],
+                                    double(timing.WorkingBytes) / (1024 * 1024));
+                    } else
+                        ImGui::TextUnformatted("No completed AO timing sample.");
+                    ImGui::TextUnformatted("Enable Ambient occlusion in Scene Settings. Requires Metal 4.");
                     ImGui::EndPopup();
                 }
-            ImGui::EndMenu();
+                ImGui::EndMenu();
             }
         }
-        if(m_SceneState==SceneState::Play){
-            bool inspect=m_RuntimeSession.IsCameraInspectionEnabled();
-            if(ImGui::Checkbox("Inspect camera",&inspect))try{m_RuntimeSession.SetCameraInspection(inspect);}catch(const std::exception& e){ActionFailed(e.what());}
-            if(inspect){if(ImGui::Button("Restore authored view"))m_RuntimeSession.ResetCameraInspection();}
+    }
 
+    void EditorLayer::DrawObjectIcons() {
+        if (m_SceneState == SceneState::Play || !m_ActiveScene || m_ViewportSize.x <= 0 ||
+            m_ViewportSize.y <= 0)
+            return;
+        auto* draw = ImGui::GetWindowDrawList();
+        const float unit = ImGui::GetFontSize();
+        const auto origin = m_ViewportBounds[0], end = m_ViewportBounds[1];
+        draw->PushClipRect({origin.x, origin.y}, {end.x, end.y}, true);
+        const auto vp = m_NavigationCamera.GetViewProjection();
+        if (m_ViewportSize.x > unit * 26 && m_ViewportSize.y > unit * 22 &&
+            m_ActiveScene->RenderError().empty()) {
+            const char* projection =
+                m_NavigationCamera.Navigation() == EditorNavigation::Orbit ? "Perspective" : "Orthographic";
+            const float width = ImGui::CalcTextSize(projection).x;
+            draw->AddRectFilled({origin.x + unit * .6f, origin.y + unit * .6f},
+                                {origin.x + width + unit * 2, origin.y + unit * 2.3f},
+                                IM_COL32(22, 30, 32, 190), unit * .34f);
+            draw->AddText({origin.x + unit * 1.3f, origin.y + unit * .9f}, IM_COL32(213, 229, 226, 255),
+                          projection);
+            ImVec2 center(end.x - 2.5f * unit, origin.y + 2.5f * unit);
+            const ImU32 colors[] = {IM_COL32(244, 106, 109, 255), IM_COL32(116, 222, 136, 255),
+                                    IM_COL32(99, 168, 255, 255)};
+            const char* names[] = {"X", "Y", "Z"};
+            for (int i = 0; i < 3; ++i) {
+                auto dir = m_NavigationCamera.GetViewMatrix()[i];
+                if (dir.x * dir.x + dir.y * dir.y < .14f)
+                    continue;
+                draw->AddLine(center, {center.x + dir.x * unit * 1.3f, center.y - dir.y * unit * 1.3f},
+                              colors[i], 2);
+                draw->AddText({center.x + dir.x * unit * 1.75f - unit * .25f,
+                               center.y - dir.y * unit * 1.75f - unit * .5f},
+                              colors[i], names[i]);
+            }
         }
-        ImGui::SetNextItemWidth(180);
-        ImGui::Combo("Preview aspect",&m_UIPreview,"Window\0Small 1024 x 600\0Widescreen 16:9\0Classic 4:3\0");
-        PropertyUI::Help("Preview and Play use the same screen-space layout. Letterboxing is outside the runtime viewport.");
-            ImGui::EndPopup();
+        if (!m_ObjectIcons) {
+            draw->PopClipRect();
+            return;
         }
-        if(blocked) m_ViewportHovered=false;
+        struct Marker {
+            ImVec2 Center;
+            float Depth;
+            entt::entity Handle;
+            Icons::Icon Icon;
+        };
+        std::array<Marker, 512> markers;
+        size_t count = 0;
+        auto add = [&](auto component, Icons::Icon icon) {
+            using T = decltype(component);
+            for (auto handle : m_ActiveScene->GetAllEntitiesWith<T>()) {
+                if (count == markers.size())
+                    break;
+                Entity entity(handle, m_ActiveScene.get());
+                if (Icons::ForEntity(entity) != icon)
+                    continue;
+                // Root markers need only the local origin. Resolve parents through the scene.
+                glm::vec4 point;
+                try {
+                    const bool parented = uint64_t(m_ActiveScene->GetRelationship(entity).Parent) != 0;
+                    point =
+                        vp * (parented ? m_ActiveScene->GetWorldTransform(entity)[3]
+                                       : glm::vec4(entity.GetComponent<TransformComponent>().Translation, 1));
+                } catch (const std::exception&) {
+                    continue;
+                }
+                if (!(point.w > 0 &&
+                      glm::all(glm::lessThanEqual(glm::abs(glm::vec3(point)), glm::vec3(point.w)))))
+                    continue;
+                auto p = origin + (.5f + glm::vec2(.5f, -.5f) * glm::vec2(point) / point.w) * m_ViewportSize;
+                markers[count++] = {{p.x, p.y}, point.z / point.w, handle, icon};
+            }
+        };
+        add(CameraComponent{}, Icons::Camera);
+        add(DirectionalLightComponent{}, Icons::Sun);
+        add(PointLightComponent{}, Icons::Bulb);
+        add(SpotLightComponent{}, Icons::Spot);
+        add(ReflectionProbeComponent{}, Icons::Globe);
+        add(AudioSourceComponent{}, Icons::Audio);
+        // X-ray markers. Draw far to near, so the last hit is also the topmost glyph.
+        std::sort(markers.begin(), markers.begin() + count, [](const Marker& a, const Marker& b) {
+            return a.Depth == b.Depth ? a.Handle > b.Handle : a.Depth > b.Depth;
+        });
+        const auto mouse = ImGui::GetMousePos();
+        constexpr size_t labelLimit = 6;
+        const bool spacious = m_ViewportSize.x >= unit * 38 && m_ViewportSize.y >= unit * 23;
+        const bool showNames = spacious && count <= labelLimit;
+        const float radius = showNames ? unit * 1.25f : unit;
+        ImRect labels[labelLimit];
+        size_t labelCount = 0;
+        size_t hit = count;
+        if (m_ViewportHovered && !m_Navigation.Active() && !ImGuizmo::IsUsing()) {
+            for (size_t i = 0; i < count; ++i) {
+                const float x = mouse.x - markers[i].Center.x, y = mouse.y - markers[i].Center.y;
+                if (x * x + y * y <= radius * radius)
+                    hit = i;
+            }
+        }
+        auto selected = m_SceneHierarchyPanel.GetSelectedEntity();
+        for (size_t i = 0; i < count; ++i) {
+            const auto& m = markers[i];
+            Entity entity(m.Handle, m_ActiveScene.get());
+            const bool active = entity == selected;
+            const auto color = active ? ImGui::GetColorU32(PropertyUI::Emerald) : Icons::Tint(m.Icon);
+            draw->AddCircleFilled(m.Center, radius,
+                                  active ? IM_COL32(15, 59, 48, 225) : IM_COL32(19, 28, 31, 120));
+            if (active || hit == i)
+                draw->AddCircle(m.Center, radius, hit == i ? IM_COL32_WHITE : color, 0, 1.7f);
+            Icons::Draw(m.Icon, m.Center, radius * 1.6f, color);
+            // In sparse views label unobstructed markers. Dense views show just the selection.
+            if ((showNames || active) && hit != i && m_ViewportSize.x > unit * 26) {
+                const auto& label = entity.GetName();
+                const auto size = ImGui::CalcTextSize(label.c_str());
+                const ImVec2 start(m.Center.x - size.x * .5f, m.Center.y + radius + unit * .2f);
+                const ImRect bounds(start, {start.x + size.x, start.y + size.y});
+                bool clear = start.x > origin.x && bounds.Max.x < end.x && bounds.Max.y < end.y &&
+                             size.x <= unit * 12 && size.y <= unit;
+                for (size_t j = 0; clear && j < labelCount; ++j)
+                    clear = !bounds.Overlaps(labels[j]);
+                for (size_t j = 0; clear && j < count; ++j) {
+                    const auto p = markers[j].Center;
+                    if (j != i)
+                        clear = !bounds.Overlaps({{p.x - radius, p.y - radius}, {p.x + radius, p.y + radius}});
+                }
+                if (clear) {
+                    labels[labelCount++] = bounds;
+                    draw->AddText({start.x + 1, start.y + 1}, IM_COL32_BLACK, label.c_str());
+                    draw->AddText(start, IM_COL32_WHITE, label.c_str());
+                }
+            }
+            if (hit == i) {
+                m_HoveredEntity = entity;
+                ImGui::SetTooltip("%s", entity.GetName().c_str());
+            }
+        }
+        draw->PopClipRect();
     }
 
     glm::vec2 EditorLayer::ViewportMouse() const {
@@ -716,6 +1033,7 @@ namespace Hazel {
 
 	void EditorLayer::OnOverlayRender()
 	{
+        if (m_GameView) return;
         auto beginOverlay=[&]() {
             if(m_SceneState==SceneState::Play) {
                 Entity camera=m_ActiveScene->GetPrimaryCameraEntity();if(!camera)return false;
@@ -807,26 +1125,38 @@ namespace Hazel {
 			}
 		}
 
-        if(m_SceneState!=SceneState::Play &&
-            (!m_ActiveScene->GetAllEntitiesWith<PointLightComponent>().empty() || !m_ActiveScene->GetAllEntitiesWith<SpotLightComponent>().empty() ||
-             !m_ActiveScene->GetAllEntitiesWith<ReflectionProbeComponent>().empty())) {
+        auto detail=m_SceneHierarchyPanel.GetSelectedEntity();
+        if (m_SelectionDetails && m_SceneState!=SceneState::Play && detail &&
+            detail.HasComponent<CameraComponent>()) {
+            auto camera=detail;
+            const auto transform=m_ActiveScene->GetWorldTransform(camera) *
+                glm::inverse(camera.GetComponent<CameraComponent>().Camera.GetProjection());
+            glm::vec3 corners[8];
+            for(int i=0;i<8;++i) {
+                auto q=transform*glm::vec4(i&1?1:-1,i&2?1:-1,i&4?1:-1,1);
+                corners[i]=glm::vec3(q)/q.w;
+            }
+            for (int i=0;i<8;++i) for(int bit:{1,2,4})
+                if(!(i&bit))Renderer2D::DrawLine(corners[i],corners[i|bit],{.46f,.82f,.9f,.8f});
+        }
+        if(m_SelectionDetails && m_SceneState!=SceneState::Play &&
+            detail && (detail.HasComponent<PointLightComponent>() || detail.HasComponent<SpotLightComponent>() ||
+             detail.HasComponent<ReflectionProbeComponent>())) {
         Renderer2D::EndScene(); // Finish passive overlays before enabling ID writes.
         RenderCommand::SetPickingMask(glm::bvec4(true));beginOverlay();
         // Scene-owned light gizmos write their entity ID for normal viewport selection.
         auto lightGizmos=[&](auto component) {
             using T=decltype(component);
             for(auto h:m_ActiveScene->GetAllEntitiesWith<T>()) {
-                Entity e(h,m_ActiveScene.get());const auto &light=e.GetComponent<T>();
+                Entity e(h,m_ActiveScene.get());
+                if(e!=detail) continue;
+                const auto &light=e.GetComponent<T>();
                 const auto world=m_ActiveScene->GetWorldTransform(e);
                 // Scene rendering owns validation diagnostics. Keep its invalid draft
                 // editable instead of throwing again while drawing an overlay.
                 try{light.Validate();LightPosition(world);}catch(const std::exception&){continue;}
                 glm::vec3 p(world[3]);
-                const bool selected=e==m_SceneHierarchyPanel.GetSelectedEntity();
-                glm::vec4 color(selected?glm::vec3(1,.5f,0):glm::mix(glm::vec3(.4f),light.Color,.75f),light.Enabled?1.f:.35f);
-                const float marker=.12f;
-                for(int axis=0;axis<3;++axis){glm::vec3 d(0);d[axis]=marker;Renderer2D::DrawLine(p-d,p+d,color,int(h));}
-                if(!selected)continue;
+                glm::vec4 color(1,.76f,.34f,light.Enabled?1.f:.35f);
                 constexpr unsigned segments=64;
                 if constexpr(std::is_same_v<T,PointLightComponent>) {
                     for(int axis=0;axis<3;++axis)for(unsigned i=0;i<segments;++i) {
@@ -855,20 +1185,12 @@ namespace Hazel {
         for (auto handle : m_ActiveScene->GetAllEntitiesWith<ReflectionProbeComponent>())
         {
             Entity entity(handle, m_ActiveScene.get());
+            if(entity!=detail) continue;
             const auto &probe = entity.GetComponent<ReflectionProbeComponent>();
             const glm::vec3 position(m_ActiveScene->GetWorldTransform(entity)[3]);
             try { probe.Validate(); probe.ValidatePosition(position); }
             catch (const std::exception &) { continue; }
-            const bool selected = entity == m_SceneHierarchyPanel.GetSelectedEntity();
             const glm::vec4 influence(.25f, .85f, 1.f, probe.Enabled ? 1.f : .45f);
-            for (int axis = 0; axis < 3; ++axis)
-            {
-                glm::vec3 delta(0);
-                delta[axis] = .15f;
-                Renderer2D::DrawLine(position - delta, position + delta, influence, int(handle));
-            }
-            if (!selected)
-                continue;
             auto drawBox = [&](glm::vec3 center, glm::vec3 extent, const glm::vec4 &color) {
                 for (int corner = 0; corner < 8; ++corner)
                 {
@@ -890,7 +1212,7 @@ namespace Hazel {
         Renderer2D::EndScene();RenderCommand::SetPickingMask(glm::bvec4(false));beginOverlay();
         }
 		// Draw selected entity outline
-		if (Entity selectedEntity = m_SceneHierarchyPanel.GetSelectedEntity(); selectedEntity && !selectedEntity.HasComponent<PointLightComponent>() && !selectedEntity.HasComponent<SpotLightComponent>() && !selectedEntity.HasComponent<ReflectionProbeComponent>() && !selectedEntity.HasComponent<MeshRendererComponent>() && !selectedEntity.HasComponent<UIRectComponent>() && !selectedEntity.HasComponent<UICanvasComponent>())
+		if (Entity selectedEntity = m_SceneHierarchyPanel.GetSelectedEntity(); selectedEntity && !selectedEntity.HasComponent<CameraComponent>() && !selectedEntity.HasComponent<DirectionalLightComponent>() && !selectedEntity.HasComponent<AudioSourceComponent>() && !selectedEntity.HasComponent<PointLightComponent>() && !selectedEntity.HasComponent<SpotLightComponent>() && !selectedEntity.HasComponent<ReflectionProbeComponent>() && !selectedEntity.HasComponent<MeshRendererComponent>() && !selectedEntity.HasComponent<UIRectComponent>() && !selectedEntity.HasComponent<UICanvasComponent>())
 		{
 			const auto transform = m_ActiveScene->GetWorldTransform(selectedEntity);
             if(auto* sprite=m_ActiveScene->RenderedSprite(selectedEntity)) {
@@ -911,7 +1233,11 @@ namespace Hazel {
 
 	void EditorLayer::ClearSceneObservers()
 	{
-        if (m_Framebuffer) m_Framebuffer->ResetEditorReadback();
+        if (m_Framebuffer) {
+            m_Framebuffer->ResetEditorReadback();
+            m_Framebuffer->ConfigureSceneReconstruction();
+        }
+        m_NavigationCamera.ExposurePreviewStops = 0;
         if (m_OutputComposition) m_OutputComposition->ResetEditorReadback();
         if(m_Authoring)m_Authoring->CancelEdits();
         m_UIEdit.Finish(true);
