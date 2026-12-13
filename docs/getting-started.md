@@ -7,16 +7,16 @@ Sign in to GitHub and open a successful Release run for [Windows x64](https://gi
 | To… | Download |
 | --- | --- |
 | Play a game | **Platformer** or **EndlessRunner**. Each includes Nutella and the runtime. |
-| Edit scenes | **Hazelnut** and a writable [project](../examples/README.md). **Projects** on Windows includes both games and both starters. |
-| Compile C# or export | On Windows add **HazelAuthoringTools** and Python 3.12 x64. On Linux use a source build. |
-| Link a Windows C++ application | **HazelSDK** for MSVC 2022 x64 Release, plus matching Nutella resources. |
+| Edit scenes | **Hazelnut** and a writable [project](../examples/README.md). **Projects** includes both games and both starters. |
+| Compile C# or export | Add the matching **HazelAuthoringTools** and Python 3.12 x64. |
+| Link a C++ application | **HazelSDK** for MSVC 2022 x64 or Ubuntu 24.04 x86-64 GCC 13, plus matching Release Nutella resources. Follow the SDK’s `INSTALL.txt`. |
 
 ### Verify and run a download
 
 1. Unzip the Actions download. It contains an archive and its SHA-256 file.
 2. On Windows compare `Get-FileHash .\Game.zip -Algorithm SHA256` with the digest in `Game.zip.sha256`. On Linux run `sha256sum -c Game.tar.gz.sha256`. Substitute the actual filename. Stop if they differ.
 3. Extract the inner archive into a new folder. On Linux use `tar -xzf Game.tar.gz` to preserve permissions. Keep the folder together.
-4. Run **Nutella.exe** or `./Nutella` for a game. For the editor, put the extracted **HazelAuthoringTools** folder beside **Hazelnut.exe** if you downloaded it, then launch **Hazelnut.exe** or `./Hazelnut`.
+4. Run **Nutella.exe** or `./Nutella` for a game. For the editor, put the inner **HazelAuthoringTools** folder beside the editor executable if you downloaded it. Launch **Hazelnut.exe** or `./Hazelnut`.
 
 [Runtime requirements and limitations](platforms-and-dependencies.md) · [Export tools](packaging.md)
 

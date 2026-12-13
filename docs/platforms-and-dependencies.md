@@ -2,15 +2,15 @@
 
 ## Platform status
 
-Alpha v1 downloads are temporary previews. Windows and Linux CI use software graphics. Hosted Mac checks depend on available graphics devices. None establishes physical GPU performance or fresh-download trust.
+Alpha v1 downloads are temporary previews. The owner tested Hazel on physical Windows and Linux laptops and an Apple M4 Mac. Desktop CI uses software OpenGL. Hosted macOS checks can run without accelerated graphics. These checks do not establish performance across GPUs.
 
 | Target | Requirements and limits |
 | --- | --- |
-| Apple Silicon | macOS 27+. Metal 4 is the primary path on M4. OpenGL 4.1 is available for compatibility. Local ad-hoc builds only. |
-| Windows x64 | Windows 10+, OpenGL 4.1 core and the Visual C++ 2022 runtime. Physical GPU qualification pending. |
-| Linux x86-64 | Ubuntu 24.04, glibc 2.39+, X11/GLX or Xwayland and OpenGL 4.1 core. Provide ICU, OpenSSL and time zone data. Physical GPU qualification pending. |
+| Apple Silicon | macOS 27+. Metal 4 is the primary path on M4. OpenGL 4.1 is available for compatibility. Local ad-hoc builds only. Developer ID signing, notarization and trusted public Mac downloads are deferred. |
+| Windows x64 | Windows 10+, OpenGL 4.1 core and the Visual C++ 2022 runtime. |
+| Linux x86-64 | Ubuntu 24.04, glibc 2.39+, X11/GLX or Xwayland and OpenGL 4.1 core. Provide ICU, OpenSSL and time zone data. |
 
-Intel Macs, native Wayland and cross-platform export are unsupported. Additional GPUs, 4K and high refresh rates have no performance guarantee. Sponza is a demanding optional benchmark. Metal shader validation and full-frame MetalFX counter replay remain limited. A separate analytic sphere test still disagrees near the horizon.
+Intel Macs, native Wayland and cross-platform export are unsupported. Additional GPUs, 4K and high refresh rates have no performance guarantee. Sponza is a demanding optional benchmark. Metal shader validation and full-frame MetalFX counter replay remain limited.
 
 ## Dependencies
 

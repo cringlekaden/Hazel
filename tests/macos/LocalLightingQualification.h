@@ -262,7 +262,8 @@ inline void LocalLightingQualification(const std::filesystem::path &output,
         target->Resize(257, 193);
         const auto surfacePositions = render(SurfaceView::WorldPosition);
         const auto faceNormals = render(SurfaceView::GeometricNormal);
-        unsigned crossedSamples = 0;
+        unsigned crossedSamples = 0, repairedSamples = 0;
+        double peakError = 0;
         for (float metallic : {0.f, 1.f}) {
             material->Metallic = metallic;
             for (unsigned step = 0; step < 12; ++step) {
@@ -301,33 +302,49 @@ inline void LocalLightingQualification(const std::filesystem::path &output,
                     const auto delta = glm::dvec3(source.Position) - position;
                     const double distance = glm::length(delta);
                     const auto L = directional ? glm::normalize(glm::dvec3(source.Position)) : delta / distance;
-                    const double nl = glm::dot(N, L);
+                    // Incident coverage uses the authored sphere. The BRDF uses the
+                    // view-facing frame constrained by the rasterized triangle.
+                    // Solve the reflection horizon independently by FP64 bisection.
+                    const glm::dvec3 face(faceNormals->Color[pixel]);
+                    const auto resolved = GeometricNormalReference(N, face, V);
+                    const double cosine = glm::dot(N, L);
+                    const double viewCos = glm::dot(resolved, V), lightCos = glm::dot(resolved, L);
                     glm::dvec3 expected(0);
-                    if (nl > 0) {
+                    if (cosine > 0 && viewCos > 0 && lightCos > 0) {
                         double attenuation = directional ? 1 : LocalReferenceAttenuation(distance, source.Range);
                         if (!directional && source.OuterCos >= 0)
                             attenuation *= LocalReferenceCone(glm::dot(-L, glm::dvec3(source.Direction)),
                                 source.InnerCos, source.OuterCos);
+                        const double projected = lightCos * glm::dot(N, resolved);
+                        const double g = cosine >= projected ? 1 : cosine / projected;
                         expected = ReferenceMultiscatteringBRDF(glm::dvec3(material->BaseColor), metallic, .5,
-                            N, V, L, ReferenceSampleRuntimeBRDF(brdf, nv, .5),
-                            ReferenceSampleRuntimeBRDF(brdf, nl, .5), average) *
-                            glm::dvec3(source.Incident) * attenuation;
-                        if (glm::dot(glm::dvec3(faceNormals->Color[pixel]), L) <= 0 &&
-                            expected.r > .0001) ++crossedSamples;
+                            resolved, V, L, ReferenceSampleRuntimeBRDF(brdf, viewCos, .5),
+                            ReferenceSampleRuntimeBRDF(brdf, lightCos, .5), average) *
+                            glm::dvec3(source.Incident) * attenuation * (g + g*g - g*g*g);
+                        if (glm::dot(face, L) <= 0 && expected.r > .0001) ++crossedSamples;
+                        if (glm::dot(glm::reflect(-V, N), face) < 0 && expected.r > .0001) ++repairedSamples;
                     }
                     if (lit->Entity[pixel] != surfacePositions->Entity[pixel] ||
                         lit->Depth[pixel] != surfacePositions->Depth[pixel])
                         throw std::runtime_error("Smooth horizon changed IDs/depth");
-                    for (unsigned c = 0; c < 3; ++c)
-                        if (!std::isfinite(lit->Color[pixel][c]) ||
-                            std::abs(lit->Color[pixel][c] - expected[c]) > .0002 + .002 * std::abs(expected[c]))
-                            throw std::runtime_error("Analytic sphere horizon oracle failed");
+                    for (unsigned c = 0; c < 3; ++c) {
+                        const double error = std::abs(lit->Color[pixel][c] - expected[c]);
+                        peakError = std::max(peakError, error);
+                        if (!std::isfinite(error) || error > .0002 + .002 * std::abs(expected[c]))
+                            throw std::runtime_error("Analytic sphere horizon oracle failed at pixel " +
+                                std::to_string(pixel) + " step=" + std::to_string(step) +
+                                " actual=" + std::to_string(lit->Color[pixel][c]) +
+                                " expected=" + std::to_string(expected[c]));
+                    }
                 }
             }
         }
         if (crossedSamples < 10) throw std::runtime_error("Smooth horizon did not cross triangle horizons");
+        if (segments == 16 && !repairedSamples)
+            throw std::runtime_error("Coarse sphere did not exercise reflection horizon repair");
         std::cout << "SMOOTH_TERMINATOR PASS analytic sphere, moving point/spot, crossed samples="
-                  << crossedSamples << " segments=" << segments << " perspective=" << perspective << std::endl;
+                  << crossedSamples << " repaired=" << repairedSamples << " peakError=" << peakError
+                  << " segments=" << segments << " perspective=" << perspective << std::endl;
         }
         // A single open face distinguishes real backfaces from closed-cube
         // coverage. Split cube normals, material mapping and signed transforms

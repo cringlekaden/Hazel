@@ -87,7 +87,7 @@ runs:
         retention-days: 14
         if-no-files-found: error
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-      if: steps.previews.outputs.publish == 'true' && runner.os == 'Windows'
+      if: steps.previews.outputs.publish == 'true'
       with:
         name: HazelSDK-${{ runner.os }}-x64-${{ github.sha }}
         path: dist/downloads/HazelSDK-*
@@ -95,7 +95,7 @@ runs:
         retention-days: 14
         if-no-files-found: error
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-      if: steps.previews.outputs.publish == 'true' && runner.os == 'Windows'
+      if: steps.previews.outputs.publish == 'true'
       with:
         name: Projects-${{ runner.os }}-x64-${{ github.sha }}
         path: dist/downloads/Projects-*
@@ -103,7 +103,7 @@ runs:
         retention-days: 14
         if-no-files-found: error
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-      if: steps.previews.outputs.publish == 'true' && runner.os == 'Windows'
+      if: steps.previews.outputs.publish == 'true'
       with:
         name: HazelAuthoringTools-${{ runner.os }}-x64-${{ github.sha }}
         path: dist/downloads/HazelAuthoringTools-*
