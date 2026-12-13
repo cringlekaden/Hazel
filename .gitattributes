@@ -31,11 +31,8 @@ examples/RenderingShowcase/Assets/** -text
 *.hlight binary
 *.hdr binary
 
-# The public tour and imported source bundles share the qualification hashes.
-examples/NightFlight/Assets/** -text
-examples/NightFlight/NightFlight.hproj -text
-examples/CairnRelay/Assets/Characters/Surveyor/source/** -text
-examples/CairnRelay/Assets/Coast/source/** -text
+# Imported source bundles retain their qualification hashes.
+tests/fixtures/AssetRelocation/Surveyor/Assets/Characters/Surveyor/source/** -text
 
 tests/fixtures/Tutorial/Assets/Licenses/** -text -whitespace
 
@@ -46,3 +43,8 @@ scripts/internal/coral/*.patch -text -whitespace
 docs/brand/*.svg text eol=lf
 Hazel/Hazel.ico binary
 Hazel/Resources/Brand/*.png binary
+
+examples/EndlessRunner/Assets/*/source/** -text
+examples/Sponza/Sponza.hproj -text
+examples/Sponza/Assets/** -text
+examples/Sponza/NOTICE-Intel.txt -text -whitespace

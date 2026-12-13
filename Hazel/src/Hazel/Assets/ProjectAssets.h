@@ -106,7 +106,7 @@ private:
   {
       std::atomic<size_t> Bytes{0}, EnvironmentVersions{0};
   };
-    static constexpr size_t MaxLiveAssetBytes = 256 * 1024 * 1024;
+    static constexpr size_t MaxLiveAssetBytes = 1024 * 1024 * 1024;
     Ref<AssetBudget> m_AssetBudget=CreateRef<AssetBudget>();
     template <class T> struct AssetEntry
     {

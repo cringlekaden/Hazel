@@ -297,6 +297,7 @@ namespace Hazel {
         std::string Action="activate";
         int TabOrder=0;
         bool Interactable=true;
+        bool PointerOnly=false; // Standalone HUD buttons may leave navigation keys to gameplay.
         std::array<glm::vec4,5> Colors{{glm::vec4(1),glm::vec4(1.15f,1.15f,1.15f,1),glm::vec4(.75f,.75f,.75f,1),glm::vec4(.5f),glm::vec4(1.2f,1.15f,.8f,1)}};
         std::array<SpriteSource,5> Images;
     };

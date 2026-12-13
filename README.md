@@ -5,37 +5,32 @@
 [![macOS ARM64 CI](https://github.com/cringlekaden/Hazel/actions/workflows/macos.yml/badge.svg?branch=feature%2F3d-foundations)](https://github.com/cringlekaden/Hazel/actions/workflows/macos.yml?query=branch%3Afeature%2F3d-foundations)
 [![Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 
-**A C++ game engine for 2D and 3D games.** Build scenes in **Hazelnut**, write gameplay in **C#** and ship a standalone game with **Nutella**. The editor and player share one engine.
 
-[Windows previews](https://github.com/cringlekaden/Hazel/actions/workflows/windows.yml?query=branch%3Afeature%2F3d-foundations+is%3Asuccess) · [Installation](docs/packaging.md#verify-and-run-a-download) · [Get started](docs/getting-started.md) · [Explore the examples](examples/README.md) · [Documentation](docs/README.md) · [Export a game](docs/packaging.md)
+Hazel is a C++ game engine for 2D and 3D games. Edit scenes in **Hazelnut**, write gameplay in **C#** and export a standalone game with **Nutella**.
 
-[![Night Flight — the Pavilion entrance in Hazel's Metal player](docs/images/NightFlight.jpg)](examples/NightFlight/README.md)
+**[Download for Windows](https://github.com/cringlekaden/Hazel/actions/workflows/windows.yml?query=branch%3Afeature%2F3d-foundations+is%3Asuccess) · [Download for Linux](https://github.com/cringlekaden/Hazel/actions/workflows/linux.yml?query=branch%3Afeature%2F3d-foundations+is%3Asuccess) · [Quickstart](docs/getting-started.md) · [Manual](docs/README.md) · [Examples](examples/README.md)**
 
-*Night Flight* takes an 80-second path through the Pavilion. Pause with Space or press I to inspect the materials and lighting.
+[![Evening light in Sponza, rendered in Nutella on Apple M4](docs/images/Sponza-Evening.png)](examples/Sponza/README.md)
 
-## Build a game
+[Explore Sponza](examples/Sponza/README.md) under three lighting setups. Optional local download. Scene by Frank Meinl and Anton Kaplanyan, Intel Sample Library (2022). [Add-on artists, exhibits and licenses](examples/Sponza/NOTICE.md)
 
-| [Vesper Post](examples/VesperPost/README.md) | [Cairn Relay](examples/CairnRelay/README.md) |
+| [Platformer](examples/Platformer/README.md) | [Endless Runner](examples/EndlessRunner/README.md) |
 | --- | --- |
-| ![A silkmoth in Glasshouse Reach](docs/images/vesper-glasshouse.jpg) | ![The surveyor on the tidal causeway](docs/images/CairnRelay.jpg) |
-| Fly two courier routes. Explore animated sprites, Box2D contacts, audio, menus and saved progress. | Cross a moving ferry with a signal prism. Explore Jolt physics, a third-person controller, skeletal animation and checkpoints. |
+| ![Jumping over a slime](docs/images/Platformer-Level1.png) | ![Clearing a street barrier](docs/images/EndlessRunner-Play.png) |
+| Build a Box2D course with sprite clips, prefabs and checkpoints. | Move between lanes with a Jolt controller and a skeletal animation graph. |
 
-Start small with [Starter 2D or Starter 3D](examples/README.md). Both are available in **File → New Project**.
+## Hazelnut
 
-## Inside Hazelnut
+[![The scene hierarchy, viewport, properties and assets in Hazelnut](docs/images/Editor.png)](docs/editor-guide.md)
 
-| [Scene editor](docs/editor-guide.md) | [Animation workspace](docs/editor-guide.md#author-an-animation-pose-graph) |
-| --- | --- |
-| [![Cairn Relay in Hazelnut](docs/images/Editor.jpg)](docs/images/Editor.jpg) | [![Surveyor pose graph and live preview workspace](docs/images/Graph.jpg)](docs/images/Graph.jpg) |
+- Import glTF models, edit physically based materials and bake reflections.
+- Animate sprites and characters. Inspect graph inputs during Play.
+- Build menus, play audio and save progress through the [C# API](docs/api.md).
+- [Export](docs/packaging.md) the saved game for your operating system.
 
-- **Rendering** combines sprites, text and UI with physically based materials, environment lighting, shadows and HDR exposure. Metal 4 adds MetalFX temporal reconstruction on supported Macs.
-- **Animation** uses V6 pose graphs with typed inputs, clip blending, state transitions, inverse kinematics and procedural foot placement.
-- **Authoring** brings imported models, materials, sprite sheets and prefabs into the scene. Edit [C# fields](docs/scripting.md), press Play, then Stop to return to the authored scene.
-- **Export** packages saved content, cooked assets, compiled scripts and the runtime for the host platform.
+## Build from source
 
-## Run from source
-
-Alpha v1 is in review. Actions downloads are temporary development previews. Install the [platform prerequisites](docs/getting-started.md#prerequisites-installed-by-you) first. Use Python 3.9+ and Git. On Windows substitute `python` for `python3`.
+Install the [prerequisites](docs/getting-started.md#prerequisites-installed-by-you). Use `python` on Windows.
 
 ```sh
 git clone --branch feature/3d-foundations --recurse-submodules https://github.com/cringlekaden/Hazel.git
@@ -44,12 +39,10 @@ python3 scripts/hazel.py setup --config Release
 python3 scripts/hazel.py run Hazelnut --config Release --no-restore
 ```
 
-Choose **File → New Project** to start. The public branch can lag local review builds. If your checkout includes `examples/VesperPost`, open `VesperPost.hproj`, choose **Project → Build Scripts**, press **Play** and choose **Fly the route**.
+Choose **File → New Project** or [make your first game](docs/first-game.md).
 
-**Platforms.** Hosted CI checks compatibility. Local Apple M4 checks cover Metal 4 and Apple OpenGL editor and player startup. Hardware quality, gameplay and sustained performance require separate acceptance. Apple Silicon on macOS 27+ with Metal 4 is the primary target. OpenGL 4.1 core covers Mac compatibility, Windows x64 and Linux x86_64 (X11/GLX). See the [support matrix](docs/platforms-and-dependencies.md#platform-status) for tested scope and limits.
+Alpha v1 previews expire after 14 days. [Check the commit and installation steps](docs/getting-started.md) before downloading. Apple Silicon on macOS 27+ uses Metal 4 where available. OpenGL 4.1 covers Mac compatibility, Windows x64 and Linux x86-64 with X11. [Platform limits](docs/platforms-and-dependencies.md)
 
-## Project
+This independent fork is based on [Yan Chernikov’s public Hazel engine](https://github.com/TheCherno/Hazel). It has no affiliation with the commercial Hazel product.
 
-This independent fork grew from [TheCherno’s public Hazel engine](https://github.com/TheCherno/Hazel). Thanks to Yan Chernikov and the original contributors. This project has no affiliation with the commercial Hazel product.
-
-[Apache 2.0](LICENSE) · [Dependencies and asset rights](docs/platforms-and-dependencies.md#licensing-and-provenance) · [Contributing](CONTRIBUTING.md)
+[Apache 2.0](LICENSE) · [Third-party notices](docs/platforms-and-dependencies.md#licensing-and-provenance) · [Contributing](CONTRIBUTING.md)

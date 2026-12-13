@@ -57,7 +57,7 @@ inline void LocalLightingQualification(const std::filesystem::path &output,
     };
     if(!FileSystem::GetEnvironmentPath("HAZEL_LOCAL_BENCHMARK").empty()) {
         std::ofstream timing(output/"benchmark.csv");
-        timing<<std::setprecision(12)<<"width,height,count,sparse,culling,tileSize,sample,collectionCPUms,encodeCPUms,lightPrepCPUms,serializedFrameMs,cullGPUms,forwardGPUms,lightBytes,tileBytes,candidates,overflowTiles\n";
+        timing<<std::setprecision(12)<<"width,height,count,sparse,culling,tileSize,sample,collectionCPUms,encodeCPUms,lightPrepCPUms,serializedFrameMs,cullGPUms,forwardGPUms,lightBytes,tileBytes,candidates,denseTiles\n";
         for(auto extent:{glm::uvec2(1280,720),glm::uvec2(1920,1080)})for(unsigned count:{0u,1u,8u,32u,128u,256u,320u})
           for(bool sparse:{false,true})for(bool culling:{false,true})for(unsigned tileSize:{16u,32u}) {
             if(!culling && tileSize==32)continue;
@@ -91,7 +91,7 @@ inline void LocalLightingQualification(const std::filesystem::path &output,
                 if(!result || !result->Completed || !result->Error.empty())throw std::runtime_error("Local benchmark capture failed");
                 const double whole=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();
                 if(sample>=5){const auto &m=*frame.LocalMetrics;
-                    timing<<extent.x<<','<<extent.y<<','<<count<<','<<sparse<<','<<culling<<','<<tileSize<<','<<sample-5<<','<<collected.LightCollectionMilliseconds<<','<<encode<<','<<m.UploadMilliseconds<<','<<whole<<','<<m.CullMilliseconds<<','<<m.ForwardMilliseconds<<','<<m.LightBytes<<','<<m.TileBytes<<','<<m.Candidates<<','<<m.OverflowTiles<<std::endl;
+                    timing<<extent.x<<','<<extent.y<<','<<count<<','<<sparse<<','<<culling<<','<<tileSize<<','<<sample-5<<','<<collected.LightCollectionMilliseconds<<','<<encode<<','<<m.UploadMilliseconds<<','<<whole<<','<<m.CullMilliseconds<<','<<m.ForwardMilliseconds<<','<<m.LightBytes<<','<<m.TileBytes<<','<<m.Candidates<<','<<m.DenseTiles<<std::endl;
                 }
             }
         }
@@ -102,7 +102,7 @@ inline void LocalLightingQualification(const std::filesystem::path &output,
     bool invalidRejected=false;try{render(SurfaceView::Direct);}catch(const std::exception& error){invalidRejected=std::string(error.what()).find("Invalid submitted spotlight")!=std::string::npos;}
     if(!invalidRejected)throw std::runtime_error("Invalid submitted cone silently became a point light");
     frame.LocalLights.clear();
-    std::ofstream csv(output/"local-lights.csv");csv<<std::setprecision(12)<<"count,sparse,metal,maximumError,orderError,samples,candidates,overflowTiles\n";
+    std::ofstream csv(output/"local-lights.csv");csv<<std::setprecision(12)<<"count,sparse,metal,maximumError,orderError,samples,candidates,denseTiles\n";
     for(unsigned count:{0u,1u,8u,9u,32u,64u,65u,128u,256u,320u})for(bool sparse:{false,true})for(float metal:{0.f,1.f}) {
         material->Metallic=metal;frame.LocalLights.clear();
         for(unsigned i=0;i<count;++i) {
@@ -118,7 +118,7 @@ inline void LocalLightingQualification(const std::filesystem::path &output,
         auto result=render(SurfaceView::Direct);double maximum=0,order=0;unsigned samples=0;
         const auto tileMetrics=*frame.LocalMetrics;
         if(RendererAPI::GetAPI()==RendererAPI::API::Metal && count>64 && !sparse &&
-            (!tileMetrics.Valid || tileMetrics.OverflowTiles==0))throw std::runtime_error("Dense local-light test did not exercise tile overflow");
+            (!tileMetrics.Valid || tileMetrics.DenseTiles==0))throw std::runtime_error("Dense local-light test did not exercise the third membership word");
         for(size_t pixel=0;pixel<positions->Color.size();++pixel) {
             if(positions->Entity[pixel]!=draw.Picking)continue;
             if(result->Entity[pixel]!=draw.Picking || std::abs(result->Depth[pixel]-positions->Depth[pixel])>1e-7)
@@ -146,8 +146,29 @@ inline void LocalLightingQualification(const std::filesystem::path &output,
             if(error>2e-5*std::max(1.f,std::abs(result->Color[pixel][c])))throw std::runtime_error("Light order invariance failed");
         }
         if(samples<100)throw std::runtime_error("Local oracle did not cover geometry");
-        csv<<count<<','<<sparse<<','<<metal<<','<<maximum<<','<<order<<','<<samples<<','<<tileMetrics.Candidates<<','<<tileMetrics.OverflowTiles<<std::endl;
+        csv<<count<<','<<sparse<<','<<metal<<','<<maximum<<','<<order<<','<<samples<<','<<tileMetrics.Candidates<<','<<tileMetrics.DenseTiles<<std::endl;
     }
+    // Empty words between survivors, high bits and a partial tile. A dense
+    // all-lights shortcut alone would never exercise the word traversal.
+    frame.LocalLights.assign(MaxLocalLights, SubmittedLocalLight{});
+    for (auto& light : frame.LocalLights) {
+        light.Position = {100, 0, 1};
+        light.Range = 4;
+        light.Incident = {.2f, .1f, .3f};
+    }
+    for (unsigned i : {0u, 31u, 32u, 63u, 64u, 127u, 255u, 319u})
+        frame.LocalLights[i].Position = {0, 0, 1};
+    frame.LocalLightCulling = true;
+    auto masked = render(SurfaceView::Direct);
+    if (RendererAPI::GetAPI() == RendererAPI::API::Metal &&
+        (!frame.LocalMetrics->Valid || !frame.LocalMetrics->Tiles ||
+         frame.LocalMetrics->Candidates != 8 * frame.LocalMetrics->Tiles))
+        throw std::runtime_error("Unexpected sparse tile membership");
+    frame.LocalLightCulling = false;
+    const auto complete = render(SurfaceView::Direct);
+    if (masked->Entity != complete->Entity || masked->Depth != complete->Depth ||
+        masked->Color != complete->Color)
+        throw std::runtime_error("Sparse high-index lights differ from the complete loop");
     const size_t center=24*65+32;const glm::dvec3 centerPosition(positions->Color[center]);
     for(float distance:{0.f,.000001f,.001f,.01f,.02f,.1f,1.f,1.99999f,2.f,2.00001f}) {
         SubmittedLocalLight source;source.Position=glm::vec3(centerPosition)+glm::vec3(0,0,distance);

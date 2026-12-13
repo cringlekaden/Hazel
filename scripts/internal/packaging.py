@@ -237,11 +237,15 @@ def native_closure(executables, package, runtime):
     if hz.SYSTEM == 'linux':
         roots = [*executables, runtime/'dotnet', *runtime.rglob('*.so')]
         sources = {}
-        for root in roots:
-            for soname, source in linux_dependencies(root).items():
+        # Resolve every consumer before writing $ORIGIN/lib. Otherwise ldd on
+        # HazelProject can pick up Hazelnut's just-copied X11 libraries.
+        dependencies = [(root, linux_dependencies(root)) for root in roots]
+        for root, libraries in dependencies:
+            for soname, source in libraries.items():
                 resolved = source.resolve()
                 if soname in sources:
-                    if sources[soname] != resolved: raise RuntimeError("Conflicting native dependency " + soname)
+                    if sources[soname] != resolved:
+                        raise RuntimeError(f"Conflicting native dependency {soname}: {sources[soname]} and {resolved}")
                     continue
                 sources[soname] = resolved
                 if soname in LINUX_SYSTEM:

@@ -231,6 +231,9 @@ namespace Hazel {
 
 		bool IsRunning() const { return m_IsRunning; }
         bool IsSimulating() const { return !m_IsRunning && bool(m_PhysicsWorld); }
+		// Gameplay pause leaves script callbacks and UI routing active.
+        bool SimulationPaused() const { return m_SimulationPaused; }
+        void SetSimulationPaused(bool paused) { m_SimulationPaused = paused; }
 		bool IsPaused() const { return m_IsPaused; }
 
 		void SetPaused(bool paused) { m_IsPaused = paused; }
@@ -408,6 +411,7 @@ namespace Hazel {
         std::vector<UUID> m_PendingStart;
         std::unordered_set<UUID> m_PendingDestroy, m_Destroying;
 		bool m_IsPaused = false;
+        bool m_SimulationPaused = false;
 		int m_StepFrames = 0;
 
 		Scope<b2World> m_PhysicsWorld;

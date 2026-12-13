@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: ca37267f28e904ef
+  Name: building-i
+  Import: City/Import.himport
+  Slots:
+    - ID: 7638dbf4ffe44a58
+      Name: Surface 1
+      Material: City/materials/1c761f71ba1bbab7.hmat

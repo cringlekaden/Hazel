@@ -1,0 +1,573 @@
+PrefabVersion: 3
+PrefabRoot: 3525171010946383015
+SceneVersion: 3
+Scene: Imported model
+Presentation:
+  Mode: DisplayReferred
+  Background: [0.0100228256, 0.0100228256, 0.0100228256, 1]
+Entities:
+  - Entity: 3525171010946383015
+    Relationship:
+      Parent: 0
+      Order: 0
+    TagComponent:
+      Tag: Imported model
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+  - Entity: 8667070538579005262
+    Relationship:
+      Parent: 3525171010946383015
+      Order: 0
+    TagComponent:
+      Tag: Rig
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+  - Entity: 6848972253061809718
+    Relationship:
+      Parent: 8667070538579005262
+      Order: 0
+    TagComponent:
+      Tag: root
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [-1.57079637, 0, 0]
+      Scale: [1, 1, 1]
+  - Entity: 7679598963005408084
+    Relationship:
+      Parent: 6848972253061809718
+      Order: 0
+    TagComponent:
+      Tag: DEF-hips
+    TransformComponent:
+      Translation: [0, 0.0501000285, 0.916700006]
+      Rotation: [1.82314682, -7.44106643e-09, 2.8858425e-08]
+      Scale: [1, 0.99999994, 0.99999994]
+  - Entity: 870710274687373431
+    Relationship:
+      Parent: 7679598963005408084
+      Order: 0
+    TagComponent:
+      Tag: DEF-spine.001
+    TransformComponent:
+      Translation: [-5.82867088e-16, 0.138176337, 1.76951289e-08]
+      Rotation: [-0.12949577, 2.35453442e-07, -3.45427935e-08]
+      Scale: [1, 0.99999994, 1]
+  - Entity: 4060876032132702983
+    Relationship:
+      Parent: 870710274687373431
+      Order: 0
+    TagComponent:
+      Tag: DEF-spine.002
+    TransformComponent:
+      Translation: [5.46262347e-15, 0.124035083, -2.71538738e-08]
+      Rotation: [-0.154713944, -1.28597321e-07, -2.16626024e-08]
+      Scale: [1, 0.99999994, 0.99999994]
+  - Entity: 3362104314550040880
+    Relationship:
+      Parent: 4060876032132702983
+      Order: 0
+    TagComponent:
+      Tag: DEF-spine.003
+    TransformComponent:
+      Translation: [5.03612068e-16, 0.141271874, 9.31322575e-10]
+      Rotation: [-0.000537145883, -1.06185478e-08, -6.98030939e-11]
+      Scale: [1, 0.99999994, 1]
+  - Entity: 10326966288017634317
+    Relationship:
+      Parent: 3362104314550040880
+      Order: 0
+    TagComponent:
+      Tag: DEF-neck
+    TransformComponent:
+      Translation: [2.37820827e-15, 0.172890902, -2.04890966e-08]
+      Rotation: [0.222430184, -1.2781423e-08, 2.65022848e-08]
+      Scale: [1, 0.99999994, 0.99999994]
+  - Entity: 15948915252550492056
+    Relationship:
+      Parent: 10326966288017634317
+      Order: 0
+    TagComponent:
+      Tag: DEF-head
+    TransformComponent:
+      Translation: [3.85717925e-15, 0.0825867429, -2.00234354e-08]
+      Rotation: [-0.157511353, 2.81752044e-08, -2.35559874e-08]
+      Scale: [1, 0.99999994, 1]
+  - Entity: 4367591449060841661
+    Relationship:
+      Parent: 3362104314550040880
+      Order: 1
+    TagComponent:
+      Tag: DEF-shoulder.L
+    TransformComponent:
+      Translation: [0.0187999792, 0.140553802, 0.0808950365]
+      Rotation: [-1.50752437, -1.03783882, -0.0550670549]
+      Scale: [1.00000012, 1, 1]
+  - Entity: 13913133405148339219
+    Relationship:
+      Parent: 4367591449060841661
+      Order: 0
+    TagComponent:
+      Tag: DEF-upper_arm.L
+    TransformComponent:
+      Translation: [-0.0300723277, 0.218581721, -0.0169683117]
+      Rotation: [2.06014538, 1.57016695, 1.54520822]
+      Scale: [1, 1.00000024, 1]
+  - Entity: 13684619618077334752
+    Relationship:
+      Parent: 13913133405148339219
+      Order: 0
+    TagComponent:
+      Tag: DEF-forearm.L
+    TransformComponent:
+      Translation: [-1.19011048e-07, 0.274440289, 1.10485416e-08]
+      Rotation: [0.0343662314, -4.06889194e-05, 4.66990201e-07]
+      Scale: [1, 0.99999994, 1]
+  - Entity: 6856677497898984701
+    Relationship:
+      Parent: 13684619618077334752
+      Order: 0
+    TagComponent:
+      Tag: DEF-hand.L
+    TransformComponent:
+      Translation: [3.14137282e-07, 0.272640616, -7.71058239e-09]
+      Rotation: [-0.0172395781, -8.02336501e-07, -4.21552954e-07]
+      Scale: [1, 1, 1]
+  - Entity: 11543110826220356233
+    Relationship:
+      Parent: 6856677497898984701
+      Order: 0
+    TagComponent:
+      Tag: DEF-f_index.01.L
+    TransformComponent:
+      Translation: [0.00199982361, 0.119899943, 0.0308999904]
+      Rotation: [-3.1238904, 1.57078862, -3.1238904]
+      Scale: [1, 0.99999994, 1]
+  - Entity: 11584169309598517966
+    Relationship:
+      Parent: 11543110826220356233
+      Order: 0
+    TagComponent:
+      Tag: DEF-f_index.02.L
+    TransformComponent:
+      Translation: [3.33198535e-09, 0.0407001004, -9.76527748e-10]
+      Rotation: [1.23754881e-15, -1.07493861e-07, -1.54412412e-08]
+      Scale: [1, 1, 1]
+  - Entity: 10735805117901648059
+    Relationship:
+      Parent: 11584169309598517966
+      Order: 0
+    TagComponent:
+      Tag: DEF-f_index.03.L
+    TransformComponent:
+      Translation: [-1.30694389e-09, 0.034800075, -1.23894409e-07]
+      Rotation: [6.3381307e-14, 2.27373675e-13, 2.09827679e-15]
+      Scale: [1, 1, 1]
+  - Entity: 16181319296875455531
+    Relationship:
+      Parent: 6856677497898984701
+      Order: 1
+    TagComponent:
+      Tag: DEF-f_middle.01.L
+    TransformComponent:
+      Translation: [-0.000400359568, 0.121599987, 0.00520000141]
+      Rotation: [-1.57095838, 1.52355087, -1.57095885]
+      Scale: [0.99999994, 0.999999881, 1]
+  - Entity: 952513249350306575
+    Relationship:
+      Parent: 16181319296875455531
+      Order: 0
+    TagComponent:
+      Tag: DEF-f_middle.02.L
+    TransformComponent:
+      Translation: [1.35823939e-08, 0.0423472896, -1.02700142e-07]
+      Rotation: [-1.91070768e-08, -1.08722816e-07, 0.00302715297]
+      Scale: [1, 1, 1]
+  - Entity: 12223336301893596087
+    Relationship:
+      Parent: 952513249350306575
+      Order: 0
+    TagComponent:
+      Tag: DEF-f_middle.03.L
+    TransformComponent:
+      Translation: [-1.47219907e-08, 0.0339331813, 1.50586885e-07]
+      Rotation: [1.53048187e-08, -3.35648107e-11, -0.00225943536]
+      Scale: [1, 1, 1]
+  - Entity: 13629790706770705270
+    Relationship:
+      Parent: 6856677497898984701
+      Order: 2
+    TagComponent:
+      Tag: DEF-f_pinky.01.L
+    TransformComponent:
+      Translation: [0.00159957283, 0.107699752, -0.0407999866]
+      Rotation: [-1.5709132, 1.50373256, -1.5709132]
+      Scale: [1, 1, 1.00000012]
+  - Entity: 15054966731288333313
+    Relationship:
+      Parent: 13629790706770705270
+      Order: 0
+    TagComponent:
+      Tag: DEF-f_pinky.02.L
+    TransformComponent:
+      Translation: [-3.93720256e-09, 0.0402906053, -1.39259384e-07]
+      Rotation: [1.01090212e-08, -1.10202436e-07, -0.00166856602]
+      Scale: [0.99999994, 0.99999994, 1]
+  - Entity: 13199425530975660536
+    Relationship:
+      Parent: 15054966731288333313
+      Order: 0
+    TagComponent:
+      Tag: DEF-f_pinky.03.L
+    TransformComponent:
+      Translation: [-2.29920261e-09, 0.0276653748, -3.43302133e-08]
+      Rotation: [-8.25638669e-09, 3.83571994e-11, 0.00121911266]
+      Scale: [1, 0.99999994, 1]
+  - Entity: 9436758162932201223
+    Relationship:
+      Parent: 6856677497898984701
+      Order: 3
+    TagComponent:
+      Tag: DEF-f_ring.01.L
+    TransformComponent:
+      Translation: [-0.000100210877, 0.119099803, -0.017099997]
+      Rotation: [-1.57101393, 1.53518677, -1.57101405]
+      Scale: [1, 0.99999994, 1]
+  - Entity: 10892309461515829557
+    Relationship:
+      Parent: 9436758162932201223
+      Order: 0
+    TagComponent:
+      Tag: DEF-f_ring.02.L
+    TransformComponent:
+      Translation: [1.24928192e-08, 0.0393250063, -1.18606479e-07]
+      Rotation: [9.64969327e-10, -1.08213314e-07, 2.43261456e-05]
+      Scale: [1, 1, 1]
+  - Entity: 4476152109536595366
+    Relationship:
+      Parent: 10892309461515829557
+      Order: 0
+    TagComponent:
+      Tag: DEF-f_ring.03.L
+    TransformComponent:
+      Translation: [5.58065949e-09, 0.0309196394, -2.44302896e-07]
+      Rotation: [1.44578367e-08, -2.74538656e-11, -0.00213425024]
+      Scale: [1, 1, 1]
+  - Entity: 16788098269971613444
+    Relationship:
+      Parent: 6856677497898984701
+      Order: 4
+    TagComponent:
+      Tag: DEF-thumb.01.L
+    TransformComponent:
+      Translation: [0.0227997005, 0.0272998996, 0.0336000025]
+      Rotation: [2.71766686, 0.000690893037, 2.6297245]
+      Scale: [1.00000012, 0.999999881, 1]
+  - Entity: 16615514666156304424
+    Relationship:
+      Parent: 16788098269971613444
+      Order: 0
+    TagComponent:
+      Tag: DEF-thumb.02.L
+    TransformComponent:
+      Translation: [-8.27767508e-08, 0.0430297479, 3.81842256e-08]
+      Rotation: [-0.000271573343, -0.000148292282, 9.62447157e-05]
+      Scale: [0.99999994, 1, 1]
+  - Entity: 16011310116764198647
+    Relationship:
+      Parent: 16615514666156304424
+      Order: 0
+    TagComponent:
+      Tag: DEF-thumb.03.L
+    TransformComponent:
+      Translation: [4.73343334e-07, 0.04907782, -3.0733645e-08]
+      Rotation: [0.000495384098, 0.000162372933, -0.00107267685]
+      Scale: [0.99999994, 0.999999881, 1]
+  - Entity: 9029707503386618919
+    Relationship:
+      Parent: 3362104314550040880
+      Order: 2
+    TagComponent:
+      Tag: DEF-shoulder.R
+    TransformComponent:
+      Translation: [-0.0188000016, 0.140553802, 0.080895029]
+      Rotation: [-1.50752413, 1.03783858, 0.0550671108]
+      Scale: [0.99999994, 0.99999994, 0.999999881]
+  - Entity: 4737413474095128748
+    Relationship:
+      Parent: 9029707503386618919
+      Order: 0
+    TagComponent:
+      Tag: DEF-upper_arm.R
+    TransformComponent:
+      Translation: [0.0300723072, 0.218581706, -0.0169684347]
+      Rotation: [2.06062055, -1.57016671, -1.54568315]
+      Scale: [1, 1, 0.99999994]
+  - Entity: 18030283985992589127
+    Relationship:
+      Parent: 4737413474095128748
+      Order: 0
+    TagComponent:
+      Tag: DEF-forearm.R
+    TransformComponent:
+      Translation: [8.920901e-08, 0.274440229, -1.407534e-08]
+      Rotation: [0.0343664326, 4.10407301e-05, -2.03400514e-08]
+      Scale: [1, 1, 0.99999994]
+  - Entity: 9727889412037243399
+    Relationship:
+      Parent: 18030283985992589127
+      Order: 0
+    TagComponent:
+      Tag: DEF-hand.R
+    TransformComponent:
+      Translation: [-1.13310762e-07, 0.272640437, 3.21018234e-09]
+      Rotation: [-0.0172396861, 9.53520328e-07, -1.77416588e-08]
+      Scale: [1, 0.99999994, 1]
+  - Entity: 2920209015429350314
+    Relationship:
+      Parent: 9727889412037243399
+      Order: 0
+    TagComponent:
+      Tag: DEF-f_index.01.R
+    TransformComponent:
+      Translation: [-0.00199981965, 0.119899817, 0.0309000071]
+      Rotation: [-3.13028216, -1.57078826, 3.13028216]
+      Scale: [1, 0.99999994, 1]
+  - Entity: 13051766903489097699
+    Relationship:
+      Parent: 2920209015429350314
+      Order: 0
+    TagComponent:
+      Tag: DEF-f_index.02.R
+    TransformComponent:
+      Translation: [-5.37799849e-09, 0.0407002084, -1.11960041e-07]
+      Rotation: [-6.47724333e-14, 8.41541805e-08, -2.01598693e-09]
+      Scale: [1, 1, 1]
+  - Entity: 17579416633255256053
+    Relationship:
+      Parent: 13051766903489097699
+      Order: 0
+    TagComponent:
+      Tag: DEF-f_index.03.R
+    TransformComponent:
+      Translation: [-5.31960609e-09, 0.0348001234, -2.34072601e-07]
+      Rotation: [7.08489856e-16, -4.51703887e-13, -3.90246104e-13]
+      Scale: [1, 1, 1]
+  - Entity: 17847326244130426251
+    Relationship:
+      Parent: 9727889412037243399
+      Order: 1
+    TagComponent:
+      Tag: DEF-f_middle.01.R
+    TransformComponent:
+      Translation: [0.000400247547, 0.121599913, 0.00520000234]
+      Rotation: [-1.57096207, -1.52355087, 1.57096255]
+      Scale: [1, 0.999999881, 1]
+  - Entity: 6186100745820308631
+    Relationship:
+      Parent: 17847326244130426251
+      Order: 0
+    TagComponent:
+      Tag: DEF-f_middle.02.R
+    TransformComponent:
+      Translation: [4.23005986e-09, 0.042347312, -2.23631446e-07]
+      Rotation: [-2.10114788e-08, 8.59977121e-08, -0.00302716042]
+      Scale: [1, 1, 1]
+  - Entity: 14156442190383345621
+    Relationship:
+      Parent: 6186100745820308631
+      Order: 0
+    TagComponent:
+      Tag: DEF-f_middle.03.R
+    TransformComponent:
+      Translation: [-1.13532224e-08, 0.033933267, -2.06534878e-07]
+      Rotation: [1.53551269e-08, 4.8693518e-11, 0.00225933478]
+      Scale: [1, 1, 1]
+  - Entity: 2206624780918180586
+    Relationship:
+      Parent: 9727889412037243399
+      Order: 2
+    TagComponent:
+      Tag: DEF-f_pinky.01.R
+    TransformComponent:
+      Translation: [-0.00159967935, 0.107699856, -0.0407999977]
+      Rotation: [-1.5709132, -1.50373256, 1.5709132]
+      Scale: [1.00000012, 1, 1]
+  - Entity: 1131505456158826794
+    Relationship:
+      Parent: 2206624780918180586
+      Order: 0
+    TagComponent:
+      Tag: DEF-f_pinky.02.R
+    TransformComponent:
+      Translation: [-1.13996066e-08, 0.0402904861, -2.58947466e-07]
+      Rotation: [9.57093249e-09, 8.72199664e-08, 0.00166859583]
+      Scale: [0.99999994, 0.999999881, 1]
+  - Entity: 6918568364094863656
+    Relationship:
+      Parent: 1131505456158826794
+      Order: 0
+    TagComponent:
+      Tag: DEF-f_pinky.03.R
+    TransformComponent:
+      Translation: [2.3010216e-09, 0.0276654363, -1.52441174e-07]
+      Rotation: [-8.28295388e-09, -4.44195201e-11, -0.00121896749]
+      Scale: [0.99999994, 0.99999994, 1]
+  - Entity: 13878567662908586269
+    Relationship:
+      Parent: 9727889412037243399
+      Order: 3
+    TagComponent:
+      Tag: DEF-f_ring.01.R
+    TransformComponent:
+      Translation: [9.99822951e-05, 0.119099788, -0.0171000026]
+      Rotation: [-1.57100904, -1.53518677, 1.57100916]
+      Scale: [1, 0.999999762, 1]
+  - Entity: 13645065058256902762
+    Relationship:
+      Parent: 13878567662908586269
+      Order: 0
+    TagComponent:
+      Tag: DEF-f_ring.02.R
+    TransformComponent:
+      Translation: [-8.12815415e-09, 0.0393250436, -3.69866484e-07]
+      Rotation: [4.51111648e-10, 8.50637392e-08, -2.44695693e-05]
+      Scale: [1, 1, 1]
+  - Entity: 10077651227457074089
+    Relationship:
+      Parent: 13645065058256902762
+      Order: 0
+    TagComponent:
+      Tag: DEF-f_ring.03.R
+    TransformComponent:
+      Translation: [2.68119038e-09, 0.030919604, -3.74689222e-07]
+      Rotation: [1.39977594e-08, 4.96781713e-11, 0.00213418133]
+      Scale: [1, 0.99999994, 1]
+  - Entity: 1007153493637995926
+    Relationship:
+      Parent: 9727889412037243399
+      Order: 4
+    TagComponent:
+      Tag: DEF-thumb.01.R
+    TransformComponent:
+      Translation: [-0.0227996968, 0.0272999499, 0.0335999839]
+      Rotation: [2.71766615, -0.000691497291, -2.62972593]
+      Scale: [0.99999994, 0.999999821, 1]
+  - Entity: 13232331817741087355
+    Relationship:
+      Parent: 1007153493637995926
+      Order: 0
+    TagComponent:
+      Tag: DEF-thumb.02.R
+    TransformComponent:
+      Translation: [1.33460162e-07, 0.0430299938, 5.21540642e-08]
+      Rotation: [-0.000270992197, 0.000148112202, -9.63333878e-05]
+      Scale: [1.00000012, 0.999999881, 1]
+  - Entity: 7940523302054976718
+    Relationship:
+      Parent: 13232331817741087355
+      Order: 0
+    TagComponent:
+      Tag: DEF-thumb.03.R
+    TransformComponent:
+      Translation: [-2.32085767e-07, 0.0490779355, -1.35041773e-08]
+      Rotation: [0.000495741901, -0.000162434531, 0.00107051409]
+      Scale: [0.99999994, 1, 1]
+  - Entity: 1707331212615517697
+    Relationship:
+      Parent: 7679598963005408084
+      Order: 1
+    TagComponent:
+      Tag: DEF-thigh.L
+    TransformComponent:
+      Translation: [0.0889999792, 0.0277708359, 0.0460237972]
+      Rotation: [2.8962369, -5.7405444e-08, 1.43743746e-08]
+      Scale: [1, 1, 1.00000143]
+  - Entity: 7957342558215588856
+    Relationship:
+      Parent: 1707331212615517697
+      Order: 0
+    TagComponent:
+      Tag: DEF-shin.L
+    TransformComponent:
+      Translation: [1.11451737e-08, 0.400309652, -1.00120356e-10]
+      Rotation: [0.0731880739, -0.000261848851, -1.91890431e-05]
+      Scale: [0.99999994, 1, 0.99999994]
+  - Entity: 17308548201268135886
+    Relationship:
+      Parent: 7957342558215588856
+      Order: 0
+    TagComponent:
+      Tag: DEF-foot.L
+    TransformComponent:
+      Translation: [-7.29141902e-09, 0.429479986, -2.98314262e-10]
+      Rotation: [-1.11501193, -0.000193404267, 0.000930063077]
+      Scale: [1, 0.99999994, 1]
+  - Entity: 1156515934026608179
+    Relationship:
+      Parent: 17308548201268135886
+      Order: 0
+    TagComponent:
+      Tag: DEF-toe.L
+    TransformComponent:
+      Translation: [1.86810212e-08, 0.173300907, -2.73139449e-08]
+      Rotation: [-2.60562563, -0.00103604083, 3.1415925]
+      Scale: [1, 1, 0.99999994]
+  - Entity: 18048755362683141195
+    Relationship:
+      Parent: 7679598963005408084
+      Order: 2
+    TagComponent:
+      Tag: DEF-thigh.R
+    TransformComponent:
+      Translation: [-0.0889999792, 0.0277708359, 0.0460237935]
+      Rotation: [2.8962369, -1.33409841e-07, 3.34059465e-08]
+      Scale: [1, 1, 1.00000167]
+  - Entity: 9382602881953861734
+    Relationship:
+      Parent: 18048755362683141195
+      Order: 0
+    TagComponent:
+      Tag: DEF-shin.R
+    TransformComponent:
+      Translation: [-2.65088538e-08, 0.400309771, 4.61064076e-10]
+      Rotation: [0.0731880739, -0.000261927111, -1.91890394e-05]
+      Scale: [0.99999994, 0.99999994, 0.99999994]
+  - Entity: 846822871912354251
+    Relationship:
+      Parent: 9382602881953861734
+      Order: 0
+    TagComponent:
+      Tag: DEF-foot.R
+    TransformComponent:
+      Translation: [2.25020358e-08, 0.429479837, -5.29325916e-09]
+      Rotation: [-1.11501205, -0.000193404398, 0.000930063135]
+      Scale: [1, 1, 0.99999994]
+  - Entity: 6969911094347586874
+    Relationship:
+      Parent: 846822871912354251
+      Order: 0
+    TagComponent:
+      Tag: DEF-toe.R
+    TransformComponent:
+      Translation: [-1.11922418e-08, 0.173300862, -2.85726856e-08]
+      Rotation: [-2.60562563, -0.00103604072, 3.1415925]
+      Scale: [1, 0.999999702, 0.999999762]
+  - Entity: 14061543849528725939
+    Relationship:
+      Parent: 3525171010946383015
+      Order: 1
+    TagComponent:
+      Tag: Mannequin
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Athlete/meshes/ad6fbf8f5654e7af.hmesh
+      Materials:
+        []

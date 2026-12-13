@@ -22,15 +22,18 @@ kernel void cullLocalLights(constant Lights& lights [[buffer(0)]],
     float4x4 rows=transpose(view.vp);
     float4 planes[6]={rows[0]-low.x*rows[3],high.x*rows[3]-rows[0],
         rows[1]-bottom*rows[3],top*rows[3]-rows[1],rows[3]+rows[2],rows[3]-rows[2]};
-    uint words[68];for(uint j=0;j<68;++j)words[j]=0;
+    // Three uint4 texels: count, occupied word mask, 320 light bits.
+    uint words[12] = {};
     uint count=0;
     for(uint i=0;i<uint(lights.meta.x);++i){
         float4 light=lights.values[i*3];bool rejected=false;
         for(uint p=0;p<6;++p)rejected|=outside(planes[p],light.xyz,light.w);
         if(rejected)continue;
-        if(count<64)words[count+1]=i;
+        uint word=i/32;
+        words[1]|=1u<<word;
+        words[2+word]|=1u<<(i%32);
         ++count;
     }
-    words[0]=count; // >64 is explicit overflow; forward shading evaluates all lights.
-    for(uint j=0;j<17;++j)tiles.write(uint4(words[j*4],words[j*4+1],words[j*4+2],words[j*4+3]),uint2(tile.x*17+j,tile.y));
+    words[0]=count;
+    for(uint j=0;j<3;++j)tiles.write(uint4(words[j*4],words[j*4+1],words[j*4+2],words[j*4+3]),uint2(tile.x*3+j,tile.y));
 }

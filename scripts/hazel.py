@@ -217,7 +217,7 @@ def build(configuration, tests=False, database=False, targets=None):
         # Full setup/build promises a runnable default scheme on every host.
         # Native Xcode phases build ScriptCore/tools; project scripts remain a
         # canonical authoring operation, also available in the editor afterward.
-        if not targets: script_build(ROOT/'examples/VesperPost/VesperPost.hproj',configuration)
+        if not targets: script_build(ROOT/'examples/Platformer/Platformer.hproj',configuration)
         return
     yaml_tools()
     generator = premake()
@@ -250,7 +250,7 @@ def build(configuration, tests=False, database=False, targets=None):
             if not any(path.is_relative_to(ROOT / source_root) for path in recorded):
                 raise RuntimeError('Bear did not capture compiler commands for ' + source_root)
         print('Refreshed clangd database: ' + str(len(commands)) + ' compiler commands.', flush=True)
-    if not targets: script_build(ROOT/'examples/VesperPost/VesperPost.hproj', configuration)
+    if not targets: script_build(ROOT/'examples/Platformer/Platformer.hproj', configuration)
     apps = [name for name in (targets or ('Hazelnut', 'Nutella', 'HazelProject', 'SpriteAssetAudit'))
             if name in ('Hazelnut', 'Nutella', 'HazelProject', 'SpriteAssetAudit')]
     if apps:stage(configuration, targets=apps)
@@ -389,7 +389,7 @@ def main():
     p = sub.add_parser('editor-export'); p.add_argument('project', type=Path); p.add_argument('--name', required=True); p.add_argument('--output', type=Path, required=True)
     p = sub.add_parser('package-tooling', help='Package matched Release editor authoring tools')
     p.add_argument('--output', type=Path, default=ROOT/'dist')
-    p = sub.add_parser('package'); p.add_argument('--app', choices=('Hazelnut', 'Nutella', 'all'), default='all'); p.add_argument('--name', help='Archive/directory name for a single application package'); p.add_argument('--project', type=Path, default=ROOT/'examples/VesperPost/VesperPost.hproj'); p.add_argument('--output', type=Path, default=ROOT/'dist'); p.add_argument('--external-assets', choices=('reject',), default='reject', help='External references must be moved into the project and saved before packaging')
+    p = sub.add_parser('package'); p.add_argument('--app', choices=('Hazelnut', 'Nutella', 'all'), default='all'); p.add_argument('--name', help='Archive/directory name for a single application package'); p.add_argument('--project', type=Path, default=ROOT/'examples/Platformer/Platformer.hproj'); p.add_argument('--output', type=Path, default=ROOT/'dist'); p.add_argument('--external-assets', choices=('reject',), default='reject', help='External references must be moved into the project and saved before packaging')
     args = parser.parse_args()
     if INSTALLED:
         if args.action not in ('script-build', 'editor-export', 'authoring-preflight'):
@@ -464,7 +464,7 @@ def main():
             if args.app!='Nutella':raise RuntimeError('Use the Inspect camera checkbox during Hazelnut Play')
             command += ['--inspect-camera']
         if args.project: command += (['--project'] if args.app == 'Nutella' else []) + [args.project.resolve()]
-        elif args.app == 'Nutella': command += ['--project', ROOT/'examples/VesperPost/VesperPost.hproj']
+        elif args.app == 'Nutella': command += ['--project', ROOT/'examples/Platformer/Platformer.hproj']
         run(command, cwd=Path.cwd())
         return
     if args.action == 'authoring-preflight':

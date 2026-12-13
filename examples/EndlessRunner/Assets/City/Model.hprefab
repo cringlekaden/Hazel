@@ -1,0 +1,333 @@
+PrefabVersion: 3
+PrefabRoot: 15912967400514791206
+SceneVersion: 3
+Scene: Imported model
+Presentation:
+  Mode: DisplayReferred
+  Background: [0.0100228256, 0.0100228256, 0.0100228256, 1]
+Entities:
+  - Entity: 15912967400514791206
+    Relationship:
+      Parent: 0
+      Order: 0
+    TagComponent:
+      Tag: Imported model
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+  - Entity: 16752479383171714279
+    Relationship:
+      Parent: 15912967400514791206
+      Order: 0
+    TagComponent:
+      Tag: road-straight
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: City/meshes/be87d015cb0872db.hmesh
+      Materials:
+        []
+  - Entity: 12837416631266136354
+    Relationship:
+      Parent: 15912967400514791206
+      Order: 1
+    TagComponent:
+      Tag: light-curved
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: City/meshes/23a82798fbb482d1.hmesh
+      Materials:
+        []
+  - Entity: 3720138488435921092
+    Relationship:
+      Parent: 15912967400514791206
+      Order: 2
+    TagComponent:
+      Tag: sign-highway
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: City/meshes/550d69fffd1abbd9.hmesh
+      Materials:
+        []
+  - Entity: 8075100226020162746
+    Relationship:
+      Parent: 15912967400514791206
+      Order: 3
+    TagComponent:
+      Tag: traffic-light
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: City/meshes/4cb40a15cbd2fdf3.hmesh
+      Materials:
+        []
+  - Entity: 7890817138436009829
+    Relationship:
+      Parent: 15912967400514791206
+      Order: 4
+    TagComponent:
+      Tag: building-a
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: City/meshes/f26e2a7271196937.hmesh
+      Materials:
+        []
+  - Entity: 3818433435368411653
+    Relationship:
+      Parent: 15912967400514791206
+      Order: 5
+    TagComponent:
+      Tag: building-d
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: City/meshes/aa6657738fd4c52d.hmesh
+      Materials:
+        []
+  - Entity: 12566274612000147011
+    Relationship:
+      Parent: 15912967400514791206
+      Order: 6
+    TagComponent:
+      Tag: building-f
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: City/meshes/740e58cfd255d2a2.hmesh
+      Materials:
+        []
+  - Entity: 17918351017789541306
+    Relationship:
+      Parent: 15912967400514791206
+      Order: 7
+    TagComponent:
+      Tag: building-i
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: City/meshes/ca37267f28e904ef.hmesh
+      Materials:
+        []
+  - Entity: 18159640148955664159
+    Relationship:
+      Parent: 15912967400514791206
+      Order: 8
+    TagComponent:
+      Tag: building-k
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: City/meshes/29d99bf5b9a990c4.hmesh
+      Materials:
+        []
+  - Entity: 7928402934802611756
+    Relationship:
+      Parent: 15912967400514791206
+      Order: 9
+    TagComponent:
+      Tag: building-n
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: City/meshes/9f5d1be5d74a3860.hmesh
+      Materials:
+        []
+  - Entity: 16017990471904015061
+    Relationship:
+      Parent: 15912967400514791206
+      Order: 10
+    TagComponent:
+      Tag: building-skyscraper-a
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: City/meshes/f970df29865c0fa3.hmesh
+      Materials:
+        []
+  - Entity: 5983390452721596026
+    Relationship:
+      Parent: 15912967400514791206
+      Order: 11
+    TagComponent:
+      Tag: building-skyscraper-d
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: City/meshes/564b3998c25ae7ca.hmesh
+      Materials:
+        []
+  - Entity: 2390532004039474291
+    Relationship:
+      Parent: 15912967400514791206
+      Order: 12
+    TagComponent:
+      Tag: taxi
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: City/meshes/b1beaf11527f6396.hmesh
+      Materials:
+        []
+  - Entity: 2806766731469787642
+    Relationship:
+      Parent: 15912967400514791206
+      Order: 13
+    TagComponent:
+      Tag: van
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: City/meshes/402a456100639d06.hmesh
+      Materials:
+        []
+  - Entity: 3278951710568332162
+    Relationship:
+      Parent: 15912967400514791206
+      Order: 14
+    TagComponent:
+      Tag: sedan
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: City/meshes/dd81dbdd39a5c60b.hmesh
+      Materials:
+        []
+  - Entity: 6578838736524400494
+    Relationship:
+      Parent: 15912967400514791206
+      Order: 15
+    TagComponent:
+      Tag: truck
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: City/meshes/2e1d3616d073dea2.hmesh
+      Materials:
+        []
+  - Entity: 9587497486195305781
+    Relationship:
+      Parent: 15912967400514791206
+      Order: 16
+    TagComponent:
+      Tag: tree_palmTall
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: City/meshes/db6eaa0f184120dc.hmesh
+      Materials:
+        []
+  - Entity: 9021357832834064420
+    Relationship:
+      Parent: 15912967400514791206
+      Order: 17
+    TagComponent:
+      Tag: tree_fat
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: City/meshes/c3c2fe1e7e5a3e9d.hmesh
+      Materials:
+        []
+  - Entity: 16412153747338330502
+    Relationship:
+      Parent: 15912967400514791206
+      Order: 18
+    TagComponent:
+      Tag: plant_bushLarge
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: City/meshes/1ee62bbfad9582c6.hmesh
+      Materials:
+        []
+  - Entity: 17441853600760414784
+    Relationship:
+      Parent: 15912967400514791206
+      Order: 19
+    TagComponent:
+      Tag: coin-gold
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: City/meshes/5212decba9baed4c.hmesh
+      Materials:
+        []
+  - Entity: 17712605519373854206
+    Relationship:
+      Parent: 15912967400514791206
+      Order: 20
+    TagComponent:
+      Tag: barrierWall
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: City/meshes/3fbb76557edf43d6.hmesh
+      Materials:
+        []

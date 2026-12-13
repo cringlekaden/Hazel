@@ -238,7 +238,7 @@ void RuntimeUI::CaptureSources(SurfaceMetrics surface, bool previewOrphans)
             auto &b = e.GetComponent<UIButtonComponent>();
             state.Add(b.Action);
             state.Add(b.TabOrder);
-            state.Add(b.Interactable);if(b.Kind!=ControlKind::Button){state.Add(m_Scene.GetAuthoringLifetime(id));state.Add(m_Scene.GetAuthoringComponentVersion(id,typeid(UIButtonComponent)));}state.Add(int(b.Kind));state.Add(b.InitiallyChecked);state.Add(b.Indicator);state.Add(b.Group);state.Add(b.EventOwner);
+            state.Add(b.PointerOnly);state.Add(b.Interactable);if(b.Kind!=ControlKind::Button){state.Add(m_Scene.GetAuthoringLifetime(id));state.Add(m_Scene.GetAuthoringComponentVersion(id,typeid(UIButtonComponent)));}state.Add(int(b.Kind));state.Add(b.InitiallyChecked);state.Add(b.Indicator);state.Add(b.Group);state.Add(b.EventOwner);
             if(b.Kind!=ControlKind::Button&&b.Indicator)state.Add(Decoration(id,b.Indicator));
             if(unsigned(b.Kind)>4)throw std::invalid_argument("Invalid UI control kind");
         }
@@ -604,8 +604,9 @@ void RuntimeUI::BuildHitTargets(){
         // Route in framebuffer space against the exact integer coverage used by
         // scissoring. Converting that region back to viewport pixels for hit
         // tests can exclude a covered edge through reciprocal rounding.
+        const bool pointerOnly = b.PointerOnly && b.Kind == ControlKind::Button && !Screen(n.Canvas);
         m_Build.Buttons.push_back({n.ID, n.FramebufferBounds, n.FramebufferClip, b.Action,
-                                  b.TabOrder, true, n.FocusEligible, n.Hit,b.Kind==ControlKind::Slider||b.Kind==ControlKind::TextEntry});
+                                  b.TabOrder, true, n.FocusEligible, n.Hit,b.Kind==ControlKind::Slider||b.Kind==ControlKind::TextEntry, !pointerOnly});
     }
     for(auto &v:m_Build.Scrolls){auto e=m_Scene.GetEntityByUUID(v.ID);auto &c=e.GetComponent<UIScrollViewComponent>();
         if(!v.Viewport.Size.x||!v.Viewport.Size.y)continue;

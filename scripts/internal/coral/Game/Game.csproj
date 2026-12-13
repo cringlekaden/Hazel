@@ -6,7 +6,7 @@
   <ItemGroup>
     <ProjectReference Include="../../../../Hazel-ScriptCore/Hazel-ScriptCore.csproj" />
     <PackageReference Include="Newtonsoft.Json" Version="[13.0.3]" />
-    <Compile Include="../../../../examples/VesperPost/Assets/Scripts/Source/Dispatch.cs" />
-    <Compile Include="../../../../examples/CairnRelay/Assets/Scripts/Source/Surveyor.cs" />
+    <Compile Include="../../../../examples/Platformer/Assets/Scripts/Source/*.cs" />
+    <Compile Include="../../../../examples/EndlessRunner/Assets/Scripts/Source/*.cs" />
   </ItemGroup>
 </Project>

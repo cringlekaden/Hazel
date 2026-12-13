@@ -1,4 +1,4 @@
-"""Drive two Release Metal Hazelnut processes against a fresh copy of Cairn Relay."""
+"""Drive two Release Metal Hazelnut processes against a fresh copy of Surveyor fixture."""
 import argparse
 import os
 from pathlib import Path
@@ -15,12 +15,12 @@ def main():
     run = parser.parse_args().destination.resolve()
     run.mkdir(parents=True, exist_ok=False)
     root = Path(__file__).resolve().parents[3]
-    project = run / "CairnRelay"
-    shutil.copytree(root / "examples/CairnRelay", project)
+    project = run / "Surveyor"
+    shutil.copytree(root / "tests/fixtures/AssetRelocation/Surveyor", project)
     (run / ".relocation-fixture").touch()
     (run / "export").mkdir()
     subprocess.run([sys.executable, root / "scripts/hazel.py", "script-build",
-                    project / "CairnRelay.hproj", "--config", "Release"], check=True)
+                    project / "Surveyor.hproj", "--config", "Release"], check=True)
     products = root / "bin/Release-macos-arm64"
     resources = products / "Hazelnut"
     env = dict(os.environ, HAZEL_TEST_ASSET_RELOCATION="1", HAZEL_DATA=str(run / "profile"),
@@ -33,7 +33,7 @@ def main():
     subprocess.run(args, env=env, check=True)
     accepted = inventory(project)
     failure = subprocess.run([products / "MigrationSceneFoundationSmoke/MigrationSceneFoundationSmoke",
-                              "--relocate", project / "CairnRelay.hproj",
+                              "--relocate", project / "Surveyor.hproj",
                               "Surveyor/Field suit.hprefab", "Surveyor/Interrupted.hprefab"],
                              env=dict(env, HAZEL_TEST_RELOCATION_FAILURE="exit-publication"))
     if failure.returncode != 86:

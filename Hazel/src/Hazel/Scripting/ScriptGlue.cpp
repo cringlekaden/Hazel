@@ -11,6 +11,7 @@
 #include "Hazel/Core/UUID.h"
 #include "Hazel/Core/KeyCodes.h"
 #include "Hazel/Core/Input.h"
+#include "Hazel/Renderer/RendererAPI.h"
 
 #include "Hazel/Scene/Scene.h"
 #include "Hazel/Scene/Entity.h"
@@ -705,6 +706,44 @@ namespace Hazel {
         return session.GetAudioVolume();
     }
 
+    static bool Runtime_SimulationPaused(bool value, bool write) {
+        auto* scene = ScriptEngine::GetSceneContext();
+        if (!scene) throw std::logic_error("Simulation pause requires a runtime scene");
+        if (write) scene->SetSimulationPaused(value);
+        return scene->SimulationPaused();
+    }
+
+    // Keep the wire layout independent of C++ bool and enum sizes.
+    struct ViewOptions {
+        uint32_t Scale, Samples, Reconstruction, Effects;
+    };
+    static bool Runtime_ViewOptions(ViewOptions* options, bool write) {
+        auto* scene = ScriptEngine::GetSceneContext();
+        if (!scene) throw std::logic_error("Rendering settings require a runtime scene");
+        auto& live = scene->Presentation();
+        if (write) {
+            if (options->Reconstruction > 2 || (options->Effects & ~31u))
+                throw std::invalid_argument("Invalid reconstruction or effect selection");
+            auto next = live;
+            next.RenderScalePercent = options->Scale;
+            next.OpaqueSamples = options->Samples;
+            next.Reconstruction = ReconstructionMode(options->Reconstruction);
+            next.Shadows.Enabled = options->Effects & 1;
+            next.AmbientOcclusion.Enabled = options->Effects & 2;
+            next.ScreenReflections.Enabled = options->Effects & 4;
+            next.Bloom.Enabled = options->Effects & 8;
+            next.TemporalAA = options->Effects & 16;
+            next.Validate();
+            live = std::move(next);
+        } else {
+            *options = {live.RenderScalePercent, live.OpaqueSamples, uint32_t(live.Reconstruction),
+                        (live.Shadows.Enabled ? 1u : 0u) | (live.AmbientOcclusion.Enabled ? 2u : 0u) |
+                        (live.ScreenReflections.Enabled ? 4u : 0u) | (live.Bloom.Enabled ? 8u : 0u) |
+                        (live.TemporalAA ? 16u : 0u)};
+        }
+        return RendererAPI::GetAPI() == RendererAPI::API::Metal;
+    }
+
     static void Runtime_Exit() {
         UI_Session().RequestExit();
     }
@@ -1189,6 +1228,12 @@ namespace Hazel {
         auto* session = ScriptEngine::GetRuntimeSession();
         return session && session->IsGameplayMouseEnabled() && Input::IsMouseButtonPressed(button);
     }
+    static bool Input_GetMousePosition(glm::vec2* position) {
+        auto* session = ScriptEngine::GetRuntimeSession();
+        const bool enabled = session && session->IsGameplayMouseEnabled();
+        *position = enabled ? Input::GetMousePosition() : glm::vec2{};
+        return enabled;
+    }
     static bool Input_GetMouseWorldPosition(glm::vec2* position) {
         auto* session = ScriptEngine::GetRuntimeSession();
         *position = {};
@@ -1204,6 +1249,8 @@ namespace Hazel {
         HZ_ADD_INTERNAL_CALL(UI_InputSettings);
         HZ_ADD_INTERNAL_CALL(UI_ResetBindings);
         HZ_ADD_INTERNAL_CALL(Runtime_AudioVolume);
+        HZ_ADD_INTERNAL_CALL(Runtime_SimulationPaused);
+        HZ_ADD_INTERNAL_CALL(Runtime_ViewOptions);
         HZ_ADD_INTERNAL_CALL(Runtime_Exit);
         HZ_ADD_INTERNAL_CALL(UI_Focus);
         HZ_ADD_INTERNAL_CALL(UI_Screen);
@@ -1307,6 +1354,7 @@ namespace Hazel {
 
 		HZ_ADD_INTERNAL_CALL(Input_IsKeyDown);
         HZ_ADD_INTERNAL_CALL(Input_IsMouseButtonDown);
+        HZ_ADD_INTERNAL_CALL(Input_GetMousePosition);
         HZ_ADD_INTERNAL_CALL(Input_GetMouseWorldPosition);
         HZ_ADD_INTERNAL_CALL(Scene_LoadScene);
 #undef HZ_ADD_INTERNAL_CALL

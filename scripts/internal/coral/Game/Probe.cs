@@ -16,10 +16,10 @@ public class Probe
         if (!owner.IsCollectible || owner != AssemblyLoadContext.GetLoadContext(typeof(JsonConvert).Assembly)
             || owner != AssemblyLoadContext.GetLoadContext(typeof(Hazel.Entity).Assembly))
             throw new Exception("Generation escaped");
-        var a = new VesperPost.Dispatch { Crossing = 7 };
-        var b = new VesperPost.Dispatch();
-        var c = new CairnRelay.Surveyor();
-        if (b.Crossing != 0 || a.Crossing != 7 || c.ID != 0) throw new Exception("Instance isolation");
+        var a = new Platformer.Level { Number = 7 };
+        var b = new Platformer.Level();
+        var c = new EndlessRunner.Runner();
+        if (b.Number != 0 || a.Number != 7 || c.ID != 0) throw new Exception("Instance isolation");
         const string json = "{ 'name': 'Hello' }";
         switch (mode)
         {

@@ -503,6 +503,11 @@ bool RuntimeUI::EventValid(const Action &event) const
 }
 bool RuntimeUI::Focus(uint64_t target)
 {
+    if (target && Live(target))
+    {
+        const auto index = m_Resolved.Find(target)->ButtonIndex;
+        if (index < m_Resolved.Buttons.size() && !m_Resolved.Buttons[index].Focusable) return false;
+    }
     if (target && (!m_InputEnabled || !Live(target)))
     {
         ScreenProblem("Focus target is not eligible in the active scope: " +

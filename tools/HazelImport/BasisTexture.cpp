@@ -213,7 +213,7 @@ CookedTexture DecodeBasisTexture(const uint8_t *data, size_t bytes, size_t retai
         Require(payload + 32 + 40 * levels <= CookedTextureByteLimit,
                 "cooked texture exceeds the 256 MiB file budget (RGBA8 and optional BC7 mip chains)");
         Require(payload <= retainedBudget,
-                "transcoded texture exceeds the remaining 256 MiB import image budget");
+                "transcoded texture exceeds the remaining 512 MiB import image budget");
         Require(etc1s || blockBytes <= 64 * 1024 * 1024, "UASTC decode scratch exceeds 64 MiB");
         width = std::max(1u, width / 2);
         height = std::max(1u, height / 2);

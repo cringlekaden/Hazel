@@ -56,9 +56,9 @@ struct Framing
 };
 Framing Frame(std::string_view b)
 {
-    Require(b.size() >= 20 && b.size() <= 67108864 && b.substr(0, 4) == "glTF" && U32(b, 4) == 2 &&
+    Require(b.size() >= 20 && b.size() <= SourceByteLimit && b.substr(0, 4) == "glTF" && U32(b, 4) == 2 &&
                 U32(b, 8) == b.size(),
-            "requires a complete GLB 2 file, at most 64 MiB");
+            "requires a complete GLB 2 file, at most 256 MiB");
     Framing f;
     size_t at = 12;
     unsigned chunks = 0;
@@ -526,9 +526,9 @@ ImportedSceneData GLBPrivate::ReadDocument(std::string_view bytes, bool binary, 
 {
     CheckCancelled(cancel);
     OperationProgress::Report("Validating glTF framing and semantics");
-    Require(bytes.size() <= SourceByteLimit, "source exceeds 64 MiB");
+    Require(bytes.size() <= SourceByteLimit, "source exceeds 256 MiB");
     auto frame = binary ? Frame(bytes) : Framing{bytes, {}};
-    hz_import_memory_begin(128 * 1024 * 1024);
+    hz_import_memory_begin(SourceByteLimit + 128 * 1024 * 1024);
     DocumentSemantics semantics;
     {
         struct JSONOwner
@@ -577,8 +577,9 @@ ImportedSceneData GLBPrivate::ReadDocument(std::string_view bytes, bool binary, 
     options.images_as_is = 1;
     options.borrow_input_buffers = 1;
     options.skip_extras_values = 1;
-    options.memory.memory_budget = 64 * 1024 * 1024;
-    options.memory.max_single_alloc = 32 * 1024 * 1024;
+    // TinyGLTF borrows GLB bytes but copies external buffers into its arena.
+    options.memory.memory_budget = SourceByteLimit + 64 * 1024 * 1024;
+    options.memory.max_single_alloc = SourceByteLimit;
     options.fs.read_file = SourceResources::ReadExternal;
     options.fs.user_data = &resources;
     const auto parse = binary ? tg3_parse_glb : tg3_parse;
@@ -703,7 +704,7 @@ ImportedSceneData GLBPrivate::ReadDocument(std::string_view bytes, bool binary, 
     const auto checkGeometryBudget = [&] {
         Require(imageBytes + vertexCount * sizeof(MeshVertex) + indexCount * sizeof(uint32_t) <=
                     MaxImportedPayloadBytes,
-                "source exceeds 320 MiB owned vertex/index/image budget");
+                "source exceeds 640 MiB owned vertex/index/image budget");
     };
     const auto decodeImage = [&](uint32_t i) {
         if (imageRemap[i] != -1)

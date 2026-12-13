@@ -78,6 +78,42 @@ def reimport_inventory_contract(working):
     print('PASS: reimported glTF source sidecars and retired generations excluded, accepted geometry and independently bound source image retained')
 
 
+def linux_closure_contract(working):
+    from unittest.mock import patch
+    from internal import packaging
+
+    host = working/'host/libX11.so.6'
+    host.parent.mkdir()
+    host.write_bytes(b'from system')
+    package = working/'desktop'
+    staged = package/'lib'/host.name
+    helper = package/'HazelProject'
+    roots = [package/'Hazelnut', helper]
+    runtime = package/'dotnet'
+
+    def resolve(root):
+        if root not in roots:
+            return {}
+        return {host.name: staged if staged.exists() else host}
+
+    with patch.object(hz, 'SYSTEM', 'linux'), patch.dict(hz.TARGET, export_supported=True), \
+         patch.object(packaging, 'linux_license') as notice, patch.object(packaging, 'linux_dependencies', resolve):
+        packaging.native_closure(roots, package, runtime)
+        assert staged.read_bytes() == host.read_bytes()
+        notice.assert_called_once_with(host, package/'licenses/native')
+        staged.unlink()
+        other = working/'second/libX11.so.6'
+        other.parent.mkdir()
+        other.write_bytes(b'incompatible')
+        with patch.object(packaging, 'linux_dependencies', lambda root: {host.name: other} if root == helper else resolve(root)):
+            try:
+                packaging.native_closure(roots, package, runtime)
+            except RuntimeError as error:
+                assert 'Conflicting native dependency libX11.so.6' in str(error)
+            else:
+                raise AssertionError('Conflicting sonames were accepted')
+
+
 def content_only_contracts(profile):
     from internal.packaging import load_project, validate_project, package
     from internal.testing.projects import snapshot
@@ -87,6 +123,7 @@ def content_only_contracts(profile):
     import yaml
     with tempfile.TemporaryDirectory(prefix='Hazel package contracts é ') as temp:
         working=Path(temp)
+        linux_closure_contract(working)
         reimport_inventory_contract(working)
         descriptor=snapshot('RenderingReference',working/'reference','RenderingReference.hproj')
         assets=descriptor.parent/'Assets'

@@ -1,0 +1,58 @@
+SpriteSheet:
+  Version: 1
+  Texture: Art/Tiles.png
+  TextureSize: [1320, 792]
+  Sampling: {Encoding: SRGB, MinFilter: Linear, MagFilter: Linear, WrapS: ClampToEdge, WrapT: ClampToEdge, GenerateMips: false, Format: RGBA8}
+  Regions:
+    - {"ID": "0000000000000100", "Name": "character_yellow_idle", "Rect": [2, 2, 256, 256], "Pivot": [0.5, 0.5]}
+    - {"ID": "0000000000000101", "Name": "character_yellow_walk_a", "Rect": [266, 2, 256, 256], "Pivot": [0.5, 0.5]}
+    - {"ID": "0000000000000102", "Name": "character_yellow_walk_b", "Rect": [530, 2, 256, 256], "Pivot": [0.5, 0.5]}
+    - {"ID": "0000000000000103", "Name": "character_yellow_jump", "Rect": [794, 2, 256, 256], "Pivot": [0.5, 0.5]}
+    - {"ID": "0000000000000104", "Name": "character_yellow_hit", "Rect": [1058, 2, 256, 256], "Pivot": [0.5, 0.5]}
+    - {"ID": "0000000000000105", "Name": "slime_normal_walk_a", "Rect": [2, 266, 128, 128], "Pivot": [0.5, 0.5]}
+    - {"ID": "0000000000000106", "Name": "slime_normal_walk_b", "Rect": [134, 266, 128, 128], "Pivot": [0.5, 0.5]}
+    - {"ID": "0000000000000107", "Name": "coin_gold", "Rect": [266, 266, 128, 128], "Pivot": [0.5, 0.5]}
+    - {"ID": "0000000000000108", "Name": "coin_gold_side", "Rect": [398, 266, 128, 128], "Pivot": [0.5, 0.5]}
+    - {"ID": "0000000000000109", "Name": "flag_off", "Rect": [530, 266, 128, 128], "Pivot": [0.5, 0.5]}
+    - {"ID": "000000000000010a", "Name": "flag_blue_a", "Rect": [662, 266, 128, 128], "Pivot": [0.5, 0.5]}
+    - {"ID": "000000000000010b", "Name": "flag_blue_b", "Rect": [794, 266, 128, 128], "Pivot": [0.5, 0.5]}
+    - {"ID": "000000000000010c", "Name": "sign_exit", "Rect": [926, 266, 128, 128], "Pivot": [0.5, 0.5]}
+    - {"ID": "000000000000010d", "Name": "sign_right", "Rect": [1058, 266, 128, 128], "Pivot": [0.5, 0.5]}
+    - {"ID": "000000000000010e", "Name": "bush", "Rect": [1190, 266, 128, 128], "Pivot": [0.5, 0.5]}
+    - {"ID": "000000000000010f", "Name": "grass", "Rect": [2, 398, 128, 128], "Pivot": [0.5, 0.5]}
+    - {"ID": "0000000000000110", "Name": "rock", "Rect": [134, 398, 128, 128], "Pivot": [0.5, 0.5]}
+    - {"ID": "0000000000000111", "Name": "mushroom_red", "Rect": [266, 398, 128, 128], "Pivot": [0.5, 0.5]}
+    - {"ID": "0000000000000112", "Name": "cactus", "Rect": [398, 398, 128, 128], "Pivot": [0.5, 0.5]}
+    - {"ID": "0000000000000113", "Name": "spikes", "Rect": [530, 398, 128, 128], "Pivot": [0.5, 0.5]}
+    - {"ID": "0000000000000114", "Name": "fence", "Rect": [662, 398, 128, 128], "Pivot": [0.5, 0.5]}
+    - {"ID": "0000000000000115", "Name": "water_top", "Rect": [794, 398, 128, 128], "Pivot": [0.5, 0.5]}
+    - {"ID": "0000000000000116", "Name": "water", "Rect": [926, 398, 128, 128], "Pivot": [0.5, 0.5]}
+    - {"ID": "0000000000000117", "Name": "terrain_grass_block_top_left", "Rect": [1058, 398, 128, 128], "Pivot": [0.5, 0.5]}
+    - {"ID": "0000000000000118", "Name": "terrain_grass_block_top", "Rect": [1190, 398, 128, 128], "Pivot": [0.5, 0.5]}
+    - {"ID": "0000000000000119", "Name": "terrain_grass_block_top_right", "Rect": [2, 530, 128, 128], "Pivot": [0.5, 0.5]}
+    - {"ID": "000000000000011a", "Name": "terrain_grass_block_left", "Rect": [134, 530, 128, 128], "Pivot": [0.5, 0.5]}
+    - {"ID": "000000000000011b", "Name": "terrain_grass_block_center", "Rect": [266, 530, 128, 128], "Pivot": [0.5, 0.5]}
+    - {"ID": "000000000000011c", "Name": "terrain_grass_block_right", "Rect": [398, 530, 128, 128], "Pivot": [0.5, 0.5]}
+    - {"ID": "000000000000011d", "Name": "terrain_grass_cloud_left", "Rect": [530, 530, 128, 128], "Pivot": [0.5, 0.5]}
+    - {"ID": "000000000000011e", "Name": "terrain_grass_cloud_middle", "Rect": [662, 530, 128, 128], "Pivot": [0.5, 0.5]}
+    - {"ID": "000000000000011f", "Name": "terrain_grass_cloud_right", "Rect": [794, 530, 128, 128], "Pivot": [0.5, 0.5]}
+    - {"ID": "0000000000000120", "Name": "terrain_sand_block_top_left", "Rect": [926, 530, 128, 128], "Pivot": [0.5, 0.5]}
+    - {"ID": "0000000000000121", "Name": "terrain_sand_block_top", "Rect": [1058, 530, 128, 128], "Pivot": [0.5, 0.5]}
+    - {"ID": "0000000000000122", "Name": "terrain_sand_block_top_right", "Rect": [1190, 530, 128, 128], "Pivot": [0.5, 0.5]}
+    - {"ID": "0000000000000123", "Name": "terrain_sand_block_left", "Rect": [2, 662, 128, 128], "Pivot": [0.5, 0.5]}
+    - {"ID": "0000000000000124", "Name": "terrain_sand_block_center", "Rect": [134, 662, 128, 128], "Pivot": [0.5, 0.5]}
+    - {"ID": "0000000000000125", "Name": "terrain_sand_block_right", "Rect": [266, 662, 128, 128], "Pivot": [0.5, 0.5]}
+    - {"ID": "0000000000000126", "Name": "terrain_sand_cloud_left", "Rect": [398, 662, 128, 128], "Pivot": [0.5, 0.5]}
+    - {"ID": "0000000000000127", "Name": "terrain_sand_cloud_middle", "Rect": [530, 662, 128, 128], "Pivot": [0.5, 0.5]}
+    - {"ID": "0000000000000128", "Name": "terrain_sand_cloud_right", "Rect": [662, 662, 128, 128], "Pivot": [0.5, 0.5]}
+  RetiredRegionIDs: []
+  Clips:
+    - {"ID": "0000000000000200", "Name": "Idle", "Loop": true, "Frames": [{"RegionID": "0000000000000100", "Duration": 1}]}
+    - {"ID": "0000000000000201", "Name": "Run", "Loop": true, "Frames": [{"RegionID": "0000000000000101", "Duration": 0.108}, {"RegionID": "0000000000000102", "Duration": 0.108}]}
+    - {"ID": "0000000000000202", "Name": "Jump", "Loop": true, "Frames": [{"RegionID": "0000000000000103", "Duration": 1}]}
+    - {"ID": "0000000000000203", "Name": "Hit", "Loop": true, "Frames": [{"RegionID": "0000000000000104", "Duration": 1}]}
+    - {"ID": "0000000000000204", "Name": "Patrol", "Loop": true, "Frames": [{"RegionID": "0000000000000105", "Duration": 0.22}, {"RegionID": "0000000000000106", "Duration": 0.22}]}
+    - {"ID": "0000000000000205", "Name": "Spin", "Loop": true, "Frames": [{"RegionID": "0000000000000107", "Duration": 0.62}, {"RegionID": "0000000000000108", "Duration": 0.095}]}
+    - {"ID": "0000000000000206", "Name": "Wave", "Loop": true, "Frames": [{"RegionID": "000000000000010a", "Duration": 0.23}, {"RegionID": "000000000000010b", "Duration": 0.23}]}
+    - {"ID": "0000000000000207", "Name": "Lowered", "Loop": true, "Frames": [{"RegionID": "0000000000000109", "Duration": 1}]}
+  RetiredClipIDs: []

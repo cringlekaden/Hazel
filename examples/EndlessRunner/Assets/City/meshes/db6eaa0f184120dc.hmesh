@@ -1,0 +1,12 @@
+Mesh:
+  Version: 1
+  ID: db6eaa0f184120dc
+  Name: tree_palmTall
+  Import: City/Import.himport
+  Slots:
+    - ID: ded1c7cfbfc47e6b
+      Name: Surface 1
+      Material: City/materials/7f2d93c4decdc880.hmat
+    - ID: fb71c8da56dae230
+      Name: Surface 2
+      Material: City/materials/e623a047648bc4bd.hmat

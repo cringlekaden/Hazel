@@ -13,7 +13,7 @@ from internal.packaging import licenses, write_archive
 from internal.dotnet import coral_path, nethost_path, sdk_path
 from internal.testing.projects import snapshot
 
-PROJECTS = ('Starters/Starter2D', 'Starters/Starter3D', 'VesperPost', 'CairnRelay', 'NightFlight')
+PROJECTS = ('Starters/Starter2D', 'Starters/Starter3D', 'Platformer', 'EndlessRunner')
 
 
 def editable(root):
@@ -82,7 +82,7 @@ def check_authoring(root, work, tag, suffix):
     tools = root/'HazelAuthoringTools'
     if any(p.suffix.lower() in ('.pdb', '.mdb') for p in tools.rglob('*')):
         raise RuntimeError('Debug symbols in Release authoring tools')
-    project = snapshot('VesperPost', work/'Source', 'VesperPost.hproj')
+    project = snapshot('Platformer', work/'Source', 'Platformer.hproj')
     cli = [sys.executable, tools/'scripts/hazel.py', '--authoring-cache', work/'cache']
     env = graphics_environment('native')
     env['PATH'] = os.defpath
@@ -92,13 +92,13 @@ def check_authoring(root, work, tag, suffix):
         subprocess.run([*cli, 'editor-export', project, '--name', 'Relocated', '--output', work/'Export'],
                        cwd=work, env=env, check=True, timeout=300)
         exported = extract_verified(work/'Export'/('Relocated'+tag+suffix), work)
-        if not (exported/'Assets/Scripts/Binaries/VesperPost.dll').is_file():
+        if not (exported/'Assets/Scripts/Binaries/Platformer.dll').is_file():
             raise RuntimeError('Relocated script build missing from export')
         if (exported/'Resources/Scripts/dotnet/sdk').exists() or any((exported/'Assets').rglob('*.csproj')):
             raise RuntimeError('Relocated player contains script build tools')
 
 
-def publish(smoke, report):
+def publish(report):
     output = hz.ROOT/'dist'
     downloads = output/'downloads'
     downloads.mkdir()
@@ -128,13 +128,6 @@ def publish(smoke, report):
             root = extract_verified(archive, work)
             if archive.name.startswith('HazelSDK-'):
                 check_sdk(root)
-            if archive.name.startswith('NightFlight-'):
-                from internal.tests import software_driver
-                if hz.SYSTEM == 'windows':
-                    for dll in software_driver().glob('*.dll'):
-                        shutil.copy2(dll, root)
-                with unavailable_sources():
-                    smoke('Nutella', root, 'opengl', work, **graphics_environment('software'))
         report(f'- {archive.name} · {archive.stat().st_size:,} bytes')
         for path in (archive, archive.with_name(archive.name+'.sha256')):
             shutil.copy2(path, downloads)

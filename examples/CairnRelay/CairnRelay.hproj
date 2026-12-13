@@ -1,8 +1,0 @@
-Project:
-  Name: CairnRelay
-  SaveNamespace: hazel.CairnRelay
-  StartScene: Scenes/Causeway.hazel
-  AssetDirectory: Assets
-  ScriptModulePath: Scripts/Binaries/CairnRelay.dll
-
-  CollisionLayers: [World, Ferry, Cargo, Surveyor, Relay]

@@ -2,6 +2,7 @@
 #pragma once
 #include "tinygltf_json_c.h"
 #include "GLBMeshopt.h"
+#include "GLTFResources.h"
 #include "Hazel/Assets/Material.h"
 #include "Hazel/Utils/UTF8.h"
 #include <set>
@@ -239,8 +240,8 @@ inline MeshoptView MeshoptSemantics(const JSON &n, bool khronos,
     view.Required = required;
     view.Buffer = unsigned(Integer(Need(n, "buffer"), 4095));
     if (const auto offset = Get(n, "byteOffset"))
-        view.Offset = size_t(Integer(*offset, 67108864));
-    view.Length = size_t(Integer(Need(n, "byteLength"), 67108864));
+        view.Offset = size_t(Integer(*offset, SourceByteLimit));
+    view.Length = size_t(Integer(Need(n, "byteLength"), SourceByteLimit));
     view.Stride = size_t(Integer(Need(n, "byteStride"), 256));
     view.Count = size_t(Integer(Need(n, "count"), 3000000));
     Require(view.Length && view.Count && view.Stride && length == view.Count * view.Stride &&
@@ -400,7 +401,7 @@ inline DocumentSemantics Preflight(const JSON &root, bool clipsOnly = false)
     std::vector<std::string> fallbackBuffers;
     Each(root, "buffers", 4096, [&](auto &n) {
         Object(n, {"name", "byteLength", "uri", "extensions"});
-        Require(Integer(Need(n, "byteLength"), 67108864) > 0, "empty buffer is unsupported");
+        Require(Integer(Need(n, "byteLength"), SourceByteLimit) > 0, "empty buffer is unsupported");
         if (auto uri = Get(n, "uri"))
             Require(!Text(*uri).empty(), "buffer URI is empty");
         std::string fallback;
@@ -424,9 +425,9 @@ inline DocumentSemantics Preflight(const JSON &root, bool clipsOnly = false)
     Each(root, "bufferViews", 65536, [&](auto &n) {
         Object(n, {"name", "buffer", "byteOffset", "byteLength", "byteStride", "target", "extensions"});
         Integer(Need(n, "buffer"), 4095);
-        const auto length = Integer(Need(n, "byteLength"), 67108864);
+        const auto length = Integer(Need(n, "byteLength"), SourceByteLimit);
         Require(length > 0, "empty buffer view");
-        IntField(n, "byteOffset", 67108864);
+        IntField(n, "byteOffset", SourceByteLimit);
         size_t stride = 0;
         if (auto s = Get(n, "byteStride"))
         {
@@ -455,7 +456,7 @@ inline DocumentSemantics Preflight(const JSON &root, bool clipsOnly = false)
         IntField(n, "bufferView", 65535);
         Require(!Get(n, "byteOffset") || Get(n, "bufferView"),
                 "accessor byteOffset requires a base bufferView");
-        IntField(n, "byteOffset", 67108864);
+        IntField(n, "byteOffset", SourceByteLimit);
         auto count = Integer(Need(n, "count"), 3000000);
         Require(count > 0, "empty accessor");
         auto type = Text(Need(n, "type"));
@@ -489,14 +490,14 @@ inline DocumentSemantics Preflight(const JSON &root, bool clipsOnly = false)
             const auto &indices = Need(*sparse, "indices");
             Object(indices, {"bufferView", "byteOffset", "componentType"});
             Integer(Need(indices, "bufferView"), 65535);
-            IntField(indices, "byteOffset", 67108864);
+            IntField(indices, "byteOffset", SourceByteLimit);
             const auto indexType = Integer(Need(indices, "componentType"));
             Require(indexType == 5121 || indexType == 5123 || indexType == 5125,
                     "sparse indices must use unsigned BYTE, SHORT or INT");
             const auto &values = Need(*sparse, "values");
             Object(values, {"bufferView", "byteOffset"});
             Integer(Need(values, "bufferView"), 65535);
-            IntField(values, "byteOffset", 67108864);
+            IntField(values, "byteOffset", SourceByteLimit);
         }
     });
     Each(root, "samplers", 4096, [](auto &n) {

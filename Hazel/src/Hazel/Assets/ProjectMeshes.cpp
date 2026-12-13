@@ -6,9 +6,9 @@ namespace Hazel
 {
 namespace
 {
-constexpr size_t MaxMeshCPUBytes = 128 * 1024 * 1024;
+constexpr size_t MaxMeshCPUBytes = 768 * 1024 * 1024;
 constexpr size_t MaxMaterialCPUBytes = 4 * 1024 * 1024;
-constexpr size_t MaxMeshGPUBytes = 128 * 1024 * 1024;
+constexpr size_t MaxMeshGPUBytes = 768 * 1024 * 1024;
 constexpr size_t MaxFailedLookups = 64;
 
 template <class Cache, class Eligible>
@@ -106,14 +106,14 @@ Ref<MeshGeometry> ProjectAssets::RealizeMesh(const Ref<const MeshAsset> &mesh)
     const size_t bytes = mesh->Geometry.Vertices.size() * MeshGeometry::VertexStride +
                          mesh->Geometry.Indices.size() * sizeof(uint32_t);
     if (bytes > MaxMeshGPUBytes)
-        throw std::runtime_error("Mesh geometry exceeds the 128 MiB GPU cache budget");
+        throw std::runtime_error("Mesh geometry exceeds the 768 MiB GPU cache budget");
     while (m_GPUBytes + bytes > MaxMeshGPUBytes)
     {
         const auto victim = LeastRecentlyUsed(m_GPU, [](const auto &entry) {
             return entry.Resource.use_count() == 1;
         });
         if (victim == m_GPU.end())
-            throw std::runtime_error("In-use mesh geometry exceeds the 128 MiB GPU cache budget");
+            throw std::runtime_error("In-use mesh geometry exceeds the 768 MiB GPU cache budget");
         m_GPUBytes -= victim->second.Bytes;
         m_GPU.erase(victim);
     }
@@ -143,17 +143,17 @@ void ProjectAssets::ReloadMesh(const std::string &key, MeshEntry &entry)
             return;
         }
         if (bytes > MaxMeshCPUBytes)
-            throw std::runtime_error("Mesh metadata exceeds the 128 MiB CPU cache budget");
+            throw std::runtime_error("Mesh metadata exceeds the 768 MiB CPU cache budget");
         while (m_MeshBytes - entry.Bytes + bytes > MaxMeshCPUBytes)
             if (!EvictUnused(m_Meshes, m_MeshBytes, &entry))
             {
                 entry.RetryAfterPressure = true;
-                throw std::runtime_error("In-use mesh metadata exceeds the 128 MiB CPU cache budget");
+                throw std::runtime_error("In-use mesh metadata exceeds the 768 MiB CPU cache budget");
             }
         if (!MakeAssetRoom(bytes, &entry, nullptr, nullptr))
         {
             entry.RetryAfterPressure = true;
-            throw std::runtime_error("In-use asset metadata exceeds the 256 MiB CPU cache budget");
+            throw std::runtime_error("In-use asset metadata exceeds the 1 GiB CPU cache budget");
         }
         auto accepted = Admit(std::move(candidate), bytes, m_AssetBudget);
         m_MeshBytes = m_MeshBytes - entry.Bytes + bytes;
@@ -194,7 +194,7 @@ void ProjectAssets::ReloadMaterial(const std::string &key, MaterialEntry &entry)
         if (!MakeAssetRoom(bytes, nullptr, &entry, nullptr))
         {
             entry.RetryAfterPressure = true;
-            throw std::runtime_error("In-use asset metadata exceeds the 256 MiB CPU cache budget");
+            throw std::runtime_error("In-use asset metadata exceeds the 1 GiB CPU cache budget");
         }
         auto accepted = Admit(std::move(candidate), bytes, m_AssetBudget);
         m_MaterialBytes = m_MaterialBytes - entry.Bytes + bytes;

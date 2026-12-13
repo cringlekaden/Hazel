@@ -5,6 +5,7 @@
 #include <glm/glm.hpp>
 // Only the constant-color silhouette fixture: fixed-function perspective
 // interpolation precedes the FP32 render target. No PBR/IBL oracle uses this bound.
+// See docs/design/metal-default-qualification.md, closure numeric measurements.
 // Absolute radiance envelope for this fixture's bounded [0,1] colors. Channel
 // relative bounds are unsuitable: production interpolation errors do not scale
 // uniformly with the post-interpolation material factor. The production

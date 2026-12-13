@@ -62,14 +62,14 @@ void BrandingWorkflow()
             }
             break;
         case 4: pick("app-icon"); break;
-        case 5: select(panel.m_IconPicker, "Art/Moonflower.png"); break;
+        case 5: select(panel.m_IconPicker, "Art/hud_player_yellow.png"); break;
         case 6: pick("splash-image"); break;
-        case 7: select(panel.m_SplashPicker, "Art/Dusk0.png"); break;
+        case 7: select(panel.m_SplashPicker, "Art/background_clouds.png"); break;
         case 8:
             if (SpriteCapture("custom")) save();
             break;
         case 9:
-            Check(saved().Icon == "Art/Moonflower.png" && saved().SplashImage == "Art/Dusk0.png" &&
+            Check(saved().Icon == "Art/hud_player_yellow.png" && saved().SplashImage == "Art/background_clouds.png" &&
                   saved().DisplayName == "Moon Garden", "Custom settings failed to persist");
             panel.m_ApplicationDraft.Splash = SplashMode::Disabled;
             next();
@@ -86,7 +86,7 @@ void BrandingWorkflow()
             break;
         case 12:
             Check(!panel.ApplicationValid(), "Missing custom image accepted");
-            panel.m_ApplicationDraft.SplashImage = "Art/Dusk0.png";
+            panel.m_ApplicationDraft.SplashImage = "Art/background_clouds.png";
             next();
             break;
         case 13:

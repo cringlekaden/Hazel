@@ -303,6 +303,12 @@ std::string CookSkeletalClip(const std::string &name, const std::vector<Skeletal
         }
         auto animation = AnimationBuilder{}(raw);
         Check(bool(animation), "Could not compress skeletal clip with ozz");
+        // AnimationBuilder inserts a key at duration and multiplies by
+        // 1/duration. The rounded product can be one float short of 1.
+        // We own this mutable animation. ozz exposes only a const view.
+        const auto times = animation->timepoints();
+        if (!times.empty() && times.back() == std::nextafter(1.f, 0.f))
+            const_cast<float&>(times.back()) = 1.f;
         VerifyCompression(*animation, raw, curves, rest, start, stop, cancel);
         Float(bytes, start);
         Float(bytes, raw.duration);

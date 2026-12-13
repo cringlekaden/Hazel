@@ -1,0 +1,26 @@
+Platformer
+
+Kenney — New Platformer Pack 1.1
+https://kenney.nl/assets/new-platformer-pack
+Double sprites packed with edge padding, clouds and player icon. The trees and
+desert vector layers are exported without their opaque white sky for parallax.
+The six effects are sfx_jump, coin, bump, hurt, gem and select.
+
+Kenney — UI Pack 2.0
+https://kenney.nl/assets/ui-pack
+Grey rectangle depth gradient, grey square depth flat and yellow rectangle depth flat.
+
+Kenney Vleugels — Music Jingles
+https://kenney.nl/assets/music-jingles
+jingles_PIZZI00 (Clear)
+
+iamoneabe — Baby Steps: Home
+https://opengameart.org/content/baby-steps-home
+sunny_path.mp3 (Music)
+
+All of the above use CC0 1.0. https://creativecommons.org/publicdomain/zero/1.0/
+Audio converted to 44.1 kHz mono PCM WAV.
+
+Juan Montoreano — Lilita One Regular
+https://github.com/google/fonts/tree/main/ofl/lilitaone
+Unmodified font under the SIL Open Font License 1.1. See Fonts/OFL.txt.

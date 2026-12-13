@@ -1,0 +1,5 @@
+# Surveyor relocation fixture
+
+Quaternius created the mannequin, skeleton, materials and animations in Universal Animation Library Standard under CC0 1.0. J-Ponzo mirrors the free glTF distribution at revision `e24c23cf2a1323488a3faa226ea7ea21f644b73e`. This fixture selects Idle_Loop, Walk_Loop, Jog_Fwd_Loop, Sprint_Loop, Jump_Start, Jump_Loop and Jump_Land. The compatible standalone clip collection adds Walk_Formal_Loop for measured sideward and return strides. Hazel imports the rig and animations with its native glTF pipeline. The scene overrides the suit materials and attaches a signal prism. CC0 permits modification and redistribution without mandatory attribution. [Quaternius](https://quaternius.com/packs/universalanimationlibrary.html) · [Pinned conversion](https://github.com/J-Ponzo/gltf-universal-animation-library/tree/e24c23cf2a1323488a3faa226ea7ea21f644b73e) · [Included license](Quaternius-CC0.txt)
+
+Hazel provides the diagnostic cube, sample materials and button under Apache-2.0.

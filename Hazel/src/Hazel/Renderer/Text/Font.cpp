@@ -147,7 +147,9 @@ Ref<const FontPage> Font::GeneratePage(const std::vector<uint32_t>& ids) {
         msdf_atlas::ImmediateAtlasGenerator<float,3,msdf_atlas::msdfGenerator,msdf_atlas::BitmapAtlasStorage<uint8_t,3>> generator(w,h);
         generator.setAttributes(attributes);generator.setThreadCount(2);generator.generate(data.Glyphs.data(),int(data.Glyphs.size()));
         msdfgen::BitmapConstRef<uint8_t,3> bitmap=generator.atlasStorage();
-        TextureSpecification spec;spec.Width=w;spec.Height=h;spec.Format=ImageFormat::RGB8;spec.GenerateMips=false;spec.MinFilter=TextureFilter::Linear;
+        TextureSpecification spec;spec.Width=w;spec.Height=h;spec.Format=ImageFormat::RGB8;spec.GenerateMips=false;
+        // MSDF reconstruction interpolates signed distance even above the atlas resolution.
+        spec.MinFilter=spec.MagFilter=TextureFilter::Linear;
         page->Texture=Texture2D::Create(spec);page->Texture->SetData(bitmap.pixels,uint32_t(bytes));
     }
     for(auto& g:data.Glyphs) {

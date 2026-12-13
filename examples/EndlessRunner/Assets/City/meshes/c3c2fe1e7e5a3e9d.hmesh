@@ -1,0 +1,12 @@
+Mesh:
+  Version: 1
+  ID: c3c2fe1e7e5a3e9d
+  Name: tree_fat
+  Import: City/Import.himport
+  Slots:
+    - ID: 75e5eb5b2abfa0d1
+      Name: Surface 1
+      Material: City/materials/7f2d93c4decdc880.hmat
+    - ID: 9faad6b5790eeb8c
+      Name: Surface 2
+      Material: City/materials/e623a047648bc4bd.hmat

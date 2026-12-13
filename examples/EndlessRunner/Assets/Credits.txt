@@ -1,0 +1,44 @@
+Endless Runner
+
+Kenney (Kenney Vleugels), CC0 1.0. Original kit glTFs and palettes, combined
+by model, wheel offsets baked, origins centered, straight road widened and
+its stripe repeated for three lanes. SHA-256 identifies each downloaded zip.
+
+https://kenney.nl/assets/city-kit-roads  2.2
+374a4552115cbd11b4ec5c930ee31a533562dc78a09af249a655d03f7ea3b959
+road-straight, light-curved, sign-highway, traffic-light
+https://kenney.nl/assets/city-kit-commercial  2.1
+f8b09b081c2bb88bcc126e2dec1cb40fd0dad7e7e591b6c26aaefe96fb35276b
+building-a/d/f/i/k/n, building-skyscraper-a/d
+https://kenney.nl/assets/car-kit  3.1
+fac7dacac5c7874348cf19729af3ef205f3d366493edaf0a827d93f4fdf3d0c4
+taxi, van, sedan, truck
+https://kenney.nl/assets/nature-kit  2.1
+fa7974a0d342bfe63c38664ba9f8ec1a4aab8ea25f099bdc56870e33588c4d9d
+tree_palmTall, tree_fat, plant_bushLarge
+https://kenney.nl/assets/racing-kit  2.0
+8a71ea16219315a01d00d5a90c4f6b5c090faddbc56d80ecf727e2b3b853c6c0
+barrierWall
+https://kenney.nl/assets/platformer-kit  4.1
+899605d237367688c6b42e41fff2206c0fb8d626163158294556353f7baa7c1b
+coin-gold and its preview PNG (application and HUD icon)
+
+Kenney, CC0 1.0, shared with Platformer
+https://kenney.nl/assets/new-platformer-pack  1.1
+sfx_jump, coin, bump, hurt, select, converted to 44.1 kHz mono PCM.
+https://kenney.nl/assets/ui-pack  2.0
+Grey rectangle depth gradient, grey square depth flat, yellow rectangle depth flat.
+
+Quaternius, Universal Animation Library Standard, CC0 1.0
+https://quaternius.com/packs/universalanimationlibrary.html
+https://github.com/J-Ponzo/gltf-universal-animation-library/tree/e24c23cf2a1323488a3faa226ea7ea21f644b73e/glTF
+AnimationLibrary_Godot_Standard.gltf and .bin. Original mannequin, skin and
+joint hierarchy. Reassigned surface colors, trimmed unused takes and data.
+Idle_Loop, Jog_Fwd_Loop, Sprint_Loop, Jump_Start, Jump_Loop, Jump_Land,
+Roll and Death01. Uniform timing adjustment to 1.5 s and 2.4 s respectively
+for the final two takes. No retargeting or root motion extraction.
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Juan Montoreano, Lilita One Regular, SIL OFL 1.1. See Fonts/OFL.txt.
+https://github.com/google/fonts/tree/main/ofl/lilitaone
+Hazel neutral lighting and BRDF resources, Apache-2.0. See Native/Environment_v1.

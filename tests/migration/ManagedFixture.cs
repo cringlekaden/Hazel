@@ -69,6 +69,18 @@ namespace Migration {
         public static int StaticField = 23;
         void OnCreate() {
             Creates++;
+            var original = Hazel.ViewOptions.Read(out _);
+            var changed = original;
+            changed.RenderScalePercent = 72;
+            changed.Apply();
+            if (Hazel.ViewOptions.Read(out _).RenderScalePercent != 72)
+                throw new Exception("Runtime render scale did not round-trip");
+            changed.RenderScalePercent = 49;
+            bool rejected = false;
+            try { changed.Apply(); } catch (Exception) { rejected = true; }
+            if (!rejected || Hazel.ViewOptions.Read(out _).RenderScalePercent != 72)
+                throw new Exception("Invalid render scale changed the scene");
+            original.Apply();
             HasTransform = HasComponent<Hazel.TransformComponent>();
             HasBody = HasComponent<Hazel.Rigidbody2DComponent>();
             HasText = HasComponent<Hazel.TextComponent>();

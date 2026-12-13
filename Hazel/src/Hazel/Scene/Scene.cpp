@@ -4,6 +4,7 @@
 #include "AuthoredEntityReferences.h"
 #include "Entity.h"
 #include "Hazel/Audio/AudioPlayback.h"
+#include "Hazel/Assets/ImportedAssetAudit.h"
 #include "Hazel/Core/Application.h"
 #include "Hazel/Core/OperationProgress.h"
 #include "Hazel/Project/Project.h"
@@ -549,7 +550,7 @@ namespace Hazel {
             for (auto handle : m_Registry.view<ScriptComponent>())
                 if (!m_Registry.get<ScriptComponent>(handle).ClassName.empty())
                     throw std::logic_error("Managed scene scripts require an initialized project script engine");
-		m_IsRunning = true; m_Stopping = false;
+		m_IsRunning = true; m_Stopping = false; m_SimulationPaused = false;
         m_SkeletalInstances.clear();
         m_JointAttachments.clear();
         m_SkeletalClocks.clear();
@@ -640,42 +641,45 @@ namespace Hazel {
                 FlushLifecycle();
 			}
 
-            AdvanceAnimations(ts);
-            AdvanceSkeletalAnimations(ts);
-			// Physics
-			{
-				SynchronizePhysics2D(); // Native callbacks may add entities/components too.
-				const int32_t velocityIterations = 6;
-				const int32_t positionIterations = 2;
-				m_PhysicsWorld->Step(ts, velocityIterations, positionIterations);
-
-				// Retrieve transform from Box2D
-				auto view = m_Registry.view<Rigidbody2DComponent>();
-				for (auto e : view)
-				{
-					Entity entity = { e, this };
-                    if(!IsEntityValid(entity.GetUUID()))continue;
-					auto& transform = entity.GetComponent<TransformComponent>();
-					auto& rb2d = entity.GetComponent<Rigidbody2DComponent>();
-
-					b2Body* body = (b2Body*)rb2d.RuntimeBody;
-
-					const auto& position = body->GetPosition();
-					transform.Translation.x = position.x;
-					transform.Translation.y = position.y;
-					transform.Rotation.z = body->GetAngle();
-				}
-			}
-            AdvancePhysics3D(ts.GetSeconds(), reviewInput);
-            if (!m_Physics3D)
+            if (!m_SimulationPaused)
             {
-                const auto ticks = m_StandaloneAnimationClock.Advance(ts.GetSeconds(), m_IsPaused);
-                for (unsigned step = 0; step < ticks; ++step)
-                    TickSkeletalOutputs(m_StandaloneAnimationClock.Ticks - ticks + step + 1);
-                m_CharacterPresentationAlpha = m_IsPaused ? 1.f : m_StandaloneAnimationClock.PresentationAlpha();
+                AdvanceAnimations(ts);
+                AdvanceSkeletalAnimations(ts);
+                // Physics
+                {
+                    SynchronizePhysics2D(); // Native callbacks may add entities/components too.
+                    const int32_t velocityIterations = 6;
+                    const int32_t positionIterations = 2;
+                    m_PhysicsWorld->Step(ts, velocityIterations, positionIterations);
+
+                    // Retrieve transform from Box2D
+                    auto view = m_Registry.view<Rigidbody2DComponent>();
+                    for (auto e : view)
+                    {
+                        Entity entity = { e, this };
+                        if(!IsEntityValid(entity.GetUUID()))continue;
+                        auto& transform = entity.GetComponent<TransformComponent>();
+                        auto& rb2d = entity.GetComponent<Rigidbody2DComponent>();
+
+                        b2Body* body = (b2Body*)rb2d.RuntimeBody;
+
+                        const auto& position = body->GetPosition();
+                        transform.Translation.x = position.x;
+                        transform.Translation.y = position.y;
+                        transform.Rotation.z = body->GetAngle();
+                    }
+                }
+                AdvancePhysics3D(ts.GetSeconds(), reviewInput);
+                if (!m_Physics3D)
+                {
+                    const auto ticks = m_StandaloneAnimationClock.Advance(ts.GetSeconds(), m_IsPaused);
+                    for (unsigned step = 0; step < ticks; ++step)
+                        TickSkeletalOutputs(m_StandaloneAnimationClock.Ticks - ticks + step + 1);
+                    m_CharacterPresentationAlpha = m_IsPaused ? 1.f : m_StandaloneAnimationClock.PresentationAlpha();
+                }
+                if (UpdateCharacterCamera() && renderView)
+                    renderView->Reset();
             }
-            if (UpdateCharacterCamera() && renderView)
-                renderView->Reset();
 		}
         else SynchronizePhysics3D();
 
@@ -1218,11 +1222,13 @@ namespace Hazel {
     }
 
     void Scene::ValidateMeshes() const {
-        for(auto handle:m_Registry.view<const MeshRendererComponent>()) {
-            const auto& binding=m_Registry.get<MeshRendererComponent>(handle);binding.Validate();
-            if(!m_Assets)throw std::runtime_error("Mesh assets require a project asset root");
-            AuditMeshBinding(m_Assets->Root(),binding);
-        }
+        const auto meshes = m_Registry.view<const MeshRendererComponent>();
+        if (meshes.empty()) return;
+        if (!m_Assets) throw std::runtime_error("Mesh assets require a project asset root");
+        // Binding validates each override. Share manifest and geometry checks only within this load.
+        ImportedAssetAudit audit(m_Assets->Root());
+        for (auto handle : meshes)
+            audit.Binding(m_Registry.get<MeshRendererComponent>(handle));
     }
     void Scene::ValidateRendering() const
     {

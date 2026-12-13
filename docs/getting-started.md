@@ -1,153 +1,51 @@
 # Getting started
 
-Hazelnut edits projects. Nutella runs exported games. See the [support matrix](platforms-and-dependencies.md#platform-status) before choosing your machine.
+## Download a preview
 
-## Choose a download or a source checkout
+Sign in to GitHub and open a successful Release run for [Windows x64](https://github.com/cringlekaden/Hazel/actions/workflows/windows.yml?query=branch%3Afeature%2F3d-foundations+is%3Asuccess) or [Linux x64](https://github.com/cringlekaden/Hazel/actions/workflows/linux.yml?query=branch%3Afeature%2F3d-foundations+is%3Asuccess). Under **Artifacts**, check the commit on every file. Older runs may contain different examples. Artifacts expire after 14 days. On macOS, [build from source](#clone-the-source).
 
-For a matched local archive follow [installation](packaging.md#verify-and-run-a-download). For source, install the prerequisites below and run **setup** for the configuration you intend to launch. Use the same configuration for scripts.
+| To… | Download |
+| --- | --- |
+| Play a game | **Platformer** or **EndlessRunner**. Each includes Nutella and the runtime. |
+| Edit scenes | **Hazelnut** and a writable [project](../examples/README.md). **Projects** on Windows includes both games and both starters. |
+| Compile C# or export | On Windows add **HazelAuthoringTools** and Python 3.12 x64. On Linux use a source build. |
+| Link a Windows C++ application | **HazelSDK** for MSVC 2022 x64 Release, plus matching Nutella resources. |
+
+### Verify and run a download
+
+1. Unzip the Actions download. It contains an archive and its SHA-256 file.
+2. On Windows compare `Get-FileHash .\Game.zip -Algorithm SHA256` with the digest in `Game.zip.sha256`. On Linux run `sha256sum -c Game.tar.gz.sha256`. Substitute the actual filename. Stop if they differ.
+3. Extract the inner archive into a new folder. On Linux use `tar -xzf Game.tar.gz` to preserve permissions. Keep the folder together.
+4. Run **Nutella.exe** or `./Nutella` for a game. For the editor, put the extracted **HazelAuthoringTools** folder beside **Hazelnut.exe** if you downloaded it, then launch **Hazelnut.exe** or `./Hazelnut`.
+
+[Runtime requirements and limitations](platforms-and-dependencies.md) · [Export tools](packaging.md)
 
 ## Clone the source
+
+### Prerequisites installed by you
+
+Use Git and Python 3.9+ with pip. On Windows use `python` in place of `python3`.
+
+- **Windows** — Visual Studio 2022 or Build Tools with Desktop development with C++, MSVC x64, MSBuild and a Windows SDK.
+- **Apple Silicon** — macOS 27+, full Xcode with macOS 27 SDK and Metal toolchain. Complete first launch and accept the license. For a custom install set `HAZEL_DEVELOPER_DIR` to Xcode’s `Contents/Developer` directory.
+- **Ubuntu 24.04** — Install the packages below and use an X11 or Xwayland session.
+
+```sh
+sudo apt-get update
+sudo apt-get install -y build-essential git python3 python3-pip pkg-config libgssapi-krb5-2 libicu74 libssl3t64 zlib1g uuid-dev libgtk-3-dev libx11-dev libxext-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev libegl1-mesa-dev
+```
 
 ```sh
 git clone --branch feature/3d-foundations --recurse-submodules https://github.com/cringlekaden/Hazel.git
 cd Hazel
+python3 scripts/hazel.py setup --config Release
+python3 scripts/hazel.py run Hazelnut --config Release --no-restore
 ```
 
-For an existing checkout use `git submodule update --init --recursive` after checking for local dependency edits. Use the committed pins. The public branch can predate a local review revision.
+Setup downloads pinned tools, including Premake, Coral and .NET 10, and builds the editor and player. Allow network access on the first build. If setup stops, run `python3 scripts/hazel.py diagnose`. [More build options](development.md)
 
-## Prerequisites installed by you
+## Start playing
 
-All platforms require Git and Python **3.9+**, with pip available unless the selected interpreter already provides the pinned PyYAML **6.0.3**. Check `python3 --version` / `python3 -m pip --version` on Linux/macOS, or `python --version` / `python -m pip --version` on Windows. The CLI uses `python` on Windows; a `py` launcher alone is insufficient for `setup.ps1`. Premake generates the builds; CMake and a Vulkan SDK are not required.
+Choose **File → Open Project** and open `examples/Platformer/Platformer.hproj`. Choose **Project → Build Scripts**. With **Menu** open, press **Play** in the viewport and choose **Play** in the game. Move with A and D, jump with Space. **Stop** returns to the saved game design.
 
-### Apple Silicon macOS 27.0+
-
-Install full Xcode with a macOS 27 SDK and complete its license/first-launch setup yourself. Hazel uses pinned Premake's `xcode4` generator and command-scoped developer-tool selection; it does not change global `xcode-select`. `HAZEL_DEVELOPER_DIR=/absolute/Xcode.app/Contents/Developer` explicitly selects a nonstandard installation. Generation remembers the validated choice for Xcode GUI build phases. Homebrew, Rosetta, a global .NET SDK and CMake are not required.
-
-```sh
-python3 scripts/hazel.py diagnose
-python3 scripts/hazel.py setup --tests
-python3 scripts/hazel.py open
-```
-
-`Hazel.xcworkspace` provides shared **Hazelnut** and **Nutella** schemes. Build/run normally in Xcode; select Debug or Release in the scheme. Native products use `bin/<Config>-macos-arm64/<target>/` and minimum macOS 27.0. Opening an existing workspace preserves its generated test targets and local scheme choices. CLI builds isolate intermediates in `build/DerivedData` within this checkout.
-Xcode GUI builds use the IDE-selected DerivedData location; keep it distinct
-from other checkouts and avoid overlapping builds against the same outputs.
-
-For explicit preparation/generation, use `dependencies`, then `generate --tests`, then `build --config Debug --tests`. Setup prepares the pinned .NET 10 SDK and Coral inside the checkout. Source SDK selection means this checkout root, not its `bin`, `.app` or Resources directory. A prepared runtime alone cannot compile scripts. See [development](development.md) and [packaging](packaging.md) for the separate qualification commands and current limits.
-
-### Windows
-
-Install [Visual Studio 2022 Build Tools](https://visualstudio.microsoft.com/vs/older-downloads/) (or Visual Studio 2022) with **Desktop development with C++**, the MSVC x64/x86 tools, MSBuild and a Windows SDK. The IDE itself is optional. Install Python with pip and make `python` and Git available to the shell.
-
-Native Debug uses the dynamic Debug CRT; Release uses the dynamic Release CRT. MSVC source/execution encoding is UTF-8.
-
-From PowerShell in the checkout:
-
-```powershell
-./scripts/setup.ps1 --tests
-python scripts/hazel.py run Hazelnut --config Debug
-```
-
-### Ubuntu 24.04
-
-The maintained CI uses this development-package set (installing packages requires your normal administrator permission; setup itself never elevates):
-
-```sh
-sudo apt-get update
-sudo apt-get install -y build-essential git python3 python3-pip pkg-config uuid-dev libgtk-3-dev libx11-dev libxext-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev libegl1-mesa-dev
-scripts/setup.sh --tests
-```
-
-Graphics tests need a display. For the existing headless CI-style tests additionally install `xvfb xauth libxtst6`; optional compilation-database/debug tools are `bear gdb`.
-
-### Arch / CachyOS
-
-For local GCC builds:
-
-```sh
-sudo pacman -S --needed base-devel git python python-pip pkgconf gtk3 util-linux-libs libx11 libxext libxrandr libxinerama libxcursor libxi mesa libglvnd libarchive
-scripts/setup.sh --tests
-```
-
-The UUID headers/pkg-config data come from util-linux-libs; `libarchive` supplies `bsdtar`. Setup reports missing tools, pkg-config development modules, targeting packs, incomplete SDKs and checksum mismatches. Install the named prerequisite or select a complete existing SDK, then rerun. Do not install system GLM to compensate for a generated target missing the pinned include directory; GLM is a submodule. For checksum errors preserve the downloaded file and check the recorded source/hash before replacing it. Never edit vendor headers to bypass compiler diagnostics.
-
-## What setup acquires and each command does
-
-Setup checks prerequisites, initializes pinned submodules, prepares pinned Premake/shader tools and PyYAML, prepares Coral and .NET 10, then builds the selected configuration (Debug by default). It **does build**, but does not install system packages. Network access is needed for missing checkout-owned inputs. PyYAML is installed with pip into `build/tools/python`; no global pip install is required. Shader dependencies are built from the recorded source pins through Premake. Unchanged builds are incremental and use at most two compiler jobs.
-
-| Command | Behavior |
-| --- | --- |
-| `setup [--config Debug\|Release] [--tests]` | Check/prepare environment and build, including optional regression targets |
-| `build --config Debug\|Release [--tests]` | Generate native/managed projects and compile SDK products; also build Vesper Post scripts on a full build |
-| `run Hazelnut\|Nutella --config Debug\|Release [--project path]` | Stage resources/runtime and launch existing binaries; does not compile them or the selected project's scripts |
-| `script-build project.hproj --config Debug\|Release` | Compile that project's C# against matching ScriptCore; atomically deploy its module to the descriptor's ScriptModulePath |
-| `package --app Nutella --project project.hproj [--name Name] [--output directory]` | Validate saved content, existing Release modules/resources/native closure and create archives; does not build missing/stale application or project outputs |
-| `editor-export project.hproj --name Name --output directory` | Incrementally build Release Nutella, ScriptCore and native/managed audit tools; build the selected project's Release scripts; then package Nutella |
-| `database --config Debug\|Release` | Rebuild through Bear to capture Linux clangd commands; optional Bear is required |
-| `test --config Debug\|Release --profile native\|software\|gl41` | Run the existing regression suite; build with `--tests` first |
-
-Run these as `python3 scripts/hazel.py <command>` on Linux/macOS or `python scripts/hazel.py <command>` on Windows, from the checkout. Each subcommand has `--help`. Only Debug and Release are supported by the public CLI. A compiler, Python and source SDK are build/export requirements, not packaged-game requirements. Mac tests use `--profile native`; Mesa/software profiles are unavailable there.
-
-## Open Vesper Post
-
-Check that `examples/VesperPost/VesperPost.hproj` exists first. Older branches and snapshots, including `ff0c5f67`, predate the Alpha collection. On those revisions launch `python3 scripts/hazel.py run Hazelnut --config Debug --no-restore` after Debug setup and follow that revision’s examples. The commands below use the Alpha checkout.
-
-```sh
-python3 scripts/hazel.py script-build examples/VesperPost/VesperPost.hproj --config Debug
-python3 scripts/hazel.py run Hazelnut --config Debug --project examples/VesperPost/VesperPost.hproj
-```
-
-Enter Play from **PostOffice**, choose **Fly the route**, and collect the three flowers in Glasshouse. The project guide lists the controls and the scenes to edit. [Vesper Post](../examples/VesperPost/README.md) · [All five examples](../examples/README.md)
-
-Hazelnut's **File > New Project…** creates editable native content without compiling scripts. Use **Project > Build Scripts** before scripted Play. **Project > Export Game** uses saved files and the editor-export sequence. Stop returns to the retained authored scene. Prepared source tools and interpreter selection live in **Edit > Editor Preferences**.
-
-## Release build and export
-
-After setup, this complete ladder builds the native Release products and selected project's scripts before packaging:
-
-```sh
-python3 scripts/hazel.py build --config Release
-python3 scripts/hazel.py script-build examples/VesperPost/VesperPost.hproj --config Release
-python3 scripts/hazel.py run Nutella --config Release --project examples/VesperPost/VesperPost.hproj
-python3 scripts/hazel.py package --app Nutella --project examples/VesperPost/VesperPost.hproj --name VesperPost --output dist/games
-```
-
-Alternatively, the targeted export sequence is:
-
-```sh
-python3 scripts/hazel.py editor-export examples/VesperPost/VesperPost.hproj --name VesperPost --output dist/games
-```
-
-`--name` and `--output` are required for editor-export. Plain `package` defaults to both applications and the Vesper Post project if app/project are omitted. It uses saved assets and existing Release outputs; build changed scripts yourself first. Exports reject missing/external dependencies and preserve the project's declared licensed assets/notices. Existing instance trees are detached prefabs; exporting does not propagate prefab edits into authored scenes.
-
-## Outputs, settings and developer launchers
-
-| Location | Contents |
-| --- | --- |
-| `bin/<Config>-<OS>-<architecture>/<target>/` | Native executables/libraries and managed SDK products, plus staged runtime resources beside applications; macOS uses arm64, Windows/Linux x86_64 |
-| `bin-int/<Config>-<OS>-<architecture>/` | Premake native/managed intermediates for the Make/Visual Studio paths |
-| `build/DerivedData` (CLI), or Xcode's selected location (IDE) | macOS native intermediates under `<project>.build/<Config>/<target>.build/`; separate Debug/Release object caches |
-| `build/` | Generated tool/test projects, pinned tools/dependency sources/installs/downloads, project-script compilation workspaces and test evidence |
-| Project `Assets/Scripts/Binaries/` | Example/template deployed script modules; the descriptor's ScriptModulePath is authoritative for other projects |
-| `dist/` | Default application archives/checksums; `--output` selects another destination |
-
-Root native Makefiles and some generated VS files live beside project definitions and are ignored. Nothing needs moving to use this workflow. Local `.vscode/` is user-owned: copy the maintained `scripts/internal/vscode/linux/` or `windows/` templates only when wanted, preserving existing files. F5 builds Debug through the same CLI; Hazelnut restores its last project, while Nutella's template intentionally selects Vesper Post. Linux cppdbg uses optional GDB; `database` supplies optional clangd/Bear integration.
-
-[Settings and resources](settings-and-resources.md) explains application profiles, player saves, caches and runtime roots. Preserve user preferences/session/workspaces/layouts; use disposable profiles/projects for tests.
-
-## Troubleshooting
-
-- **Setup stops** — Run `python3 scripts/hazel.py diagnose` and correct the first missing prerequisite. On Mac check the selected full Xcode and SDK.
-- **No window** — Try `--opengl` on the run command with a 4.1 core driver. For a stale workspace launch Hazelnut with `--no-restore`.
-- **Missing script class** — Stop Play, build scripts for the running configuration and check Console before reassigning the class.
-- **Missing mesh or texture** — Keep the source inside Assets, resolve the import error in Content Browser and reimport. Save the scene and verify its startup assignment.
-- **Export blocked** — Check the [matched tools and retry steps](packaging.md#export-from-hazelnut). Use an unused archive name outside Assets.
-
-## Next steps
-
-- [Editor guide](editor-guide.md): hierarchy, prefabs, Save, Undo and Play/Stop.
-- [Scripting](scripting.md): create, compile and assign C# behavior.
-- [Sprite authoring](sprite-authoring.md) and [Runtime UI](runtime-game-ui.md).
-- [Packaging](packaging.md): download verification, deployment contents and export.
-- [Development and troubleshooting](development.md): focused checks and canonical CI coverage.
-- [Platforms and dependencies](platforms-and-dependencies.md): support scope, licenses and remaining physical acceptance.
+Next, [make a game from Starter 2D](first-game.md) or [explore the other examples](../examples/README.md).

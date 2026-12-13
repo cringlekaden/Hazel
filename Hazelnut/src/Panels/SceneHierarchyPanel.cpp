@@ -1039,6 +1039,8 @@ void SceneHierarchyPanel::DrawComponents(Entity entity)
         }
         auto composition=m_Context->GetEntityByUUID(m_Context->GetRelationship(entity).Parent);
         bool ownedTrigger=composition&&composition.HasComponent<UIDropdownComponent>()&&composition.GetComponent<UIDropdownComponent>().Trigger==uint64_t(entity.GetUUID());
+        if (!ownedTrigger && c.Kind == GameUI::ControlKind::Button)
+            PropertyUI::Checkbox("pointer-only", "Pointer only on HUD", c.PointerOnly);
         if(ownedTrigger)PropertyUI::ReadOnly("action","Action identity","Owned by Dropdown / Radio Group");
         else if(c.Kind!=GameUI::ControlKind::Radio)PropertyUI::Text("action","Action identity",c.Action);
         else PropertyUI::Help("Selection changes use the group's action identity and member references.");

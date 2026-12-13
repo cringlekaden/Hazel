@@ -44,6 +44,7 @@ class FlightTests {
             for(int i=0;i<250;i++)portrait.Advance(1f/120,false);
             Check(portrait.Phase==Flight.State.Dead&&portrait.Y-Flight.BirdRadius<portrait.Floor,"Viewport floor did not match collision bounds");
             LightkeeperTests.Run();
+            RunnerTests.Run();
             Console.WriteLine("PASS: ready/input/death isolation, fixed-step rate equivalence, fair gaps, 20-minute bounded pool and once-only scoring ("+longRun.Score+")");return 0;
         }catch(Exception error){Console.Error.WriteLine(error);return 1;}
     }

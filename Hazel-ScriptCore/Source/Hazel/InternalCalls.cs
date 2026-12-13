@@ -96,6 +96,9 @@ namespace Hazel
         private static delegate* unmanaged[Cdecl]<UIInputSettings*, byte, NativeError*, void> s_UI_InputSettings;
         private static delegate* unmanaged[Cdecl]<NativeError*, void> s_UI_ResetBindings;
         private static delegate* unmanaged[Cdecl]<float, byte, NativeError*, float> s_Runtime_AudioVolume;
+        private static delegate* unmanaged[Cdecl]<byte, byte, NativeError*, byte> s_Runtime_SimulationPaused;
+        private static delegate* unmanaged[Cdecl]<ViewOptions*, byte, NativeError*, byte> s_Runtime_ViewOptions;
+        private static delegate* unmanaged[Cdecl]<Vector2*, NativeError*, byte> s_Input_GetMousePosition;
         private static delegate* unmanaged[Cdecl]<NativeError*, void> s_Runtime_Exit;
         private static delegate* unmanaged[Cdecl]<NativeError*, ulong> s_UI_FocusScope;
         private static delegate* unmanaged[Cdecl]<ulong, ulong, NativeError*, byte> s_UI_Focus;
@@ -281,6 +284,24 @@ namespace Hazel
             var result = s_Runtime_AudioVolume(value, write ? (byte)1 : (byte)0, &error);
             error.ThrowIfSet();
             return result;
+        }
+
+        internal static bool Runtime_SimulationPaused(bool value, bool write)
+        {
+            NativeError error = new();
+            var result = s_Runtime_SimulationPaused(value ? (byte)1 : (byte)0, write ? (byte)1 : (byte)0, &error);
+            error.ThrowIfSet();
+            return result != 0;
+        }
+
+        internal static bool Runtime_ViewOptions(ref ViewOptions options, bool write)
+        {
+            NativeError error = new();
+            byte metal;
+            fixed (ViewOptions* data = &options)
+                metal = s_Runtime_ViewOptions(data, write ? (byte)1 : (byte)0, &error);
+            error.ThrowIfSet();
+            return metal != 0;
         }
 
         internal static void Runtime_Exit()
@@ -1413,6 +1434,17 @@ namespace Hazel
         {
             NativeError error = new();
             var result = s_Input_IsMouseButtonDown((ushort)button, &error);
+            error.ThrowIfSet();
+            return result != 0;
+        }
+
+        internal static bool Input_GetMousePosition(out Vector2 position)
+        {
+            position = default;
+            NativeError error = new();
+            byte result;
+            fixed (Vector2* positionData = &position)
+                result = s_Input_GetMousePosition(positionData, &error);
             error.ThrowIfSet();
             return result != 0;
         }

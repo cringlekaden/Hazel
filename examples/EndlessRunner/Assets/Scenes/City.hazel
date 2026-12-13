@@ -1,0 +1,1798 @@
+SceneVersion: 3
+Scene: City
+Presentation: {"Mode": "SceneReferred", "CameraExposure": {"Version": 1, "Mode": "ManualPhysical", "CompensationStops": 0}, "Background": [0.23, 0.65, 1, 1], "Environment": {"Asset": "Native/Environment_v1/Neutral.henv", "Yaw": 0, "Gain": 2.15, "Lighting": true, "Background": false}, "Shadows": {"Enabled": true, "Resolution": 2048, "Distance": 50, "SplitLambda": 0.65, "NormalBias": 0.2, "DepthBias": 0.05, "Blend": 0.1}, "OpaqueSamples": 4, "AmbientOcclusion": {"Enabled": true, "Quality": 2, "Radius": 0.7, "Strength": 0.8, "Falloff": 0.615}}
+Entities:
+  - Entity: 1
+    TagComponent: {"Tag": "Camera"}
+    Relationship: {"Parent": 0, "Order": 0}
+    TransformComponent: {"Translation": [1.02, 1.12, -3.15], "Rotation": [-0.046, 3.141592653589793, 0], "Scale": [1, 1, 1]}
+    CameraComponent: {"Camera": {"ProjectionType": 0, "PerspectiveFOV": 0.91, "PerspectiveNear": 0.100000001, "PerspectiveFar": 122, "OrthographicSize": 13.6000004, "OrthographicNear": 0.100000001, "OrthographicFar": 100}, "Primary": true, "FixedAspectRatio": false}
+  - Entity: 2
+    TagComponent: {"Tag": "Sun"}
+    Relationship: {"Parent": 0, "Order": 1}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [-1.03, -0.5, -0.14], "Scale": [1, 1, 1]}
+    DirectionalLightComponent: {"Color": [1, 0.9, 0.78], "Intensity": 4.15, "Enabled": true}
+  - Entity: 3
+    TagComponent: {"Tag": "Player"}
+    Relationship: {"Parent": 0, "Order": 2}
+    TransformComponent: {"Translation": [0, 0.015, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    CharacterControllerComponent: {"FollowWithPrimaryCamera": false, "OrbitFollowCamera": false, "ShowDiagnostics": false, "Category": 2, "Mask": 1}
+    ScriptComponent: {"ClassName": "EndlessRunner.Runner"}
+  - Entity: 4
+    TagComponent: {"Tag": "Athlete"}
+    Relationship: {"Parent": 3, "Order": 0}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 3.141592653589793, 0], "Scale": [1, 1, 1]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "Athlete/meshes/ad6fbf8f5654e7af.hmesh", "SkeletalGraph": "Runner.hskgraph"}
+  - Entity: 104
+    TagComponent: {"Tag": "Ground"}
+    Relationship: {"Parent": 0, "Order": 3}
+    TransformComponent: {"Translation": [0, -0.5, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    StaticCollider3DComponent: {"HalfExtents": [6, 0.5, 6], "Layer": 0, "Category": 1, "Mask": 4294967295, "ShowShape": false}
+  - Entity: 105
+    TagComponent: {"Tag": "jump"}
+    Relationship: {"Parent": 0, "Order": 4}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    AudioSourceComponent: {"Clip": "Audio/jump.wav", "Gain": 0.45, "Loop": false, "PlayOnStart": false}
+  - Entity: 106
+    TagComponent: {"Tag": "coin"}
+    Relationship: {"Parent": 0, "Order": 5}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    AudioSourceComponent: {"Clip": "Audio/coin.wav", "Gain": 0.45, "Loop": false, "PlayOnStart": false}
+  - Entity: 107
+    TagComponent: {"Tag": "select"}
+    Relationship: {"Parent": 0, "Order": 6}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    AudioSourceComponent: {"Clip": "Audio/select.wav", "Gain": 0.45, "Loop": false, "PlayOnStart": false}
+  - Entity: 108
+    TagComponent: {"Tag": "bump"}
+    Relationship: {"Parent": 0, "Order": 7}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    AudioSourceComponent: {"Clip": "Audio/bump.wav", "Gain": 0.45, "Loop": false, "PlayOnStart": false}
+  - Entity: 109
+    TagComponent: {"Tag": "hurt"}
+    Relationship: {"Parent": 0, "Order": 8}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    AudioSourceComponent: {"Clip": "Audio/hurt.wav", "Gain": 0.45, "Loop": false, "PlayOnStart": false}
+  - Entity: 110
+    TagComponent: {"Tag": "Avenue"}
+    Relationship: {"Parent": 0, "Order": 9}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+  - Entity: 111
+    TagComponent: {"Tag": "building-skyscraper-a"}
+    Relationship: {"Parent": 110, "Order": 0}
+    TransformComponent: {"Translation": [-17, -1, -111], "Rotation": [0, 0, 0], "Scale": [10, 10, 10]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/f970df29865c0fa3.hmesh"}
+  - Entity: 112
+    TagComponent: {"Tag": "building-skyscraper-a"}
+    Relationship: {"Parent": 110, "Order": 1}
+    TransformComponent: {"Translation": [0, -1, -111], "Rotation": [0, 0, 0], "Scale": [7, 7, 7]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/f970df29865c0fa3.hmesh"}
+  - Entity: 113
+    TagComponent: {"Tag": "building-skyscraper-a"}
+    Relationship: {"Parent": 110, "Order": 2}
+    TransformComponent: {"Translation": [14, -1, -111], "Rotation": [0, 0, 0], "Scale": [12, 12, 12]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/f970df29865c0fa3.hmesh"}
+  - Entity: 114
+    TagComponent: {"Tag": "building-skyscraper-a"}
+    Relationship: {"Parent": 110, "Order": 3}
+    TransformComponent: {"Translation": [-17, -1, 111], "Rotation": [0, 0, 0], "Scale": [10, 10, 10]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/f970df29865c0fa3.hmesh"}
+  - Entity: 115
+    TagComponent: {"Tag": "building-skyscraper-a"}
+    Relationship: {"Parent": 110, "Order": 4}
+    TransformComponent: {"Translation": [0, -1, 111], "Rotation": [0, 0, 0], "Scale": [7, 7, 7]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/f970df29865c0fa3.hmesh"}
+  - Entity: 116
+    TagComponent: {"Tag": "building-skyscraper-a"}
+    Relationship: {"Parent": 110, "Order": 5}
+    TransformComponent: {"Translation": [14, -1, 111], "Rotation": [0, 0, 0], "Scale": [12, 12, 12]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/f970df29865c0fa3.hmesh"}
+  - Entity: 117
+    TagComponent: {"Tag": "Block 0"}
+    Relationship: {"Parent": 110, "Order": 6}
+    TransformComponent: {"Translation": [0, 0, 18], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+  - Entity: 118
+    TagComponent: {"Tag": "road-straight"}
+    Relationship: {"Parent": 117, "Order": 0}
+    TransformComponent: {"Translation": [0, -0.1, 0], "Rotation": [0, 1.5707963267948966, 0], "Scale": [18, 10, 1]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/be87d015cb0872db.hmesh"}
+  - Entity: 119
+    TagComponent: {"Tag": "building-a"}
+    Relationship: {"Parent": 117, "Order": 1}
+    TransformComponent: {"Translation": [-14.5, 0.05, 0], "Rotation": [0, 1.5707963267948966, 0], "Scale": [15, 15, 15]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/f26e2a7271196937.hmesh"}
+  - Entity: 120
+    TagComponent: {"Tag": "tree_palmTall"}
+    Relationship: {"Parent": 117, "Order": 2}
+    TransformComponent: {"Translation": [-5.92, 0.09, -4.5], "Rotation": [0, 0, 0], "Scale": [4.4, 4.4, 4.4]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/db6eaa0f184120dc.hmesh"}
+  - Entity: 121
+    TagComponent: {"Tag": "plant_bushLarge"}
+    Relationship: {"Parent": 117, "Order": 3}
+    TransformComponent: {"Translation": [-6.4, 0.09, -2.15], "Rotation": [0, 0, 0], "Scale": [4.7, 4.7, 4.7]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/1ee62bbfad9582c6.hmesh"}
+  - Entity: 122
+    TagComponent: {"Tag": "light-curved"}
+    Relationship: {"Parent": 117, "Order": 4}
+    TransformComponent: {"Translation": [-5.62, 0.1, 4.5], "Rotation": [0, -1.5707963267948966, 0], "Scale": [8.8, 8.8, 8.8]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/23a82798fbb482d1.hmesh"}
+  - Entity: 123
+    TagComponent: {"Tag": "building-skyscraper-d"}
+    Relationship: {"Parent": 117, "Order": 5}
+    TransformComponent: {"Translation": [15.777999999999999, 0.05, 0], "Rotation": [0, -1.5707963267948966, 0], "Scale": [12, 12, 12]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/564b3998c25ae7ca.hmesh"}
+  - Entity: 124
+    TagComponent: {"Tag": "tree_palmTall"}
+    Relationship: {"Parent": 117, "Order": 6}
+    TransformComponent: {"Translation": [5.92, 0.09, 4.5], "Rotation": [0, 0, 0], "Scale": [4.4, 4.4, 4.4]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/db6eaa0f184120dc.hmesh"}
+  - Entity: 125
+    TagComponent: {"Tag": "plant_bushLarge"}
+    Relationship: {"Parent": 117, "Order": 7}
+    TransformComponent: {"Translation": [6.4, 0.09, 2.15], "Rotation": [0, 0, 0], "Scale": [4.7, 4.7, 4.7]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/1ee62bbfad9582c6.hmesh"}
+  - Entity: 126
+    TagComponent: {"Tag": "light-curved"}
+    Relationship: {"Parent": 117, "Order": 8}
+    TransformComponent: {"Translation": [5.62, 0.1, -4.5], "Rotation": [0, 1.5707963267948966, 0], "Scale": [8.8, 8.8, 8.8]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/23a82798fbb482d1.hmesh"}
+  - Entity: 127
+    TagComponent: {"Tag": "Row 0"}
+    Relationship: {"Parent": 117, "Order": 9}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+  - Entity: 128
+    TagComponent: {"Tag": "Lane 0"}
+    Relationship: {"Parent": 127, "Order": 0}
+    TransformComponent: {"Translation": [-2.6, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+  - Entity: 129
+    TagComponent: {"Tag": "Car"}
+    Relationship: {"Parent": 128, "Order": 0}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 0, 0], "Scale": [1.27, 1.27, 1.27]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/b1beaf11527f6396.hmesh"}
+  - Entity: 130
+    TagComponent: {"Tag": "Barrier"}
+    Relationship: {"Parent": 128, "Order": 1}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 0, 0], "Scale": [2.26, 5.2, 3.6]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/3fbb76557edf43d6.hmesh"}
+  - Entity: 131
+    TagComponent: {"Tag": "Low sign"}
+    Relationship: {"Parent": 128, "Order": 2}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 1.5707963267948966, 0], "Scale": [4, 2.93, 2.47]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/550d69fffd1abbd9.hmesh"}
+  - Entity: 132
+    TagComponent: {"Tag": "Lane 1"}
+    Relationship: {"Parent": 127, "Order": 1}
+    TransformComponent: {"Translation": [0.0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+  - Entity: 133
+    TagComponent: {"Tag": "Car"}
+    Relationship: {"Parent": 132, "Order": 0}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 0, 0], "Scale": [1.27, 1.27, 1.27]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/402a456100639d06.hmesh"}
+  - Entity: 134
+    TagComponent: {"Tag": "Barrier"}
+    Relationship: {"Parent": 132, "Order": 1}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 0, 0], "Scale": [2.26, 5.2, 3.6]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/3fbb76557edf43d6.hmesh"}
+  - Entity: 135
+    TagComponent: {"Tag": "Low sign"}
+    Relationship: {"Parent": 132, "Order": 2}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 1.5707963267948966, 0], "Scale": [4, 2.93, 2.47]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/550d69fffd1abbd9.hmesh"}
+  - Entity: 136
+    TagComponent: {"Tag": "Lane 2"}
+    Relationship: {"Parent": 127, "Order": 2}
+    TransformComponent: {"Translation": [2.6, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+  - Entity: 137
+    TagComponent: {"Tag": "Car"}
+    Relationship: {"Parent": 136, "Order": 0}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 0, 0], "Scale": [1.27, 1.27, 1.27]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/dd81dbdd39a5c60b.hmesh"}
+  - Entity: 138
+    TagComponent: {"Tag": "Barrier"}
+    Relationship: {"Parent": 136, "Order": 1}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 0, 0], "Scale": [2.26, 5.2, 3.6]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/3fbb76557edf43d6.hmesh"}
+  - Entity: 139
+    TagComponent: {"Tag": "Low sign"}
+    Relationship: {"Parent": 136, "Order": 2}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 1.5707963267948966, 0], "Scale": [4, 2.93, 2.47]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/550d69fffd1abbd9.hmesh"}
+  - Entity: 140
+    TagComponent: {"Tag": "Trail 0"}
+    Relationship: {"Parent": 117, "Order": 10}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+  - Entity: 141
+    TagComponent: {"Tag": "Gold"}
+    Relationship: {"Parent": 140, "Order": 0}
+    TransformComponent: {"Translation": [0, 0.61, 7.0], "Rotation": [0, 0, 0], "Scale": [1.62, 1.62, 1.62]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/5212decba9baed4c.hmesh"}
+  - Entity: 142
+    TagComponent: {"Tag": "Gold"}
+    Relationship: {"Parent": 140, "Order": 1}
+    TransformComponent: {"Translation": [0, 0.61, 4.3], "Rotation": [0, 0, 0], "Scale": [1.62, 1.62, 1.62]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/5212decba9baed4c.hmesh"}
+  - Entity: 143
+    TagComponent: {"Tag": "Gold"}
+    Relationship: {"Parent": 140, "Order": 2}
+    TransformComponent: {"Translation": [0, 0.61, 1.5999999999999996], "Rotation": [0, 0, 0], "Scale": [1.62, 1.62, 1.62]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/5212decba9baed4c.hmesh"}
+  - Entity: 144
+    TagComponent: {"Tag": "Gold"}
+    Relationship: {"Parent": 140, "Order": 3}
+    TransformComponent: {"Translation": [0, 0.61, -1.1000000000000014], "Rotation": [0, 0, 0], "Scale": [1.62, 1.62, 1.62]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/5212decba9baed4c.hmesh"}
+  - Entity: 145
+    TagComponent: {"Tag": "Gold"}
+    Relationship: {"Parent": 140, "Order": 4}
+    TransformComponent: {"Translation": [0, 0.61, -3.8000000000000007], "Rotation": [0, 0, 0], "Scale": [1.62, 1.62, 1.62]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/5212decba9baed4c.hmesh"}
+  - Entity: 146
+    TagComponent: {"Tag": "Block 1"}
+    Relationship: {"Parent": 110, "Order": 7}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+  - Entity: 147
+    TagComponent: {"Tag": "road-straight"}
+    Relationship: {"Parent": 146, "Order": 0}
+    TransformComponent: {"Translation": [0, -0.1, 0], "Rotation": [0, 1.5707963267948966, 0], "Scale": [18, 10, 1]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/be87d015cb0872db.hmesh"}
+  - Entity: 148
+    TagComponent: {"Tag": "building-f"}
+    Relationship: {"Parent": 146, "Order": 1}
+    TransformComponent: {"Translation": [-15.175, 0.05, 0], "Rotation": [0, 1.5707963267948966, 0], "Scale": [15, 15, 15]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/740e58cfd255d2a2.hmesh"}
+  - Entity: 149
+    TagComponent: {"Tag": "tree_fat"}
+    Relationship: {"Parent": 146, "Order": 2}
+    TransformComponent: {"Translation": [-5.92, 0.09, -4.5], "Rotation": [0, -1, 0], "Scale": [4.87, 4.87, 4.87]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/c3c2fe1e7e5a3e9d.hmesh"}
+  - Entity: 150
+    TagComponent: {"Tag": "plant_bushLarge"}
+    Relationship: {"Parent": 146, "Order": 3}
+    TransformComponent: {"Translation": [-6.4, 0.09, -2.15], "Rotation": [0, 1, 0], "Scale": [4.7, 4.7, 4.7]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/1ee62bbfad9582c6.hmesh"}
+  - Entity: 151
+    TagComponent: {"Tag": "traffic-light"}
+    Relationship: {"Parent": 146, "Order": 4}
+    TransformComponent: {"Translation": [-5.62, 0.1, 4.5], "Rotation": [0, -1.5707963267948966, 0], "Scale": [8.8, 8.8, 8.8]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/4cb40a15cbd2fdf3.hmesh"}
+  - Entity: 152
+    TagComponent: {"Tag": "building-a"}
+    Relationship: {"Parent": 146, "Order": 5}
+    TransformComponent: {"Translation": [14.5, 0.05, 0], "Rotation": [0, -1.5707963267948966, 0], "Scale": [15, 15, 15]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/f26e2a7271196937.hmesh"}
+  - Entity: 153
+    TagComponent: {"Tag": "tree_palmTall"}
+    Relationship: {"Parent": 146, "Order": 6}
+    TransformComponent: {"Translation": [5.92, 0.09, 4.5], "Rotation": [0, 1, 0], "Scale": [4.87, 4.87, 4.87]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/db6eaa0f184120dc.hmesh"}
+  - Entity: 154
+    TagComponent: {"Tag": "plant_bushLarge"}
+    Relationship: {"Parent": 146, "Order": 7}
+    TransformComponent: {"Translation": [6.4, 0.09, 2.15], "Rotation": [0, 1, 0], "Scale": [4.7, 4.7, 4.7]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/1ee62bbfad9582c6.hmesh"}
+  - Entity: 155
+    TagComponent: {"Tag": "light-curved"}
+    Relationship: {"Parent": 146, "Order": 8}
+    TransformComponent: {"Translation": [5.62, 0.1, -4.5], "Rotation": [0, 1.5707963267948966, 0], "Scale": [8.8, 8.8, 8.8]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/23a82798fbb482d1.hmesh"}
+  - Entity: 156
+    TagComponent: {"Tag": "Row 1"}
+    Relationship: {"Parent": 146, "Order": 9}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+  - Entity: 157
+    TagComponent: {"Tag": "Lane 0"}
+    Relationship: {"Parent": 156, "Order": 0}
+    TransformComponent: {"Translation": [-2.6, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+  - Entity: 158
+    TagComponent: {"Tag": "Car"}
+    Relationship: {"Parent": 157, "Order": 0}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 0, 0], "Scale": [1.27, 1.27, 1.27]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/402a456100639d06.hmesh"}
+  - Entity: 159
+    TagComponent: {"Tag": "Barrier"}
+    Relationship: {"Parent": 157, "Order": 1}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 0, 0], "Scale": [2.26, 5.2, 3.6]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/3fbb76557edf43d6.hmesh"}
+  - Entity: 160
+    TagComponent: {"Tag": "Low sign"}
+    Relationship: {"Parent": 157, "Order": 2}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 1.5707963267948966, 0], "Scale": [4, 2.93, 2.47]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/550d69fffd1abbd9.hmesh"}
+  - Entity: 161
+    TagComponent: {"Tag": "Lane 1"}
+    Relationship: {"Parent": 156, "Order": 1}
+    TransformComponent: {"Translation": [0.0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+  - Entity: 162
+    TagComponent: {"Tag": "Car"}
+    Relationship: {"Parent": 161, "Order": 0}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 0, 0], "Scale": [1.27, 1.27, 1.27]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/dd81dbdd39a5c60b.hmesh"}
+  - Entity: 163
+    TagComponent: {"Tag": "Barrier"}
+    Relationship: {"Parent": 161, "Order": 1}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 0, 0], "Scale": [2.26, 5.2, 3.6]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/3fbb76557edf43d6.hmesh"}
+  - Entity: 164
+    TagComponent: {"Tag": "Low sign"}
+    Relationship: {"Parent": 161, "Order": 2}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 1.5707963267948966, 0], "Scale": [4, 2.93, 2.47]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/550d69fffd1abbd9.hmesh"}
+  - Entity: 165
+    TagComponent: {"Tag": "Lane 2"}
+    Relationship: {"Parent": 156, "Order": 2}
+    TransformComponent: {"Translation": [2.6, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+  - Entity: 166
+    TagComponent: {"Tag": "Car"}
+    Relationship: {"Parent": 165, "Order": 0}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 0, 0], "Scale": [1.27, 1.27, 1.27]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/2e1d3616d073dea2.hmesh"}
+  - Entity: 167
+    TagComponent: {"Tag": "Barrier"}
+    Relationship: {"Parent": 165, "Order": 1}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 0, 0], "Scale": [2.26, 5.2, 3.6]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/3fbb76557edf43d6.hmesh"}
+  - Entity: 168
+    TagComponent: {"Tag": "Low sign"}
+    Relationship: {"Parent": 165, "Order": 2}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 1.5707963267948966, 0], "Scale": [4, 2.93, 2.47]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/550d69fffd1abbd9.hmesh"}
+  - Entity: 169
+    TagComponent: {"Tag": "Trail 1"}
+    Relationship: {"Parent": 146, "Order": 10}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+  - Entity: 170
+    TagComponent: {"Tag": "Gold"}
+    Relationship: {"Parent": 169, "Order": 0}
+    TransformComponent: {"Translation": [0, 0.61, 7.0], "Rotation": [0, 0, 0], "Scale": [1.62, 1.62, 1.62]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/5212decba9baed4c.hmesh"}
+  - Entity: 171
+    TagComponent: {"Tag": "Gold"}
+    Relationship: {"Parent": 169, "Order": 1}
+    TransformComponent: {"Translation": [0, 0.61, 4.3], "Rotation": [0, 0, 0], "Scale": [1.62, 1.62, 1.62]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/5212decba9baed4c.hmesh"}
+  - Entity: 172
+    TagComponent: {"Tag": "Gold"}
+    Relationship: {"Parent": 169, "Order": 2}
+    TransformComponent: {"Translation": [0, 0.61, 1.5999999999999996], "Rotation": [0, 0, 0], "Scale": [1.62, 1.62, 1.62]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/5212decba9baed4c.hmesh"}
+  - Entity: 173
+    TagComponent: {"Tag": "Gold"}
+    Relationship: {"Parent": 169, "Order": 3}
+    TransformComponent: {"Translation": [0, 0.61, -1.1000000000000014], "Rotation": [0, 0, 0], "Scale": [1.62, 1.62, 1.62]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/5212decba9baed4c.hmesh"}
+  - Entity: 174
+    TagComponent: {"Tag": "Gold"}
+    Relationship: {"Parent": 169, "Order": 4}
+    TransformComponent: {"Translation": [0, 0.61, -3.8000000000000007], "Rotation": [0, 0, 0], "Scale": [1.62, 1.62, 1.62]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/5212decba9baed4c.hmesh"}
+  - Entity: 175
+    TagComponent: {"Tag": "Block 2"}
+    Relationship: {"Parent": 110, "Order": 8}
+    TransformComponent: {"Translation": [0, 0, -18], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+  - Entity: 176
+    TagComponent: {"Tag": "road-straight"}
+    Relationship: {"Parent": 175, "Order": 0}
+    TransformComponent: {"Translation": [0, -0.1, 0], "Rotation": [0, 1.5707963267948966, 0], "Scale": [18, 10, 1]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/be87d015cb0872db.hmesh"}
+  - Entity: 177
+    TagComponent: {"Tag": "building-n"}
+    Relationship: {"Parent": 175, "Order": 1}
+    TransformComponent: {"Translation": [-15.64, 0.05, 0], "Rotation": [0, 1.5707963267948966, 0], "Scale": [9, 9, 9]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/9f5d1be5d74a3860.hmesh"}
+  - Entity: 178
+    TagComponent: {"Tag": "tree_palmTall"}
+    Relationship: {"Parent": 175, "Order": 2}
+    TransformComponent: {"Translation": [-5.92, 0.09, -4.5], "Rotation": [0, -2, 0], "Scale": [5.34, 5.34, 5.34]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/db6eaa0f184120dc.hmesh"}
+  - Entity: 179
+    TagComponent: {"Tag": "plant_bushLarge"}
+    Relationship: {"Parent": 175, "Order": 3}
+    TransformComponent: {"Translation": [-6.4, 0.09, -2.15], "Rotation": [0, 2, 0], "Scale": [4.7, 4.7, 4.7]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/1ee62bbfad9582c6.hmesh"}
+  - Entity: 180
+    TagComponent: {"Tag": "light-curved"}
+    Relationship: {"Parent": 175, "Order": 4}
+    TransformComponent: {"Translation": [-5.62, 0.1, 4.5], "Rotation": [0, -1.5707963267948966, 0], "Scale": [8.8, 8.8, 8.8]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/23a82798fbb482d1.hmesh"}
+  - Entity: 181
+    TagComponent: {"Tag": "building-f"}
+    Relationship: {"Parent": 175, "Order": 5}
+    TransformComponent: {"Translation": [15.175, 0.05, 0], "Rotation": [0, -1.5707963267948966, 0], "Scale": [15, 15, 15]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/740e58cfd255d2a2.hmesh"}
+  - Entity: 182
+    TagComponent: {"Tag": "tree_fat"}
+    Relationship: {"Parent": 175, "Order": 6}
+    TransformComponent: {"Translation": [5.92, 0.09, 4.5], "Rotation": [0, 2, 0], "Scale": [5.34, 5.34, 5.34]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/c3c2fe1e7e5a3e9d.hmesh"}
+  - Entity: 183
+    TagComponent: {"Tag": "plant_bushLarge"}
+    Relationship: {"Parent": 175, "Order": 7}
+    TransformComponent: {"Translation": [6.4, 0.09, 2.15], "Rotation": [0, 2, 0], "Scale": [4.7, 4.7, 4.7]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/1ee62bbfad9582c6.hmesh"}
+  - Entity: 184
+    TagComponent: {"Tag": "light-curved"}
+    Relationship: {"Parent": 175, "Order": 8}
+    TransformComponent: {"Translation": [5.62, 0.1, -4.5], "Rotation": [0, 1.5707963267948966, 0], "Scale": [8.8, 8.8, 8.8]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/23a82798fbb482d1.hmesh"}
+  - Entity: 185
+    TagComponent: {"Tag": "Row 2"}
+    Relationship: {"Parent": 175, "Order": 9}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+  - Entity: 186
+    TagComponent: {"Tag": "Lane 0"}
+    Relationship: {"Parent": 185, "Order": 0}
+    TransformComponent: {"Translation": [-2.6, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+  - Entity: 187
+    TagComponent: {"Tag": "Car"}
+    Relationship: {"Parent": 186, "Order": 0}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 0, 0], "Scale": [1.27, 1.27, 1.27]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/dd81dbdd39a5c60b.hmesh"}
+  - Entity: 188
+    TagComponent: {"Tag": "Barrier"}
+    Relationship: {"Parent": 186, "Order": 1}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 0, 0], "Scale": [2.26, 5.2, 3.6]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/3fbb76557edf43d6.hmesh"}
+  - Entity: 189
+    TagComponent: {"Tag": "Low sign"}
+    Relationship: {"Parent": 186, "Order": 2}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 1.5707963267948966, 0], "Scale": [4, 2.93, 2.47]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/550d69fffd1abbd9.hmesh"}
+  - Entity: 190
+    TagComponent: {"Tag": "Lane 1"}
+    Relationship: {"Parent": 185, "Order": 1}
+    TransformComponent: {"Translation": [0.0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+  - Entity: 191
+    TagComponent: {"Tag": "Car"}
+    Relationship: {"Parent": 190, "Order": 0}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 0, 0], "Scale": [1.27, 1.27, 1.27]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/2e1d3616d073dea2.hmesh"}
+  - Entity: 192
+    TagComponent: {"Tag": "Barrier"}
+    Relationship: {"Parent": 190, "Order": 1}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 0, 0], "Scale": [2.26, 5.2, 3.6]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/3fbb76557edf43d6.hmesh"}
+  - Entity: 193
+    TagComponent: {"Tag": "Low sign"}
+    Relationship: {"Parent": 190, "Order": 2}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 1.5707963267948966, 0], "Scale": [4, 2.93, 2.47]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/550d69fffd1abbd9.hmesh"}
+  - Entity: 194
+    TagComponent: {"Tag": "Lane 2"}
+    Relationship: {"Parent": 185, "Order": 2}
+    TransformComponent: {"Translation": [2.6, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+  - Entity: 195
+    TagComponent: {"Tag": "Car"}
+    Relationship: {"Parent": 194, "Order": 0}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 0, 0], "Scale": [1.27, 1.27, 1.27]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/b1beaf11527f6396.hmesh"}
+  - Entity: 196
+    TagComponent: {"Tag": "Barrier"}
+    Relationship: {"Parent": 194, "Order": 1}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 0, 0], "Scale": [2.26, 5.2, 3.6]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/3fbb76557edf43d6.hmesh"}
+  - Entity: 197
+    TagComponent: {"Tag": "Low sign"}
+    Relationship: {"Parent": 194, "Order": 2}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 1.5707963267948966, 0], "Scale": [4, 2.93, 2.47]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/550d69fffd1abbd9.hmesh"}
+  - Entity: 198
+    TagComponent: {"Tag": "Trail 2"}
+    Relationship: {"Parent": 175, "Order": 10}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+  - Entity: 199
+    TagComponent: {"Tag": "Gold"}
+    Relationship: {"Parent": 198, "Order": 0}
+    TransformComponent: {"Translation": [0, 0.61, 7.0], "Rotation": [0, 0, 0], "Scale": [1.62, 1.62, 1.62]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/5212decba9baed4c.hmesh"}
+  - Entity: 200
+    TagComponent: {"Tag": "Gold"}
+    Relationship: {"Parent": 198, "Order": 1}
+    TransformComponent: {"Translation": [0, 0.61, 4.3], "Rotation": [0, 0, 0], "Scale": [1.62, 1.62, 1.62]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/5212decba9baed4c.hmesh"}
+  - Entity: 201
+    TagComponent: {"Tag": "Gold"}
+    Relationship: {"Parent": 198, "Order": 2}
+    TransformComponent: {"Translation": [0, 0.61, 1.5999999999999996], "Rotation": [0, 0, 0], "Scale": [1.62, 1.62, 1.62]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/5212decba9baed4c.hmesh"}
+  - Entity: 202
+    TagComponent: {"Tag": "Gold"}
+    Relationship: {"Parent": 198, "Order": 3}
+    TransformComponent: {"Translation": [0, 0.61, -1.1000000000000014], "Rotation": [0, 0, 0], "Scale": [1.62, 1.62, 1.62]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/5212decba9baed4c.hmesh"}
+  - Entity: 203
+    TagComponent: {"Tag": "Gold"}
+    Relationship: {"Parent": 198, "Order": 4}
+    TransformComponent: {"Translation": [0, 0.61, -3.8000000000000007], "Rotation": [0, 0, 0], "Scale": [1.62, 1.62, 1.62]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/5212decba9baed4c.hmesh"}
+  - Entity: 204
+    TagComponent: {"Tag": "Block 3"}
+    Relationship: {"Parent": 110, "Order": 9}
+    TransformComponent: {"Translation": [0, 0, -36], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+  - Entity: 205
+    TagComponent: {"Tag": "road-straight"}
+    Relationship: {"Parent": 204, "Order": 0}
+    TransformComponent: {"Translation": [0, -0.1, 0], "Rotation": [0, 1.5707963267948966, 0], "Scale": [18, 10, 1]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/be87d015cb0872db.hmesh"}
+  - Entity: 206
+    TagComponent: {"Tag": "building-i"}
+    Relationship: {"Parent": 204, "Order": 1}
+    TransformComponent: {"Translation": [-14.600000000000001, 0.05, 0], "Rotation": [0, 1.5707963267948966, 0], "Scale": [11, 11, 11]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/ca37267f28e904ef.hmesh"}
+  - Entity: 207
+    TagComponent: {"Tag": "tree_palmTall"}
+    Relationship: {"Parent": 204, "Order": 2}
+    TransformComponent: {"Translation": [-5.92, 0.09, -4.5], "Rotation": [0, -3, 0], "Scale": [4.4, 4.4, 4.4]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/db6eaa0f184120dc.hmesh"}
+  - Entity: 208
+    TagComponent: {"Tag": "plant_bushLarge"}
+    Relationship: {"Parent": 204, "Order": 3}
+    TransformComponent: {"Translation": [-6.4, 0.09, -2.15], "Rotation": [0, 3, 0], "Scale": [4.7, 4.7, 4.7]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/1ee62bbfad9582c6.hmesh"}
+  - Entity: 209
+    TagComponent: {"Tag": "light-curved"}
+    Relationship: {"Parent": 204, "Order": 4}
+    TransformComponent: {"Translation": [-5.62, 0.1, 4.5], "Rotation": [0, -1.5707963267948966, 0], "Scale": [8.8, 8.8, 8.8]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/23a82798fbb482d1.hmesh"}
+  - Entity: 210
+    TagComponent: {"Tag": "building-n"}
+    Relationship: {"Parent": 204, "Order": 5}
+    TransformComponent: {"Translation": [15.64, 0.05, 0], "Rotation": [0, -1.5707963267948966, 0], "Scale": [9, 9, 9]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/9f5d1be5d74a3860.hmesh"}
+  - Entity: 211
+    TagComponent: {"Tag": "tree_palmTall"}
+    Relationship: {"Parent": 204, "Order": 6}
+    TransformComponent: {"Translation": [5.92, 0.09, 4.5], "Rotation": [0, 3, 0], "Scale": [4.4, 4.4, 4.4]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/db6eaa0f184120dc.hmesh"}
+  - Entity: 212
+    TagComponent: {"Tag": "plant_bushLarge"}
+    Relationship: {"Parent": 204, "Order": 7}
+    TransformComponent: {"Translation": [6.4, 0.09, 2.15], "Rotation": [0, 3, 0], "Scale": [4.7, 4.7, 4.7]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/1ee62bbfad9582c6.hmesh"}
+  - Entity: 213
+    TagComponent: {"Tag": "traffic-light"}
+    Relationship: {"Parent": 204, "Order": 8}
+    TransformComponent: {"Translation": [5.62, 0.1, -4.5], "Rotation": [0, 1.5707963267948966, 0], "Scale": [8.8, 8.8, 8.8]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/4cb40a15cbd2fdf3.hmesh"}
+  - Entity: 214
+    TagComponent: {"Tag": "Row 3"}
+    Relationship: {"Parent": 204, "Order": 9}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+  - Entity: 215
+    TagComponent: {"Tag": "Lane 0"}
+    Relationship: {"Parent": 214, "Order": 0}
+    TransformComponent: {"Translation": [-2.6, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+  - Entity: 216
+    TagComponent: {"Tag": "Car"}
+    Relationship: {"Parent": 215, "Order": 0}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 0, 0], "Scale": [1.27, 1.27, 1.27]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/2e1d3616d073dea2.hmesh"}
+  - Entity: 217
+    TagComponent: {"Tag": "Barrier"}
+    Relationship: {"Parent": 215, "Order": 1}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 0, 0], "Scale": [2.26, 5.2, 3.6]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/3fbb76557edf43d6.hmesh"}
+  - Entity: 218
+    TagComponent: {"Tag": "Low sign"}
+    Relationship: {"Parent": 215, "Order": 2}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 1.5707963267948966, 0], "Scale": [4, 2.93, 2.47]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/550d69fffd1abbd9.hmesh"}
+  - Entity: 219
+    TagComponent: {"Tag": "Lane 1"}
+    Relationship: {"Parent": 214, "Order": 1}
+    TransformComponent: {"Translation": [0.0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+  - Entity: 220
+    TagComponent: {"Tag": "Car"}
+    Relationship: {"Parent": 219, "Order": 0}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 0, 0], "Scale": [1.27, 1.27, 1.27]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/b1beaf11527f6396.hmesh"}
+  - Entity: 221
+    TagComponent: {"Tag": "Barrier"}
+    Relationship: {"Parent": 219, "Order": 1}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 0, 0], "Scale": [2.26, 5.2, 3.6]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/3fbb76557edf43d6.hmesh"}
+  - Entity: 222
+    TagComponent: {"Tag": "Low sign"}
+    Relationship: {"Parent": 219, "Order": 2}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 1.5707963267948966, 0], "Scale": [4, 2.93, 2.47]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/550d69fffd1abbd9.hmesh"}
+  - Entity: 223
+    TagComponent: {"Tag": "Lane 2"}
+    Relationship: {"Parent": 214, "Order": 2}
+    TransformComponent: {"Translation": [2.6, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+  - Entity: 224
+    TagComponent: {"Tag": "Car"}
+    Relationship: {"Parent": 223, "Order": 0}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 0, 0], "Scale": [1.27, 1.27, 1.27]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/402a456100639d06.hmesh"}
+  - Entity: 225
+    TagComponent: {"Tag": "Barrier"}
+    Relationship: {"Parent": 223, "Order": 1}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 0, 0], "Scale": [2.26, 5.2, 3.6]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/3fbb76557edf43d6.hmesh"}
+  - Entity: 226
+    TagComponent: {"Tag": "Low sign"}
+    Relationship: {"Parent": 223, "Order": 2}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 1.5707963267948966, 0], "Scale": [4, 2.93, 2.47]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/550d69fffd1abbd9.hmesh"}
+  - Entity: 227
+    TagComponent: {"Tag": "Trail 3"}
+    Relationship: {"Parent": 204, "Order": 10}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+  - Entity: 228
+    TagComponent: {"Tag": "Gold"}
+    Relationship: {"Parent": 227, "Order": 0}
+    TransformComponent: {"Translation": [0, 0.61, 7.0], "Rotation": [0, 0, 0], "Scale": [1.62, 1.62, 1.62]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/5212decba9baed4c.hmesh"}
+  - Entity: 229
+    TagComponent: {"Tag": "Gold"}
+    Relationship: {"Parent": 227, "Order": 1}
+    TransformComponent: {"Translation": [0, 0.61, 4.3], "Rotation": [0, 0, 0], "Scale": [1.62, 1.62, 1.62]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/5212decba9baed4c.hmesh"}
+  - Entity: 230
+    TagComponent: {"Tag": "Gold"}
+    Relationship: {"Parent": 227, "Order": 2}
+    TransformComponent: {"Translation": [0, 0.61, 1.5999999999999996], "Rotation": [0, 0, 0], "Scale": [1.62, 1.62, 1.62]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/5212decba9baed4c.hmesh"}
+  - Entity: 231
+    TagComponent: {"Tag": "Gold"}
+    Relationship: {"Parent": 227, "Order": 3}
+    TransformComponent: {"Translation": [0, 0.61, -1.1000000000000014], "Rotation": [0, 0, 0], "Scale": [1.62, 1.62, 1.62]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/5212decba9baed4c.hmesh"}
+  - Entity: 232
+    TagComponent: {"Tag": "Gold"}
+    Relationship: {"Parent": 227, "Order": 4}
+    TransformComponent: {"Translation": [0, 0.61, -3.8000000000000007], "Rotation": [0, 0, 0], "Scale": [1.62, 1.62, 1.62]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/5212decba9baed4c.hmesh"}
+  - Entity: 233
+    TagComponent: {"Tag": "Block 4"}
+    Relationship: {"Parent": 110, "Order": 10}
+    TransformComponent: {"Translation": [0, 0, -54], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+  - Entity: 234
+    TagComponent: {"Tag": "road-straight"}
+    Relationship: {"Parent": 233, "Order": 0}
+    TransformComponent: {"Translation": [0, -0.1, 0], "Rotation": [0, 1.5707963267948966, 0], "Scale": [18, 10, 1]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/be87d015cb0872db.hmesh"}
+  - Entity: 235
+    TagComponent: {"Tag": "building-d"}
+    Relationship: {"Parent": 233, "Order": 1}
+    TransformComponent: {"Translation": [-14.65, 0.05, 0], "Rotation": [0, 1.5707963267948966, 0], "Scale": [16, 16, 16]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/aa6657738fd4c52d.hmesh"}
+  - Entity: 236
+    TagComponent: {"Tag": "tree_fat"}
+    Relationship: {"Parent": 233, "Order": 2}
+    TransformComponent: {"Translation": [-5.92, 0.09, -4.5], "Rotation": [0, -4, 0], "Scale": [4.87, 4.87, 4.87]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/c3c2fe1e7e5a3e9d.hmesh"}
+  - Entity: 237
+    TagComponent: {"Tag": "plant_bushLarge"}
+    Relationship: {"Parent": 233, "Order": 3}
+    TransformComponent: {"Translation": [-6.4, 0.09, -2.15], "Rotation": [0, 4, 0], "Scale": [4.7, 4.7, 4.7]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/1ee62bbfad9582c6.hmesh"}
+  - Entity: 238
+    TagComponent: {"Tag": "light-curved"}
+    Relationship: {"Parent": 233, "Order": 4}
+    TransformComponent: {"Translation": [-5.62, 0.1, 4.5], "Rotation": [0, -1.5707963267948966, 0], "Scale": [8.8, 8.8, 8.8]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/23a82798fbb482d1.hmesh"}
+  - Entity: 239
+    TagComponent: {"Tag": "building-i"}
+    Relationship: {"Parent": 233, "Order": 5}
+    TransformComponent: {"Translation": [14.600000000000001, 0.05, 0], "Rotation": [0, -1.5707963267948966, 0], "Scale": [11, 11, 11]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/ca37267f28e904ef.hmesh"}
+  - Entity: 240
+    TagComponent: {"Tag": "tree_palmTall"}
+    Relationship: {"Parent": 233, "Order": 6}
+    TransformComponent: {"Translation": [5.92, 0.09, 4.5], "Rotation": [0, 4, 0], "Scale": [4.87, 4.87, 4.87]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/db6eaa0f184120dc.hmesh"}
+  - Entity: 241
+    TagComponent: {"Tag": "plant_bushLarge"}
+    Relationship: {"Parent": 233, "Order": 7}
+    TransformComponent: {"Translation": [6.4, 0.09, 2.15], "Rotation": [0, 4, 0], "Scale": [4.7, 4.7, 4.7]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/1ee62bbfad9582c6.hmesh"}
+  - Entity: 242
+    TagComponent: {"Tag": "light-curved"}
+    Relationship: {"Parent": 233, "Order": 8}
+    TransformComponent: {"Translation": [5.62, 0.1, -4.5], "Rotation": [0, 1.5707963267948966, 0], "Scale": [8.8, 8.8, 8.8]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/23a82798fbb482d1.hmesh"}
+  - Entity: 243
+    TagComponent: {"Tag": "Row 4"}
+    Relationship: {"Parent": 233, "Order": 9}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+  - Entity: 244
+    TagComponent: {"Tag": "Lane 0"}
+    Relationship: {"Parent": 243, "Order": 0}
+    TransformComponent: {"Translation": [-2.6, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+  - Entity: 245
+    TagComponent: {"Tag": "Car"}
+    Relationship: {"Parent": 244, "Order": 0}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 0, 0], "Scale": [1.27, 1.27, 1.27]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/b1beaf11527f6396.hmesh"}
+  - Entity: 246
+    TagComponent: {"Tag": "Barrier"}
+    Relationship: {"Parent": 244, "Order": 1}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 0, 0], "Scale": [2.26, 5.2, 3.6]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/3fbb76557edf43d6.hmesh"}
+  - Entity: 247
+    TagComponent: {"Tag": "Low sign"}
+    Relationship: {"Parent": 244, "Order": 2}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 1.5707963267948966, 0], "Scale": [4, 2.93, 2.47]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/550d69fffd1abbd9.hmesh"}
+  - Entity: 248
+    TagComponent: {"Tag": "Lane 1"}
+    Relationship: {"Parent": 243, "Order": 1}
+    TransformComponent: {"Translation": [0.0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+  - Entity: 249
+    TagComponent: {"Tag": "Car"}
+    Relationship: {"Parent": 248, "Order": 0}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 0, 0], "Scale": [1.27, 1.27, 1.27]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/402a456100639d06.hmesh"}
+  - Entity: 250
+    TagComponent: {"Tag": "Barrier"}
+    Relationship: {"Parent": 248, "Order": 1}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 0, 0], "Scale": [2.26, 5.2, 3.6]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/3fbb76557edf43d6.hmesh"}
+  - Entity: 251
+    TagComponent: {"Tag": "Low sign"}
+    Relationship: {"Parent": 248, "Order": 2}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 1.5707963267948966, 0], "Scale": [4, 2.93, 2.47]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/550d69fffd1abbd9.hmesh"}
+  - Entity: 252
+    TagComponent: {"Tag": "Lane 2"}
+    Relationship: {"Parent": 243, "Order": 2}
+    TransformComponent: {"Translation": [2.6, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+  - Entity: 253
+    TagComponent: {"Tag": "Car"}
+    Relationship: {"Parent": 252, "Order": 0}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 0, 0], "Scale": [1.27, 1.27, 1.27]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/dd81dbdd39a5c60b.hmesh"}
+  - Entity: 254
+    TagComponent: {"Tag": "Barrier"}
+    Relationship: {"Parent": 252, "Order": 1}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 0, 0], "Scale": [2.26, 5.2, 3.6]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/3fbb76557edf43d6.hmesh"}
+  - Entity: 255
+    TagComponent: {"Tag": "Low sign"}
+    Relationship: {"Parent": 252, "Order": 2}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 1.5707963267948966, 0], "Scale": [4, 2.93, 2.47]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/550d69fffd1abbd9.hmesh"}
+  - Entity: 256
+    TagComponent: {"Tag": "Trail 4"}
+    Relationship: {"Parent": 233, "Order": 10}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+  - Entity: 257
+    TagComponent: {"Tag": "Gold"}
+    Relationship: {"Parent": 256, "Order": 0}
+    TransformComponent: {"Translation": [0, 0.61, 7.0], "Rotation": [0, 0, 0], "Scale": [1.62, 1.62, 1.62]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/5212decba9baed4c.hmesh"}
+  - Entity: 258
+    TagComponent: {"Tag": "Gold"}
+    Relationship: {"Parent": 256, "Order": 1}
+    TransformComponent: {"Translation": [0, 0.61, 4.3], "Rotation": [0, 0, 0], "Scale": [1.62, 1.62, 1.62]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/5212decba9baed4c.hmesh"}
+  - Entity: 259
+    TagComponent: {"Tag": "Gold"}
+    Relationship: {"Parent": 256, "Order": 2}
+    TransformComponent: {"Translation": [0, 0.61, 1.5999999999999996], "Rotation": [0, 0, 0], "Scale": [1.62, 1.62, 1.62]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/5212decba9baed4c.hmesh"}
+  - Entity: 260
+    TagComponent: {"Tag": "Gold"}
+    Relationship: {"Parent": 256, "Order": 3}
+    TransformComponent: {"Translation": [0, 0.61, -1.1000000000000014], "Rotation": [0, 0, 0], "Scale": [1.62, 1.62, 1.62]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/5212decba9baed4c.hmesh"}
+  - Entity: 261
+    TagComponent: {"Tag": "Gold"}
+    Relationship: {"Parent": 256, "Order": 4}
+    TransformComponent: {"Translation": [0, 0.61, -3.8000000000000007], "Rotation": [0, 0, 0], "Scale": [1.62, 1.62, 1.62]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/5212decba9baed4c.hmesh"}
+  - Entity: 262
+    TagComponent: {"Tag": "Block 5"}
+    Relationship: {"Parent": 110, "Order": 11}
+    TransformComponent: {"Translation": [0, 0, -72], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+  - Entity: 263
+    TagComponent: {"Tag": "road-straight"}
+    Relationship: {"Parent": 262, "Order": 0}
+    TransformComponent: {"Translation": [0, -0.1, 0], "Rotation": [0, 1.5707963267948966, 0], "Scale": [18, 10, 1]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/be87d015cb0872db.hmesh"}
+  - Entity: 264
+    TagComponent: {"Tag": "building-k"}
+    Relationship: {"Parent": 262, "Order": 1}
+    TransformComponent: {"Translation": [-11.21, 0.05, 0], "Rotation": [0, 1.5707963267948966, 0], "Scale": [8, 8, 8]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/29d99bf5b9a990c4.hmesh"}
+  - Entity: 265
+    TagComponent: {"Tag": "tree_palmTall"}
+    Relationship: {"Parent": 262, "Order": 2}
+    TransformComponent: {"Translation": [-5.92, 0.09, -4.5], "Rotation": [0, -5, 0], "Scale": [5.34, 5.34, 5.34]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/db6eaa0f184120dc.hmesh"}
+  - Entity: 266
+    TagComponent: {"Tag": "plant_bushLarge"}
+    Relationship: {"Parent": 262, "Order": 3}
+    TransformComponent: {"Translation": [-6.4, 0.09, -2.15], "Rotation": [0, 5, 0], "Scale": [4.7, 4.7, 4.7]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/1ee62bbfad9582c6.hmesh"}
+  - Entity: 267
+    TagComponent: {"Tag": "traffic-light"}
+    Relationship: {"Parent": 262, "Order": 4}
+    TransformComponent: {"Translation": [-5.62, 0.1, 4.5], "Rotation": [0, -1.5707963267948966, 0], "Scale": [8.8, 8.8, 8.8]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/4cb40a15cbd2fdf3.hmesh"}
+  - Entity: 268
+    TagComponent: {"Tag": "building-d"}
+    Relationship: {"Parent": 262, "Order": 5}
+    TransformComponent: {"Translation": [14.65, 0.05, 0], "Rotation": [0, -1.5707963267948966, 0], "Scale": [16, 16, 16]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/aa6657738fd4c52d.hmesh"}
+  - Entity: 269
+    TagComponent: {"Tag": "tree_fat"}
+    Relationship: {"Parent": 262, "Order": 6}
+    TransformComponent: {"Translation": [5.92, 0.09, 4.5], "Rotation": [0, 5, 0], "Scale": [5.34, 5.34, 5.34]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/c3c2fe1e7e5a3e9d.hmesh"}
+  - Entity: 270
+    TagComponent: {"Tag": "plant_bushLarge"}
+    Relationship: {"Parent": 262, "Order": 7}
+    TransformComponent: {"Translation": [6.4, 0.09, 2.15], "Rotation": [0, 5, 0], "Scale": [4.7, 4.7, 4.7]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/1ee62bbfad9582c6.hmesh"}
+  - Entity: 271
+    TagComponent: {"Tag": "light-curved"}
+    Relationship: {"Parent": 262, "Order": 8}
+    TransformComponent: {"Translation": [5.62, 0.1, -4.5], "Rotation": [0, 1.5707963267948966, 0], "Scale": [8.8, 8.8, 8.8]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/23a82798fbb482d1.hmesh"}
+  - Entity: 272
+    TagComponent: {"Tag": "Row 5"}
+    Relationship: {"Parent": 262, "Order": 9}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+  - Entity: 273
+    TagComponent: {"Tag": "Lane 0"}
+    Relationship: {"Parent": 272, "Order": 0}
+    TransformComponent: {"Translation": [-2.6, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+  - Entity: 274
+    TagComponent: {"Tag": "Car"}
+    Relationship: {"Parent": 273, "Order": 0}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 0, 0], "Scale": [1.27, 1.27, 1.27]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/402a456100639d06.hmesh"}
+  - Entity: 275
+    TagComponent: {"Tag": "Barrier"}
+    Relationship: {"Parent": 273, "Order": 1}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 0, 0], "Scale": [2.26, 5.2, 3.6]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/3fbb76557edf43d6.hmesh"}
+  - Entity: 276
+    TagComponent: {"Tag": "Low sign"}
+    Relationship: {"Parent": 273, "Order": 2}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 1.5707963267948966, 0], "Scale": [4, 2.93, 2.47]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/550d69fffd1abbd9.hmesh"}
+  - Entity: 277
+    TagComponent: {"Tag": "Lane 1"}
+    Relationship: {"Parent": 272, "Order": 1}
+    TransformComponent: {"Translation": [0.0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+  - Entity: 278
+    TagComponent: {"Tag": "Car"}
+    Relationship: {"Parent": 277, "Order": 0}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 0, 0], "Scale": [1.27, 1.27, 1.27]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/dd81dbdd39a5c60b.hmesh"}
+  - Entity: 279
+    TagComponent: {"Tag": "Barrier"}
+    Relationship: {"Parent": 277, "Order": 1}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 0, 0], "Scale": [2.26, 5.2, 3.6]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/3fbb76557edf43d6.hmesh"}
+  - Entity: 280
+    TagComponent: {"Tag": "Low sign"}
+    Relationship: {"Parent": 277, "Order": 2}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 1.5707963267948966, 0], "Scale": [4, 2.93, 2.47]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/550d69fffd1abbd9.hmesh"}
+  - Entity: 281
+    TagComponent: {"Tag": "Lane 2"}
+    Relationship: {"Parent": 272, "Order": 2}
+    TransformComponent: {"Translation": [2.6, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+  - Entity: 282
+    TagComponent: {"Tag": "Car"}
+    Relationship: {"Parent": 281, "Order": 0}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 0, 0], "Scale": [1.27, 1.27, 1.27]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/2e1d3616d073dea2.hmesh"}
+  - Entity: 283
+    TagComponent: {"Tag": "Barrier"}
+    Relationship: {"Parent": 281, "Order": 1}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 0, 0], "Scale": [2.26, 5.2, 3.6]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/3fbb76557edf43d6.hmesh"}
+  - Entity: 284
+    TagComponent: {"Tag": "Low sign"}
+    Relationship: {"Parent": 281, "Order": 2}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 1.5707963267948966, 0], "Scale": [4, 2.93, 2.47]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/550d69fffd1abbd9.hmesh"}
+  - Entity: 285
+    TagComponent: {"Tag": "Trail 5"}
+    Relationship: {"Parent": 262, "Order": 10}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+  - Entity: 286
+    TagComponent: {"Tag": "Gold"}
+    Relationship: {"Parent": 285, "Order": 0}
+    TransformComponent: {"Translation": [0, 0.61, 7.0], "Rotation": [0, 0, 0], "Scale": [1.62, 1.62, 1.62]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/5212decba9baed4c.hmesh"}
+  - Entity: 287
+    TagComponent: {"Tag": "Gold"}
+    Relationship: {"Parent": 285, "Order": 1}
+    TransformComponent: {"Translation": [0, 0.61, 4.3], "Rotation": [0, 0, 0], "Scale": [1.62, 1.62, 1.62]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/5212decba9baed4c.hmesh"}
+  - Entity: 288
+    TagComponent: {"Tag": "Gold"}
+    Relationship: {"Parent": 285, "Order": 2}
+    TransformComponent: {"Translation": [0, 0.61, 1.5999999999999996], "Rotation": [0, 0, 0], "Scale": [1.62, 1.62, 1.62]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/5212decba9baed4c.hmesh"}
+  - Entity: 289
+    TagComponent: {"Tag": "Gold"}
+    Relationship: {"Parent": 285, "Order": 3}
+    TransformComponent: {"Translation": [0, 0.61, -1.1000000000000014], "Rotation": [0, 0, 0], "Scale": [1.62, 1.62, 1.62]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/5212decba9baed4c.hmesh"}
+  - Entity: 290
+    TagComponent: {"Tag": "Gold"}
+    Relationship: {"Parent": 285, "Order": 4}
+    TransformComponent: {"Translation": [0, 0.61, -3.8000000000000007], "Rotation": [0, 0, 0], "Scale": [1.62, 1.62, 1.62]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/5212decba9baed4c.hmesh"}
+  - Entity: 291
+    TagComponent: {"Tag": "Block 6"}
+    Relationship: {"Parent": 110, "Order": 12}
+    TransformComponent: {"Translation": [0, 0, -90], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+  - Entity: 292
+    TagComponent: {"Tag": "road-straight"}
+    Relationship: {"Parent": 291, "Order": 0}
+    TransformComponent: {"Translation": [0, -0.1, 0], "Rotation": [0, 1.5707963267948966, 0], "Scale": [18, 10, 1]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/be87d015cb0872db.hmesh"}
+  - Entity: 293
+    TagComponent: {"Tag": "building-skyscraper-a"}
+    Relationship: {"Parent": 291, "Order": 1}
+    TransformComponent: {"Translation": [-14.93, 0.05, 0], "Rotation": [0, 1.5707963267948966, 0], "Scale": [11, 11, 11]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/f970df29865c0fa3.hmesh"}
+  - Entity: 294
+    TagComponent: {"Tag": "tree_palmTall"}
+    Relationship: {"Parent": 291, "Order": 2}
+    TransformComponent: {"Translation": [-5.92, 0.09, -4.5], "Rotation": [0, -6, 0], "Scale": [4.4, 4.4, 4.4]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/db6eaa0f184120dc.hmesh"}
+  - Entity: 295
+    TagComponent: {"Tag": "plant_bushLarge"}
+    Relationship: {"Parent": 291, "Order": 3}
+    TransformComponent: {"Translation": [-6.4, 0.09, -2.15], "Rotation": [0, 6, 0], "Scale": [4.7, 4.7, 4.7]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/1ee62bbfad9582c6.hmesh"}
+  - Entity: 296
+    TagComponent: {"Tag": "light-curved"}
+    Relationship: {"Parent": 291, "Order": 4}
+    TransformComponent: {"Translation": [-5.62, 0.1, 4.5], "Rotation": [0, -1.5707963267948966, 0], "Scale": [8.8, 8.8, 8.8]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/23a82798fbb482d1.hmesh"}
+  - Entity: 297
+    TagComponent: {"Tag": "building-k"}
+    Relationship: {"Parent": 291, "Order": 5}
+    TransformComponent: {"Translation": [11.21, 0.05, 0], "Rotation": [0, -1.5707963267948966, 0], "Scale": [8, 8, 8]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/29d99bf5b9a990c4.hmesh"}
+  - Entity: 298
+    TagComponent: {"Tag": "tree_palmTall"}
+    Relationship: {"Parent": 291, "Order": 6}
+    TransformComponent: {"Translation": [5.92, 0.09, 4.5], "Rotation": [0, 6, 0], "Scale": [4.4, 4.4, 4.4]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/db6eaa0f184120dc.hmesh"}
+  - Entity: 299
+    TagComponent: {"Tag": "plant_bushLarge"}
+    Relationship: {"Parent": 291, "Order": 7}
+    TransformComponent: {"Translation": [6.4, 0.09, 2.15], "Rotation": [0, 6, 0], "Scale": [4.7, 4.7, 4.7]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/1ee62bbfad9582c6.hmesh"}
+  - Entity: 300
+    TagComponent: {"Tag": "light-curved"}
+    Relationship: {"Parent": 291, "Order": 8}
+    TransformComponent: {"Translation": [5.62, 0.1, -4.5], "Rotation": [0, 1.5707963267948966, 0], "Scale": [8.8, 8.8, 8.8]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/23a82798fbb482d1.hmesh"}
+  - Entity: 301
+    TagComponent: {"Tag": "Row 6"}
+    Relationship: {"Parent": 291, "Order": 9}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+  - Entity: 302
+    TagComponent: {"Tag": "Lane 0"}
+    Relationship: {"Parent": 301, "Order": 0}
+    TransformComponent: {"Translation": [-2.6, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+  - Entity: 303
+    TagComponent: {"Tag": "Car"}
+    Relationship: {"Parent": 302, "Order": 0}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 0, 0], "Scale": [1.27, 1.27, 1.27]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/dd81dbdd39a5c60b.hmesh"}
+  - Entity: 304
+    TagComponent: {"Tag": "Barrier"}
+    Relationship: {"Parent": 302, "Order": 1}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 0, 0], "Scale": [2.26, 5.2, 3.6]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/3fbb76557edf43d6.hmesh"}
+  - Entity: 305
+    TagComponent: {"Tag": "Low sign"}
+    Relationship: {"Parent": 302, "Order": 2}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 1.5707963267948966, 0], "Scale": [4, 2.93, 2.47]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/550d69fffd1abbd9.hmesh"}
+  - Entity: 306
+    TagComponent: {"Tag": "Lane 1"}
+    Relationship: {"Parent": 301, "Order": 1}
+    TransformComponent: {"Translation": [0.0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+  - Entity: 307
+    TagComponent: {"Tag": "Car"}
+    Relationship: {"Parent": 306, "Order": 0}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 0, 0], "Scale": [1.27, 1.27, 1.27]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/2e1d3616d073dea2.hmesh"}
+  - Entity: 308
+    TagComponent: {"Tag": "Barrier"}
+    Relationship: {"Parent": 306, "Order": 1}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 0, 0], "Scale": [2.26, 5.2, 3.6]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/3fbb76557edf43d6.hmesh"}
+  - Entity: 309
+    TagComponent: {"Tag": "Low sign"}
+    Relationship: {"Parent": 306, "Order": 2}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 1.5707963267948966, 0], "Scale": [4, 2.93, 2.47]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/550d69fffd1abbd9.hmesh"}
+  - Entity: 310
+    TagComponent: {"Tag": "Lane 2"}
+    Relationship: {"Parent": 301, "Order": 2}
+    TransformComponent: {"Translation": [2.6, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+  - Entity: 311
+    TagComponent: {"Tag": "Car"}
+    Relationship: {"Parent": 310, "Order": 0}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 0, 0], "Scale": [1.27, 1.27, 1.27]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/b1beaf11527f6396.hmesh"}
+  - Entity: 312
+    TagComponent: {"Tag": "Barrier"}
+    Relationship: {"Parent": 310, "Order": 1}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 0, 0], "Scale": [2.26, 5.2, 3.6]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/3fbb76557edf43d6.hmesh"}
+  - Entity: 313
+    TagComponent: {"Tag": "Low sign"}
+    Relationship: {"Parent": 310, "Order": 2}
+    TransformComponent: {"Translation": [0, -12, 0], "Rotation": [0, 1.5707963267948966, 0], "Scale": [4, 2.93, 2.47]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/550d69fffd1abbd9.hmesh"}
+  - Entity: 314
+    TagComponent: {"Tag": "Trail 6"}
+    Relationship: {"Parent": 291, "Order": 10}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+  - Entity: 315
+    TagComponent: {"Tag": "Gold"}
+    Relationship: {"Parent": 314, "Order": 0}
+    TransformComponent: {"Translation": [0, 0.61, 7.0], "Rotation": [0, 0, 0], "Scale": [1.62, 1.62, 1.62]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/5212decba9baed4c.hmesh"}
+  - Entity: 316
+    TagComponent: {"Tag": "Gold"}
+    Relationship: {"Parent": 314, "Order": 1}
+    TransformComponent: {"Translation": [0, 0.61, 4.3], "Rotation": [0, 0, 0], "Scale": [1.62, 1.62, 1.62]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/5212decba9baed4c.hmesh"}
+  - Entity: 317
+    TagComponent: {"Tag": "Gold"}
+    Relationship: {"Parent": 314, "Order": 2}
+    TransformComponent: {"Translation": [0, 0.61, 1.5999999999999996], "Rotation": [0, 0, 0], "Scale": [1.62, 1.62, 1.62]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/5212decba9baed4c.hmesh"}
+  - Entity: 318
+    TagComponent: {"Tag": "Gold"}
+    Relationship: {"Parent": 314, "Order": 3}
+    TransformComponent: {"Translation": [0, 0.61, -1.1000000000000014], "Rotation": [0, 0, 0], "Scale": [1.62, 1.62, 1.62]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/5212decba9baed4c.hmesh"}
+  - Entity: 319
+    TagComponent: {"Tag": "Gold"}
+    Relationship: {"Parent": 314, "Order": 4}
+    TransformComponent: {"Translation": [0, 0.61, -3.8000000000000007], "Rotation": [0, 0, 0], "Scale": [1.62, 1.62, 1.62]}
+    MeshRendererComponent: {"Version": 1, "Materials": [], "Mesh": "City/meshes/5212decba9baed4c.hmesh"}
+  - Entity: 10
+    TagComponent: {"Tag": "Menu"}
+    Relationship: {"Parent": 0, "Order": 10}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UICanvasComponent: {"ReferenceSize": [1280, 720], "SortOrder": 10, "Visible": true, "Enabled": true, "Modal": true, "Screen": {"Managed": true, "InitiallyOpen": true, "Cancel": 2, "EventOwner": 3}}
+  - Entity: 321
+    TagComponent: {"Tag": "Outline"}
+    Relationship: {"Parent": 10, "Order": 0}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [640, 161], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-310, -240]}
+    TextComponent: {"TextString": "Endless", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 110, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 322
+    TagComponent: {"Tag": "Outline"}
+    Relationship: {"Parent": 10, "Order": 1}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [640, 161], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-302, -240]}
+    TextComponent: {"TextString": "Endless", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 110, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 323
+    TagComponent: {"Tag": "Outline"}
+    Relationship: {"Parent": 10, "Order": 2}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [640, 161], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-310, -232]}
+    TextComponent: {"TextString": "Endless", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 110, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 324
+    TagComponent: {"Tag": "Outline"}
+    Relationship: {"Parent": 10, "Order": 3}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [640, 161], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-302, -232]}
+    TextComponent: {"TextString": "Endless", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 110, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 325
+    TagComponent: {"Tag": "Outline"}
+    Relationship: {"Parent": 10, "Order": 4}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [640, 161], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-311, -236]}
+    TextComponent: {"TextString": "Endless", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 110, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 326
+    TagComponent: {"Tag": "Outline"}
+    Relationship: {"Parent": 10, "Order": 5}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [640, 161], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-301, -236]}
+    TextComponent: {"TextString": "Endless", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 110, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 327
+    TagComponent: {"Tag": "Outline"}
+    Relationship: {"Parent": 10, "Order": 6}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [640, 161], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-306, -241]}
+    TextComponent: {"TextString": "Endless", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 110, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 328
+    TagComponent: {"Tag": "Outline"}
+    Relationship: {"Parent": 10, "Order": 7}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [640, 161], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-306, -227]}
+    TextComponent: {"TextString": "Endless", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 110, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 329
+    TagComponent: {"Tag": "Endless"}
+    Relationship: {"Parent": 10, "Order": 8}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [640, 161], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-306, -236]}
+    TextComponent: {"TextString": "Endless", "Color": [1, 1, 1, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 110, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 330
+    TagComponent: {"Tag": "Outline"}
+    Relationship: {"Parent": 10, "Order": 9}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [640, 194], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-310, -137]}
+    TextComponent: {"TextString": "Runner", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 133, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 331
+    TagComponent: {"Tag": "Outline"}
+    Relationship: {"Parent": 10, "Order": 10}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [640, 194], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-302, -137]}
+    TextComponent: {"TextString": "Runner", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 133, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 332
+    TagComponent: {"Tag": "Outline"}
+    Relationship: {"Parent": 10, "Order": 11}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [640, 194], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-310, -129]}
+    TextComponent: {"TextString": "Runner", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 133, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 333
+    TagComponent: {"Tag": "Outline"}
+    Relationship: {"Parent": 10, "Order": 12}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [640, 194], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-302, -129]}
+    TextComponent: {"TextString": "Runner", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 133, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 334
+    TagComponent: {"Tag": "Outline"}
+    Relationship: {"Parent": 10, "Order": 13}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [640, 194], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-311, -133]}
+    TextComponent: {"TextString": "Runner", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 133, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 335
+    TagComponent: {"Tag": "Outline"}
+    Relationship: {"Parent": 10, "Order": 14}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [640, 194], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-301, -133]}
+    TextComponent: {"TextString": "Runner", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 133, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 336
+    TagComponent: {"Tag": "Outline"}
+    Relationship: {"Parent": 10, "Order": 15}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [640, 194], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-306, -138]}
+    TextComponent: {"TextString": "Runner", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 133, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 337
+    TagComponent: {"Tag": "Outline"}
+    Relationship: {"Parent": 10, "Order": 16}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [640, 194], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-306, -124]}
+    TextComponent: {"TextString": "Runner", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 133, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 338
+    TagComponent: {"Tag": "Runner"}
+    Relationship: {"Parent": 10, "Order": 17}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [640, 194], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-306, -133]}
+    TextComponent: {"TextString": "Runner", "Color": [1, 0.66, 0.028, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 133, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 339
+    TagComponent: {"Tag": "play"}
+    Relationship: {"Parent": 10, "Order": 18}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [332, 66], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-306, 1]}
+    SpriteRendererComponent: {"Color": [1, 1, 1, 1], "Source": {"Type": "Texture", "Texture": "Art/Grey.png", "TilingFactor": 1}}
+    UINineSliceComponent: {"Borders": [20, 18, 20, 32], "BorderScale": 0.75}
+    UIButtonComponent: {"Images": [{"Source": {"Type": "None"}}, {"Source": {"Type": "Texture", "Texture": "Art/Yellow.png", "TilingFactor": 1}}, {"Source": {"Type": "Texture", "Texture": "Art/Yellow.png", "TilingFactor": 1}}, {"Source": {"Type": "None"}}, {"Source": {"Type": "Texture", "Texture": "Art/Yellow.png", "TilingFactor": 1}}], "Action": "play", "TabOrder": 19, "Interactable": true, "Colors": [[1, 1, 1, 1], [1.16, 1.21, 1.25, 1], [0.78, 0.82, 0.86, 1], [0.62, 0.65, 0.72, 1], [1, 1, 1, 1]]}
+  - Entity: 340
+    TagComponent: {"Tag": "play label"}
+    Relationship: {"Parent": 339, "Order": 0}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [322, 53], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [0, -3]}
+    TextComponent: {"TextString": "Play", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 36, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 341
+    TagComponent: {"Tag": "settings"}
+    Relationship: {"Parent": 10, "Order": 19}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [332, 66], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-306, 79]}
+    SpriteRendererComponent: {"Color": [1, 1, 1, 1], "Source": {"Type": "Texture", "Texture": "Art/Grey.png", "TilingFactor": 1}}
+    UINineSliceComponent: {"Borders": [20, 18, 20, 32], "BorderScale": 0.75}
+    UIButtonComponent: {"Images": [{"Source": {"Type": "None"}}, {"Source": {"Type": "Texture", "Texture": "Art/Yellow.png", "TilingFactor": 1}}, {"Source": {"Type": "Texture", "Texture": "Art/Yellow.png", "TilingFactor": 1}}, {"Source": {"Type": "None"}}, {"Source": {"Type": "Texture", "Texture": "Art/Yellow.png", "TilingFactor": 1}}], "Action": "settings", "TabOrder": 20, "Interactable": true, "Colors": [[1, 1, 1, 1], [1.16, 1.21, 1.25, 1], [0.78, 0.82, 0.86, 1], [0.62, 0.65, 0.72, 1], [1, 1, 1, 1]]}
+  - Entity: 342
+    TagComponent: {"Tag": "settings label"}
+    Relationship: {"Parent": 341, "Order": 0}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [322, 53], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [0, -3]}
+    TextComponent: {"TextString": "Settings", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 36, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 343
+    TagComponent: {"Tag": "controls"}
+    Relationship: {"Parent": 10, "Order": 20}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [332, 66], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-306, 157]}
+    SpriteRendererComponent: {"Color": [1, 1, 1, 1], "Source": {"Type": "Texture", "Texture": "Art/Grey.png", "TilingFactor": 1}}
+    UINineSliceComponent: {"Borders": [20, 18, 20, 32], "BorderScale": 0.75}
+    UIButtonComponent: {"Images": [{"Source": {"Type": "None"}}, {"Source": {"Type": "Texture", "Texture": "Art/Yellow.png", "TilingFactor": 1}}, {"Source": {"Type": "Texture", "Texture": "Art/Yellow.png", "TilingFactor": 1}}, {"Source": {"Type": "None"}}, {"Source": {"Type": "Texture", "Texture": "Art/Yellow.png", "TilingFactor": 1}}], "Action": "controls", "TabOrder": 21, "Interactable": true, "Colors": [[1, 1, 1, 1], [1.16, 1.21, 1.25, 1], [0.78, 0.82, 0.86, 1], [0.62, 0.65, 0.72, 1], [1, 1, 1, 1]]}
+  - Entity: 344
+    TagComponent: {"Tag": "controls label"}
+    Relationship: {"Parent": 343, "Order": 0}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [322, 53], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [0, -3]}
+    TextComponent: {"TextString": "Controls", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 36, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 345
+    TagComponent: {"Tag": "quit"}
+    Relationship: {"Parent": 10, "Order": 21}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [332, 66], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-306, 235]}
+    SpriteRendererComponent: {"Color": [1, 1, 1, 1], "Source": {"Type": "Texture", "Texture": "Art/Grey.png", "TilingFactor": 1}}
+    UINineSliceComponent: {"Borders": [20, 18, 20, 32], "BorderScale": 0.75}
+    UIButtonComponent: {"Images": [{"Source": {"Type": "None"}}, {"Source": {"Type": "Texture", "Texture": "Art/Yellow.png", "TilingFactor": 1}}, {"Source": {"Type": "Texture", "Texture": "Art/Yellow.png", "TilingFactor": 1}}, {"Source": {"Type": "None"}}, {"Source": {"Type": "Texture", "Texture": "Art/Yellow.png", "TilingFactor": 1}}], "Action": "quit", "TabOrder": 22, "Interactable": true, "Colors": [[1, 1, 1, 1], [1.16, 1.21, 1.25, 1], [0.78, 0.82, 0.86, 1], [0.62, 0.65, 0.72, 1], [1, 1, 1, 1]]}
+  - Entity: 346
+    TagComponent: {"Tag": "quit label"}
+    Relationship: {"Parent": 345, "Order": 0}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [322, 53], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [0, -3]}
+    TextComponent: {"TextString": "Quit", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 36, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 11
+    TagComponent: {"Tag": "Settings"}
+    Relationship: {"Parent": 0, "Order": 11}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UICanvasComponent: {"ReferenceSize": [1280, 720], "SortOrder": 11, "Visible": true, "Enabled": true, "Modal": true, "Screen": {"Managed": true, "InitiallyOpen": false, "Cancel": 2, "EventOwner": 3}}
+  - Entity: 348
+    TagComponent: {"Tag": "Panel"}
+    Relationship: {"Parent": 11, "Order": 0}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [552, 516], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [0, 0]}
+    SpriteRendererComponent: {"Color": [1, 1, 1, 1], "Source": {"Type": "Texture", "Texture": "Art/Panel.png", "TilingFactor": 1}}
+    UINineSliceComponent: {"Borders": [24, 24, 24, 32], "BorderScale": 0.92}
+  - Entity: 349
+    TagComponent: {"Tag": "Outline"}
+    Relationship: {"Parent": 11, "Order": 1}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [550, 99], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-4, -184]}
+    TextComponent: {"TextString": "Settings", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 68, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 350
+    TagComponent: {"Tag": "Outline"}
+    Relationship: {"Parent": 11, "Order": 2}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [550, 99], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [4, -184]}
+    TextComponent: {"TextString": "Settings", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 68, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 351
+    TagComponent: {"Tag": "Outline"}
+    Relationship: {"Parent": 11, "Order": 3}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [550, 99], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-4, -176]}
+    TextComponent: {"TextString": "Settings", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 68, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 352
+    TagComponent: {"Tag": "Outline"}
+    Relationship: {"Parent": 11, "Order": 4}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [550, 99], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [4, -176]}
+    TextComponent: {"TextString": "Settings", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 68, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 353
+    TagComponent: {"Tag": "Outline"}
+    Relationship: {"Parent": 11, "Order": 5}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [550, 99], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-5, -180]}
+    TextComponent: {"TextString": "Settings", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 68, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 354
+    TagComponent: {"Tag": "Outline"}
+    Relationship: {"Parent": 11, "Order": 6}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [550, 99], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [5, -180]}
+    TextComponent: {"TextString": "Settings", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 68, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 355
+    TagComponent: {"Tag": "Outline"}
+    Relationship: {"Parent": 11, "Order": 7}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [550, 99], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [0, -185]}
+    TextComponent: {"TextString": "Settings", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 68, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 356
+    TagComponent: {"Tag": "Outline"}
+    Relationship: {"Parent": 11, "Order": 8}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [550, 99], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [0, -171]}
+    TextComponent: {"TextString": "Settings", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 68, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 357
+    TagComponent: {"Tag": "Settings"}
+    Relationship: {"Parent": 11, "Order": 9}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [550, 99], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [0, -180]}
+    TextComponent: {"TextString": "Settings", "Color": [1, 0.66, 0.028, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 68, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 12
+    TagComponent: {"Tag": "Controls"}
+    Relationship: {"Parent": 0, "Order": 12}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UICanvasComponent: {"ReferenceSize": [1280, 720], "SortOrder": 12, "Visible": true, "Enabled": true, "Modal": true, "Screen": {"Managed": true, "InitiallyOpen": false, "Cancel": 2, "EventOwner": 3}}
+  - Entity: 359
+    TagComponent: {"Tag": "Panel"}
+    Relationship: {"Parent": 12, "Order": 0}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [552, 516], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [0, 0]}
+    SpriteRendererComponent: {"Color": [1, 1, 1, 1], "Source": {"Type": "Texture", "Texture": "Art/Panel.png", "TilingFactor": 1}}
+    UINineSliceComponent: {"Borders": [24, 24, 24, 32], "BorderScale": 0.92}
+  - Entity: 360
+    TagComponent: {"Tag": "Outline"}
+    Relationship: {"Parent": 12, "Order": 1}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [550, 99], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-4, -184]}
+    TextComponent: {"TextString": "Controls", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 68, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 361
+    TagComponent: {"Tag": "Outline"}
+    Relationship: {"Parent": 12, "Order": 2}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [550, 99], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [4, -184]}
+    TextComponent: {"TextString": "Controls", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 68, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 362
+    TagComponent: {"Tag": "Outline"}
+    Relationship: {"Parent": 12, "Order": 3}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [550, 99], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-4, -176]}
+    TextComponent: {"TextString": "Controls", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 68, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 363
+    TagComponent: {"Tag": "Outline"}
+    Relationship: {"Parent": 12, "Order": 4}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [550, 99], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [4, -176]}
+    TextComponent: {"TextString": "Controls", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 68, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 364
+    TagComponent: {"Tag": "Outline"}
+    Relationship: {"Parent": 12, "Order": 5}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [550, 99], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-5, -180]}
+    TextComponent: {"TextString": "Controls", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 68, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 365
+    TagComponent: {"Tag": "Outline"}
+    Relationship: {"Parent": 12, "Order": 6}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [550, 99], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [5, -180]}
+    TextComponent: {"TextString": "Controls", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 68, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 366
+    TagComponent: {"Tag": "Outline"}
+    Relationship: {"Parent": 12, "Order": 7}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [550, 99], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [0, -185]}
+    TextComponent: {"TextString": "Controls", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 68, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 367
+    TagComponent: {"Tag": "Outline"}
+    Relationship: {"Parent": 12, "Order": 8}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [550, 99], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [0, -171]}
+    TextComponent: {"TextString": "Controls", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 68, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 368
+    TagComponent: {"Tag": "Controls"}
+    Relationship: {"Parent": 12, "Order": 9}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [550, 99], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [0, -180]}
+    TextComponent: {"TextString": "Controls", "Color": [1, 0.66, 0.028, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 68, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 13
+    TagComponent: {"Tag": "Paused"}
+    Relationship: {"Parent": 0, "Order": 13}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UICanvasComponent: {"ReferenceSize": [1280, 720], "SortOrder": 13, "Visible": true, "Enabled": true, "Modal": true, "Screen": {"Managed": true, "InitiallyOpen": false, "Cancel": 2, "EventOwner": 3}}
+  - Entity: 370
+    TagComponent: {"Tag": "Panel"}
+    Relationship: {"Parent": 13, "Order": 0}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [552, 516], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [0, 0]}
+    SpriteRendererComponent: {"Color": [1, 1, 1, 1], "Source": {"Type": "Texture", "Texture": "Art/Panel.png", "TilingFactor": 1}}
+    UINineSliceComponent: {"Borders": [24, 24, 24, 32], "BorderScale": 0.92}
+  - Entity: 371
+    TagComponent: {"Tag": "Outline"}
+    Relationship: {"Parent": 13, "Order": 1}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [550, 99], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-4, -184]}
+    TextComponent: {"TextString": "Paused", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 68, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 372
+    TagComponent: {"Tag": "Outline"}
+    Relationship: {"Parent": 13, "Order": 2}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [550, 99], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [4, -184]}
+    TextComponent: {"TextString": "Paused", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 68, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 373
+    TagComponent: {"Tag": "Outline"}
+    Relationship: {"Parent": 13, "Order": 3}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [550, 99], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-4, -176]}
+    TextComponent: {"TextString": "Paused", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 68, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 374
+    TagComponent: {"Tag": "Outline"}
+    Relationship: {"Parent": 13, "Order": 4}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [550, 99], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [4, -176]}
+    TextComponent: {"TextString": "Paused", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 68, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 375
+    TagComponent: {"Tag": "Outline"}
+    Relationship: {"Parent": 13, "Order": 5}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [550, 99], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-5, -180]}
+    TextComponent: {"TextString": "Paused", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 68, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 376
+    TagComponent: {"Tag": "Outline"}
+    Relationship: {"Parent": 13, "Order": 6}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [550, 99], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [5, -180]}
+    TextComponent: {"TextString": "Paused", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 68, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 377
+    TagComponent: {"Tag": "Outline"}
+    Relationship: {"Parent": 13, "Order": 7}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [550, 99], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [0, -185]}
+    TextComponent: {"TextString": "Paused", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 68, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 378
+    TagComponent: {"Tag": "Outline"}
+    Relationship: {"Parent": 13, "Order": 8}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [550, 99], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [0, -171]}
+    TextComponent: {"TextString": "Paused", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 68, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 379
+    TagComponent: {"Tag": "Paused"}
+    Relationship: {"Parent": 13, "Order": 9}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [550, 99], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [0, -180]}
+    TextComponent: {"TextString": "Paused", "Color": [1, 0.66, 0.028, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 68, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 14
+    TagComponent: {"Tag": "Game Over"}
+    Relationship: {"Parent": 0, "Order": 14}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UICanvasComponent: {"ReferenceSize": [1280, 720], "SortOrder": 14, "Visible": true, "Enabled": true, "Modal": true, "Screen": {"Managed": true, "InitiallyOpen": false, "Cancel": 2, "EventOwner": 3}}
+  - Entity: 381
+    TagComponent: {"Tag": "Panel"}
+    Relationship: {"Parent": 14, "Order": 0}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [552, 516], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-271, 0]}
+    SpriteRendererComponent: {"Color": [1, 1, 1, 1], "Source": {"Type": "Texture", "Texture": "Art/Panel.png", "TilingFactor": 1}}
+    UINineSliceComponent: {"Borders": [24, 24, 24, 32], "BorderScale": 0.92}
+  - Entity: 382
+    TagComponent: {"Tag": "Outline"}
+    Relationship: {"Parent": 14, "Order": 1}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [550, 99], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-275, -184]}
+    TextComponent: {"TextString": "Game Over", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 68, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 383
+    TagComponent: {"Tag": "Outline"}
+    Relationship: {"Parent": 14, "Order": 2}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [550, 99], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-267, -184]}
+    TextComponent: {"TextString": "Game Over", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 68, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 384
+    TagComponent: {"Tag": "Outline"}
+    Relationship: {"Parent": 14, "Order": 3}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [550, 99], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-275, -176]}
+    TextComponent: {"TextString": "Game Over", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 68, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 385
+    TagComponent: {"Tag": "Outline"}
+    Relationship: {"Parent": 14, "Order": 4}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [550, 99], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-267, -176]}
+    TextComponent: {"TextString": "Game Over", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 68, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 386
+    TagComponent: {"Tag": "Outline"}
+    Relationship: {"Parent": 14, "Order": 5}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [550, 99], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-276, -180]}
+    TextComponent: {"TextString": "Game Over", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 68, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 387
+    TagComponent: {"Tag": "Outline"}
+    Relationship: {"Parent": 14, "Order": 6}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [550, 99], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-266, -180]}
+    TextComponent: {"TextString": "Game Over", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 68, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 388
+    TagComponent: {"Tag": "Outline"}
+    Relationship: {"Parent": 14, "Order": 7}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [550, 99], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-271, -185]}
+    TextComponent: {"TextString": "Game Over", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 68, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 389
+    TagComponent: {"Tag": "Outline"}
+    Relationship: {"Parent": 14, "Order": 8}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [550, 99], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-271, -171]}
+    TextComponent: {"TextString": "Game Over", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 68, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 390
+    TagComponent: {"Tag": "Game Over"}
+    Relationship: {"Parent": 14, "Order": 9}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [550, 99], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-271, -180]}
+    TextComponent: {"TextString": "Game Over", "Color": [1, 0.66, 0.028, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 68, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 391
+    TagComponent: {"Tag": "volume"}
+    Relationship: {"Parent": 11, "Order": 10}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [332, 66], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [0, -62]}
+    SpriteRendererComponent: {"Color": [1, 1, 1, 1], "Source": {"Type": "Texture", "Texture": "Art/Grey.png", "TilingFactor": 1}}
+    UINineSliceComponent: {"Borders": [20, 18, 20, 32], "BorderScale": 0.75}
+    UIButtonComponent: {"Images": [{"Source": {"Type": "None"}}, {"Source": {"Type": "Texture", "Texture": "Art/Yellow.png", "TilingFactor": 1}}, {"Source": {"Type": "Texture", "Texture": "Art/Yellow.png", "TilingFactor": 1}}, {"Source": {"Type": "None"}}, {"Source": {"Type": "Texture", "Texture": "Art/Yellow.png", "TilingFactor": 1}}], "Action": "volume", "TabOrder": 11, "Interactable": true, "Colors": [[1, 1, 1, 1], [1.16, 1.21, 1.25, 1], [0.78, 0.82, 0.86, 1], [0.62, 0.65, 0.72, 1], [1, 1, 1, 1]]}
+  - Entity: 392
+    TagComponent: {"Tag": "volume label"}
+    Relationship: {"Parent": 391, "Order": 0}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [322, 53], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [0, -3]}
+    TextComponent: {"TextString": "Volume", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 36, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 393
+    TagComponent: {"Tag": "view"}
+    Relationship: {"Parent": 11, "Order": 11}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [332, 66], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [0, 24]}
+    SpriteRendererComponent: {"Color": [1, 1, 1, 1], "Source": {"Type": "Texture", "Texture": "Art/Grey.png", "TilingFactor": 1}}
+    UINineSliceComponent: {"Borders": [20, 18, 20, 32], "BorderScale": 0.75}
+    UIButtonComponent: {"Images": [{"Source": {"Type": "None"}}, {"Source": {"Type": "Texture", "Texture": "Art/Yellow.png", "TilingFactor": 1}}, {"Source": {"Type": "Texture", "Texture": "Art/Yellow.png", "TilingFactor": 1}}, {"Source": {"Type": "None"}}, {"Source": {"Type": "Texture", "Texture": "Art/Yellow.png", "TilingFactor": 1}}], "Action": "view", "TabOrder": 12, "Interactable": true, "Colors": [[1, 1, 1, 1], [1.16, 1.21, 1.25, 1], [0.78, 0.82, 0.86, 1], [0.62, 0.65, 0.72, 1], [1, 1, 1, 1]]}
+  - Entity: 394
+    TagComponent: {"Tag": "view label"}
+    Relationship: {"Parent": 393, "Order": 0}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [322, 53], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [0, -3]}
+    TextComponent: {"TextString": "Camera", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 36, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 395
+    TagComponent: {"Tag": "back"}
+    Relationship: {"Parent": 11, "Order": 12}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [332, 66], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [0, 157]}
+    SpriteRendererComponent: {"Color": [1, 1, 1, 1], "Source": {"Type": "Texture", "Texture": "Art/Grey.png", "TilingFactor": 1}}
+    UINineSliceComponent: {"Borders": [20, 18, 20, 32], "BorderScale": 0.75}
+    UIButtonComponent: {"Images": [{"Source": {"Type": "None"}}, {"Source": {"Type": "Texture", "Texture": "Art/Yellow.png", "TilingFactor": 1}}, {"Source": {"Type": "Texture", "Texture": "Art/Yellow.png", "TilingFactor": 1}}, {"Source": {"Type": "None"}}, {"Source": {"Type": "Texture", "Texture": "Art/Yellow.png", "TilingFactor": 1}}], "Action": "back", "TabOrder": 13, "Interactable": true, "Colors": [[1, 1, 1, 1], [1.16, 1.21, 1.25, 1], [0.78, 0.82, 0.86, 1], [0.62, 0.65, 0.72, 1], [1, 1, 1, 1]]}
+  - Entity: 396
+    TagComponent: {"Tag": "back label"}
+    Relationship: {"Parent": 395, "Order": 0}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [322, 53], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [0, -3]}
+    TextComponent: {"TextString": "Back", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 36, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 397
+    TagComponent: {"Tag": "Move     A / D   or   Left / Right"}
+    Relationship: {"Parent": 12, "Order": 10}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [529, 45], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [0, -87]}
+    TextComponent: {"TextString": "Move     A / D   or   Left / Right", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 31, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 398
+    TagComponent: {"Tag": "Jump     Space, W   or   Up"}
+    Relationship: {"Parent": 12, "Order": 11}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [529, 45], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [0, -32]}
+    TextComponent: {"TextString": "Jump     Space, W   or   Up", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 31, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 399
+    TagComponent: {"Tag": "Roll     S   or   Down"}
+    Relationship: {"Parent": 12, "Order": 12}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [529, 45], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [0, 23]}
+    TextComponent: {"TextString": "Roll     S   or   Down", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 31, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 400
+    TagComponent: {"Tag": "Pause     Esc       Restart     R"}
+    Relationship: {"Parent": 12, "Order": 13}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [529, 45], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [0, 78]}
+    TextComponent: {"TextString": "Pause     Esc       Restart     R", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 31, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 401
+    TagComponent: {"Tag": "close"}
+    Relationship: {"Parent": 12, "Order": 14}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [332, 66], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [0, 159]}
+    SpriteRendererComponent: {"Color": [1, 1, 1, 1], "Source": {"Type": "Texture", "Texture": "Art/Grey.png", "TilingFactor": 1}}
+    UINineSliceComponent: {"Borders": [20, 18, 20, 32], "BorderScale": 0.75}
+    UIButtonComponent: {"Images": [{"Source": {"Type": "None"}}, {"Source": {"Type": "Texture", "Texture": "Art/Yellow.png", "TilingFactor": 1}}, {"Source": {"Type": "Texture", "Texture": "Art/Yellow.png", "TilingFactor": 1}}, {"Source": {"Type": "None"}}, {"Source": {"Type": "Texture", "Texture": "Art/Yellow.png", "TilingFactor": 1}}], "Action": "close", "TabOrder": 15, "Interactable": true, "Colors": [[1, 1, 1, 1], [1.16, 1.21, 1.25, 1], [0.78, 0.82, 0.86, 1], [0.62, 0.65, 0.72, 1], [1, 1, 1, 1]]}
+  - Entity: 402
+    TagComponent: {"Tag": "close label"}
+    Relationship: {"Parent": 401, "Order": 0}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [322, 53], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [0, -3]}
+    TextComponent: {"TextString": "Back", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 36, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 403
+    TagComponent: {"Tag": "resume"}
+    Relationship: {"Parent": 13, "Order": 10}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [332, 66], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [0, -54]}
+    SpriteRendererComponent: {"Color": [1, 1, 1, 1], "Source": {"Type": "Texture", "Texture": "Art/Grey.png", "TilingFactor": 1}}
+    UINineSliceComponent: {"Borders": [20, 18, 20, 32], "BorderScale": 0.75}
+    UIButtonComponent: {"Images": [{"Source": {"Type": "None"}}, {"Source": {"Type": "Texture", "Texture": "Art/Yellow.png", "TilingFactor": 1}}, {"Source": {"Type": "Texture", "Texture": "Art/Yellow.png", "TilingFactor": 1}}, {"Source": {"Type": "None"}}, {"Source": {"Type": "Texture", "Texture": "Art/Yellow.png", "TilingFactor": 1}}], "Action": "resume", "TabOrder": 11, "Interactable": true, "Colors": [[1, 1, 1, 1], [1.16, 1.21, 1.25, 1], [0.78, 0.82, 0.86, 1], [0.62, 0.65, 0.72, 1], [1, 1, 1, 1]]}
+  - Entity: 404
+    TagComponent: {"Tag": "resume label"}
+    Relationship: {"Parent": 403, "Order": 0}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [322, 53], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [0, -3]}
+    TextComponent: {"TextString": "Resume", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 36, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 405
+    TagComponent: {"Tag": "restart"}
+    Relationship: {"Parent": 13, "Order": 11}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [332, 66], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [0, 33]}
+    SpriteRendererComponent: {"Color": [1, 1, 1, 1], "Source": {"Type": "Texture", "Texture": "Art/Grey.png", "TilingFactor": 1}}
+    UINineSliceComponent: {"Borders": [20, 18, 20, 32], "BorderScale": 0.75}
+    UIButtonComponent: {"Images": [{"Source": {"Type": "None"}}, {"Source": {"Type": "Texture", "Texture": "Art/Yellow.png", "TilingFactor": 1}}, {"Source": {"Type": "Texture", "Texture": "Art/Yellow.png", "TilingFactor": 1}}, {"Source": {"Type": "None"}}, {"Source": {"Type": "Texture", "Texture": "Art/Yellow.png", "TilingFactor": 1}}], "Action": "restart", "TabOrder": 12, "Interactable": true, "Colors": [[1, 1, 1, 1], [1.16, 1.21, 1.25, 1], [0.78, 0.82, 0.86, 1], [0.62, 0.65, 0.72, 1], [1, 1, 1, 1]]}
+  - Entity: 406
+    TagComponent: {"Tag": "restart label"}
+    Relationship: {"Parent": 405, "Order": 0}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [322, 53], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [0, -3]}
+    TextComponent: {"TextString": "Restart", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 36, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 407
+    TagComponent: {"Tag": "home"}
+    Relationship: {"Parent": 13, "Order": 12}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [332, 66], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [0, 148]}
+    SpriteRendererComponent: {"Color": [1, 1, 1, 1], "Source": {"Type": "Texture", "Texture": "Art/Grey.png", "TilingFactor": 1}}
+    UINineSliceComponent: {"Borders": [20, 18, 20, 32], "BorderScale": 0.75}
+    UIButtonComponent: {"Images": [{"Source": {"Type": "None"}}, {"Source": {"Type": "Texture", "Texture": "Art/Yellow.png", "TilingFactor": 1}}, {"Source": {"Type": "Texture", "Texture": "Art/Yellow.png", "TilingFactor": 1}}, {"Source": {"Type": "None"}}, {"Source": {"Type": "Texture", "Texture": "Art/Yellow.png", "TilingFactor": 1}}], "Action": "home", "TabOrder": 13, "Interactable": true, "Colors": [[1, 1, 1, 1], [1.16, 1.21, 1.25, 1], [0.78, 0.82, 0.86, 1], [0.62, 0.65, 0.72, 1], [1, 1, 1, 1]]}
+  - Entity: 408
+    TagComponent: {"Tag": "home label"}
+    Relationship: {"Parent": 407, "Order": 0}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [322, 53], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [0, -3]}
+    TextComponent: {"TextString": "Main Menu", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 36, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 409
+    TagComponent: {"Tag": "Result"}
+    Relationship: {"Parent": 14, "Order": 10}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [520, 73], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-271, -84]}
+    TextComponent: {"TextString": "0 m", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 50, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 410
+    TagComponent: {"Tag": "Record"}
+    Relationship: {"Parent": 14, "Order": 11}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [520, 53], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-271, -23]}
+    TextComponent: {"TextString": "Best", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 36, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 411
+    TagComponent: {"Tag": "retry"}
+    Relationship: {"Parent": 14, "Order": 12}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [332, 66], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-271, 75]}
+    SpriteRendererComponent: {"Color": [1, 1, 1, 1], "Source": {"Type": "Texture", "Texture": "Art/Grey.png", "TilingFactor": 1}}
+    UINineSliceComponent: {"Borders": [20, 18, 20, 32], "BorderScale": 0.75}
+    UIButtonComponent: {"Images": [{"Source": {"Type": "None"}}, {"Source": {"Type": "Texture", "Texture": "Art/Yellow.png", "TilingFactor": 1}}, {"Source": {"Type": "Texture", "Texture": "Art/Yellow.png", "TilingFactor": 1}}, {"Source": {"Type": "None"}}, {"Source": {"Type": "Texture", "Texture": "Art/Yellow.png", "TilingFactor": 1}}], "Action": "retry", "TabOrder": 13, "Interactable": true, "Colors": [[1, 1, 1, 1], [1.16, 1.21, 1.25, 1], [0.78, 0.82, 0.86, 1], [0.62, 0.65, 0.72, 1], [1, 1, 1, 1]]}
+  - Entity: 412
+    TagComponent: {"Tag": "retry label"}
+    Relationship: {"Parent": 411, "Order": 0}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [322, 53], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [0, -3]}
+    TextComponent: {"TextString": "Retry", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 36, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 413
+    TagComponent: {"Tag": "menu"}
+    Relationship: {"Parent": 14, "Order": 13}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [332, 66], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-271, 159]}
+    SpriteRendererComponent: {"Color": [1, 1, 1, 1], "Source": {"Type": "Texture", "Texture": "Art/Grey.png", "TilingFactor": 1}}
+    UINineSliceComponent: {"Borders": [20, 18, 20, 32], "BorderScale": 0.75}
+    UIButtonComponent: {"Images": [{"Source": {"Type": "None"}}, {"Source": {"Type": "Texture", "Texture": "Art/Yellow.png", "TilingFactor": 1}}, {"Source": {"Type": "Texture", "Texture": "Art/Yellow.png", "TilingFactor": 1}}, {"Source": {"Type": "None"}}, {"Source": {"Type": "Texture", "Texture": "Art/Yellow.png", "TilingFactor": 1}}], "Action": "menu", "TabOrder": 14, "Interactable": true, "Colors": [[1, 1, 1, 1], [1.16, 1.21, 1.25, 1], [0.78, 0.82, 0.86, 1], [0.62, 0.65, 0.72, 1], [1, 1, 1, 1]]}
+  - Entity: 414
+    TagComponent: {"Tag": "menu label"}
+    Relationship: {"Parent": 413, "Order": 0}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [322, 53], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [0, -3]}
+    TextComponent: {"TextString": "Main Menu", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 36, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 15
+    TagComponent: {"Tag": "HUD"}
+    Relationship: {"Parent": 0, "Order": 15}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UICanvasComponent: {"ReferenceSize": [1280, 720], "SortOrder": 15, "Visible": false, "Enabled": true, "Modal": false}
+  - Entity: 416
+    TagComponent: {"Tag": "Panel"}
+    Relationship: {"Parent": 15, "Order": 0}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [210, 72], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-500, -300]}
+    SpriteRendererComponent: {"Color": [0.021, 0.027, 0.077, 1], "Source": {"Type": "Texture", "Texture": "Art/Panel.png", "TilingFactor": 1}}
+    UINineSliceComponent: {"Borders": [24, 24, 24, 32], "BorderScale": 0.92}
+  - Entity: 417
+    TagComponent: {"Tag": "Distance"}
+    Relationship: {"Parent": 15, "Order": 1}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [200, 58], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-500, -303]}
+    TextComponent: {"TextString": "0 m", "Color": [1, 1, 1, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 40, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 418
+    TagComponent: {"Tag": "Panel"}
+    Relationship: {"Parent": 15, "Order": 2}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [154, 72], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-299, -300]}
+    SpriteRendererComponent: {"Color": [0.021, 0.027, 0.077, 1], "Source": {"Type": "Texture", "Texture": "Art/Panel.png", "TilingFactor": 1}}
+    UINineSliceComponent: {"Borders": [24, 24, 24, 32], "BorderScale": 0.92}
+  - Entity: 419
+    TagComponent: {"Tag": "Coin icon"}
+    Relationship: {"Parent": 15, "Order": 3}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [60, 60], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-342, -303]}
+    SpriteRendererComponent: {"Color": [1, 1, 1, 1], "Source": {"Type": "Texture", "Texture": "Art/Coin.png", "TilingFactor": 1}}
+  - Entity: 420
+    TagComponent: {"Tag": "Coins"}
+    Relationship: {"Parent": 15, "Order": 4}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [93, 53], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-276, -303]}
+    TextComponent: {"TextString": "0", "Color": [1, 0.66, 0.028, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 36, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 421
+    TagComponent: {"Tag": "Panel"}
+    Relationship: {"Parent": 15, "Order": 5}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [215, 72], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [340, -300]}
+    SpriteRendererComponent: {"Color": [0.021, 0.027, 0.077, 1], "Source": {"Type": "Texture", "Texture": "Art/Panel.png", "TilingFactor": 1}}
+    UINineSliceComponent: {"Borders": [24, 24, 24, 32], "BorderScale": 0.92}
+  - Entity: 422
+    TagComponent: {"Tag": "Best"}
+    Relationship: {"Parent": 15, "Order": 6}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [208, 45], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [340, -303]}
+    TextComponent: {"TextString": "Best  0 m", "Color": [1, 1, 1, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 31, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
+  - Entity: 423
+    TagComponent: {"Tag": "pause"}
+    Relationship: {"Parent": 15, "Order": 7}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [138, 68], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [536, -300]}
+    SpriteRendererComponent: {"Color": [1, 1, 1, 1], "Source": {"Type": "Texture", "Texture": "Art/Grey.png", "TilingFactor": 1}}
+    UINineSliceComponent: {"Borders": [20, 18, 20, 32], "BorderScale": 0.75}
+    UIButtonComponent: {"Images": [{"Source": {"Type": "None"}}, {"Source": {"Type": "Texture", "Texture": "Art/Yellow.png", "TilingFactor": 1}}, {"Source": {"Type": "Texture", "Texture": "Art/Yellow.png", "TilingFactor": 1}}, {"Source": {"Type": "None"}}, {"Source": {"Type": "Texture", "Texture": "Art/Yellow.png", "TilingFactor": 1}}], "Action": "pause", "EventOwner": 3, "PointerOnly": true, "TabOrder": 8, "Interactable": true, "Colors": [[1, 1, 1, 1], [1.16, 1.21, 1.25, 1], [0.78, 0.82, 0.86, 1], [0.62, 0.65, 0.72, 1], [1, 1, 1, 1]]}
+  - Entity: 424
+    TagComponent: {"Tag": "pause label"}
+    Relationship: {"Parent": 423, "Order": 0}
+    TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
+    UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [128, 44], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [0, -3]}
+    TextComponent: {"TextString": "Pause", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
+    UITextStyleComponent: {"Size": 30, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}

@@ -80,7 +80,7 @@ struct SubmittedDirectional
 struct LocalLightingMetrics
 {
     double CollectionMilliseconds=0, UploadMilliseconds=0, CullMilliseconds=0, ForwardMilliseconds=0, ShadowMilliseconds=0;
-    uint64_t LightBytes=0, TileBytes=0, Candidates=0, OverflowTiles=0;
+    uint64_t LightBytes=0, TileBytes=0, Candidates=0, DenseTiles=0;
     unsigned Count=0, Tiles=0;
     double SpotShadowMilliseconds=0;
     uint64_t SpotShadowBytes=0;
@@ -131,7 +131,7 @@ struct SceneSubmission
     bool ForceLocalLightCulling = false; // Qualification of the small-light crossover.
     bool LocalLightCulling = true; // Transient full-loop comparison/profiling control.
     unsigned ShadowView = 0; // Transient CSM inspection; never authored.
-    unsigned LocalLightingView = 0; // 1 local radiance, 2 tile occupancy, 3 overflow.
+    unsigned LocalLightingView = 0; // 1 local radiance, 2 tile occupancy, 3 more than 64 candidates.
     SurfaceView Debug = SurfaceView::Shaded;
     bool CaptureRadiance = false; // Private FP32 mesh/sky view before display processing.
     std::optional<float> PlanarClipHeight; // Clip only reflected-view shading, independently of shadow fitting.

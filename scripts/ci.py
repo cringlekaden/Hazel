@@ -112,12 +112,12 @@ def package(config):
     for profile in ('software', 'gl41'):
         dispatch('test-packages', '--profile', profile, graphics=True)
     from internal.game_tests import PROJECTS
-    for name, project in {**PROJECTS, 'NightFlight': hz.ROOT/'examples/NightFlight/NightFlight.hproj'}.items():
+    for name, project in PROJECTS.items():
         dispatch('package', '--app', 'Nutella', '--project', project, '--name', name, '--output', 'dist/games')
     for profile in ('software', 'gl41'):
         dispatch('test-games', '--config', config, '--packages', '--profile', profile, graphics=True)
     dispatch('package-tooling')
-    publish(smoke, report)
+    publish(report)
 
 
 if __name__ == '__main__':

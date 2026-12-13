@@ -54,7 +54,12 @@ inline void MeshCacheChecks(const std::filesystem::path &assets, const std::file
     catch (const std::exception &) { rejected = true; }
     Check(rejected, "Package audit accepted an invalid override");
     broken.GetComponent<MeshRendererComponent>().Mesh = overrideBinding.Mesh;
+    rejected = false;
+    try { scene->ValidateMeshes(); }
+    catch (const std::exception &) { rejected = true; }
+    Check(rejected, "Scene audit reused a mesh without validating its per-instance override");
     overrideBinding.Materials.clear();
+    scene->ValidateMeshes();
     errors.clear();
     partial = SceneRenderer::Collect(*scene, {}, {}, false, &errors);
     Check(partial.Meshes.size() == meshCount + 2 && errors.empty(),
@@ -68,12 +73,17 @@ inline void MeshCacheChecks(const std::filesystem::path &assets, const std::file
     definition.Textures[0].Image = image;
     FileSystem::WriteFileAtomically(assets / material, [&](auto& out) { out << WriteMaterialText(definition); });
     overrideBinding.Materials[good.Slots.front().ID] = material;
+    scene->ValidateMeshes();
     auto previousMaterial = cache->Material(material).Accepted;
     Check(bool(previousMaterial), "Recovery material failed initial admission");
     for (bool missing : {false, true})
     {
         if (missing) std::filesystem::remove(assets / image);
         else FileSystem::WriteFileAtomically(assets / image, [](auto& out) { out << "truncated"; });
+        rejected = false;
+        try { scene->ValidateMeshes(); }
+        catch (const std::exception &) { rejected = true; }
+        Check(rejected, "New scene audit retained stale material dependencies");
         cache->Refresh();
         errors.clear();
         partial = SceneRenderer::Collect(*scene, {}, {}, false, &errors);

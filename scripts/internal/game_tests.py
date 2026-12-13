@@ -13,7 +13,7 @@ from internal.testing.desktop import Desktop
 from internal.tests import software_driver
 from internal import dotnet
 
-GAMES=('VesperPost','CairnRelay','Tutorial')
+GAMES=('Platformer','EndlessRunner','Tutorial')
 PROJECTS={name:hz.ROOT/('tests/fixtures' if name=='Tutorial' else 'examples')/name/(name+'.hproj') for name in GAMES}
 GAME_RUNTIME_TIMEOUT={'Debug':480,'Release':240}
 
@@ -103,7 +103,7 @@ def game_tests(configuration,profile,packages,output):
             env.update(HAZEL_RESOURCES=str(resources), HAZEL_DOTNET=str(resources/'Scripts/dotnet'),
                        HAZEL_DATA=str(working/'native data'))
             with (logs/'RuntimeSmoke.log').open('w',encoding='utf-8') as stream:
-                result=subprocess.run([str(native),str(PROJECTS['VesperPost']),str(PROJECTS['CairnRelay']),str(shots),str(PROJECTS['Tutorial'])],cwd=working,env=env,stdout=stream,stderr=subprocess.STDOUT,timeout=GAME_RUNTIME_TIMEOUT[configuration])
+                result=subprocess.run([str(native),str(PROJECTS['Platformer']),str(PROJECTS['EndlessRunner']),str(shots),str(PROJECTS['Tutorial'])],cwd=working,env=env,stdout=stream,stderr=subprocess.STDOUT,timeout=GAME_RUNTIME_TIMEOUT[configuration])
             if result.returncode:raise RuntimeError(f'Game runtime regression (exit {result.returncode}):\n'+(logs/'RuntimeSmoke.log').read_text(errors='replace'))
             for capture in shots.glob('*.ppm'):ppm_to_png(capture)
         roots=[]
@@ -126,7 +126,7 @@ def game_tests(configuration,profile,packages,output):
                     isolated.update(HAZEL_RESOURCES=str(resources), HAZEL_DOTNET=str(resources/'Scripts/dotnet'),
                                     HAZEL_DATA=str(working/'packaged native data'))
                     with (logs/'PackagedRuntimeSmoke.log').open('w',encoding='utf-8') as stream:
-                        result=subprocess.run([str(probe),str(descriptors['VesperPost']),str(descriptors['CairnRelay']),str(shots),str(descriptors['Tutorial'])],cwd=working,env=isolated,stdout=stream,stderr=subprocess.STDOUT,timeout=GAME_RUNTIME_TIMEOUT[configuration])
+                        result=subprocess.run([str(probe),str(descriptors['Platformer']),str(descriptors['EndlessRunner']),str(shots),str(descriptors['Tutorial'])],cwd=working,env=isolated,stdout=stream,stderr=subprocess.STDOUT,timeout=GAME_RUNTIME_TIMEOUT[configuration])
                     if result.returncode:raise RuntimeError('Extracted game runtime regression:\n'+(logs/'PackagedRuntimeSmoke.log').read_text(errors='replace'))
                     for capture in shots.glob('*.ppm'):ppm_to_png(capture)
                 for index,game in enumerate(GAMES):

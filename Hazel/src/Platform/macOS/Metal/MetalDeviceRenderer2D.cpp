@@ -13,6 +13,7 @@
 #include "Hazel/Renderer/Drawing/Renderer2DQuad.h"
 #include "Hazel/Renderer/Drawing/Renderer3DUniforms.h"
 #include <algorithm>
+#include <bitset>
 #include <chrono>
 #include <cstring>
 #include <set>
@@ -22,6 +23,9 @@
 
 namespace Hazel {
 namespace {
+// Count, occupied words and one bit per local light. Match both shaders.
+static_assert(MaxLocalLights == 320);
+constexpr unsigned LightTileTexels = 3;
 size_t ColorRow(uint32_t width) { return (width * 16 + 255) & ~size_t(255); }
 size_t ScalarRow(uint32_t width) { return (size_t(width) * 4 + 255) & ~size_t(255); }
 void Check(bool value, const char* message) { if (!value) throw std::runtime_error(message); }
@@ -125,10 +129,28 @@ void MetalRenderer2DFrame::ResolveAmbientOcclusionTimings()
         pass->Resolve();
         if (audit && pass->Timing && pass->Timing->Valid) {
             const auto& t = *pass->Timing;
-            std::printf("PAV_LIGHT frame=%llu forward_ms=%.6f csm_ms=%.6f spot_ms=%.6f point_ms=%.6f cull_ms=%.6f upload_ms=%.6f candidates=%llu tiles=%llu overflows=%llu\n",
+            // Read the completed tile buffer only during profiling. A listed
+            // light still has to pass range, cone and surface tests per sample.
+            size_t listed = pass->Count;
+            if (pass->Tiled) {
+                constexpr unsigned words = MaxLocalLights / 32;
+                std::array<uint32_t, words> visible{};
+                for (size_t y = 0; y < pass->Tiles->height(); ++y) {
+                    const auto* row = static_cast<const uint8_t*>(pass->TileStorage->contents()) + y * pass->RowBytes;
+                    for (size_t x = 0; x < pass->Tiles->width() / LightTileTexels; ++x) {
+                        std::array<uint32_t, words> mask;
+                        std::memcpy(mask.data(), row + x * LightTileTexels * 16 + 8, sizeof(mask));
+                        for (unsigned i = 0; i < words; ++i) visible[i] |= mask[i];
+                    }
+                }
+                listed = 0;
+                for (auto bits : visible) listed += std::bitset<32>(bits).count();
+            }
+            std::printf("PAV_LIGHT frame=%llu forward_ms=%.6f csm_ms=%.6f spot_ms=%.6f point_ms=%.6f cull_ms=%.6f upload_ms=%.6f candidates=%llu tiles=%llu dense=%llu lights=%u listed=%zu point_maps=%u tile_bytes=%zu\n",
                 (unsigned long long)ProfileSerial,t.ForwardMilliseconds,t.ShadowMilliseconds,t.SpotShadowMilliseconds,
                 t.PointShadowMilliseconds,t.CullMilliseconds,t.UploadMilliseconds,(unsigned long long)t.Candidates,
-                (unsigned long long)t.Tiles,(unsigned long long)t.OverflowTiles);
+                (unsigned long long)t.Tiles,(unsigned long long)t.DenseTiles,pass->Count,listed,
+                unsigned(pass->PointShadowed),size_t(pass->TileStorage->length()));
         }
     }
     if (VisibilityCounts) {
@@ -284,13 +306,13 @@ void MetalLocalLightPass::Resolve()
         if (!entries[8].timestamp || entries[9].timestamp < entries[8].timestamp) return;
         Timing->PointShadowMilliseconds = double(entries[9].timestamp - entries[8].timestamp) * 1000 / double(Frequency);
     }
-    Timing->CullMilliseconds=0;Timing->OverflowTiles=0;Timing->Candidates=0;Timing->Tiles=0;
+    Timing->CullMilliseconds=0;Timing->DenseTiles=0;Timing->Candidates=0;Timing->Tiles=0;
     if(Tiled) {
         if(!entries[0].timestamp || entries[1].timestamp<entries[0].timestamp)return;
         Timing->CullMilliseconds=double(entries[1].timestamp-entries[0].timestamp)*1000/double(Frequency);
-        for(size_t y=0;y<Tiles->height();++y)for(size_t x=0;x<Tiles->width()/17;++x) {
-            uint32_t count;std::memcpy(&count,static_cast<const uint8_t*>(TileStorage->contents())+y*RowBytes+x*17*16,4);
-            Timing->Candidates+=count;Timing->OverflowTiles+=count>64?1:0;++Timing->Tiles;
+        for(size_t y=0;y<Tiles->height();++y)for(size_t x=0;x<Tiles->width()/LightTileTexels;++x) {
+            uint32_t count;std::memcpy(&count,static_cast<const uint8_t*>(TileStorage->contents())+y*RowBytes+x*LightTileTexels*16,4);
+            Timing->Candidates+=count;Timing->DenseTiles+=count>64?1:0;++Timing->Tiles;
         }
     }
     Timing->LightBytes=Buffer->length();Timing->TileBytes=TileStorage->length();Timing->Valid=true;
@@ -657,7 +679,7 @@ void MetalDevice::PrepareRenderer2DFrame(const std::shared_ptr<MetalRenderer2DFr
         const unsigned tx=(quad->Width+pass->TileSize-1)/pass->TileSize,ty=(quad->Height+pass->TileSize-1)/pass->TileSize;
         auto descriptor=NS::TransferPtr(MTL::TextureDescriptor::alloc()->init());
         descriptor->setTextureType(MTL::TextureType2D);descriptor->setPixelFormat(MTL::PixelFormatRGBA32Uint);
-        descriptor->setWidth(pass->Tiled?tx*17:1);descriptor->setHeight(pass->Tiled?ty:1);
+        descriptor->setWidth(pass->Tiled?tx*LightTileTexels:1);descriptor->setHeight(pass->Tiled?ty:1);
         descriptor->setStorageMode(MTL::StorageModeShared);descriptor->setUsage(MTL::TextureUsageShaderRead|MTL::TextureUsageShaderWrite);
         const size_t alignment=m_Device->minimumLinearTextureAlignmentForPixelFormat(MTL::PixelFormatRGBA32Uint);
         const size_t row=(descriptor->width()*16+alignment-1)/alignment*alignment;

@@ -31,7 +31,7 @@ def generate(root):
         arguments=ET.SubElement(launch,'CommandLineArguments')
         # Xcode expands SRCROOT at launch; no personal checkout path is stored.
         if name=='Nutella': ET.SubElement(arguments,'CommandLineArgument',argument='--project',isEnabled='YES')
-        relative='../../examples/VesperPost/VesperPost.hproj' if name=='Hazelnut' else '../examples/VesperPost/VesperPost.hproj'
+        relative='../../examples/Platformer/Platformer.hproj' if name=='Hazelnut' else '../examples/Platformer/Platformer.hproj'
         ET.SubElement(arguments,'CommandLineArgument',argument='"$(SRCROOT)/'+relative+'"',isEnabled='YES')
         ET.SubElement(scheme,'AnalyzeAction',buildConfiguration='Debug')
         ET.SubElement(scheme,'ArchiveAction',buildConfiguration='Release',revealArchiveInOrganizer='YES')

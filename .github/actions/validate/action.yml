@@ -73,24 +73,16 @@ runs:
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       if: steps.previews.outputs.publish == 'true'
       with:
-        name: VesperPost-${{ runner.os }}-x64-${{ github.sha }}
-        path: dist/downloads/VesperPost-*
+        name: Platformer-${{ runner.os }}-x64-${{ github.sha }}
+        path: dist/downloads/Platformer-*
         compression-level: 0
         retention-days: 14
         if-no-files-found: error
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       if: steps.previews.outputs.publish == 'true'
       with:
-        name: CairnRelay-${{ runner.os }}-x64-${{ github.sha }}
-        path: dist/downloads/CairnRelay-*
-        compression-level: 0
-        retention-days: 14
-        if-no-files-found: error
-    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-      if: steps.previews.outputs.publish == 'true'
-      with:
-        name: NightFlight-${{ runner.os }}-x64-${{ github.sha }}
-        path: dist/downloads/NightFlight-*
+        name: EndlessRunner-${{ runner.os }}-x64-${{ github.sha }}
+        path: dist/downloads/EndlessRunner-*
         compression-level: 0
         retention-days: 14
         if-no-files-found: error

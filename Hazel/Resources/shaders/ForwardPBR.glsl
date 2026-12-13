@@ -1159,16 +1159,30 @@ void main(){
         int localCount=int(u_LocalMeta.x),listCount=localCount;
 #ifdef HZ_METAL
         ivec2 tile=ivec2(gl_FragCoord.xy)/int(u_LocalMeta.w);
-        // 17 uint4 texels: count followed by up to 64 indices. Overflow uses all lights.
+        // LocalLightCull stores membership in submission order. Consume only set
+        // bits, skipping empty 32-light words. Full tiles already have that order.
+        tile.x*=3;
         bool useTiles=(localCount>8||u_LocalMeta.z<0)&&u_LocalMeta.z<.5;
-        uint tileCount=useTiles?texelFetch(u_LightTiles,ivec2(tile.x*17,tile.y),0).x:0u;
-        bool tiled=useTiles && tileCount<=64u;
-        if(tiled)listCount=int(tileCount);
+        uvec4 header=useTiles?texelFetch(u_LightTiles,tile,0):uvec4(0);
+        uint tileCount=header.x;
+        if(useTiles)listCount=int(tileCount);
+        uint occupied=header.y, bits=0u;
+        int word=0;
 #endif
         if(dot(directFrame,V)>0)for(int entry=0;entry<listCount;++entry){
             int index=entry;
 #ifdef HZ_METAL
-            if(tiled){int word=entry+1;uvec4 packed=texelFetch(u_LightTiles,ivec2(tile.x*17+word/4,tile.y),0);index=int(packed[word%4]);}
+            if(listCount<localCount){
+                if(bits==0u){
+                    word=findLSB(occupied);
+                    occupied&=occupied-1u;
+                    int slot=word+2;
+                    uvec4 packed=slot<4?header:texelFetch(u_LightTiles,tile+ivec2(slot/4,0),0);
+                    bits=packed[slot%4];
+                }
+                index=word*32+findLSB(bits);
+                bits&=bits-1u;
+            }
 #endif
             vec4 positionRange=u_LocalLights[index*3],incidentInner=u_LocalLights[index*3+1],directionOuter=u_LocalLights[index*3+2];
             vec3 delta=positionRange.xyz-v_Position;

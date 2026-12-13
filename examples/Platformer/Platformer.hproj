@@ -1,0 +1,17 @@
+Project:
+  Version: 1
+  AuthoringVersion: 1
+  ScriptProject: Platformer
+  Name: Platformer
+  SaveNamespace: hazel.Platformer
+  Application:
+    DisplayName: Platformer
+    Icon: Art/hud_player_yellow.png
+    Splash: Hazel
+  StartScene: Scenes/Menu.hazel
+  AssetDirectory: Assets
+  ScriptModulePath: Scripts/Binaries/Platformer.dll
+  NewSceneDefaults:
+    Projection: Orthographic
+    Navigation: Planar
+    Presentation: {Mode: DisplayReferred, Background: [0.539, 0.752, 1, 1]}

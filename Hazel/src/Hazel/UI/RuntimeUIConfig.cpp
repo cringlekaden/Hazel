@@ -321,7 +321,7 @@ static void Write(YAML::Emitter &out, const UINineSliceComponent &v)
 }
 UIButtonComponent ReadUIButtonComponent(const YAML::Node &n)
 {
-    Keys(n, {"Action", "TabOrder", "Interactable", "Colors", "Images", "Kind", "InitiallyChecked", "Indicator", "Group", "EventOwner"});
+    Keys(n, {"Action", "TabOrder", "Interactable", "PointerOnly", "Colors", "Images", "Kind", "InitiallyChecked", "Indicator", "Group", "EventOwner"});
     UIButtonComponent v;
     if(n["Kind"]){auto kind=n["Kind"].as<unsigned>();if(kind>4)throw std::invalid_argument("Invalid UI control kind");v.Kind=GameUI::ControlKind(kind);}
     if(n["InitiallyChecked"])v.InitiallyChecked=n["InitiallyChecked"].as<bool>();
@@ -332,6 +332,7 @@ UIButtonComponent ReadUIButtonComponent(const YAML::Node &n)
         v.Action = n["Action"].as<std::string>();
     if (n["TabOrder"])
         v.TabOrder = n["TabOrder"].as<int>();
+    if (n["PointerOnly"]) v.PointerOnly = n["PointerOnly"].as<bool>();
     if (n["Interactable"])
         v.Interactable = n["Interactable"].as<bool>();
     if (v.Action.size() > 128 || v.Action.find('\0') != std::string::npos)
@@ -369,6 +370,7 @@ static void Write(YAML::Emitter &out, const UIButtonComponent &v)
     Write(out, v.TabOrder);
     out << YAML::Key << "Interactable" << YAML::Value;
     Write(out, v.Interactable);
+    if (v.PointerOnly) out << YAML::Key << "PointerOnly" << YAML::Value << true;
     out << YAML::Key << "Colors" << YAML::Value << YAML::BeginSeq;
     for (auto c : v.Colors)
         Write(out, c);

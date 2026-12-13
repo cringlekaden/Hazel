@@ -1,0 +1,9 @@
+FontFamily:
+  Version: 1
+  Name: Lilita One
+  Faces:
+    Regular:
+      File: Fonts/LilitaOne-Regular.ttf
+      Notices: [Fonts/OFL.txt]
+  Required: 'Endless Runner 0123456789%'
+  Sample: Level Select

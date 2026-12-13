@@ -11,6 +11,8 @@
             InternalCalls.Input_GetPrimaryCameraPlanarBasis(out forward, out right);
 
         public static bool IsMouseButtonDown(MouseCode button) { return InternalCalls.Input_IsMouseButtonDown(button); }
+        /// <summary>Window coordinates for relative movement while gameplay owns the mouse.</summary>
+        public static bool GetMousePosition(out Vector2 position) => InternalCalls.Input_GetMousePosition(out position);
         // Ray intersection with world z=0, valid only inside the active runtime viewport.
         public static bool GetMouseWorldPosition(out Vector2 position) { return InternalCalls.Input_GetMouseWorldPosition(out position); }
 

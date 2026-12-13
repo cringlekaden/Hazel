@@ -8,8 +8,8 @@
 namespace Hazel::Import
 {
 // Retained decoded texels are budgeted independently from parser and decoder scratch.
-inline constexpr std::size_t MaxImportedImageBytes = 256 * 1024 * 1024;
-inline constexpr std::size_t MaxImportedPayloadBytes = 320 * 1024 * 1024;
+inline constexpr std::size_t MaxImportedImageBytes = 512 * 1024 * 1024;
+inline constexpr std::size_t MaxImportedPayloadBytes = 640 * 1024 * 1024;
 
 // Format-independent producer boundary: owned CPU values, no parser handles/GL.
 struct ImportedImageData

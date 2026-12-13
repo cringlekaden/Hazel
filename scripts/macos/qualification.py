@@ -62,7 +62,7 @@ def games(configuration,profile,packages,output):
         for project in projects.values():hz.script_build(project,configuration)
         base=hz.binaries(configuration)
         env=environment(working,base/'Nutella/Resources')
-        evidence=logged([base/'MigrationExampleGamesSmoke/MigrationExampleGamesSmoke',projects['VesperPost'],projects['CairnRelay'],
+        evidence=logged([base/'MigrationExampleGamesSmoke/MigrationExampleGamesSmoke',projects['Platformer'],projects['EndlessRunner'],
                         logs/'captures',projects['Tutorial']],working,env,logs/'RuntimeSmoke.log')
         print('\n'.join(line for line in evidence.splitlines() if line.startswith('PASS:')),flush=True)
     print('PASS: native Apple example startup/render/UI/transition fixtures; product desktop interaction is separate acceptance',flush=True)
@@ -85,7 +85,7 @@ def packaged_games(output):
         hz.copy_changed(hz.binaries('Release')/'MigrationExampleGamesSmoke/MigrationExampleGamesSmoke',probe)
         sign(probe)
         env=environment(working,contents/'Resources');env['DYLD_PRINT_LIBRARIES']='1'
-        text=logged(isolation_command([probe,projects['VesperPost'],projects['CairnRelay'],working/'captures',
+        text=logged(isolation_command([probe,projects['Platformer'],projects['EndlessRunner'],working/'captures',
                     projects['Tutorial']]),cwd,env,logs/'PackagedRuntimeSmoke.log')
         if any(str(hz.ROOT) in line or '/opt/homebrew/' in line for line in text.splitlines() if line.startswith(('dyld[','LOADED_IMAGE '))):
             raise RuntimeError('Packaged example fixture loaded producer native libraries')

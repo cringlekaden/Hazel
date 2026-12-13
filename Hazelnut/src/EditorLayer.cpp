@@ -743,7 +743,7 @@ namespace Hazel {
                         m_RenderView.LocalLightingView = 0;
                     int lights = int(m_RenderView.LocalLightingView);
                     if (ImGui::Combo("View", &lights,
-                                     tiled ? "Shaded\0Local radiance\0Tile occupancy\0Tile overflow\0"
+                                     tiled ? "Shaded\0Local radiance\0Tile occupancy\0Tiles above 64 lights\0"
                                            : "Shaded\0Local radiance\0"))
                         m_RenderView.LocalLightingView = unsigned(lights);
                     if (!tiled)
@@ -769,9 +769,9 @@ namespace Hazel {
                     if (metrics.Valid) {
                         ImGui::Text("Cull %.3f / forward %.3f GPU ms", metrics.CullMilliseconds,
                                     metrics.ForwardMilliseconds);
-                        ImGui::Text("%u tiles / %llu candidates / %llu overflow", metrics.Tiles,
+                        ImGui::Text("%u tiles / %llu candidates / %llu above 64", metrics.Tiles,
                                     (unsigned long long)metrics.Candidates,
-                                    (unsigned long long)metrics.OverflowTiles);
+                                    (unsigned long long)metrics.DenseTiles);
                         ImGui::Text("Lights %.1f KiB / lists %.2f MiB", double(metrics.LightBytes) / 1024,
                                     double(metrics.TileBytes) / (1024 * 1024));
                     }

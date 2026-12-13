@@ -1,0 +1,8 @@
+Project:
+  Name: Surveyor
+  SaveNamespace: hazel.Surveyor
+  StartScene: Scenes/Binding.hazel
+  AssetDirectory: Assets
+  ScriptModulePath: Scripts/Binaries/Surveyor.dll
+
+  CollisionLayers: [World, Layer1, Layer2, Surveyor]

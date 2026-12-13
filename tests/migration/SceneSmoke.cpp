@@ -1,4 +1,7 @@
 #include "Hazel/Core/Resources.h"
+#ifdef HZ_PLATFORM_WINDOWS
+#include "Platform/Windows/WindowsCommandLine.h"
+#endif
 #include "Hazel/Core/FileSystem.h"
 // Scene/entity ownership regressions; CPU-only until explicit renderer gates.
 #include "Hazel/Core/Log.h"
@@ -421,8 +424,20 @@ int main(int argc,char** argv) {
             Check(rejected && !standalone->IsRunning(),"Scene play with unavailable managed engine was not rejected cleanly");
         }
         Check(argc==3 || argc==4,"Usage: SceneSmoke Core.dll Fixture.dll [InvalidCallback.dll]");
-        ManagedChecks(std::filesystem::absolute(std::filesystem::u8path(argv[1])),std::filesystem::absolute(std::filesystem::u8path(argv[2])), fixture,
-                      argc == 4 ? std::filesystem::absolute(std::filesystem::u8path(argv[3])) : std::filesystem::path{});
+        // The invalid-callback fixture is under a Unicode temporary directory.
+        // Windows CRT argv uses the active code page, not UTF-8.
+#ifdef HZ_PLATFORM_WINDOWS
+        (void)argv;
+        const auto arguments = WindowsCommandLineUTF8();
+        Check(arguments.size() == static_cast<size_t>(argc), "Unexpected Windows command line");
+#else
+        const auto arguments = argv;
+#endif
+        auto absoluteArgument = [&](int index) {
+            return std::filesystem::absolute(std::filesystem::u8path(arguments[index]));
+        };
+        ManagedChecks(absoluteArgument(1), absoluteArgument(2), fixture,
+                      argc == 4 ? absoluteArgument(3) : std::filesystem::path{});
         std::cout<<"PASS: entity validity, UUID/tag initialization, live scene copy/duplicate sanitation and simulation stop/restart\n"; return 0;
     } catch(const std::exception& error) { std::cerr<<"FAIL: "<<error.what()<<'\n'; ScriptEngine::Shutdown(); return 1; }
 }

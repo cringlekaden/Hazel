@@ -1,0 +1,13 @@
+Project:
+  Version: 1
+  AuthoringVersion: 1
+  ScriptProject: EndlessRunner
+  Name: EndlessRunner
+  SaveNamespace: hazel.EndlessRunner
+  Application:
+    DisplayName: Endless Runner
+    Icon: Art/Coin.png
+    Splash: Hazel
+  StartScene: Scenes/City.hazel
+  AssetDirectory: Assets
+  ScriptModulePath: Scripts/Binaries/EndlessRunner.dll

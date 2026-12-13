@@ -74,6 +74,23 @@ def revised_skeletal_take(run, descriptor, assets, working):
     invoke(command, 'clip changed or disappeared')
     if library.read_bytes() != accepted:
         raise RuntimeError('Ambiguous edited names replaced the accepted library')
+    # 2.9f * (1.f / 2.9f) rounds down. Keep the file duration exact
+    # while the normal strict reader checks the final normalized key.
+    document['animations'].pop()
+    take['channels'].extend(other['channels'])
+    timed = bytearray(binary)
+    for index in {s['input'] for s in take['samplers']}:
+        accessor = document['accessors'][index]
+        view = document['bufferViews'][accessor['bufferView']]
+        offset = 8 + view.get('byteOffset', 0) + accessor.get('byteOffset', 0)
+        struct.pack_into('<f', timed, offset + 4 * (accessor['count'] - 1), 2.9)
+        accessor['max'] = [2.9]
+    pack_fixture(source, document, timed)
+    invoke(['import-clips', descriptor, source, 'Endpoint.hclips', rig.relative_to(assets)])
+    endpoint = (assets / 'Endpoint.hclips').read_bytes()
+    start = endpoint.index(b'HZSKEL02') + 12
+    if endpoint[start:start+4] != struct.pack('<f', 2.9):
+        raise RuntimeError('Endpoint correction changed the source duration')
     print('PASS: revised named clip, later rename and ambiguous edit retention', flush=True)
 
 
@@ -376,6 +393,29 @@ def reference_imports(configuration, working, env):
             (gltf_root/name).write_bytes(pixels)
             image['uri'] = name
     external.write_text(json.dumps(document), encoding='utf-8')
+    # A large external buffer crosses both the old bundle and parser arena
+    # ceilings. Keep the original accessors, extend unreferenced tail padding.
+    large = copy.deepcopy(document)
+    large_source = gltf_root/'Large.gltf'
+    large_buffer = gltf_root/'Large.bin'
+    large_buffer.write_bytes(buffer_bytes)
+    with large_buffer.open('ab') as stream:
+        stream.truncate(65 * 1024 * 1024)
+    large['buffers'][0].update(uri=large_buffer.name, byteLength=large_buffer.stat().st_size)
+    large_source.write_text(json.dumps(large), encoding='utf-8')
+    result = run(['import-gltf', descriptor, large_source, 'Imported/Large'])
+    if result.returncode:
+        raise RuntimeError('Large buffer import failed: ' + result.stderr)
+    large_manifest = project/'Assets/Imported/Large/Import.himport'
+    accepted_large = large_manifest.read_bytes()
+    with large_buffer.open('ab') as stream:
+        stream.truncate(256 * 1024 * 1024 + 1)
+    result = run(['import-gltf', descriptor, large_source, 'Imported/TooLarge'])
+    if not result.returncode or 'byte limit' not in result.stderr or (project/'Assets/Imported/TooLarge').exists():
+        raise RuntimeError('Oversized sidecar was not rejected before publication: ' + result.stderr)
+    if large_manifest.read_bytes() != accepted_large:
+        raise RuntimeError('Independent import changed the accepted large generation')
+    print('PASS: 65 MiB external buffer and over-budget sidecar rejection', flush=True)
     destination = Path('Imported/External')
     result = run(['import-gltf', descriptor, external, destination])
     if result.returncode:

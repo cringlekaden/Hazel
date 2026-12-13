@@ -28,14 +28,14 @@ def check_identity():
         shutil.copytree(hz.ROOT/'examples/Starters/Starter2D', project, dirs_exist_ok=True)
         descriptor = project/'Starter2D.hproj'
         assets = project/'Assets'
-        for name in ('Moonflower.png', 'Dusk0.png'):
-            shutil.copy2(hz.ROOT/'examples/VesperPost/Assets/Art'/name, assets/name)
+        for name in ('hud_player_yellow.png', 'background_clouds.png'):
+            shutil.copy2(hz.ROOT/'examples/Platformer/Assets/Art'/name, assets/name)
 
         def stage(title, source):
             _, config, _ = load_project(descriptor, 'Release')
             files, _ = project_inventory(assets, False, descriptor)
             if 'Application' in config:
-                assert assets/'Moonflower.png' in files and assets/'Dusk0.png' in files
+                assert assets/'hud_player_yellow.png' in files and assets/'background_clouds.png' in files
             apply_identity(root, 'Nutella', config)
             with tempfile.TemporaryDirectory() as scratch:
                 tool = hz.binaries('Release')/'SpriteAssetAudit'/('SpriteAssetAudit'+hz.EXECUTABLE_SUFFIX)
@@ -57,9 +57,9 @@ def check_identity():
 
         default = stage('Starter 2D', resources/'Brand/icon.png')
         with descriptor.open('a', encoding='utf-8') as stream:
-            stream.write('\n  Application: {DisplayName: Moon Garden, Icon: Moonflower.png, Splash: Custom, SplashImage: Dusk0.png}\n')
-        assert default != stage('Moon Garden', assets/'Moonflower.png')
-        for name in ('Moonflower.png', 'Dusk0.png'):
+            stream.write('\n  Application: {DisplayName: Moon Garden, Icon: hud_player_yellow.png, Splash: Custom, SplashImage: background_clouds.png}\n')
+        assert default != stage('Moon Garden', assets/'hud_player_yellow.png')
+        for name in ('hud_player_yellow.png', 'background_clouds.png'):
             image = assets/name
             original = image.read_bytes()
             for bad in (None, b'not an image'):

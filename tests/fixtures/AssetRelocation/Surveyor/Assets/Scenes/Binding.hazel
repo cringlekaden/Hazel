@@ -1,0 +1,370 @@
+SceneVersion: 3
+Scene: Binding
+Presentation:
+  Mode: SceneReferred
+  CameraExposure:
+    Version: 1
+    Mode: ManualPhysical
+    CompensationStops: 0
+  Background:
+  - 0.36
+  - 0.49
+  - 0.55
+  - 1
+  Shadows:
+    Enabled: true
+    Resolution: 1024
+    Distance: 38
+    SplitLambda: 0.65
+    NormalBias: 0.2
+    DepthBias: 0.05
+    Blend: 0.1
+Entities:
+- Entity: 1
+  TagComponent:
+    Tag: Orbit camera
+  Relationship:
+    Parent: 0
+    Order: 0
+  TransformComponent:
+    Translation:
+    - 0
+    - 2.55
+    - 13
+    Scale:
+    - 1
+    - 1
+    - 1
+    Rotation:
+    - -0.24
+    - 0
+    - 0
+  CameraComponent:
+    Camera:
+      ProjectionType: 0
+      PerspectiveFOV: 0.829999983
+      PerspectiveNear: 0.100000001
+      PerspectiveFar: 80
+      OrthographicSize: 13.6000004
+      OrthographicNear: 0.100000001
+      OrthographicFar: 100
+    Primary: true
+    FixedAspectRatio: false
+- Entity: 2
+  TagComponent:
+    Tag: Late sun
+  Relationship:
+    Parent: 0
+    Order: 1
+  TransformComponent:
+    Translation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+    Rotation:
+    - -0.93
+    - -0.77
+    - -0.21
+  DirectionalLightComponent:
+    Color:
+    - 1
+    - 0.85
+    - 0.64
+    Intensity: 3.6
+    Enabled: true
+- Entity: 3
+  TagComponent:
+    Tag: Surveyor
+  Relationship:
+    Parent: 0
+    Order: 2
+  TransformComponent:
+    Translation:
+    - 0
+    - 0.02
+    - 9
+    Scale:
+    - 1
+    - 1
+    - 1
+    Rotation:
+    - 0
+    - 0
+    - 0
+  CharacterControllerComponent:
+    FollowWithPrimaryCamera: true
+    OrbitFollowCamera: true
+    ShowDiagnostics: false
+    Category: 8
+    Mask: 4294967295
+  ScriptComponent:
+    ClassName: Relocation.Actor
+- Entity: 4
+  TagComponent:
+    Tag: Field suit
+  Relationship:
+    Parent: 3
+    Order: 0
+  TransformComponent:
+    Translation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+    Rotation:
+    - 0
+    - 3.141592653589793
+    - 0
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Characters/Surveyor/meshes/37da783870082315.hmesh
+    Materials:
+    - Slot: d6a6c490c1d92b8e
+      Material: Finish/Verdigris.hmat
+    - Slot: 0298e549222b87aa
+      Material: Finish/Copper.hmat
+    SkeletalGraph: Surveyor.hskgraph
+- Entity: 5
+  TagComponent:
+    Tag: Signal prism socket
+  Relationship:
+    Parent: 4
+    Order: 0
+  TransformComponent:
+    Translation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+    Rotation:
+    - 0
+    - 0
+    - 0
+  JointAttachmentComponent:
+    Version: 1
+    Joint: node:36
+    Rig: dd5709cb9793007b9d49a326ac345c330b5afa73f897bc7040e40c7835417497
+- Entity: 6
+  TagComponent:
+    Tag: Signal prism
+  Relationship:
+    Parent: 5
+    Order: 0
+  TransformComponent:
+    Translation:
+    - 0.02
+    - 0.02
+    - 0.04
+    Scale:
+    - 0.09
+    - 0.19
+    - 0.09
+    Rotation:
+    - 0
+    - 0
+    - 0
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Native/Direct_v1/UnitCube.hmesh
+    Materials:
+    - Slot: '0000000000000007'
+      Material: Finish/Beacon.hmat
+- Entity: 44
+  TagComponent:
+    Tag: Ground
+  Relationship:
+    Parent: 0
+    Order: 3
+  TransformComponent:
+    Translation:
+    - 0
+    - -1.1
+    - 6
+    Scale:
+    - 1
+    - 1
+    - 1
+    Rotation:
+    - 0
+    - 0
+    - 0
+  StaticCollider3DComponent:
+    HalfExtents:
+    - 4.0
+    - 1.1
+    - 6.0
+    Layer: 0
+    Category: 1
+    Mask: 4294967295
+    ShowShape: false
+- Entity: 45
+  TagComponent:
+    Tag: Surface
+  Relationship:
+    Parent: 44
+    Order: 0
+  TransformComponent:
+    Translation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 8
+    - 2.2
+    - 12
+    Rotation:
+    - 0
+    - 0
+    - 0
+  MeshRendererComponent:
+    Version: 1
+    Mesh: Native/Direct_v1/UnitCube.hmesh
+    Materials:
+    - Slot: '0000000000000007'
+      Material: Finish/Salt.hmat
+- Entity: 138
+  TagComponent:
+    Tag: Entry
+  Relationship:
+    Parent: 0
+    Order: 4
+  TransformComponent:
+    Translation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+    Rotation:
+    - 0
+    - 0
+    - 0
+  ScriptComponent:
+    ClassName: Relocation.Menu
+  UICanvasComponent:
+    ReferenceSize:
+    - 1280
+    - 720
+    SafeInsets:
+    - 0
+    - 0
+    - 0
+    - 0
+    SortOrder: 2
+    Visible: true
+    Enabled: true
+    Modal: true
+    Screen:
+      Managed: true
+      InitiallyOpen: true
+      Cancel: 2
+      InitialFocus: 139
+      EventOwner: 138
+- Entity: 139
+  TagComponent:
+    Tag: Play
+  Relationship:
+    Parent: 138
+    Order: 0
+  TransformComponent:
+    Translation:
+    - 0
+    - 0
+    - 0
+    Scale:
+    - 1
+    - 1
+    - 1
+    Rotation:
+    - 0
+    - 0
+    - 0
+  UIRectComponent:
+    Offset:
+    - -480
+    - 30
+    Pivot:
+    - 0
+    - 0
+    MinimumSize:
+    - 0
+    - 0
+    Margin:
+    - 0
+    - 0
+    - 0
+    - 0
+    Padding:
+    - 0
+    - 0
+    - 0
+    - 0
+    Flex: 0
+    Visible: true
+    Enabled: true
+    ClipChildren: true
+    LayoutVersion: 3
+    WidthMode: 0
+    HeightMode: 0
+    FixedSize:
+    - 320
+    - 43
+    Anchor:
+    - 0.5
+    - 0.5
+  UIButtonComponent:
+    Action: go
+    TabOrder: 0
+    Interactable: true
+    Colors:
+    - - 1
+      - 1
+      - 1
+      - 1
+    - - 1.15
+      - 1.15
+      - 1.15
+      - 1
+    - - 0.7
+      - 0.8
+      - 0.9
+      - 1
+    - - 0.45
+      - 0.45
+      - 0.45
+      - 0.65
+    - - 1.2
+      - 1.15
+      - 0.75
+      - 1
+    Images:
+    - Source:
+        Type: None
+    - Source:
+        Type: None
+    - Source:
+        Type: None
+    - Source:
+        Type: None
+    - Source:
+        Type: None
+  SpriteRendererComponent:
+    Color:
+    - 1
+    - 1
+    - 1
+    - 1
+    TexturePath: Interface/go.png
+    TilingFactor: 1

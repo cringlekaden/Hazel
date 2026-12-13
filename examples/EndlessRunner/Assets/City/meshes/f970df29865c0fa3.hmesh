@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: f970df29865c0fa3
+  Name: building-skyscraper-a
+  Import: City/Import.himport
+  Slots:
+    - ID: 1ee29a959db04d83
+      Name: Surface 1
+      Material: City/materials/1c761f71ba1bbab7.hmat

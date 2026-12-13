@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: 5212decba9baed4c
+  Name: coin-gold
+  Import: City/Import.himport
+  Slots:
+    - ID: 44400e89a584ee93
+      Name: Surface 1
+      Material: City/materials/83278ee3da86eb31.hmat

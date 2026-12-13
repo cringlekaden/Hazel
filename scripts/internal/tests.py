@@ -20,7 +20,7 @@ def launcher_checks():
         runtime = next(c for c in configs if c['name'].startswith('Nutella'))
         if editor['args']:
             raise RuntimeError(platform + ' default Hazelnut F5 overrides the remembered project')
-        if runtime['args'] != ['--project', '${workspaceFolder}/examples/VesperPost/VesperPost.hproj']:
+        if runtime['args'] != ['--project', '${workspaceFolder}/examples/Platformer/Platformer.hproj']:
             raise RuntimeError(platform + ' Nutella development example launch changed')
     print('PASS: Linux/Windows F5 leaves editor project selection to session restore; runtime example remains explicit', flush=True)
 

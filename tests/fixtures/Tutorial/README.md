@@ -7,7 +7,6 @@ to exercise packaging. The event owner **UI Tutorial owner** uses
 
 ## Five pages
 
-![Tutorial layout page](../../../docs/images/ui-tutorial-layout.png)
 *Compare stacks, grids and wrapping at different logical widths. Edit the authored group to change constraints.*
 
 | Page | Try it | Inspect in Hazelnut |
@@ -41,7 +40,6 @@ actual layout, clipping, focus/capture, input actions, text pages, resource limi
 and failures. Resource limits and structural Undo are editor/debugger lessons,
 not fake runtime controls.
 
-The [runtime UI reference](../../../docs/runtime-game-ui.md) documents declared font coverage, finite-list/text-entry limits and remaining human acceptance. The tutorial is a representative authored example, not universal language or hardware certification.
 
 Resources: Open Sans comes from Hazel's shipped licensed default family. The
 Corpus family is the existing pinned DejaVu Sans test face, redistributed under

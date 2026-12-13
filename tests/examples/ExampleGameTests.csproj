@@ -7,6 +7,6 @@
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="LightkeeperTests.cs;FlightTests.cs;../fixtures/GameRules/Rules.cs;../fixtures/GameRules/Flight.cs" />
+    <Compile Include="LightkeeperTests.cs;FlightTests.cs;RunnerTests.cs;../../examples/EndlessRunner/Assets/Scripts/Source/Course.cs;../fixtures/GameRules/Rules.cs;../fixtures/GameRules/Flight.cs" />
   </ItemGroup>
 </Project>

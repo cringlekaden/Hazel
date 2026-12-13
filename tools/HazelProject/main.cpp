@@ -11,6 +11,7 @@
 #include "Hazel/Project/ProjectCreation.h"
 #include "Hazel/Scene/SceneSerializer.h"
 #include "Import.h"
+#include "BasisTexture.h"
 #include "Environment/EnvironmentBake.h"
 #include "EnvironmentRenderingReference.h"
 #include "Reference/IBLQualityReference.h"
@@ -33,6 +34,7 @@ constexpr const char* Usage =
     "  import-clips PROJECT.hproj SOURCE.glb|SOURCE.gltf DEST.hclips RIG.hmesh [--scene INDEX] [--cancel-file ABSOLUTE]\n"
     "  reimport-gltf PROJECT.hproj ASSET_FOLDER/Import.himport [--source project | --locate-source ASSET_PATH] [--cancel-file ABSOLUTE]\n"
     "  import-image PROJECT.hproj SOURCE DESTINATION [--replace-hash HASH]\n"
+    "  cook-texture SOURCE.ktx2 OUTPUT.htex\n"
     "  prepare-environment PROJECT.hproj ASSET.henv [--cancel-file ABSOLUTE]\n"
     "  prepare-runtime-brdf OUTPUT.hlight SIDE  (maintainer RuntimeBRDF_v2 recipe)\n"
     "  validate PROJECT.hproj\n"
@@ -72,6 +74,17 @@ int main(int argc, char **argv) {
         }
         if (args.size() == 2 && args[1] == "--contract") {
             std::cout << "HAZEL_AUTHORING_CONTRACT=1\n";
+            return 0;
+        }
+        if (args.size() == 4 && args[1] == "cook-texture") {
+            const auto source = std::filesystem::u8path(args[2]);
+            const auto destination = std::filesystem::u8path(args[3]);
+            if (source.extension() != ".ktx2" || destination.extension() != ".htex")
+                throw std::runtime_error("Expected .ktx2 source and new .htex destination");
+            const auto bytes = Hazel::ReadAssetBytes(source, 64 * 1024 * 1024);
+            const auto image = Hazel::Import::DecodeBasisTexture(
+                reinterpret_cast<const uint8_t*>(bytes.data()), bytes.size(), Hazel::Import::MaxImportedImageBytes, {});
+            Hazel::FileSystem::WriteNewFile(destination, Hazel::EncodeCookedTexture(image));
             return 0;
         }
         if(args.size()==4 && args[1]=="prepare-runtime-brdf") {

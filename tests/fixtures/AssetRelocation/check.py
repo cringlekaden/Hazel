@@ -1,4 +1,4 @@
-"""Exercise relocation publication and restart recovery on a disposable Cairn Relay."""
+"""Exercise relocation publication and restart recovery on a disposable Surveyor fixture."""
 import argparse
 import hashlib
 import json
@@ -25,9 +25,9 @@ def main():
     parser.add_argument('destination', type=Path, help='new project copy')
     args = parser.parse_args()
     project = args.destination.resolve()
-    source = Path(__file__).resolve().parents[3] / 'examples/CairnRelay'
+    source = Path(__file__).resolve().parents[3] / 'tests/fixtures/AssetRelocation/Surveyor'
     shutil.copytree(source, project)
-    descriptor = project / 'CairnRelay.hproj'
+    descriptor = project / 'Surveyor.hproj'
     assets = project / 'Assets'
 
     def run(command, expected=0, failure=None):
@@ -61,7 +61,7 @@ def main():
                      (graph, 'Missing/A.hskgraph'), ('Missing.hskgraph', target), (graph, '../A.hskgraph')):
         move(old, new, expected=1)
         assert before == inventory(project), (old, new)
-    move('Scenes/Causeway.hazel', 'Scenes/Interrupted.hazel', expected=86, failure='exit-publication')
+    move('Scenes/Binding.hazel', 'Scenes/Interrupted.hazel', expected=86, failure='exit-publication')
     assert descriptor.is_file() and 'Scenes/Interrupted.hazel' in descriptor.read_text()
     run(['--recover-relocation', assets])
     assert before == inventory(project)
@@ -80,11 +80,11 @@ def main():
     timings = {}
     timings['graph'] = move(graph, target)
     assert digest(assets / target) == before['Assets/' + graph]
-    assert target in (assets / 'Scenes/Causeway.hazel').read_text()
+    assert target in (assets / 'Scenes/Binding.hazel').read_text()
     move(target, 'Characters/relay.hskgraph')
     assert 'relay.hskgraph' in os.listdir(assets / 'Characters')
     timings['folder'] = move('Characters', 'Crew')
-    scene = (assets / 'Scenes/Causeway.hazel').read_text()
+    scene = (assets / 'Scenes/Binding.hazel').read_text()
     assert 'Crew/relay.hskgraph' in scene and 'Crew/Surveyor/meshes/' in scene
     assert 'Crew/MeasuredStep.hclips' in (assets / 'Crew/relay.hskgraph').read_text()
     manifest = (assets / 'Crew/Surveyor/Import.himport').read_text()
@@ -96,8 +96,8 @@ def main():
     timings['material'] = move('Crew/Surveyor/materials/a1ccf115fe59aab9.hmat', 'Crew/Surface.hmat')
     assert 'Crew/Surface.hmat' in (assets / 'Crew/Surveyor/meshes/37da783870082315.hmesh').read_text()
     timings['texture'] = move('Interface/go.png', 'Interface/advance.png')
-    assert 'Interface/advance.png' in (assets / 'Scenes/Causeway.hazel').read_text()
-    timings['static_mesh'] = move('Coast', 'Shore')
+    assert 'Interface/advance.png' in (assets / 'Scenes/Binding.hazel').read_text()
+    timings['static_mesh'] = move('Native/Direct_v1', 'Shore')
     medians = {}
     for category, old, new in [('graph', 'Crew/relay.hskgraph', 'Crew/Motion.hskgraph'),
                                ('folder', 'Shore', 'Reef')]:
@@ -105,10 +105,10 @@ def main():
         for _ in range(3):
             samples.extend([move(old, new)['relocation_ms'], move(new, old)['relocation_ms']])
         medians[category] = round(statistics.median(samples), 3)
-    move('Scenes/Causeway.hazel', 'Scenes/Renamed.hazel', expected=86, failure='exit-committed')
+    move('Scenes/Binding.hazel', 'Scenes/Renamed.hazel', expected=86, failure='exit-committed')
     run(['--recover-relocation', assets])
     assert 'Scenes/Renamed.hazel' in descriptor.read_text() and variant.read_bytes() == descriptor.read_bytes()
-    assert (assets / 'Scenes/Renamed.hazel').is_file() and not (assets / 'Scenes/Causeway.hazel').exists()
+    assert (assets / 'Scenes/Renamed.hazel').is_file() and not (assets / 'Scenes/Binding.hazel').exists()
     print(json.dumps({'verdict': 'PASS', 'operations': timings, 'six_move_service_median_ms': medians}, indent=2))
 
 

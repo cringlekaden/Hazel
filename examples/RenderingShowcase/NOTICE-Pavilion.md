@@ -17,7 +17,7 @@ The credits here identify the original authors and distinguish the adaptations.
 
 Poly Haven's [license statement](https://polyhaven.com/license) covers the listed
 HDRI and material inputs. Hazel's original geometry, graphics, optical dust,
-Night Flight LUT, scene and authoring recipes use the repository's Apache-2.0
+color grading LUT, scene and authoring recipes use the repository's Apache-2.0
 license. The authoring script rasterizes signage with the checkout's packaged
 Open Sans fonts under their [bundled license](../../Hazel/Resources/fonts/opensans/LICENSE.txt).
 Static reflection captures contain rendered views of these same assets.

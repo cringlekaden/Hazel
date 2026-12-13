@@ -14,7 +14,7 @@ void RelocationWorkflow()
     {
         Check(std::filesystem::is_regular_file(m_Directory.parent_path()/".relocation-fixture"),
               "Relocation regression requires a disposable fixture");
-        Check(editor.OpenProject(m_Directory/"CairnRelay.hproj"), editor.m_ActionError);
+        Check(editor.OpenProject(m_Directory/"Surveyor.hproj"), editor.m_ActionError);
         m_SetupDeadline = std::chrono::steady_clock::now() + std::chrono::minutes(3);
         return;
     }
@@ -240,7 +240,7 @@ void RelocationWorkflow()
         session.SetInput({320,180},true);
         session.RouteUIInput(sample,.016f,true);
         if (!live->IsGameplayInputBlocked()) { next(); break; }
-        Check(live->FocusUI(139),"No enter-the-causeway button; active scope="+
+        Check(live->FocusUI(139),"No Play button; active scope="+
               std::to_string(live->GetUIDiagnostics().Scope)+" UI="+live->GetUIError());
         sample.Keys[Key::Enter]=true;
         session.RouteUIInput(sample,.016f,true);
@@ -251,7 +251,7 @@ void RelocationWorkflow()
     case 5:
     {
         auto live=editor.m_ActiveScene;
-        Check(!live->IsGameplayInputBlocked(),"Causeway menu did not yield gameplay");
+        Check(!live->IsGameplayInputBlocked(),"Binding menu did not yield gameplay");
         auto rig=live->GetEntityByUUID(4);
         auto mesh=live->GetAssets()->Mesh(rig.GetComponent<MeshRendererComponent>().Mesh).Accepted;
         auto* graph=live->AnimationGraph(rig,mesh->Geometry);
@@ -284,7 +284,7 @@ void RelocationWorkflow()
         editor.OnSceneStop();
         authoring.ShowSetupOperation(SetupOperation::Export);
         authoring.m_ExportPath=(m_Directory.parent_path()/"export").generic_u8string();
-        authoring.m_PackageName="CairnRelay";
+        authoring.m_PackageName="Surveyor";
         next();
         break;
     }

@@ -1,0 +1,24 @@
+Mesh:
+  Version: 1
+  ID: ad6fbf8f5654e7af
+  Name: Mannequin
+  Import: Athlete/Import.himport
+  Slots:
+    - ID: 000a2bbda0260716
+      Name: Surface 1
+      Material: Athlete/materials/c4419ceb4ce30ea8.hmat
+    - ID: c9eb0690b3968f49
+      Name: Surface 2
+      Material: Athlete/materials/93914252e1ed0631.hmat
+    - ID: 8f76eb60ff95109d
+      Name: Surface 3
+      Material: Athlete/materials/c7c99188b28cd9c1.hmat
+    - ID: b5038c966a725c29
+      Name: Surface 4
+      Material: Athlete/materials/a3064853e1e3f787.hmat
+    - ID: dddf3f6a962359a3
+      Name: Surface 5
+      Material: Athlete/materials/2d13add9af996e04.hmat
+    - ID: 0353b67f622a52e9
+      Name: Surface 6
+      Material: Athlete/materials/4b145e5d9b585b73.hmat

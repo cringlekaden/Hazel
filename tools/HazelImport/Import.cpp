@@ -181,7 +181,7 @@ std::string PrefabBytes(const ImportedSceneData &data, const ImportManifest &man
 void CheckSource(const Request &r, const std::string &bytes,
                  const GLBPrivate::SourceDependencies &dependencies)
 {
-    Require(ReadAssetBytes(r.Source, 67108864) == bytes,
+    Require(ReadAssetBytes(r.Source, GLBPrivate::SourceByteLimit) == bytes,
             "Source changed during import; retry after saving the source. Accepted generation "
             "retained");
     for (const auto &[path, contents] : dependencies)

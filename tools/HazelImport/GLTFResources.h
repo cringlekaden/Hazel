@@ -12,7 +12,7 @@ namespace Hazel::Import
 struct ImportedSceneData;
 namespace GLBPrivate
 {
-inline constexpr size_t SourceByteLimit = 64 * 1024 * 1024;
+inline constexpr size_t SourceByteLimit = 256 * 1024 * 1024;
 using SourceDependencies = std::map<std::filesystem::path, std::string>;
 
 struct SourceResources

@@ -234,6 +234,16 @@ SceneSubmission SceneRenderer::Collect(Scene &scene, const SceneCameraView &came
         if (Visible(draw.GeometryForDraw().Bounds, camera.ViewProjection * draw.World,guard))
             frame.Meshes.push_back(std::move(draw));
     }
+    if (captureRadiance)
+    {
+        // CopyForAuthoring can reverse component iteration. Keep equal-depth
+        // surfaces and shadow casters in a repeatable order across probe bakes.
+        const auto byEntity = [](const SubmittedMesh& a, const SubmittedMesh& b) {
+            return a.Identity < b.Identity;
+        };
+        std::sort(frame.Meshes.begin(), frame.Meshes.end(), byEntity);
+        std::sort(frame.ShadowCasters.begin(), frame.ShadowCasters.end(), byEntity);
+    }
     return frame;
 }
 }

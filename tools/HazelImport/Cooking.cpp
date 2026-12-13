@@ -105,9 +105,9 @@ void ValidateImported(const ImportedSceneData &d)
                         uint64_t(image.Pixels.Width) * image.Pixels.Height * 4),
                 "Invalid owned imported RGBA8 image");
         const auto payload = image.PayloadBytes();
-        Require(payload <= MaxImportedImageBytes - owned, "Import exceeds 256 MiB decoded image budget");
+        Require(payload <= MaxImportedImageBytes - owned, "Import exceeds 512 MiB decoded image budget");
         owned += payload;
-        Require(owned <= MaxImportedImageBytes, "Import exceeds 256 MiB decoded image budget");
+        Require(owned <= MaxImportedImageBytes, "Import exceeds 512 MiB decoded image budget");
     }
     for (auto &material : d.Materials)
     {
@@ -168,7 +168,7 @@ void ValidateImported(const ImportedSceneData &d)
             }
         }
     }
-    Require(owned <= MaxImportedPayloadBytes, "Import exceeds 320 MiB owned vertex/index/image budget");
+    Require(owned <= MaxImportedPayloadBytes, "Import exceeds 640 MiB owned vertex/index/image budget");
     std::vector<unsigned char> state(d.Nodes.size(), 0);
     std::vector<unsigned> parents(d.Nodes.size(), 0);
     std::function<void(int, unsigned)> visit = [&](int i, unsigned depth) {

@@ -18,7 +18,7 @@ def main():
     parser.add_argument('--backend', choices=('metal', 'opengl'), default='metal')
     args = parser.parse_args()
     archive = args.archive.resolve()
-    with tempfile.TemporaryDirectory(prefix='Relocated Cairn ') as scratch:
+    with tempfile.TemporaryDirectory(prefix='Relocated Surveyor ') as scratch:
         work = Path(scratch).resolve()
         extract(archive, work)
         package = work / archive.stem
@@ -38,7 +38,7 @@ def main():
         policy += ' (deny file-read* (regex #"/Xcode[^/]*[.]app/Contents/Developer(/|$)"))'
         policy += ' (deny process-exec (regex #"/(xcodebuild|xcrun|clang|metal|metallib|premake5|dotnet)$"))'
         prefix = ['/usr/bin/sandbox-exec', '-p', policy]
-        for denied in [ROOT / 'premake5.lua', ROOT / 'bin/Release-macos-arm64/HazelProject/HazelProject', archive]:
+        for denied in [ROOT / 'README.md', ROOT / 'bin/Release-macos-arm64/HazelProject/HazelProject', archive]:
             assert denied.is_file()
             probe = subprocess.run([*prefix, '/bin/cat', denied], cwd=work, capture_output=True)
             assert probe.returncode != 0, f'Denial probe could read {denied}'
