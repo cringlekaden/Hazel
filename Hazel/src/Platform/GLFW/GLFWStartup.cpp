@@ -16,9 +16,9 @@
 namespace Hazel {
     void Window::SetIcon(const TextureImage& image) {
         auto large = ResizeApplicationImage(image, 128, 128);
-        auto small = ResizeApplicationImage(large, 32, 32);
+        auto icon32 = ResizeApplicationImage(large, 32, 32);
         auto tiny = ResizeApplicationImage(large, 16, 16);
-        GLFWimage icons[] = {{128,128,large.Pixels.data()}, {32,32,small.Pixels.data()}, {16,16,tiny.Pixels.data()}};
+        GLFWimage icons[] = {{128,128,large.Pixels.data()}, {32,32,icon32.Pixels.data()}, {16,16,tiny.Pixels.data()}};
         glfwSetWindowIcon(static_cast<GLFWwindow*>(GetNativeWindow()), 3, icons);
     }
 
