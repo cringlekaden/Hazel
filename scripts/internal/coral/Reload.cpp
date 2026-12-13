@@ -16,7 +16,9 @@ int main(int argc, char** argv)
     bool failed = false;
     Coral::HostSettings settings;
     settings.CoralDirectory = directory.string();
-    settings.DotnetRoot = std::getenv("DOTNET_ROOT");
+    const auto* root = std::getenv("DOTNET_ROOT");
+    if (!root || !*root) { std::cerr << "Set DOTNET_ROOT to the pinned SDK directory\n"; return 2; }
+    settings.DotnetRoot = root;
     settings.ExceptionCallback = [&](std::string_view message) {
         std::cerr << message << '\n';
         failed = true;

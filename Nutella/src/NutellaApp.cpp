@@ -236,7 +236,7 @@ namespace Hazel {
                 "  Nutella --help                  Show usage, without graphics/CoreCLR\n"
                 "A project descriptor configures StartScene and its asset root. Loose assets cannot start a game.\n"
                 "Resources/CoreCLR/project locations follow the installation layout; writable data uses platform user data.\n"
-                "HAZEL_RESOURCES, HAZEL_MONO and HAZEL_DATA explicitly override those roots.\n";
+                "HAZEL_RESOURCES, HAZEL_DOTNET and HAZEL_DATA explicitly override those roots.\n";
             return nullptr;
         }
         if (list || selected.empty()) {

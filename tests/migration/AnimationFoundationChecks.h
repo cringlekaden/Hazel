@@ -12,7 +12,7 @@ static void AnimationFoundationChecks(const std::filesystem::path& directory, bo
     using namespace Hazel;
     constexpr auto dt = PhysicsClock3D::Interval;
     Resources::Configure(Resources::Defaults("M2Course", {FileSystem::GetEnvironmentPath("HAZEL_RESOURCES"),
-        FileSystem::GetEnvironmentPath("HAZEL_MONO"), FileSystem::GetEnvironmentPath("HAZEL_DATA")}));
+        FileSystem::GetEnvironmentPath("HAZEL_DOTNET"), FileSystem::GetEnvironmentPath("HAZEL_DATA")}));
     const auto project = Project::Load(directory / "CharacterCourse.hproj");
     Check(bool(project), "Missing M2 course project");
     const auto assets = project->GetAssetRoot();
@@ -621,7 +621,7 @@ static void DirectionalCourseChecks(const std::filesystem::path& directory, bool
 {
     using namespace Hazel;
     Resources::Configure(Resources::Defaults("DirectionalCourse", {FileSystem::GetEnvironmentPath("HAZEL_RESOURCES"),
-        FileSystem::GetEnvironmentPath("HAZEL_MONO"), FileSystem::GetEnvironmentPath("HAZEL_DATA")}));
+        FileSystem::GetEnvironmentPath("HAZEL_DOTNET"), FileSystem::GetEnvironmentPath("HAZEL_DATA")}));
     const auto project = Project::Load(directory / "CharacterCourse.hproj");
     Check(bool(project), "Missing directional project");
     const auto assets = project->GetAssetRoot();
@@ -1000,7 +1000,7 @@ static void CharacterFootPlacementChecks(const std::filesystem::path& folder, bo
 {
     using namespace Hazel;
     Resources::Configure(Resources::Defaults("CharacterFeet",{FileSystem::GetEnvironmentPath("HAZEL_RESOURCES"),
-        FileSystem::GetEnvironmentPath("HAZEL_MONO"),FileSystem::GetEnvironmentPath("HAZEL_DATA")}));
+        FileSystem::GetEnvironmentPath("HAZEL_DOTNET"),FileSystem::GetEnvironmentPath("HAZEL_DATA")}));
     const auto project=Project::Load(folder/"CharacterCourse.hproj");
     Check(bool(project),"Private locomotion course missing");
     const auto assets=project->GetAssetRoot();

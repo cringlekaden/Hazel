@@ -24,6 +24,17 @@ namespace Migration {
             return value.Speed == 2.5f && value.Character == 0xe9 && value.Unsigned == 0xfedcba9876543210UL
                 ? (int)value.Evaluate(2) : -1;
         }
+        public static int VerifyWorkerGuard() {
+            var value = new Probe();
+            bool rejected = false;
+            var thread = new System.Threading.Thread(() => {
+                try { _ = value.IsValid; }
+                catch (InvalidOperationException e) { rejected = e.Message.Contains("scene thread"); }
+            });
+            thread.Start();
+            thread.Join();
+            return rejected ? 1 : 0;
+        }
         public static void Retain() { AppDomain.CurrentDomain.ProcessExit += OnExit; }
         static void OnExit(object sender, EventArgs args) { }
         public static void ThrowManaged() { throw new InvalidOperationException("Managed fixture exception"); }

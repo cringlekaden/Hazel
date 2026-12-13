@@ -86,8 +86,8 @@ namespace Hazel {
         void Invoke(const std::string& method);
     private:
 		void Invalidate();
-		bool GetFieldValueInternal(const std::string& name, void* buffer);
-		bool SetFieldValueInternal(const std::string& name, const void* value);
+		bool GetFieldValueInternal(const std::string& name, void* buffer, ScriptFieldInstance* snapshot = nullptr);
+		bool SetFieldValueInternal(const std::string& name, const void* value, const ScriptFieldInstance* snapshot = nullptr);
 	private:
 		Ref<ScriptClass> m_ScriptClass;
 

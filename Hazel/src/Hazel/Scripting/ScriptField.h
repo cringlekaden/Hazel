@@ -18,8 +18,7 @@ namespace Hazel {
 	{
 		ScriptFieldType Type = ScriptFieldType::None;
 		std::string Name;
-
-		};
+	};
 
 	// ScriptField + data storage
 	struct ScriptFieldInstance
@@ -27,8 +26,6 @@ namespace Hazel {
 		ScriptField Field;
         std::string AssetReference;
         uint64_t AssetID = 0;
-        void* Storage() {return Field.Type==ScriptFieldType::Prefab?static_cast<void*>(&AssetReference):Field.Type==ScriptFieldType::Sprite || Field.Type==ScriptFieldType::SpriteAnimation?static_cast<void*>(this):m_Buffer;}
-        const void* Storage() const {return Field.Type==ScriptFieldType::Prefab?static_cast<const void*>(&AssetReference):Field.Type==ScriptFieldType::Sprite || Field.Type==ScriptFieldType::SpriteAnimation?static_cast<const void*>(this):m_Buffer;}
 
 		ScriptFieldInstance()
 		{

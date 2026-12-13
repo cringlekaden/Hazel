@@ -90,8 +90,22 @@ internal static unsafe class RuntimeBridge
         var game = context.Assemblies.Single(a => a.GetName().Name == name);
         if (game == typeof(Entity).Assembly || game.GetReferencedAssemblies().Any(a => a.Name == "mscorlib"))
             throw new InvalidOperationException("Rebuild scripts for .NET 10 with matching ScriptCore");
-        foreach (var reference in game.GetReferencedAssemblies())
-            context.LoadFromAssemblyName(reference);
+        // Bind the complete project closure while its candidate still owns the
+        // search directory. Lazy JIT resolution must not mix two builds on disk.
+        var pending = new Queue<Assembly>();
+        var visited = new HashSet<Assembly> { game };
+        pending.Enqueue(game);
+        while (pending.TryDequeue(out var assembly))
+        {
+            foreach (var reference in assembly.GetReferencedAssemblies())
+            {
+                var dependency = context.LoadFromAssemblyName(reference);
+                if (AssemblyLoadContext.GetLoadContext(dependency) != context) continue;
+                if (!string.Equals(reference.FullName, dependency.FullName, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException($"Expected {reference.FullName}, found {dependency.FullName}");
+                if (visited.Add(dependency)) pending.Enqueue(dependency);
+            }
+        }
         foreach (var type in game.GetTypes())
         {
             if (!type.IsSubclassOf(typeof(Entity)) || type.IsAbstract) continue;
@@ -223,7 +237,7 @@ internal static unsafe class RuntimeBridge
             try
             {
                 var cause = error is TargetInvocationException { InnerException: {} inner } ? inner : error;
-                Emit(call, cause.GetType().FullName, cause.Message.Replace("\0", "\\0"), "error");
+                if (call->Emit != null) Emit(call, cause.GetType().FullName, cause.Message.Replace("\0", "\\0"), "error");
             }
             catch { /* A hostile Message getter cannot cross an unmanaged boundary. */ }
             return 0;

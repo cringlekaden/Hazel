@@ -304,7 +304,7 @@ def licenses(package):
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(notice.strip()+'\n')
     for source in (hz.ROOT/'Hazel/vendor').iterdir():
-        if source.is_dir() and source.name != 'mono':
+        if source.is_dir():
             for notice in source.rglob('*'):
                 if notice.is_file() and notice.name.lower().startswith(('license', 'licence', 'copying', 'copyright', 'notice', 'patents')):
                     hz.copy_changed(notice, package/'licenses/vendor'/source.name/notice.relative_to(source))

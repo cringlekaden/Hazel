@@ -329,7 +329,7 @@ void ScriptEngine::ReplaceAssembly(const std::filesystem::path& core, const std:
 					if (field.Type == ScriptFieldType::None) continue;
 					auto& saved = candidate->ReloadFields[id][name];
 					saved.Field = { field.Type, name };
-					if (!instance->GetFieldValueInternal(name, saved.Storage())) throw std::invalid_argument("Cannot snapshot field " + name);
+					if (!instance->GetFieldValueInternal(name, saved.m_Buffer, &saved)) throw std::invalid_argument("Cannot snapshot field " + name);
 				}
 		}
 		// Project replacement stops the old scene only after validation, while its domain is still alive.
@@ -383,7 +383,7 @@ void ScriptEngine::ReplaceAssembly(const std::filesystem::path& core, const std:
 			for (const auto& [name, fieldInstance] : fieldMap)
 				if (auto known = instance->GetScriptClass()->GetFields().find(name);
 					known != instance->GetScriptClass()->GetFields().end() && known->second.Type == fieldInstance.Field.Type)
-					instance->SetFieldValueInternal(name, fieldInstance.Storage());
+					instance->SetFieldValueInternal(name, fieldInstance.m_Buffer, &fieldInstance);
 
 			instance->InvokeOnCreate();
 		}
@@ -558,34 +558,33 @@ void ScriptEngine::ReplaceAssembly(const std::filesystem::path& core, const std:
         Send(Operation::Marker,call);
     }
 
-    bool ScriptInstance::GetFieldValueInternal(const std::string& name, void* buffer) {
+    bool ScriptInstance::GetFieldValueInternal(const std::string& name, void* buffer, ScriptFieldInstance* snapshot) {
         if (!IsValid() || !m_ScriptClass->GetFields().count(name)) return false;
         Call call{m_EntityID};
         call.Name = name.c_str();
         call.Value = buffer;
         auto type = m_ScriptClass->GetFields().at(name).Type;
-        if (type==ScriptFieldType::Prefab) call.Owner = buffer;
-        if (type==ScriptFieldType::Sprite || type==ScriptFieldType::SpriteAnimation) {
-            auto& saved = *static_cast<ScriptFieldInstance*>(buffer);
-            call.Owner = &saved.AssetReference;
+        if (type==ScriptFieldType::Prefab || type==ScriptFieldType::Sprite || type==ScriptFieldType::SpriteAnimation) {
+            // Scalar callers supply only 16 bytes. Asset fields require their typed owner.
+            if (!snapshot) return false;
+            call.Owner = &snapshot->AssetReference;
             if (!Send(Operation::Read,call)) return false;
-            saved.AssetID = call.Other;
+            snapshot->AssetID = call.Other;
             return true;
         }
         return Send(Operation::Read,call);
     }
 
-    bool ScriptInstance::SetFieldValueInternal(const std::string& name, const void* value) {
+    bool ScriptInstance::SetFieldValueInternal(const std::string& name, const void* value, const ScriptFieldInstance* snapshot) {
         if (!IsValid() || !m_ScriptClass->GetFields().count(name)) return false;
         Call call{m_EntityID};
         call.Name = name.c_str();
         call.Value = const_cast<void*>(value);
         auto type = m_ScriptClass->GetFields().at(name).Type;
-        if (type==ScriptFieldType::Prefab) call.Text = static_cast<const std::string*>(value)->c_str();
-        if (type==ScriptFieldType::Sprite || type==ScriptFieldType::SpriteAnimation) {
-            const auto& saved = *static_cast<const ScriptFieldInstance*>(value);
-            call.Text = saved.AssetReference.c_str();
-            call.Other = saved.AssetID;
+        if (type==ScriptFieldType::Prefab || type==ScriptFieldType::Sprite || type==ScriptFieldType::SpriteAnimation) {
+            if (!snapshot) return false;
+            call.Text = snapshot->AssetReference.c_str();
+            call.Other = snapshot->AssetID;
         }
         return Send(Operation::Write,call);
     }

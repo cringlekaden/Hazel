@@ -381,6 +381,37 @@ public:
         auto& e = m_Editor;
         if (m_Frame == 0)
             e.m_ShowStats = true; // The legacy Console docking fixture uses Stats as its reference tab.
+        if (std::getenv("HAZEL_TEST_RETAINED_SCRIPTS")) {
+            if (++m_Frame == 3) {
+                auto probe = ScriptEngine::GetEntityClass("Migration.Probe");
+                Check(bool(probe), "Missing editor retention probe");
+                probe->InvokeStatic("Retain");
+                ScriptEngine::ReloadAssembly();
+                const char* warning = ScriptEngine::ReloadWarning();
+                Check(warning && std::string(warning).find("Save your work and restart Hazelnut") != std::string::npos,
+                      "Retained context lacked editor recovery instructions");
+            }
+            if (m_Frame == 5) {
+                auto current = Project::GetActive();
+                auto scene = e.m_EditorScene;
+                auto other = CreateRef<Project>();
+                other->GetConfig() = current->GetConfig();
+                other->GetConfig().ScriptModulePath = "Scripts/Uncompiled.dll";
+                const auto path = e.m_ProjectPath.parent_path()/"Uncompiled.hproj";
+                Check(ProjectSerializer(other).Serialize(path), "Failed to prepare script-free project");
+                Check(!e.OpenProject(path) && e.m_ActionError.find("restart Hazelnut") != std::string::npos &&
+                      Project::GetActive() == current && e.m_EditorScene == scene && ScriptEngine::IsInitialized(),
+                      "Retention guard retired the accepted editor project");
+                scene->CreateEntity("Saved after retained generation");
+                Check(e.SaveScene() && e.SaveProject() &&
+                      Read(e.m_EditorScenePath).find("Saved after retained generation") != std::string::npos,
+                      "Retention prevented the editor from saving work");
+                std::cout << "PASS: retained generation warning, refused switch and saved scene and project before close\n";
+                m_Done = true;
+                Application::Get().Close();
+            }
+            return;
+        }
         switch (++m_Frame) {
         case 3: {
             Check(e.m_ContentBrowserPanel && ScriptEngine::IsInitialized(), "Editor project/assembly startup failed");
@@ -2345,7 +2376,7 @@ int main(int argc, char** argv) {
         std::filesystem::remove_all(directory);
 #endif
         if (FileSystem::GetEnvironmentPath("HAZEL_TEST_EDITOR_SWITCH_PROJECT").empty() &&
-            !std::getenv("HAZEL_TEST_IMPORT_RECOVERY"))
+            !std::getenv("HAZEL_TEST_RETAINED_SCRIPTS") && !std::getenv("HAZEL_TEST_IMPORT_RECOVERY"))
             std::cout << "PASS: actual docked editor/panels, Unicode content paths, save/reopen/project, duplicate, gizmo shortcuts/drawing, play/pause/step/simulate/stop and shutdown\n";
         return 0;
     } catch (const std::exception& error) {

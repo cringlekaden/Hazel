@@ -49,3 +49,11 @@ public static class Lifetime
         GC.KeepAlive(typeof(Lifetime));
     }
 }
+
+// The optional production-host regression calls these through ScriptCore.
+public sealed class DependencyProbe : Hazel.Entity
+{
+    public static int ExplicitContract() => new Probe().Run(1);
+    public static int ImplicitContract() => new Probe().Run(2);
+    public static int ManagedBytes() => checked((int)GC.GetTotalMemory(false));
+}

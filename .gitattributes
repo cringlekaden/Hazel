@@ -3,12 +3,6 @@ Hazel/vendor/filewatch/FileWatch.h -whitespace
 # The exact target EnTT amalgamation ends with a blank line.
 Hazel/vendor/entt/include/entt.hpp whitespace=-blank-at-eof
 
-# Copied target Mono SDK files remain byte-identical, including vendor whitespace.
-Hazel/vendor/mono/** -whitespace
-Hazelnut/mono/** -whitespace
-# This unmodified vendor README uses a seven-equals Markdown heading.
-Hazel/vendor/mono/README.md conflict-marker-size=32
-
 # Unmodified typography fixture/notice bytes are checked on Linux and Windows.
 tests/fixtures/typography/DejaVuSans.ttf binary
 tests/fixtures/typography/LICENSE-DejaVu.txt -text -whitespace

@@ -58,6 +58,8 @@ namespace Hazel
             public NativeError()
             {
                 this = default;
+                if (Environment.CurrentManagedThreadId != s_SceneThread)
+                    throw new InvalidOperationException("Hazel API calls require the scene thread");
                 if (Retired) throw new InvalidOperationException("Script generation has retired");
             }
 
@@ -76,7 +78,8 @@ namespace Hazel
             }
         }
 
-        internal static volatile bool Retired;
+        internal static bool Retired;
+        private static int s_SceneThread;
 
         // Coral installs these fields in the candidate context before scripts can run.
         internal static void ValidateBindings()
@@ -84,6 +87,7 @@ namespace Hazel
             foreach (FieldInfo field in typeof(InternalCalls).GetFields(BindingFlags.Static | BindingFlags.NonPublic))
                 if (field.FieldType.IsFunctionPointer && (IntPtr)field.GetValue(null) == IntPtr.Zero)
                     throw new InvalidOperationException("Missing native scripting binding " + field.Name);
+            s_SceneThread = Environment.CurrentManagedThreadId;
         }
 
 #pragma warning disable CS0649 // Assigned by Coral.

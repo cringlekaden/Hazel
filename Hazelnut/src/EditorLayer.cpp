@@ -990,6 +990,10 @@ namespace Hazel {
             // domain remain valid across ordinary content changes.
             const bool keepAssembly = options.RelocatedWorkspace && Project::GetActive() &&
                 assembly == Project::ResolveAssetPath(Project::GetAssetDirectory(), Project::GetActive()->GetConfig().ScriptModulePath);
+            // A project without a module bypasses StageAssembly. Preserve the
+            // accepted scene there too if a retired generation is still alive.
+            if (const char* warning = ScriptEngine::ReloadWarning(); warning && !keepAssembly)
+                throw std::runtime_error(warning);
             if(!keepAssembly && !config.ScriptModulePath.empty() && std::filesystem::is_regular_file(assembly)) {
                 // Present invalid assemblies still reject staging; failed replacement retains the old domain.
                 OperationProgress::Report("Load managed scripts and dependencies");scriptCandidate=ScriptEngine::StageAssembly(assembly);

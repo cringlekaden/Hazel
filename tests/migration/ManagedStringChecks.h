@@ -49,6 +49,11 @@ static void ManagedStringChecks(const Ref<Project>& project, const std::filesyst
     Check(badNative && disk.Read("journey") == u8"Café Ελληνικά 🚀",
           "Native invalid UTF-8 replaced an accepted payload");
 
+    for (const char* asset : {"SnapshotPrefab", "SnapshotSprite", "SnapshotClip"}) {
+        instance->SetFieldValue<uint64_t>(asset, 1);
+        Check(instance->GetFieldValue<uint64_t>(asset) == 0, "Scalar access accepted an asset field");
+    }
+
     // Snapshot validation must reject before replacing the live script domain.
     auto invoke = [&](const char* method) {
         instance->Invoke(method);

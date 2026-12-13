@@ -41,7 +41,7 @@ python3 scripts/hazel.py script-build tests/fixtures/Tutorial/Tutorial.hproj --c
 python3 scripts/hazel.py run Hazelnut --config Debug --project tests/fixtures/Tutorial/Tutorial.hproj
 ```
 
-Use `python` on Windows. `run` launches existing products. Project source/Premake definitions normally live in `Assets/Scripts/`; modules deploy to the descriptor's `ScriptModulePath` (examples use `Scripts/Binaries/<Project>.dll`). Debug/Release compilation workspaces stay in `build/`. Do not copy arbitrary assemblies into application Resources to replace project compilation.
+Use `python` on Windows. `run` launches existing products. Project source and SDK project files normally live in `Assets/Scripts/`; modules deploy to the descriptor's `ScriptModulePath` (examples use `Scripts/Binaries/<Project>.dll`). Debug/Release compilation workspaces stay in `build/`. Do not copy arbitrary assemblies into application Resources to replace project compilation.
 
 ## Lifecycle and identity
 
@@ -57,9 +57,9 @@ Recovery discards failed-target exit/transition requests and retired input. Acce
 
 ### Assembly replacement and managed ownership
 
-Build Scripts compiles into a configuration-specific workspace. A compiler error leaves the deployed module available. During Play, a replacement must load with the installed ScriptCore, provide the managed callback signatures Hazel invokes, supply the assigned classes in the running scene and allow Hazel to snapshot the live supported fields. A rejection keeps the previous domain, its instances and the scene running. Read the first build or reload diagnostic, repair the source and retry. To deliberately remove a running class, Stop and change its assignment.
+Build Scripts compiles into a configuration-specific workspace. A compiler error leaves the deployed module available. During Play, a replacement must load with the installed ScriptCore, provide the managed callback signatures Hazel invokes, supply the assigned classes in the running scene and allow Hazel to snapshot the live supported fields. A rejection keeps the previous assembly context, its instances and the scene running. Read the first build or reload diagnostic, repair the source and retry. To deliberately remove a running class, Stop and change its assignment.
 
-Lifecycle callbacks run on the scene thread. Use instance methods `void OnCreate()`, `void OnUpdate(float dt)` and `void OnDestroy()`. Each script generation owns its live instances. Entity wrappers carry a scene identity and a 64-bit UUID. `As<T>()` returns null for a live entity without a matching started script. Stored scalar/vector values use their managed widths, including a 16-bit UTF-16 `char`. Entity fields persist UUIDs, prefab fields persist project-relative paths and sprite fields persist sheet paths and stable region or clip IDs. Reflected class, method and field handles belong to one collectible assembly context.
+Lifecycle callbacks run on the scene thread. Call Hazel APIs only on that thread. Use instance methods `void OnCreate()`, `void OnUpdate(float dt)` and `void OnDestroy()`. Each script generation owns its live instances. Entity wrappers carry a scene identity and a 64-bit UUID. `As<T>()` returns null for a live entity without a matching started script. Stored scalar/vector values use their managed widths, including a 16-bit UTF-16 `char`. Entity fields persist UUIDs, prefab fields persist project-relative paths and sprite fields persist sheet paths and stable region or clip IDs. Reflected class, method and field handles belong to one collectible assembly context.
 
 A successful live reload recreates script instances and applies snapshots to fields whose names and types still match. Scene-owned authored overrides survive class edits and supply the next Play. Update, contact, sensor and marker callbacks must reacquire entity wrappers after a scene change. Hazel logs managed callback exceptions with the managed type and message.
 

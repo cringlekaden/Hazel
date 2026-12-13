@@ -179,7 +179,8 @@ def test(configuration, profile='native', suite='all', only=None):
         if 'SceneFoundationSmoke' in names:
             hz.copy_tree(hz.ROOT/'tests/fixtures/CapsuleCourse',working/'CapsuleCourse')
         hz.copy_changed(base/'MigrationManagedFixture/MigrationManagedFixture.dll',working/'AuthoringProject/Assets/Scripts/Binaries/Regression.dll')
-        focused_editor = (os.environ.get('HAZEL_TEST_EDITOR_CLOSE_PROJECT') or
+        focused_editor = (os.environ.get('HAZEL_TEST_RETAINED_SCRIPTS') or
+                          os.environ.get('HAZEL_TEST_EDITOR_CLOSE_PROJECT') or
                           os.environ.get('HAZEL_TEST_EDITOR_SWITCH_PROJECT'))
         if hz.SYSTEM=='macos' and 'EditorSmoke' in names and not focused_editor:
             # Test the committed tutorial, never an owner's in-progress project.
@@ -224,6 +225,13 @@ def test(configuration, profile='native', suite='all', only=None):
             if hz.SYSTEM=='windows': hz.copy_changed(executable,private/executable.name);executable=private/executable.name
             command=[executable]
             if name in ('SpriteSmoke','CoralSmoke','SceneSmoke','SceneGPUSmoke','RuntimeSessionSmoke'):command += [base/'Hazel-ScriptCore/Hazel-ScriptCore.dll',base/'MigrationManagedFixture/MigrationManagedFixture.dll']
+            if name=='SceneSmoke':
+                from internal.managed_tools import compile_project
+                fixture = working/'invalid-callback'
+                (fixture/'Source').mkdir(parents=True, exist_ok=True)
+                (fixture/'Source/Bad.cs').write_text('public class Bad : Hazel.Entity { void OnUpdate(double dt) {} }\n', encoding='utf-8')
+                invalid = compile_project(fixture, command[1], 'InvalidCallback', configuration, fixture)
+                command.append(invalid/'InvalidCallback.dll')
             if name=='EditorSmoke':
                 helper=base/'HazelProject'/('HazelProject'+hz.EXECUTABLE_SUFFIX)
                 hz.copy_changed(helper,executable.parent/helper.name)
@@ -294,6 +302,9 @@ def test(configuration, profile='native', suite='all', only=None):
                     if product.returncode or 'SMOKE: 60 rendered frames' not in product_text or 'SMOKE PASS: application teardown completed' not in product_text:
                         raise RuntimeError('Rendering Reference content-only player failed: '+str(product_log)+'\n'+product_text)
                 print('PASS: actual Nutella Core_v1 orthographic/perspective startup, 60 rendered frames and teardown without a script module',flush=True)
+            if name=='EditorSmoke' and env.get('HAZEL_TEST_RETAINED_SCRIPTS'):
+                if 'PASS: retained generation warning, refused switch and saved scene and project before close' not in evidence:
+                    raise RuntimeError('Selected editor retention recovery did not complete: '+str(log))
             if name=='EditorSmoke' and env.get('HAZEL_TEST_EDITOR_SWITCH_PROJECT'):
                 if 'PASS: switched projects in the native editor and rendered the new scene' not in evidence:
                     raise RuntimeError('Selected editor project switch did not complete: '+str(log))

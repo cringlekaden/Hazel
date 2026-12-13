@@ -32,11 +32,11 @@ def main():
         subprocess.run(['/usr/bin/codesign', '--verify', '--deep', '--strict', app], check=True)
         developer = Path(os.environ.get('DEVELOPER_DIR') or
                          subprocess.check_output(['/usr/bin/xcode-select', '-p'], text=True).strip())
-        hidden = [developer, Path('/opt/homebrew'), Path('/Library/Frameworks/Mono.framework'), archive.parent]
+        hidden = [developer, Path('/opt/homebrew'), Path('/usr/local/share/dotnet'), archive.parent]
         policy = sandbox(ROOT, readonly=(app,), hidden=hidden)
         policy += ' (deny file-read* (regex #"/HazelAuthoringTools(/|$)"))'
         policy += ' (deny file-read* (regex #"/Xcode[^/]*[.]app/Contents/Developer(/|$)"))'
-        policy += ' (deny process-exec (regex #"/(xcodebuild|xcrun|clang|metal|metallib|mcs|mono|premake5|dotnet)$"))'
+        policy += ' (deny process-exec (regex #"/(xcodebuild|xcrun|clang|metal|metallib|premake5|dotnet)$"))'
         prefix = ['/usr/bin/sandbox-exec', '-p', policy]
         for denied in [ROOT / 'premake5.lua', ROOT / 'bin/Release-macos-arm64/HazelProject/HazelProject', archive]:
             assert denied.is_file()
