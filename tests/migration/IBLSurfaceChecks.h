@@ -25,48 +25,18 @@ static void IBLSurfaceChecks()
     Check(Math::DecomposeTransform(world, position, rotation, scale), "Diagnostic camera pose");
     camera.RestoreWorldPose(position, glm::quat(rotation));
     auto seed = camera;
-    FramebufferSpecification spec;
-    spec.Width = width;
-    spec.Height = height;
-    spec.Attachments = {FramebufferTextureFormat::RGBA32F, FramebufferTextureFormat::RED_INTEGER,
-                        FramebufferTextureFormat::Depth};
-    auto numeric = Framebuffer::Create(spec);
-    spec.Attachments = {FramebufferTextureFormat::RGBA16F, FramebufferTextureFormat::RED_INTEGER,
-                        FramebufferTextureFormat::Depth};
-    auto display = Framebuffer::Create(spec);
-    spec.Attachments = {FramebufferTextureFormat::RGBA8};
-    auto encoded = Framebuffer::Create(spec);
+    auto numeric=MakeNativeTestFramebuffer(width,height);
+    auto display=MakeNativeTestFramebuffer(width,height);
     SceneRenderView view;
-    auto dump = [&](const std::string &name, const Ref<Framebuffer> &target, bool image)
+    auto dump = [&](const std::string &name, const FramebufferReadback &frame, bool image)
     {
-        target->Bind();
-        std::vector<glm::vec4> pixels(size_t(width) * height);
-        glReadBuffer(GL_COLOR_ATTACHMENT0);
-        glReadPixels(0, 0, width, height, GL_RGBA, GL_FLOAT, pixels.data());
         std::ofstream raw(output / (name + ".rgba32f"), std::ios::binary);
-        raw.write(reinterpret_cast<const char *>(pixels.data()), pixels.size() * sizeof(glm::vec4));
+        raw.write(reinterpret_cast<const char *>(frame.Color.data()), frame.Color.size() * sizeof(glm::vec4));
         Check(bool(raw), "Cannot save linear surface inspection");
-        std::vector<int> ids(size_t(width) * height);
-        glReadBuffer(GL_COLOR_ATTACHMENT1);
-        glReadPixels(0, 0, width, height, GL_RED_INTEGER, GL_INT, ids.data());
         std::ofstream mask(output / (name + ".ids32"), std::ios::binary);
-        mask.write(reinterpret_cast<const char *>(ids.data()), ids.size() * 4);
-        if (image)
-        {
-            target->CompositeWorldTo(display, 0);
-            display->EncodeOutput(encoded);
-            encoded->Bind();
-            std::vector<unsigned char> rgb(size_t(width) * height * 4);
-            glReadBuffer(GL_COLOR_ATTACHMENT0);
-            glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, rgb.data());
-            std::ofstream ppm(output / (name + ".ppm"), std::ios::binary);
-            ppm << "P6\n" << width << ' ' << height << "\n255\n";
-            for (int y = height - 1; y >= 0; --y)
-                for (unsigned x = 0; x < width; ++x)
-                    ppm.write(
-                        reinterpret_cast<const char *>(rgb.data() + (size_t(y) * width + x) * 4),
-                        3);
-        }
+        mask.write(reinterpret_cast<const char *>(frame.Entity.data()), frame.Entity.size() * sizeof(int32_t));
+        Check(bool(mask), "Cannot save signed surface inspection IDs");
+        if (image) SaveNativeTestPPM(output/(name+".ppm"),frame);
     };
     YAML::Node metadata;
     metadata["Width"] = width;
@@ -75,7 +45,7 @@ static void IBLSurfaceChecks()
     metadata["Yaw"] = scene->Presentation().Environment.Yaw;
     metadata["Gain"] = scene->Presentation().Environment.Gain;
     metadata["PBRShaderSHA256"] =
-        AssetHash(FileDocument::Read(Resources::Resolve("shaders/ForwardPBR.glsl")));
+        AssetHash(ReadAssetBytes(Resources::Resolve("shaders/metal/ForwardPBR.hzmetal"), 1024*1024));
     for (auto uuid : {110, 111, 112, 113, 114, 120, 121})
         metadata["Entities"][std::to_string(uuid)] =
             int(entt::entity(scene->GetEntityByUUID(uuid)));
@@ -109,47 +79,36 @@ static void IBLSurfaceChecks()
                     continue;
                 frame.Debug = mode;
                 frame.LinearLightingInspection = int(mode) >= 6;
+                frame.CaptureRadiance = mode == SurfaceView::Shaded;
                 auto destination = mode == SurfaceView::Shaded ? display : numeric;
                 destination->Bind();
-                RenderCommand::SetClearColor({0, 0, 0, 1});
-                RenderCommand::Clear();
-                destination->ClearAttachment(1, -1);
+                destination->Clear({0,0,0,1});
                 SceneRenderer::Render(frame, view, destination, [] {}, [] {});
-                auto target = mode == SurfaceView::Shaded ? view.Radiance : numeric;
                 dump(std::string(dark ? "dark-" : "studio-") + std::to_string(step) + "-" +
                          std::to_string(int(mode)),
-                     target, mode == SurfaceView::Shaded);
+                     *FinishNativeTestFramebuffer(destination), mode == SurfaceView::Shaded);
+
             }
         }
     }
     // Exercise the real editor scene entry and player session on exactly the
     // authored view, not merely two hand-built submissions.
-    auto readDisplay = [&]
-    {
-        display->Bind();
-        std::vector<glm::vec4> pixels(size_t(width) * height);
-        glReadBuffer(GL_COLOR_ATTACHMENT0);
-        glReadPixels(0, 0, width, height, GL_RGBA, GL_FLOAT, pixels.data());
-        return pixels;
-    };
     camera = seed;
-    display->Bind();
-    RenderCommand::Clear();
-    display->ClearAttachment(1, -1);
+    display->Bind();display->Clear({0,0,0,1});
     scene->OnUpdateEditor(0, camera, &view, display);
-    auto editorPixels = readDisplay();
-    dump("host-editor-display", display, false);
+    const auto editor=FinishNativeTestFramebuffer(display);
+    dump("host-editor-display", *editor, false);
     RuntimeSession runtime;
     runtime.Resize(width, height);
     runtime.ResizeFramebuffer(width, height);
     runtime.SetRenderTarget(display);
     runtime.Start(project, scene);
-    display->Bind();
-    RenderCommand::Clear();
-    display->ClearAttachment(1, -1);
+    display->Bind();display->Clear({0,0,0,1});
     runtime.Update(0);
-    auto playerPixels = readDisplay();
-    dump("host-player-display", display, false);
+    const auto player=FinishNativeTestFramebuffer(display);
+    dump("host-player-display", *player, false);
+    const auto& playerPixels=player->Color;
+    const auto& editorPixels=editor->Color;
     Check(runtime.GetError().empty(), "Surface player session failed");
     double maximumHostDifference = 0;
     for (size_t i = 0; i < editorPixels.size(); ++i)
@@ -157,20 +116,9 @@ static void IBLSurfaceChecks()
             maximumHostDifference = std::max(
                 maximumHostDifference, double(std::abs(editorPixels[i][c] - playerPixels[i][c])));
     std::cout << "Surface editor/player whole-image maximum: " << maximumHostDifference << '\n';
-    auto readIDs = [&]
-    {
-        std::vector<int> ids(size_t(width) * height);
-        glReadBuffer(GL_COLOR_ATTACHMENT1);
-        glReadPixels(0, 0, width, height, GL_RED_INTEGER, GL_INT, ids.data());
-        return ids;
-    };
-    // Entity handles differ in the runtime copy. Compare UUID-defined coverage,
-    // then colors one pixel inside it: a sub-ULP view-matrix difference at the
-    // shading horizon can legitimately change the domain of a boundary sample.
-    auto playerIDs = readIDs();
-    display->Bind();
-    scene->OnUpdateEditor(0, camera, &view, display);
-    auto editorIDs = readIDs();
+    // Compare UUID-defined coverage in the runtime copy and editor view.
+    const auto& playerIDs=player->Entity;
+    const auto& editorIDs=editor->Entity;
     double interiorDifference = 0;
     size_t interiorSamples = 0;
     for (uint64_t uuid : {110, 111, 112, 113, 114, 120, 121})
@@ -248,26 +196,19 @@ static void IBLSurfaceChecks()
         {
             frame.Debug = mode;
             frame.LinearLightingInspection = int(mode) >= 6;
+            frame.CaptureRadiance = mode == SurfaceView::Shaded;
             auto destination = mode == SurfaceView::Shaded ? display : numeric;
-            destination->Bind();
-            RenderCommand::SetClearColor({0, 0, 0, 1});
-            RenderCommand::Clear();
-            destination->ClearAttachment(1, -1);
+            destination->Bind();destination->Clear({0,0,0,1});
             SceneRenderer::Render(frame, view, destination, [] {}, [] {});
-            dump(variant + "-" + std::to_string(int(mode)),
-                 mode == SurfaceView::Shaded ? view.Radiance : numeric,
+            dump(variant + "-" + std::to_string(int(mode)), *FinishNativeTestFramebuffer(destination),
                  mode == SurfaceView::Shaded);
+
         }
     }
     // A small raster probe sweeps the BRDF domain without changing any saved
     // material or lighting. Rows contain exact shader inputs and isolated HDR
     // terms; the independent source-cell oracle consumes the paired input file.
-    auto probeSpec = spec;
-    probeSpec.Width = probeSpec.Height = 16;
-    probeSpec.Attachments = {FramebufferTextureFormat::RGBA32F,
-                             FramebufferTextureFormat::RED_INTEGER,
-                             FramebufferTextureFormat::Depth};
-    auto probe = Framebuffer::Create(probeSpec);
+    auto probe=MakeNativeTestFramebuffer(16,16);
     SceneRenderView probeView;
     auto sweep = originalFrame;
     sweep.Meshes.clear();
@@ -312,9 +253,10 @@ static void IBLSurfaceChecks()
                         sweep.Debug = mode;
                         sweep.LinearLightingInspection = true;
                         probe->Bind();
-                        RenderCommand::Clear();
+                        probe->Clear({0,0,0,1});
                         probe->ClearAttachment(1, -1);
                         SceneRenderer::Render(sweep, probeView, probe, [] {}, [] {});
+                        FinishNativeTestFramebuffer(probe);
                         auto p = probe->ReadColorPixel(0, 8, 8);
                         Check(probe->ReadPixel(1, 8, 8) == 77, "Surface sweep lost coverage");
                         results << std::setprecision(12) << p.x << ' ' << p.y << ' ' << p.z << ' ';
@@ -329,7 +271,6 @@ static void IBLSurfaceChecks()
     FileSystem::WriteNewFile(output / "capture.yaml", std::string(yaml.c_str()) + "\n");
     Check(SceneSerializer(scene).CaptureAuthoredState() == authored,
           "Surface diagnostic changed authored Showcase");
-    Check(glGetError() == GL_NO_ERROR, "Surface diagnostic GL error");
     std::cout << "PASS: native surface diagnostic, fixed studio inputs, linear "
                  "HDR terms and slow orbit; other RuntimeSession checks not "
                  "executed in focused mode\n";

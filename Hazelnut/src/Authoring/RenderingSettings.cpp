@@ -2,11 +2,12 @@
 #include "UI/CameraExposureUI.h"
 #include "AuthoringPanel.h"
 #include "EditorLayer.h"
+#include "Hazel/Renderer/Scene/RenderRevision.h"
 #include "Hazel/Project/ProjectSerializer.h"
 #include "Hazel/Renderer/Renderer.h"
-#include "Hazel/Renderer/Drawing/Renderer2D.h"
 #include "UI/PropertyUI.h"
 #include <imgui.h>
+#include <algorithm>
 #include <sstream>
 #include "ScenePresentationCommand.h"
 namespace Hazel {
@@ -40,8 +41,21 @@ namespace Hazel {
             candidate->GetConfig() = project->GetConfig();
             candidate->GetConfig().Rendering = requests;
             auto file = m_Editor.m_ProjectFile; // Staged ownership; failure never publishes config.
-            file.Save(ProjectSerializer(candidate).SerializeText(),
-                      Resources::Get().UserData / "recovery");
+            auto recovery = Resources::Get().UserData / "recovery";
+            if (project->GetRendererRequests().Version == 1 && requests.Version == 2) {
+                if (requests.Backend != RendererBackend::Automatic)
+                    throw std::runtime_error("Migrate to Automatic before saving an explicit backend request");
+                file.Open(m_Editor.m_ProjectFile.Path(), true);
+                if (file.Original() != m_Editor.m_ProjectFile.Original())
+                    throw std::runtime_error("Project descriptor changed before rendering migration");
+                recovery /= "rendering-v1";
+            }
+            file.Save(ProjectSerializer(candidate).SerializeText(), recovery);
+            if (requests.Version == 2)
+                m_Editor.m_ProjectLoad.Problems.erase(
+                    std::remove_if(m_Editor.m_ProjectLoad.Problems.begin(), m_Editor.m_ProjectLoad.Problems.end(),
+                                   [](const auto& problem) { return problem.Property == "Runtime rendering"; }),
+                    m_Editor.m_ProjectLoad.Problems.end());
             project->GetConfig().Rendering = requests;
             m_Editor.m_ProjectFile = std::move(file);
             m_Editor.m_ProjectLoad.Saved();
@@ -137,6 +151,14 @@ namespace Hazel {
         if (!m_ShowSceneSettings || !m_Editor.m_EditorScene)
             return;
         Icons::SettingsWindow();
+        if (m_ArrangeDaylight) {
+            const auto* viewport=ImGui::GetMainViewport();
+            const auto origin=viewport->WorkPos, size=viewport->WorkSize;
+            const float width=std::min(size.x,std::clamp(size.x*.32f,380.f,490.f));
+            ImGui::SetNextWindowSize({width,std::min(650.f,std::max(300.f,size.y-60.f))});
+            ImGui::SetNextWindowPos({origin.x+std::max(0.f,size.x-width-12),origin.y+44});
+            m_ArrangeDaylight=false;
+        }
         if (ImGui::Begin("Scene Settings", &m_ShowSceneSettings)) {
             if (ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows)) {
                 m_ActiveDocument = EditorDocument::Scene;
@@ -181,6 +203,141 @@ namespace Hazel {
             ImGui::CloseCurrentPopup();
         }
     }
+    bool AuthoringPanel::CreateSun()
+    {
+        auto& panel=m_Editor.m_SceneHierarchyPanel;
+        if (panel.AuthoringScene()!=m_Editor.m_EditorScene) return false;
+        return panel.Structural("Create and link sun",[&] {
+            auto scene=panel.AuthoringScene();
+            for (auto h:scene->GetAllEntitiesWith<DirectionalLightComponent>())
+                if (Entity(h,scene.get()).GetComponent<DirectionalLightComponent>().Enabled)
+                    throw std::runtime_error("Link the existing directional light or disable it first");
+            if (!panel.AddEntity("Sun")) return false;
+            auto lamp=panel.GetSelectedEntity();
+            lamp.AddComponent<DirectionalLightComponent>();
+            auto& presentation=scene->Presentation();
+            presentation.SceneReferred=true;
+            presentation.Daylight.Linked=true;
+            presentation.Daylight.Sun=lamp.GetUUID();
+            return true;
+        });
+    }
+    bool AuthoringPanel::EditDaylight(ScenePresentation& settings)
+    {
+        auto& scene=*m_Editor.m_EditorScene;
+        auto& d=settings.Daylight;
+        int mode=d.Linked ? 1 : 0;
+        if (PropertyUI::Combo("daylight-source","Source",mode,"Independent HDRI\0Linked daylight\0"))
+            d.Linked=mode==1;
+        unsigned enabled=0;
+        std::string names="Choose directional light";
+        names+='\0';
+        std::vector<uint64_t> ids{0};
+        int selected=0;
+        for (auto h:scene.GetAllEntitiesWith<DirectionalLightComponent>()) {
+            Entity e(h,&scene);
+            const auto id=uint64_t(e.GetUUID());
+            const bool on=e.GetComponent<DirectionalLightComponent>().Enabled;
+            enabled+=on;
+            if (id==d.Sun) selected=int(ids.size());
+            ids.push_back(id);
+            names+=fmt::format("{}{} · {:04x}",e.GetName(),on ? "" : " (off)",id&0xffff);
+            names+='\0';
+        }
+        if (!d.Linked) {
+            if (enabled && !settings.Environment.Asset.empty() && settings.Environment.Lighting)
+                ImGui::TextWrapped("An HDRI containing a bright sun can duplicate your directional light. Check both sources.");
+            return false;
+        }
+        if (PropertyUI::Combo("sun-entity","Sun",selected,names.c_str())) d.Sun=ids.at(selected);
+        if (!enabled && PropertyUI::PrimaryButton("Create and link sun")) {
+            CreateSun();
+            return true;
+        }
+        if (const auto reason=scene.DaylightProblem(); !reason.empty())
+            PropertyUI::Validation(reason.c_str());
+        int orientation=d.Manual ? 1 : 0;
+        if (PropertyUI::Combo("sun-mode","Position",orientation,"Local solar time\0Manual angles\0")) d.Manual=orientation==1;
+        if (d.Manual) {
+            PropertyUI::SliderFloat("az","Azimuth",d.Azimuth,-180,180,"%.1f°");
+            PropertyUI::SliderFloat("elev","Elevation",d.Elevation,-90,90,"%.1f°");
+        } else {
+            const int minutes=int(SolarHour(scene.SolarTime())*60+.5)%1440;
+            const auto time=fmt::format("{:02}:{:02}",minutes/60,minutes%60);
+            ImGui::SeparatorText("Local solar time");
+            ImGui::TextColored(PropertyUI::Emerald,"%s",time.c_str());
+            ImGui::SameLine();
+            if (ImGui::SmallButton(scene.DaylightPlaying() ? "Pause" : "Preview"))
+                scene.SetDaylightPlaying(!scene.DaylightPlaying());
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Reset")) scene.ResetDaylight();
+            if (std::abs(scene.SolarTime()-d.Time)>.00001) {
+                PropertyUI::WrapButton("Use preview");
+                if (ImGui::SmallButton("Use preview")) {
+                    d.Time=float(scene.SolarTime());
+                    scene.ResetDaylight();
+                }
+            }
+            const int authored=int(SolarHour(d.Time)*3600+.5)%86400;
+            const auto stamp=fmt::format("{:02}:{:02}:{:02}",authored/3600,authored/60%60,authored%60);
+            PropertyUI::SliderFloat("start-time","Start time",d.Time,0,24,stamp.c_str(),nullptr,
+                {"Local solar time. Editing the start resets preview. Preview never changes the saved time."},
+                ImGuiSliderFlags_NoRoundToFormat|ImGuiSliderFlags_NoInput|ImGuiSliderFlags_AlwaysClamp);
+            struct Preset { SolarEvent Event; const char* Label; const char* Hint; };
+            constexpr Preset presets[]={
+                {SolarEvent::FirstLight,"First light","Rising through +5° elevation."},
+                {SolarEvent::Noon,"Solar noon","12:00 local solar time."},
+                {SolarEvent::Evening,"Evening","Falling through +5° elevation."},
+                {SolarEvent::Twilight,"Twilight","Falling through −2° elevation."}
+            };
+            for (const auto& preset:presets) {
+                if (preset.Event!=SolarEvent::FirstLight) PropertyUI::WrapButton(preset.Label);
+                const auto hour=SolarEventHour(d,preset.Event);
+                ImGui::BeginDisabled(!hour);
+                if (ImGui::SmallButton(preset.Label) && hour) {
+                    d.Time=float(*hour);
+                    scene.ResetDaylight();
+                }
+                ImGui::EndDisabled();
+                if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+                    ImGui::SetTooltip("%s%s",preset.Hint,hour ? "" : " No crossing at this latitude and date.");
+            }
+            PropertyUI::Checkbox("advance","Run in Play",d.Run);
+            PropertyUI::DragFloat("rate","Minutes / second",d.Rate,.1f,-240,240,"%.2f");
+        }
+        PropertyUI::SliderFloat("aerosol","Haze",d.Haze,.25f,3.f,"%.2f ×");
+        PropertyUI::Checkbox("air","Distance haze",d.Aerial);
+        if (ImGui::CollapsingHeader("Location")) {
+            if (!d.Manual) {
+                PropertyUI::SliderFloat("latitude","Latitude",d.Latitude,-90,90,"%.1f°");
+                PropertyUI::SliderInt("day","Day of year",d.Day,1,366);
+            }
+            PropertyUI::SliderFloat("north","North offset",d.North,-180,180,"%.1f°");
+            ImGui::TextDisabled("North is -Z. East is +X. Height 2 m.");
+        }
+        if (ImGui::CollapsingHeader("Lighting sources")) {
+            const auto& live=scene.PublishedDaylight();
+            if (!live.Sky || !scene.DaylightProblem().empty()) ImGui::TextDisabled("No valid publication");
+            else {
+                ImGui::TextWrapped("Clear sky · linked sun %llu · generation %llu",
+                    (unsigned long long)d.Sun,(unsigned long long)live.Generation);
+                const auto& view=m_Editor.m_PreviewID && m_Editor.m_ShotView ? *m_Editor.m_ShotView : m_Editor.m_RenderView;
+                const auto& bound=view.DaylightRevision;
+                if (bound && bound->Environment && bound->Environment!=live.Sky)
+                    ImGui::TextWrapped("Waiting for resources. View retains generation %llu.",
+                        (unsigned long long)bound->Environment->Generation);
+                ImGui::Text("Azimuth %.1f°   Elevation %.1f°",live.Sun.Azimuth,live.Sun.Elevation);
+                ImGui::Text("Direct RGB   %.3f   %.3f   %.3f",live.Incident.r,live.Incident.g,live.Incident.b);
+                ImGui::TextWrapped("Diffuse irradiance and GGX from disk-free sky. Scene exposure %s, %+.2f EV.",
+                    settings.Exposure.Mode==ExposureMode::Automatic ? "auto" : "manual",settings.Exposure.CompensationStops);
+            }
+        }
+        if (!scene.GetAllEntitiesWith<ReflectionProbeComponent>().empty())
+            ImGui::TextWrapped("Static probes stay fixed. Check each probe in Properties before baking at a new time.");
+        if (!settings.Environment.Asset.empty())
+            ImGui::TextDisabled("Independent HDRI retained while linked.");
+        return false;
+    }
     void AuthoringPanel::EditPresentation(bool quick) {
         const auto& current = m_Editor.m_EditorScene->Presentation();
         auto settings = current;
@@ -197,9 +354,9 @@ namespace Hazel {
                     if (mode)
                         settings.Exposure.Mode = ExposureMode::Automatic;
                     if (!mode) {
-                        if (!settings.Environment.Asset.empty()) {
+                        if (!settings.Environment.Asset.empty() || settings.Daylight.Linked) {
                             m_Editor.ActionFailed(
-                                "Clear the environment before switching to display-referred rendering.");
+                                "Unlink daylight and clear the environment before switching to display-referred rendering.");
                             return;
                         }
                         settings.TemporalAA = false;
@@ -228,15 +385,14 @@ namespace Hazel {
                 PropertyUI::ReadOnly("effective", "Active", EffectiveReconstruction());
                 if (m_Editor.m_Framebuffer)
                     PropertyUI::Help(m_Editor.m_Framebuffer->ReconstructionStatus().c_str());
-                if (Renderer::GetAPI() != RendererAPI::API::Metal)
-                    ImGui::TextWrapped("MetalFX, TAA and MSAA require Metal. Your choices are saved.");
             } else
                 ImGui::TextDisabled("Display-referred rendering");
         }
         const bool mode = settings.SceneReferred;
         if (page == 1) {
-            PropertyUI::Color("scene-background", "Background", &settings.Background.x, {}, false);
-            if (mode && Project::GetActive()) {
+            if (!settings.Daylight.Linked) PropertyUI::Color("scene-background", "Background", &settings.Background.x, {}, false);
+            if (mode && Project::GetActive() && EditDaylight(settings)) return;
+            if (mode && !settings.Daylight.Linked && Project::GetActive()) {
                 ImGui::SeparatorText("Environment lighting");
                 auto& environment = settings.Environment;
                 auto previous = environment.Asset;
@@ -265,8 +421,10 @@ namespace Hazel {
                 if (ImGui::Button("New environment..."))
                     m_Environments.BeginCreate("Environments");
             }
-            if (!mode)
-                ImGui::TextDisabled("Use scene-referred presentation for image lighting.");
+            if (!mode) {
+                ImGui::TextWrapped("Use scene-referred presentation for daylight and image lighting.");
+                if (ImGui::Button("Enable scene-referred lighting")) settings.SceneReferred=true;
+            }
         }
         if (page == 2 && mode)
             DrawCameraExposure(settings.Exposure);
@@ -320,8 +478,6 @@ namespace Hazel {
                 PropertyUI::SliderFloat("ao-strength", "Strength", ao.Strength, 0, 1);
                 PropertyUI::SliderFloat("ao-falloff", "Falloff fraction", ao.Falloff, .05f, 1);
             }
-            if (ao.Enabled && Renderer::GetAPI() != RendererAPI::API::Metal)
-                ImGui::TextDisabled("Ambient occlusion requires Metal 4.");
         }
         if (settings != current)
             PublishPresentation(settings, activity.Changed && !activity.Committed);
@@ -329,77 +485,44 @@ namespace Hazel {
     void AuthoringPanel::ProjectRendering() {
         ImGui::PushID("runtime-rendering");
         const auto can = Availability(EditorAction::EditAsset);
-        int backend = int(m_RenderingDraft.Backend);
-        if (PropertyUI::Combo("backend", "Backend request", backend, "Automatic\0OpenGL\0Metal 4\0",
-                              {"CLI override > saved project > Automatic platform policy. Applies after restart.",
-                               nullptr, can.Reason})) {
-            m_RenderingDraft.Backend = RendererBackend(backend);
-            m_RenderingAuthored = true;
+        if (m_RenderingDraft.Version == 1) {
+            if (RendererPolicy::RequiresMigration(m_RenderingDraft))
+                ImGui::TextWrapped("This project requests retired OpenGL rendering. Play and standalone export require migration.");
+            ImGui::BeginDisabled(!can);
+            if (ImGui::Button("Migrate to Automatic")) {
+                const bool vsync = m_RenderingDraft.VSync;
+                m_RenderingDraft = {};
+                m_RenderingDraft.VSync = vsync;
+                m_RenderingAuthored = true;
+            }
+            ImGui::EndDisabled();
+        } else if (Project::GetActive()->GetRendererRequests().Version == 1) {
+            ImGui::TextWrapped("Save to use Automatic and keep a Rendering Version 1 backup.");
+        } else {
+            int backend = m_RenderingDraft.Backend == RendererBackend::Metal ? 1 : 0;
+            if (PropertyUI::Combo("backend", "Backend request", backend, "Automatic\0Metal 4\0",
+                                  {"Applies on launch.", nullptr, can.Reason})) {
+                m_RenderingDraft.Backend = backend == 1 ? RendererBackend::Metal : RendererBackend::Automatic;
+                m_RenderingAuthored = true;
+            }
         }
         const auto& launch = Application::Get().GetSpecification();
         PropertyUI::ReadOnly("backend-requested", "Launch request",
                              RendererPolicy::BackendName(launch.RequestedBackend));
         PropertyUI::ReadOnly("backend-active", "Active backend",
-                             Renderer::GetAPI() == RendererAPI::API::Metal ? "Metal 4" : "OpenGL");
+                             Renderer::GetAPI() == RendererAPI::API::Metal ? "Metal 4" : "Unavailable");
         if (launch.BackendCLIOverride)
             ImGui::TextDisabled("Command line overrides the saved backend.");
         // Availability is probed once, without opening an inactive context/queue.
         static const auto availability = RendererAPI::GetBackendAvailability();
         if (m_RenderingDraft.Backend == RendererBackend::Metal && !availability.Metal)
-            ImGui::TextWrapped("Explicit Metal request is unsupported here: %s. It can be saved for another "
-                               "machine; launch here with --opengl.",
-                               availability.MetalReason.c_str());
+            ImGui::TextWrapped("Metal 4 is unavailable here: %s", availability.MetalReason.c_str());
         PropertyUI::ReadOnly("active-device", "GPU", Renderer::GetCapabilities().Device.c_str());
         const bool resetVSync = true;
         if (PropertyUI::Checkbox("vsync", "Runtime VSync", m_RenderingDraft.VSync, &resetVSync,
                                  {"Requests swap interval 1 or 0. Driver/compositor timing is not measured.",
                                   nullptr, can.Reason}))
             m_RenderingAuthored = true;
-        const auto& caps = Renderer::GetCapabilities();
-        const auto& current = Renderer::GetResolution();
-        if (ImGui::CollapsingHeader("Shaders and batching")) {
-            int shader = int(m_RenderingDraft.ShaderLoading), slots = int(m_RenderingDraft.TextureSlots);
-            const int resetSlots = 32;
-            if (PropertyUI::Combo("shader", "Shader loading", shader, "Automatic\0GLSL compatibility\0",
-                                  {"Auto chooses SPIR-V when available, otherwise shaderc/Cross to GLSL 410.",
-                                   nullptr, can.Reason})) {
-                m_RenderingDraft.ShaderLoading = ShaderLoadingRequest(shader);
-                m_RenderingAuthored = true;
-            }
-            PropertyUI::ReadOnly("shader-available", "Available paths", caps.ShaderLoading.c_str());
-            const auto loaded = Renderer2D::GetQuadShaderLoadingPath();
-            PropertyUI::ReadOnly("shader-effective", "Effective 2D program",
-                                 caps.Metal                                            ? "Offline Metal library"
-                                 : loaded == Shader::ProgramLoadingPath::SPIRV         ? "SPIR-V specialization"
-                                 : loaded == Shader::ProgramLoadingPath::GeneratedGLSL ? "Generated GLSL 410"
-                                                                                       : "Legacy GLSL");
-
-            if (PropertyUI::DragInt(
-                    "slots", "Texture batch slots", slots, 1, 2, 32, &resetSlots,
-                    {"Includes white. A smaller limit can increase draw calls; no quality change.", nullptr,
-                     can.Reason})) {
-                m_RenderingDraft.TextureSlots = uint32_t(slots);
-                m_RenderingAuthored = true;
-            }
-            PropertyUI::ReadOnly("slot-available", "Available limit",
-                                 ("Device " + std::to_string(caps.MaxTextureSlots) + "; engine 32").c_str());
-            PropertyUI::ReadOnly("slot-effective", "Effective now",
-                                 std::to_string(current.Effective.TextureSlots).c_str());
-        }
-        try {
-            const auto desired = RendererPolicy::Resolve(RendererPolicy::Settings(m_RenderingDraft), caps);
-            if (m_RenderingDraft.ShaderLoading != ShaderLoadingRequest{} && !desired.ShaderReason.empty())
-                ImGui::TextWrapped("%s", desired.ShaderReason.c_str());
-            if (!desired.TextureReason.empty())
-                ImGui::TextWrapped("%s; launch limit %u. Authored request retained.",
-                                   desired.TextureReason.c_str(), desired.Effective.TextureSlots);
-            const auto pending =
-                RendererPolicy::RestartReason(m_RenderingDraft, current, caps, launch.ProjectBackend);
-            if (!pending.empty())
-                ImGui::TextWrapped("Restart required. %s", pending.c_str());
-        } catch (const std::exception& e) {
-            PropertyUI::Validation(e.what());
-        }
         ImGui::PopID();
     }
     void AuthoringPanel::EditorRendering() {
@@ -409,33 +532,11 @@ namespace Hazel {
             "their existing ImGui swap behavior. Timing is not measured.");
         if (m_Editor.m_SceneState != EditorLayer::SceneState::Edit)
             ImGui::TextWrapped("Editor VSync takes effect after Stop.");
-        if (ImGui::CollapsingHeader("Advanced editor diagnostics")) {
-            int debug = int(m_Draft.DebugOutput);
-            if (PropertyUI::Combo(
-                    "debug-request", "GL debug output", debug, "Automatic\0Off\0On\0",
-                    {"Auto enables debug output in Debug builds, disables it in Release/Dist. "
-                     "Captures driver messages; not the Console's capture threshold."}))
-                m_Draft.DebugOutput = DebugOutputRequest(debug);
-            const auto &current = Renderer::GetResolution();
-            const auto &caps = Renderer::GetCapabilities();
-            PropertyUI::ReadOnly("debug-available", "Available",
-                                 caps.DebugOutput ? "Core debug functions supported"
-                                                  : "Unavailable on this context");
-            PropertyUI::ReadOnly("debug-effective", "Effective now",
-                                 current.Effective.EnableDebugOutput ? "On" : "Off");
-            const auto desired =
-                RendererPolicy::Resolve(RendererPolicy::Settings({}, m_Draft.DebugOutput), caps);
-            if (!desired.DebugReason.empty())
-                ImGui::TextWrapped("%s", desired.DebugReason.c_str());
-            if (desired.Effective.EnableDebugOutput != current.Effective.EnableDebugOutput)
-                ImGui::TextWrapped("Save preferences and restart Hazelnut to change driver "
-                                   "capture. Current callback remains unchanged.");
-        }
     }
     void AuthoringPanel::CopyDeviceReport() {
         const auto &c = Renderer::GetCapabilities();
         std::ostringstream out;
-        out << (c.Metal ? "Metal 4 | " : "OpenGL | ") << c.Vendor << " | " << c.Device << " | " << c.Driver
+        out << (c.Metal ? "Metal 4 | " : "Unavailable | ") << c.Vendor << " | " << c.Device << " | " << c.Driver
             << "\nLimits source: " << c.LimitsSource << "\nTargets: " << c.TargetFormats << "\nShaders: " << c.ShaderLoading
             << "\nCompute: " << c.Compute << "\nFeatures: " << c.Features
             << "\nTexture slots/bindings/size: " << c.MaxTextureSlots << '/' << c.MaxTextureBindings
@@ -444,7 +545,6 @@ namespace Hazel {
             << c.MaxDrawBuffers << "\nSample limits all/color/integer/depth: " << c.MaxSamples
             << '/' << c.MaxColorSamples << '/' << c.MaxIntegerSamples << '/' << c.MaxDepthSamples
             << "\nLine widths: " << c.MinLineWidth << "–" << c.MaxLineWidth
-            << "\nGL SPIR-V/debug functions: " << c.ShaderBinaries << '/' << c.DebugOutput
             << '\n'
             << RendererPolicy::Describe(Renderer::GetResolution())
             << "\nMain-window submitted swap interval: " << Application::Get().GetWindow().IsVSync()

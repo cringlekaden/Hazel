@@ -45,15 +45,137 @@ static void UIActionSessionChecks(const Ref<Project>& project,const std::filesys
     Check(scene->GetUIDiagnostics().Focus==84&&scene->ConsumeUIAction(0,action)&&action.Entity==81&&!scene->ConsumeUIAction(0,action),"Ordered fresh navigation after a pointer click was lost/duplicated in the real scene");
     authored->GetEntityByUUID(2).RemoveComponent<ScriptComponent>();
     auto override=defaults;override.Actions[size_t(UIAction::Accept)].Key=Key::X;session.ApplyUIBindings(override);
-    Check(ParseBindings(session.Storage().Read("engine-ui-bindings")).Actions[size_t(UIAction::Accept)].Key==Key::X,"Override was not stored through project user-data service");
-    session.Stop();session.Start(project,authored);Check(session.GetUIBindings().Actions[size_t(UIAction::Accept)].Key==Key::X,"Persistent override did not survive restart");
-    session.Storage().Write("engine-ui-bindings","invalid override");session.Stop();session.Start(project,authored);
-    Check(session.GetUIBindings().Actions[size_t(UIAction::Accept)].Key==Key::Enter&&!session.UIBindingWarning().empty(),"Corrupt override did not retain usable project defaults");
-    session.ResetUIBindings();session.Stop();session.Start(project,authored);Check(session.UIBindingWarning().empty()&&session.GetUIBindings().Actions[size_t(UIAction::Accept)].Alternate==Key::Z,"Override reset did not restore project defaults");
-    // Failed persistence must leave effective state intact.
-    auto root=directory/"not-a-directory";std::ofstream(root)<<"occupied";session.Storage().Configure(root,"ui-actions-test",true);
-    bool failed=false;try{session.ApplyUIBindings(override);}catch(const std::exception&){failed=true;}
-    Check(failed&&session.GetUIBindings().Actions[size_t(UIAction::Accept)].Key==Key::Enter,"Failed override save changed effective bindings");
-    session.Stop();project->GetConfig()=previous;changeRoot(oldRoot);
+    const auto folder = directory/"private-user/ui-actions-test";
+    const auto legacy = folder/"slot-engine-ui-bindings.save", controls = folder/"@ui-bindings.save";
+    Check(!std::filesystem::exists(legacy) && std::filesystem::is_regular_file(controls), "Public control key");
+    session.Stop();
+    const std::string prefix = "Version: 1\nOwner: ui-actions-test\nSlot: engine-ui-bindings\nPayload: ";
+    const auto progress = prefix + "default";
+    FileSystem::WriteNewFile(legacy, progress);
+    session.Start(project,authored);
+    Check(session.GetUIBindings().Actions[size_t(UIAction::Accept)].Key==Key::X &&
+          session.Storage().Read("engine-ui-bindings")=="default", "Private override or legacy progress lost");
+    auto trigger = [&](int key) {
+        sample = {};
+        route();
+        KeyPressedEvent down(key);
+        KeyReleasedEvent up(key);
+        session.SubmitUIEvent(down,{300,300},true);
+        session.SubmitUIEvent(up,{300,300},true);
+        route();
+        return session.GetScene()->ConsumeUIAction(0,action);
+    };
+    Check(!trigger(Key::Enter) && trigger(Key::X), "Effective Accept did not follow Apply");
+    session.ResetUIBindings();
+    Check(!trigger(Key::X) && trigger(Key::Enter), "Effective Accept did not follow Reset");
+    session.Stop();
+    session.Start(project,authored);
+    Check(session.UIBindingWarning().empty() && session.GetUIBindings().Actions[size_t(UIAction::Accept)].Alternate==Key::Z &&
+          FileDocument::Read(legacy)==progress, "Reset changed progress or lost custom defaults");
+    session.Stop();
+    const auto accepted = FileDocument::Read(controls);
+    auto seed = [&](const auto& path,const auto& text) {
+        FileSystem::WriteFileAtomically(path,[&](auto& out){out<<text;});
+    };
+    const std::string invalid = "Version: 1\nOwner: ui-actions-test\nSlot: '@ui-bindings'\nPayload: invalid";
+    seed(controls,invalid);
+    session.Start(project,authored);
+    bool failed=false;
+    try { session.ApplyUIBindings(override); } catch (const std::exception&) { failed=true; }
+    Check(failed && !session.UIBindingWarning().empty() && FileDocument::Read(controls)==invalid &&
+          session.GetUIBindings().Actions[size_t(UIAction::Accept)].Key==Key::Enter, "Invalid private settings replaced");
+    session.Stop();
+    seed(controls,accepted);
+    session.Start(project,authored);
+    session.ApplyUIBindings(override);
+    seed(controls,accepted); // A different valid incumbent since Apply.
+    failed=false;
+    try { session.ResetUIBindings(); } catch (const std::exception&) { failed=true; }
+    Check(failed && session.GetUIBindings().Actions[size_t(UIAction::Accept)].Key==Key::X &&
+          FileDocument::Read(controls)==accepted && FileDocument::Read(legacy)==progress, "Refused Reset changed state");
+    session.Stop();
+    // Use independent namespaces so no legacy byte is removed to enter the test.
+    int index = 0;
+    for (const auto& value : std::vector<std::string>{"opaque game v8", SerializeBindings(override),
+                                                      "default", "[broken", "future", "malformed", "bad-encoding", "case-alias"}) {
+        const auto owner = "Legacy" + std::to_string(++index);
+        project->GetConfig().SaveNamespace = owner;
+        const auto dir = directory/"private-user"/owner;
+        std::filesystem::create_directory(dir);
+        const std::string slot = value == "case-alias" ? "Engine-UI-Bindings" : "engine-ui-bindings";
+        const auto file = dir/("slot-" + slot + ".save");
+        YAML::Node doc;
+        doc["Version"] = value=="future" ? 9 : 1;
+        doc["Owner"] = owner;
+        doc["Slot"] = slot;
+        doc["Payload"] = value;
+        const auto bytes = value=="malformed" ? "[invalid" : value=="bad-encoding" ? "\xff" : YAML::Dump(doc);
+        FileSystem::WriteNewFile(file,bytes);
+        session.Start(project,authored);
+        Check(!session.UIBindingWarning().empty() && session.GetUIBindings().Actions[size_t(UIAction::Accept)].Key==Key::Enter,
+              "Inferred controls from ambiguous data");
+        const bool readable = value != "future" && value != "malformed" && value != "bad-encoding";
+        auto verifyRead = [&] {
+            try {
+                auto payload = session.Storage().Read(slot);
+                Check(readable && payload == value, "Legacy progress reset or changed");
+            } catch (const std::runtime_error& error) {
+                Check(!readable && std::string(error.what()).find("Preserve the file") != std::string::npos,
+                      "Missing legacy recovery diagnostic");
+            }
+        };
+        verifyRead();
+        for (const std::string key : {"engine-ui-bindings", "Engine-UI-Bindings"}) {
+            bool refused = false;
+            try { session.Storage().Write(key,"overwrite"); }
+            catch (const std::runtime_error& error) {
+                refused = std::string(error.what()).find("choose another slot") != std::string::npos;
+            }
+            Check(refused && FileDocument::Read(file)==bytes && !std::filesystem::exists(dir/"@ui-bindings.save"),
+                  "Legacy refusal changed data");
+        }
+        session.ApplyUIBindings(override);
+        session.Stop();
+        session.Start(project,authored);
+        Check(session.UIBindingWarning().empty() && session.GetUIBindings().Actions[size_t(UIAction::Accept)].Key==Key::X,
+              "Private controls did not survive restart");
+        verifyRead();
+        session.ResetUIBindings();
+        session.Stop();
+        session.Start(project,authored);
+        Check(session.UIBindingWarning().empty() && session.GetUIBindings().Actions[size_t(UIAction::Accept)].Key==Key::Enter &&
+              FileDocument::Read(file)==bytes, "Legacy changed or reset did not survive restart");
+        session.Stop();
+    }
+    project->GetConfig().SaveNamespace = "Unreadable";
+    const auto unreadable = directory/"private-user/Unreadable/slot-engine-ui-bindings.save";
+    std::filesystem::create_directory(unreadable.parent_path());
+    FileSystem::WriteNewFile(unreadable, "[broken");
+    session.Start(project, Make("Bad legacy", "Migration.LegacyReadProbe"));
+    Check(ScriptEngine::GetEntityScriptInstance(2)->GetFieldValue<bool>("Passed") &&
+          FileDocument::Read(unreadable)=="[broken", "Managed read hid unreadable progress");
+    session.Stop();
+#ifndef HZ_PLATFORM_WINDOWS
+    const auto permissions = std::filesystem::status(unreadable).permissions();
+    std::filesystem::permissions(unreadable, std::filesystem::perms::none);
+    session.Start(project, Make("Denied legacy", "Migration.LegacyReadProbe"));
+    Check(ScriptEngine::GetEntityScriptInstance(2)->GetFieldValue<bool>("Passed"),
+          "Managed read hid permission error");
+    session.Stop();
+    std::filesystem::permissions(unreadable, permissions);
+    Check(FileDocument::Read(unreadable)=="[broken", "Denied progress changed");
+#endif
+    project->GetConfig().SaveNamespace.clear();
+    session.Start(project,authored);
+    auto disabled = [&](auto operation) {
+        try { operation(); } catch (const std::invalid_argument&) { return true; }
+        return false;
+    };
+    Check(disabled([&]{ session.Storage().Read("score"); }) &&
+          disabled([&]{ session.Storage().Write("score","1"); }) &&
+          disabled([&]{ session.ApplyUIBindings(override); }) && disabled([&]{ session.ResetUIBindings(); }) &&
+          session.GetUIBindings().Actions[size_t(UIAction::Accept)].Key==Key::Enter, "Blank namespace persisted");
+    session.Stop();
+    project->GetConfig()=previous;changeRoot(oldRoot);
     std::cout<<"PASS: production UI actions, spatial pad routing, scoped Cancel, native retirement, managed bindings and persistent/corrupt/reset/failed overrides\n";
 }

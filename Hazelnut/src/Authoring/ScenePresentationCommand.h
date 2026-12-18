@@ -14,10 +14,15 @@ public:
         if(scene.GetIdentity()!=m_Document || scene.Presentation()!=(m_Applied?m_After:m_Before))
             throw std::runtime_error("Scene presentation changed outside history; cancel/retry");
     }
-    void Apply(Scene& scene,bool undo) override {Check(scene);scene.Presentation()=undo?m_Before:m_After;m_Applied=!undo;}
+    void Apply(Scene& scene,bool undo) override {Check(scene);const auto& next=undo?m_Before:m_After;
+        if (!(scene.Presentation().Daylight==next.Daylight)) scene.ResetDaylight();
+        scene.Presentation()=next;m_Applied=!undo;}
     void Update(Scene& scene,const ScenePresentation& next) {
         Check(scene);
         next.Validate();
+        const auto& day=scene.Presentation().Daylight;
+        if (day.Linked!=next.Daylight.Linked || day.Manual!=next.Daylight.Manual || day.Time!=next.Daylight.Time)
+            scene.ResetDaylight();
         m_After = next;
         scene.Presentation() = next;
         m_Applied = true;

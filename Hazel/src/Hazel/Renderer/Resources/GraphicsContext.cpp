@@ -5,7 +5,6 @@
 #include "Hazel/Renderer/Resources/GraphicsContext.h"
 
 #include "Hazel/Renderer/Renderer.h"
-#include "Platform/OpenGL/OpenGLContext.h"
 #ifdef HZ_PLATFORM_MACOS
 #include "Platform/macOS/Metal/MetalContext.h"
 #endif
@@ -17,7 +16,6 @@ namespace Hazel {
 		switch (Renderer::GetAPI())
 		{
 			case RendererAPI::API::None:    HZ_CORE_ASSERT(false, "RendererAPI::None is currently not supported!"); return nullptr;
-			case RendererAPI::API::OpenGL:  return CreateScope<OpenGLContext>(static_cast<GLFWwindow*>(window));
 #ifdef HZ_PLATFORM_MACOS
             case RendererAPI::API::Metal: return CreateScope<MetalContext>(static_cast<GLFWwindow*>(window));
 #endif
@@ -31,7 +29,6 @@ namespace Hazel {
     {
         glfwDefaultWindowHints(); // No stale NO_API hints after a prior renderer lifetime.
         switch (Renderer::GetAPI()) {
-            case RendererAPI::API::OpenGL: OpenGLContext::ConfigureWindowHints(); return;
 #ifdef HZ_PLATFORM_MACOS
             case RendererAPI::API::Metal: glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API); return;
 #endif

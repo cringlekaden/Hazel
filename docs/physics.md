@@ -10,6 +10,8 @@ In [Platformer](../examples/Platformer/README.md), move a ledge and its matching
 
 Add **Collider 3D** to an unscaled root. Choose **Static** for the floor, **Kinematic** for a moving platform or **Dynamic** for a crate. Put a scaled mesh on a child. Both collision masks must admit the other body’s category.
 
+A dynamic solid needs an inner radius of at least 0.05 m. For example, a saved sphere with radius 0.02 m opens for repair. Set **Radius** to 0.05 m or more, check the root scale is 1 on every axis, then retry **Simulate** or **Play**. A convex hull needs at least four points that do not all lie on one plane. Apply the same checks to prefabs and additional scenes selected for export.
+
 A sensor reports overlaps at tick boundaries. A fast object can pass through between ticks. Use a ray or sphere sweep for continuous checks. [Body commands and queries](../Hazel-ScriptCore/Source/Hazel/Scene/Physics3D.cs)
 
 ## Character controller

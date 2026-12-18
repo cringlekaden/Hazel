@@ -404,7 +404,8 @@ void MaterialPanel::Render(bool editable)
         ImGui::TextColored(PropertyUI::Emerald,"Shared material");
         ImGui::SameLine();
         ImGui::TextDisabled("%s", Dirty() ? "Unsaved changes" : "Saved");
-        PropertyUI::Help(Name().c_str());
+        ImGui::TextWrapped("%s",Name().c_str());
+        ImGui::TextWrapped("Save updates all users. For one object, use Copy for this slot in Mesh Renderer.");
         ImGui::TextWrapped("%s",m_Document->Draft().Name.c_str());
         ImGui::BeginDisabled(!editable || (GuardPending && GuardPending()));
         if (PropertyUI::PrimaryButton("Save"))

@@ -46,6 +46,26 @@ SpotShadowLayout FitSpotShadows(const SceneSubmission& frame)
         layout.Extent.x += side;
         layout.Extent.y = std::max(layout.Extent.y, side);
     }
+    // Preserve authored spot order and resolution. The same PCF filter
+    // approximates visibility from the panel center within a 160 degree cone.
+    for (size_t i = 0; i < frame.RectLights.size(); ++i) {
+        const auto& light = frame.RectLights[i];
+        if (!light.CastShadows) continue;
+        ++layout.Requested;
+        if (layout.Count == MaxSpotShadows)
+            throw std::runtime_error("Rectangle and spot lights share four shadow maps. Turn off excess shadow requests.");
+        constexpr unsigned side = 512;
+        constexpr double nearDepth = .01, farDepth = 64;
+        const double tangent = std::tan(glm::radians(80.0));
+        const auto view = glm::lookAtRH(glm::dvec3(0), glm::dvec3(light.Normal), glm::dvec3(light.Y));
+        const auto projection = glm::perspectiveRH_NO(2.0 * std::atan(tangent), 1.0, nearDepth, farDepth);
+        const auto slot = layout.Count++;
+        layout.Data.VP[slot] = glm::mat4(projection * view);
+        layout.Data.Tiles[slot] = {float(layout.Extent.x), float(side), float(nearDepth), float(tangent)};
+        layout.Data.LightIndices[slot] = -int(i + 1);
+        layout.Extent.x += side;
+        layout.Extent.y = std::max(layout.Extent.y, side);
+    }
     return layout;
 }
 } // namespace Hazel

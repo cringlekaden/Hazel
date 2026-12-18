@@ -1,0 +1,838 @@
+SceneVersion: 3
+Scene: Stride Gallery
+Presentation:
+  Mode: SceneReferred
+  Exposure: 0.32
+  Background: [0, 0, 0, 1]
+Entities:
+  - Entity: 1
+    Relationship:
+      Parent: 0
+      Order: 0
+    TagComponent:
+      Tag: Front camera
+    TransformComponent:
+      Translation: [0, 1.42, 4.12]
+      Rotation: [-0.056, 0, 0]
+      Scale: [1, 1, 1]
+    CameraComponent:
+      Camera:
+        ProjectionType: 0
+        PerspectiveFOV: 0.683
+        PerspectiveNear: 0.100000001
+        PerspectiveFar: 100
+        OrthographicSize: 10
+        OrthographicNear: -1
+        OrthographicFar: 1
+      Primary: true
+      FixedAspectRatio: false
+  - Entity: 2
+    Relationship:
+      Parent: 0
+      Order: 1
+    TagComponent:
+      Tag: Reflecting floor
+    TransformComponent:
+      Translation: [0, -0.06, 0]
+      Rotation: [0, 0, 0]
+      Scale: [12, 0.12, 9]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Native/Direct_v1/UnitCube.hmesh
+      Materials:
+        - Slot: 0000000000000007
+          Material: Reference/Kinetic_v1/Ink.hmat
+  - Entity: 3
+    Relationship:
+      Parent: 0
+      Order: 2
+    TagComponent:
+      Tag: Backdrop
+    TransformComponent:
+      Translation: [0, 1.3, -1.26]
+      Rotation: [0, 0, 0]
+      Scale: [9, 5, 0.12]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Native/Direct_v1/UnitCube.hmesh
+      Materials:
+        - Slot: 0000000000000007
+          Material: Reference/Kinetic_v1/Petrol.hmat
+  - Entity: 4
+    Relationship:
+      Parent: 0
+      Order: 3
+    TagComponent:
+      Tag: Fluted wall 0
+    TransformComponent:
+      Translation: [-3.41, 1.5, -1.14]
+      Rotation: [0, 0.38, 0]
+      Scale: [0.122, 4, 0.12]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Native/Direct_v1/UnitCube.hmesh
+      Materials:
+        - Slot: 0000000000000007
+          Material: Reference/Kinetic_v1/Petrol.hmat
+  - Entity: 5
+    Relationship:
+      Parent: 0
+      Order: 4
+    TagComponent:
+      Tag: Fluted wall 1
+    TransformComponent:
+      Translation: [-3.1, 1.5, -1.14]
+      Rotation: [0, 0.38, 0]
+      Scale: [0.122, 4, 0.12]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Native/Direct_v1/UnitCube.hmesh
+      Materials:
+        - Slot: 0000000000000007
+          Material: Reference/Kinetic_v1/Petrol.hmat
+  - Entity: 6
+    Relationship:
+      Parent: 0
+      Order: 5
+    TagComponent:
+      Tag: Fluted wall 2
+    TransformComponent:
+      Translation: [-2.79, 1.5, -1.14]
+      Rotation: [0, 0.38, 0]
+      Scale: [0.122, 4, 0.12]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Native/Direct_v1/UnitCube.hmesh
+      Materials:
+        - Slot: 0000000000000007
+          Material: Reference/Kinetic_v1/Petrol.hmat
+  - Entity: 7
+    Relationship:
+      Parent: 0
+      Order: 6
+    TagComponent:
+      Tag: Fluted wall 3
+    TransformComponent:
+      Translation: [-2.48, 1.5, -1.14]
+      Rotation: [0, 0.38, 0]
+      Scale: [0.122, 4, 0.12]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Native/Direct_v1/UnitCube.hmesh
+      Materials:
+        - Slot: 0000000000000007
+          Material: Reference/Kinetic_v1/Petrol.hmat
+  - Entity: 8
+    Relationship:
+      Parent: 0
+      Order: 7
+    TagComponent:
+      Tag: Fluted wall 4
+    TransformComponent:
+      Translation: [-2.17, 1.5, -1.14]
+      Rotation: [0, 0.38, 0]
+      Scale: [0.122, 4, 0.12]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Native/Direct_v1/UnitCube.hmesh
+      Materials:
+        - Slot: 0000000000000007
+          Material: Reference/Kinetic_v1/Petrol.hmat
+  - Entity: 9
+    Relationship:
+      Parent: 0
+      Order: 8
+    TagComponent:
+      Tag: Fluted wall 5
+    TransformComponent:
+      Translation: [-1.86, 1.5, -1.14]
+      Rotation: [0, 0.38, 0]
+      Scale: [0.122, 4, 0.12]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Native/Direct_v1/UnitCube.hmesh
+      Materials:
+        - Slot: 0000000000000007
+          Material: Reference/Kinetic_v1/Petrol.hmat
+  - Entity: 10
+    Relationship:
+      Parent: 0
+      Order: 9
+    TagComponent:
+      Tag: Fluted wall 6
+    TransformComponent:
+      Translation: [-1.55, 1.5, -1.14]
+      Rotation: [0, 0.38, 0]
+      Scale: [0.122, 4, 0.12]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Native/Direct_v1/UnitCube.hmesh
+      Materials:
+        - Slot: 0000000000000007
+          Material: Reference/Kinetic_v1/Petrol.hmat
+  - Entity: 11
+    Relationship:
+      Parent: 0
+      Order: 10
+    TagComponent:
+      Tag: Fluted wall 7
+    TransformComponent:
+      Translation: [-1.24, 1.5, -1.14]
+      Rotation: [0, 0.38, 0]
+      Scale: [0.122, 4, 0.12]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Native/Direct_v1/UnitCube.hmesh
+      Materials:
+        - Slot: 0000000000000007
+          Material: Reference/Kinetic_v1/Petrol.hmat
+  - Entity: 12
+    Relationship:
+      Parent: 0
+      Order: 11
+    TagComponent:
+      Tag: Fluted wall 8
+    TransformComponent:
+      Translation: [-0.93, 1.5, -1.14]
+      Rotation: [0, 0.38, 0]
+      Scale: [0.122, 4, 0.12]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Native/Direct_v1/UnitCube.hmesh
+      Materials:
+        - Slot: 0000000000000007
+          Material: Reference/Kinetic_v1/Petrol.hmat
+  - Entity: 13
+    Relationship:
+      Parent: 0
+      Order: 12
+    TagComponent:
+      Tag: Fluted wall 9
+    TransformComponent:
+      Translation: [-0.62, 1.5, -1.14]
+      Rotation: [0, 0.38, 0]
+      Scale: [0.122, 4, 0.12]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Native/Direct_v1/UnitCube.hmesh
+      Materials:
+        - Slot: 0000000000000007
+          Material: Reference/Kinetic_v1/Petrol.hmat
+  - Entity: 14
+    Relationship:
+      Parent: 0
+      Order: 13
+    TagComponent:
+      Tag: Fluted wall 10
+    TransformComponent:
+      Translation: [-0.31, 1.5, -1.14]
+      Rotation: [0, 0.38, 0]
+      Scale: [0.122, 4, 0.12]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Native/Direct_v1/UnitCube.hmesh
+      Materials:
+        - Slot: 0000000000000007
+          Material: Reference/Kinetic_v1/Petrol.hmat
+  - Entity: 15
+    Relationship:
+      Parent: 0
+      Order: 14
+    TagComponent:
+      Tag: Fluted wall 11
+    TransformComponent:
+      Translation: [0.0, 1.5, -1.14]
+      Rotation: [0, 0.38, 0]
+      Scale: [0.122, 4, 0.12]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Native/Direct_v1/UnitCube.hmesh
+      Materials:
+        - Slot: 0000000000000007
+          Material: Reference/Kinetic_v1/Petrol.hmat
+  - Entity: 16
+    Relationship:
+      Parent: 0
+      Order: 15
+    TagComponent:
+      Tag: Fluted wall 12
+    TransformComponent:
+      Translation: [0.31, 1.5, -1.14]
+      Rotation: [0, 0.38, 0]
+      Scale: [0.122, 4, 0.12]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Native/Direct_v1/UnitCube.hmesh
+      Materials:
+        - Slot: 0000000000000007
+          Material: Reference/Kinetic_v1/Petrol.hmat
+  - Entity: 17
+    Relationship:
+      Parent: 0
+      Order: 16
+    TagComponent:
+      Tag: Fluted wall 13
+    TransformComponent:
+      Translation: [0.62, 1.5, -1.14]
+      Rotation: [0, 0.38, 0]
+      Scale: [0.122, 4, 0.12]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Native/Direct_v1/UnitCube.hmesh
+      Materials:
+        - Slot: 0000000000000007
+          Material: Reference/Kinetic_v1/Petrol.hmat
+  - Entity: 18
+    Relationship:
+      Parent: 0
+      Order: 17
+    TagComponent:
+      Tag: Fluted wall 14
+    TransformComponent:
+      Translation: [0.93, 1.5, -1.14]
+      Rotation: [0, 0.38, 0]
+      Scale: [0.122, 4, 0.12]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Native/Direct_v1/UnitCube.hmesh
+      Materials:
+        - Slot: 0000000000000007
+          Material: Reference/Kinetic_v1/Petrol.hmat
+  - Entity: 19
+    Relationship:
+      Parent: 0
+      Order: 18
+    TagComponent:
+      Tag: Fluted wall 15
+    TransformComponent:
+      Translation: [1.24, 1.5, -1.14]
+      Rotation: [0, 0.38, 0]
+      Scale: [0.122, 4, 0.12]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Native/Direct_v1/UnitCube.hmesh
+      Materials:
+        - Slot: 0000000000000007
+          Material: Reference/Kinetic_v1/Petrol.hmat
+  - Entity: 20
+    Relationship:
+      Parent: 0
+      Order: 19
+    TagComponent:
+      Tag: Fluted wall 16
+    TransformComponent:
+      Translation: [1.55, 1.5, -1.14]
+      Rotation: [0, 0.38, 0]
+      Scale: [0.122, 4, 0.12]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Native/Direct_v1/UnitCube.hmesh
+      Materials:
+        - Slot: 0000000000000007
+          Material: Reference/Kinetic_v1/Petrol.hmat
+  - Entity: 21
+    Relationship:
+      Parent: 0
+      Order: 20
+    TagComponent:
+      Tag: Fluted wall 17
+    TransformComponent:
+      Translation: [1.86, 1.5, -1.14]
+      Rotation: [0, 0.38, 0]
+      Scale: [0.122, 4, 0.12]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Native/Direct_v1/UnitCube.hmesh
+      Materials:
+        - Slot: 0000000000000007
+          Material: Reference/Kinetic_v1/Petrol.hmat
+  - Entity: 22
+    Relationship:
+      Parent: 0
+      Order: 21
+    TagComponent:
+      Tag: Fluted wall 18
+    TransformComponent:
+      Translation: [2.17, 1.5, -1.14]
+      Rotation: [0, 0.38, 0]
+      Scale: [0.122, 4, 0.12]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Native/Direct_v1/UnitCube.hmesh
+      Materials:
+        - Slot: 0000000000000007
+          Material: Reference/Kinetic_v1/Petrol.hmat
+  - Entity: 23
+    Relationship:
+      Parent: 0
+      Order: 22
+    TagComponent:
+      Tag: Fluted wall 19
+    TransformComponent:
+      Translation: [2.48, 1.5, -1.14]
+      Rotation: [0, 0.38, 0]
+      Scale: [0.122, 4, 0.12]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Native/Direct_v1/UnitCube.hmesh
+      Materials:
+        - Slot: 0000000000000007
+          Material: Reference/Kinetic_v1/Petrol.hmat
+  - Entity: 24
+    Relationship:
+      Parent: 0
+      Order: 23
+    TagComponent:
+      Tag: Fluted wall 20
+    TransformComponent:
+      Translation: [2.79, 1.5, -1.14]
+      Rotation: [0, 0.38, 0]
+      Scale: [0.122, 4, 0.12]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Native/Direct_v1/UnitCube.hmesh
+      Materials:
+        - Slot: 0000000000000007
+          Material: Reference/Kinetic_v1/Petrol.hmat
+  - Entity: 25
+    Relationship:
+      Parent: 0
+      Order: 24
+    TagComponent:
+      Tag: Fluted wall 21
+    TransformComponent:
+      Translation: [3.1, 1.5, -1.14]
+      Rotation: [0, 0.38, 0]
+      Scale: [0.122, 4, 0.12]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Native/Direct_v1/UnitCube.hmesh
+      Materials:
+        - Slot: 0000000000000007
+          Material: Reference/Kinetic_v1/Petrol.hmat
+  - Entity: 26
+    Relationship:
+      Parent: 0
+      Order: 25
+    TagComponent:
+      Tag: Fluted wall 22
+    TransformComponent:
+      Translation: [3.41, 1.5, -1.14]
+      Rotation: [0, 0.38, 0]
+      Scale: [0.122, 4, 0.12]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Native/Direct_v1/UnitCube.hmesh
+      Materials:
+        - Slot: 0000000000000007
+          Material: Reference/Kinetic_v1/Petrol.hmat
+  - Entity: 27
+    Relationship:
+      Parent: 0
+      Order: 26
+    TagComponent:
+      Tag: Warm reveal
+    TransformComponent:
+      Translation: [-2.21, 1.22, -0.95]
+      Rotation: [0, 0, 0]
+      Scale: [0.051, 3.6, 0.08]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Native/Direct_v1/UnitCube.hmesh
+      Materials:
+        - Slot: 0000000000000007
+          Material: Reference/Optics_v1/Gold.hmat
+  - Entity: 28
+    Relationship:
+      Parent: 0
+      Order: 27
+    TagComponent:
+      Tag: Tall reflector
+    TransformComponent:
+      Translation: [-2.5635999999999997, 1.3, -0.6]
+      Rotation: [0, 0.28, 0]
+      Scale: [0.19, 3, 0.64]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Native/Direct_v1/UnitCube.hmesh
+      Materials:
+        - Slot: 0000000000000007
+          Material: Reference/Kinetic_v1/Brass.hmat
+  - Entity: 29
+    Relationship:
+      Parent: 0
+      Order: 28
+    TagComponent:
+      Tag: Warm reveal
+    TransformComponent:
+      Translation: [2.21, 1.22, -0.95]
+      Rotation: [0, 0, 0]
+      Scale: [0.051, 3.6, 0.08]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Native/Direct_v1/UnitCube.hmesh
+      Materials:
+        - Slot: 0000000000000007
+          Material: Reference/Optics_v1/Gold.hmat
+  - Entity: 30
+    Relationship:
+      Parent: 0
+      Order: 29
+    TagComponent:
+      Tag: Tall reflector
+    TransformComponent:
+      Translation: [2.5635999999999997, 1.3, -0.6]
+      Rotation: [0, 0.28, 0]
+      Scale: [0.19, 3, 0.64]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Native/Direct_v1/UnitCube.hmesh
+      Materials:
+        - Slot: 0000000000000007
+          Material: Reference/Kinetic_v1/Brass.hmat
+  - Entity: 31
+    Relationship:
+      Parent: 0
+      Order: 30
+    TagComponent:
+      Tag: Plinth
+    TransformComponent:
+      Translation: [0, 0.096, 0]
+      Rotation: [0, 0, 0]
+      Scale: [3.82, 0.19, 1.45]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Native/Direct_v1/UnitCube.hmesh
+      Materials:
+        - Slot: 0000000000000007
+          Material: Reference/Kinetic_v1/Porcelain.hmat
+  - Entity: 32
+    Relationship:
+      Parent: 0
+      Order: 31
+    TagComponent:
+      Tag: Inlay
+    TransformComponent:
+      Translation: [0, 0.205, 0]
+      Rotation: [0, 0, 0]
+      Scale: [3.86, 0.025, 1.49]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Native/Direct_v1/UnitCube.hmesh
+      Materials:
+        - Slot: 0000000000000007
+          Material: Reference/Kinetic_v1/Brass.hmat
+  - Entity: 33
+    Relationship:
+      Parent: 0
+      Order: 32
+    TagComponent:
+      Tag: Deck
+    TransformComponent:
+      Translation: [0, 0.246, 0]
+      Rotation: [0, 0, 0]
+      Scale: [3.82, 0.055, 1.45]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Native/Direct_v1/UnitCube.hmesh
+      Materials:
+        - Slot: 0000000000000007
+          Material: Reference/Kinetic_v1/Ink.hmat
+  - Entity: 34
+    Relationship:
+      Parent: 0
+      Order: 33
+    TagComponent:
+      Tag: Key softbox
+    TransformComponent:
+      Translation: [-0.65, 3.1, 1.24]
+      Rotation: [0, 0, 0]
+      Scale: [2.2, 0.05, 1.16]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Native/Direct_v1/UnitCube.hmesh
+      Materials:
+        - Slot: 0000000000000007
+          Material: Reference/Cornell_v1/Lamp.hmat
+  - Entity: 35
+    Relationship:
+      Parent: 0
+      Order: 34
+    TagComponent:
+      Tag: Edge softbox
+    TransformComponent:
+      Translation: [2.4, 2.8, 0.24]
+      Rotation: [0, 0, 0]
+      Scale: [0.5, 0.06, 1.45]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Native/Direct_v1/UnitCube.hmesh
+      Materials:
+        - Slot: 0000000000000007
+          Material: Reference/Cornell_v1/Lamp.hmat
+  - Entity: 36
+    Relationship:
+      Parent: 0
+      Order: 35
+    TagComponent:
+      Tag: Cobalt fill
+    TransformComponent:
+      Translation: [1.7, 1.32, 0.72]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    PointLightComponent: {Color: [0.04, 0.52, 1], Intensity: 2.35, Enabled: true, Range: 4, CastShadows: true, ShadowResolution: 256}
+  - Entity: 37
+    Relationship:
+      Parent: 0
+      Order: 36
+    TagComponent:
+      Tag: Carriage
+    TransformComponent:
+      Translation: [-1.53, 2.36, -0.48]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    StaticCollider3DComponent: {HalfExtents: [0.08, 0.08, 0.08], Motion: 1, TranslationOffset: [3.06, 0, 0], TravelTicks: 145}
+  - Entity: 38
+    Relationship:
+      Parent: 37
+      Order: 0
+    TagComponent:
+      Tag: Travelling lamp
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [0.22, 0.22, 0.22]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Reference/Direct_v1/Sphere.hmesh
+      Materials:
+        - Slot: 000000000000000e
+          Material: Reference/Optics_v1/Gold.hmat
+  - Entity: 39
+    Relationship:
+      Parent: 37
+      Order: 1
+    TagComponent:
+      Tag: Amber key
+    TransformComponent:
+      Translation: [0, -0.21, 0.3]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    PointLightComponent: {Color: [1, 0.38, 0.1], Intensity: 3.2, Enabled: true, Range: 4, CastShadows: true, ShadowResolution: 256}
+  - Entity: 40
+    Relationship:
+      Parent: 37
+      Order: 2
+    TagComponent:
+      Tag: Hanger
+    TransformComponent:
+      Translation: [0, 0.4, 0]
+      Rotation: [0, 0, 0]
+      Scale: [0.032, 0.56, 0.032]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Native/Direct_v1/UnitCube.hmesh
+      Materials:
+        - Slot: 0000000000000007
+          Material: Reference/Kinetic_v1/Brass.hmat
+  - Entity: 41
+    Relationship:
+      Parent: 0
+      Order: 37
+    TagComponent:
+      Tag: Track
+    TransformComponent:
+      Translation: [0, 2.71, -0.47]
+      Rotation: [0, 0, 0]
+      Scale: [3.88, 0.06, 0.09]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Native/Direct_v1/UnitCube.hmesh
+      Materials:
+        - Slot: 0000000000000007
+          Material: Reference/Kinetic_v1/Brass.hmat
+  - Entity: 42
+    Relationship:
+      Parent: 0
+      Order: 38
+    TagComponent:
+      Tag: Lift
+    TransformComponent:
+      Translation: [-1.12, 0.41, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    StaticCollider3DComponent: {HalfExtents: [0.49, 0.12, 0.49], Motion: 1, TranslationOffset: [0, 0.51, 0], TravelTicks: 80}
+  - Entity: 43
+    Relationship:
+      Parent: 42
+      Order: 0
+    TagComponent:
+      Tag: Elevator
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [0.98, 0.24, 0.98]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Native/Direct_v1/UnitCube.hmesh
+      Materials:
+        - Slot: 0000000000000007
+          Material: Reference/Kinetic_v1/Petrol.hmat
+  - Entity: 44
+    Relationship:
+      Parent: 42
+      Order: 1
+    TagComponent:
+      Tag: Lift trim
+    TransformComponent:
+      Translation: [0, 0.12, 0]
+      Rotation: [0, 0, 0]
+      Scale: [0.99, 0.017, 0.99]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Native/Direct_v1/UnitCube.hmesh
+      Materials:
+        - Slot: 0000000000000007
+          Material: Reference/Kinetic_v1/Brass.hmat
+  - Entity: 45
+    Relationship:
+      Parent: 0
+      Order: 39
+    TagComponent:
+      Tag: Free copper ball
+    TransformComponent:
+      Translation: [-1.12, 1.42, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    StaticCollider3DComponent: {Primitive: 1, Radius: 0.343, Motion: 2, Restitution: 0.32, Friction: 0.4}
+  - Entity: 46
+    Relationship:
+      Parent: 45
+      Order: 0
+    TagComponent:
+      Tag: Spun copper
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [0.686, 0.686, 0.686]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Reference/Direct_v1/Sphere.hmesh
+      Materials:
+        - Slot: 000000000000000e
+          Material: Reference/Cornell_v1/Copper.hmat
+  - Entity: 52
+    Relationship:
+      Parent: 0
+      Order: 40
+    TagComponent:
+      Tag: Rim
+    TransformComponent:
+      Translation: [1.78, 1.28, -0.9]
+      Rotation: [0, 0, 0]
+      Scale: [0.092, 2.6, 0.026]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Native/Direct_v1/UnitCube.hmesh
+      Materials:
+        - Slot: 0000000000000007
+          Material: Reference/Cornell_v1/Lamp.hmat
+  - Entity: 53
+    Relationship:
+      Parent: 0
+      Order: 41
+    TagComponent:
+      Tag: Skirting
+    TransformComponent:
+      Translation: [0, 0.13, 0.736]
+      Rotation: [0, 0, 0]
+      Scale: [3.76, 0.022, 0.016]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Native/Direct_v1/UnitCube.hmesh
+      Materials:
+        - Slot: 0000000000000007
+          Material: Reference/Optics_v1/Gold.hmat
+  - Entity: 54
+    Relationship:
+      Parent: 0
+      Order: 42
+    TagComponent:
+      Tag: Front fill
+    TransformComponent:
+      Translation: [-0.87, 1.7, 2.3]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    PointLightComponent: {Color: [0.75, 0.88, 1], Intensity: 2.5, Enabled: true, Range: 5, CastShadows: false, ShadowResolution: 256}
+  - Entity: 99
+    Relationship: {Parent: 0, Order: 43}
+    TagComponent: {Tag: Stage support}
+    TransformComponent:
+      Translation: [0, 0.1735, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    StaticCollider3DComponent: {HalfExtents: [1.91, 0.1, 0.725], Motion: 0}
+  - Entity: 100
+    Relationship: {Parent: 0, Order: 44}
+    TagComponent: {Tag: Pacemaker}
+    TransformComponent:
+      Translation: [-0.30, 0.28, 0]
+      Rotation: [0, 1.570796, 0]
+      Scale: [1, 1, 1]
+    CharacterControllerComponent: {FollowWithPrimaryCamera: false, ShowDiagnostics: false}
+  - Entity: 101
+    Relationship: {Parent: 100, Order: 0}
+    TagComponent: {Tag: Pace}
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Reference/Stride_v1/Rig/meshes/1dc0630779ffab08.hmesh
+      Materials:
+        - Slot: af84af04b57650b8
+          Material: Reference/Kinetic_v1/Porcelain.hmat
+        - Slot: 4576b9a345d12ce6
+          Material: Reference/Kinetic_v1/Brass.hmat
+      SkeletalGraph: Reference/Stride_v1/Pace.hskgraph
+  - Entity: 102
+    Relationship: {Parent: 0, Order: 45}
+    TagComponent: {Tag: Interval}
+    TransformComponent:
+      Translation: [1.23, 0.274, 0.04]
+      Rotation: [0, -0.85, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Reference/Stride_v1/Rig/meshes/1dc0630779ffab08.hmesh
+      Materials:
+        - Slot: af84af04b57650b8
+          Material: Reference/Kinetic_v1/Brass.hmat
+        - Slot: 4576b9a345d12ce6
+          Material: Reference/Kinetic_v1/Petrol.hmat
+      SkeletalGraph: Reference/Stride_v1/Interval.hskgraph
+  - Entity: 103
+    Relationship: {Parent: 102, Order: 0}
+    TagComponent: {Tag: Wrist}
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    JointAttachmentComponent:
+      Version: 1
+      Joint: node:36
+      Rig: 1344f30d47cdcabcebd1340d680fb7d26bdd3b421ee2cff1bca834044ee27634
+  - Entity: 104
+    Relationship: {Parent: 103, Order: 0}
+    TagComponent: {Tag: Relay}
+    TransformComponent:
+      Translation: [0.02, 0.02, 0.04]
+      Rotation: [0, 0, 0]
+      Scale: [0.102, 0.102, 0.102]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Reference/Direct_v1/Sphere.hmesh
+      Materials:
+        - Slot: 000000000000000e
+          Material: Reference/Kinetic_v1/Porcelain.hmat

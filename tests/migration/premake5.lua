@@ -1,6 +1,6 @@
 local repoRoot = _MAIN_SCRIPT_DIR
 
-for _, test in ipairs { "GameUIModelSmoke", "GameUIIntegrationSmoke", "RendererSmoke", "CoreSmoke", "RendererFeaturesSmoke", "SceneFoundationSmoke", "FontSmoke", "Renderer2DSmoke", "ProjectPhysicsSmoke", "CoralSmoke", "SceneSmoke", "SceneGPUSmoke", "EditorSmoke", "RuntimeSessionSmoke", "ExampleGamesSmoke", "SpriteSmoke" } do
+for _, test in ipairs { "GameUIModelSmoke", "GameUIIntegrationSmoke", "CoreSmoke", "SceneFoundationSmoke", "FontSmoke", "ProjectPhysicsSmoke", "CoralSmoke", "SceneSmoke", "SceneGPUSmoke", "EditorSmoke", "RuntimeSessionSmoke", "ExampleGamesSmoke", "SpriteSmoke" } do
 project ("Migration" .. test)
     location (repoRoot .. "/build/Migration" .. test)
     kind "ConsoleApp"
@@ -21,7 +21,6 @@ project ("Migration" .. test)
         repoRoot .. "/Hazel/vendor/spdlog/include",
         repoRoot .. "/Hazel/vendor/imgui",
         repoRoot .. "/Hazel/vendor/glm",
-        repoRoot .. "/Hazel/vendor/Glad/include",
         repoRoot .. "/Hazel/vendor/GLFW/include"
     }
     defines { "GLFW_INCLUDE_NONE" }
@@ -29,22 +28,22 @@ project ("Migration" .. test)
         links {"HazelImport", "TinyGLTF3", "MikkTSpace"}
         externalincludedirs { repoRoot .. "/Hazel/vendor/meshoptimizer" }
     end
-    links { "Hazel", "ImGui", "GLFW", "Glad" }
+    links { "Hazel", "ImGui", "GLFW" }
 
     filter "system:linux"
         defines { "HZ_PLATFORM_LINUX" }
         toolset "gcc"
         links (MigrationLinuxLinks)
-        links { "GL", "X11", "Xrandr", "Xi", "Xcursor", "Xinerama", "pthread", "dl", "m" }
+        links { "X11", "Xrandr", "Xi", "Xcursor", "Xinerama", "pthread", "dl", "m" }
     filter "system:windows"
         defines { "HZ_PLATFORM_WINDOWS" }
         systemversion "latest"
-        links { "opengl32", "Comdlg32", "Shell32", "Ole32", "Advapi32" }
+        links { "Comdlg32", "Shell32", "Ole32", "Advapi32" }
     filter { "system:windows", "action:vs*" }
         buildoptions { "/utf-8" }
         -- These test hosts include multiple integration checks in one translation unit.
         -- Their Debug MSVC objects exceed the ordinary COFF section limit.
-        if test == "EditorSmoke" or test == "Renderer2DSmoke" then
+        if test == "EditorSmoke" then
             buildoptions { "/bigobj" }
         end
     filter "configurations:Debug"

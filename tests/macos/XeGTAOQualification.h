@@ -1,5 +1,6 @@
 #pragma once
 #include "Renderer3DParity.h"
+#include "Platform/macOS/Metal/MetalFramebuffer.h"
 #include <chrono>
 #include <numeric>
 inline void XeGTAOQualification(const std::filesystem::path& output,
@@ -18,13 +19,25 @@ inline void XeGTAOQualification(const std::filesystem::path& output,
         auto depthOnly=Framebuffer::Create(depthSpec);
         const auto reject=[&](const std::function<void()>& operation) {
             bool rejected=false;try{operation();}catch(const std::logic_error&){rejected=true;}
-            if(!rejected)throw std::runtime_error("Depth-only target accepted a color/picking operation");
+            if(!rejected)throw std::runtime_error("Invalid depth preparation operation was accepted");
         };
         depthOnly->Bind();depthOnly->Clear(glm::vec4(0));
         reject([&]{depthOnly->ClearAttachment(1,-1);});
         depthOnly->Unbind();reject([&]{depthOnly->Submit();});
         reject([&]{depthOnly->GetEditorTexture();});reject([&]{depthOnly->EncodeOutput();});
+        auto lightingSpec=spec;lightingSpec.Width=lightingSpec.Height=8;
+        auto lighting=std::dynamic_pointer_cast<MetalFramebuffer>(Framebuffer::Create(lightingSpec));
+        lighting->Bind();
+        reject([&]{lighting->PrepareAmbientOcclusion(depthOnly,{}, {},0,{});});
+        lighting->Unbind();lighting->Cancel();
         depthOnly->Cancel();
+        depthSpec.Attachments={FramebufferTextureFormat::RGB10A2Unorm,FramebufferTextureFormat::None,
+                               FramebufferTextureFormat::DEPTH32F};
+        auto pair=Framebuffer::Create(depthSpec);
+        pair->Bind();pair->Clear(glm::vec4(0));
+        reject([&]{pair->ClearAttachment(1,-1);});
+        pair->Unbind();reject([&]{pair->Submit();});reject([&]{pair->EncodeOutput();});
+        pair->Cancel();
     }
     SceneSubmission frame;frame.Assets=assets;frame.Debug=SurfaceView::Direct;
     frame.Presentation.AmbientOcclusion.Enabled=true;
@@ -64,6 +77,59 @@ inline void XeGTAOQualification(const std::filesystem::path& output,
             if(!std::isfinite(plane->Color[p].r) || plane->Color[p].r<.97f || plane->Color[p].r>1.001f)
                 planeFailure=true;
         }
+        // Same planar depth, smooth corner normals from -X to +X. Depth-only
+        // reconstruction or a flat varying cannot produce this symmetric ramp.
+        auto patch=CreateRef<MeshAsset>();
+        patch->Definition.ID=patch->Geometry.Mesh=7471;
+        patch->Generation=7472;
+        for(glm::vec2 xy : {glm::vec2(-1,-1),glm::vec2(1,-1),glm::vec2(1,1),glm::vec2(-1,1)}) {
+            MeshVertex v;v.Position={xy,0};v.Normal=glm::normalize(glm::vec3(xy.x,0,1));
+            v.Tangent={v.Normal.z,0,-v.Normal.x,1};
+            patch->Geometry.Vertices.push_back(v);
+        }
+        patch->Geometry.Indices={0,1,2,0,2,3};
+        patch->Geometry.Primitives={{7473,0,6,MeshUV0,{}}};
+        patch->Geometry.UpdateBounds();
+        frame.Meshes[0].Geometry=patch;
+        frame.Meshes[0].SetWorld(glm::scale(glm::mat4(1),{3,2,3}));
+        auto ramp=render();
+        auto mean=[&](unsigned x) {
+            double sum=0;
+            for(unsigned y=60;y<120;++y)for(unsigned i=x-5;i<x+5;++i) {
+                const auto p=y*320+i;
+                if(ramp->Entity[p]!=floor.Picking || ramp->Depth[p]!=ramp->Depth[90*320+160])
+                    throw std::runtime_error("XeGTAO varying-normal plane lost coverage or flat depth");
+                sum+=ramp->Color[p].r;
+            }
+            return sum/600;
+        };
+        if(!(mean(160)>.98 && mean(40)<mean(100) && mean(100)<mean(160) &&
+             mean(280)<mean(220) && mean(220)<mean(160) && std::abs(mean(40)-mean(280))<.04))
+            throw std::runtime_error("XeGTAO supplied corner normals missing or incorrectly interpolated");
+        // The same view-relative surface after a world/camera quarter turn.
+        const auto originalCamera=frame.Camera;
+        glm::mat4 turn(1);turn[0]={0,0,-1,0};turn[2]={1,0,0,0};
+        frame.Camera.Position={4,0,0};frame.Camera.ToCamera={1,0,0};
+        frame.Camera.ViewProjection=originalCamera.ViewProjection*glm::transpose(turn);
+        frame.Meshes[0].SetWorld(glm::scale(turn,{3,2,3}));
+        auto rotated=render();
+        for(size_t i=0;i<ramp->Color.size();++i)
+            if(std::abs(rotated->Color[i].r-ramp->Color[i].r)>.01f)
+                throw std::runtime_error("XeGTAO world-to-view normal rotation changed visibility");
+        frame.Camera=originalCamera;
+        // A mirrored, double-sided back face must still use the interpolant.
+        // If it is rejected as rear-facing, depth fallback gives a flat plane.
+        material->DoubleSided=true;
+        frame.Meshes[0].SetWorld(glm::scale(glm::mat4(1),{3,2,-3}));
+        for(bool half : {false,true}) {
+            view.ProfileHalfRateAO=half;
+            ramp=render();
+            if(!(mean(160)>.98 && mean(40)<.97 && mean(280)<.97))
+                throw std::runtime_error("XeGTAO lost double-sided mirrored normals");
+        }
+        view.ProfileHalfRateAO=false;
+        material->DoubleSided=false;
+        frame.Meshes[0]=floor;
         SubmittedMesh box=floor;box.Picking=123456789;box.SetWorld(glm::scale(glm::translate(glm::mat4(1),{0,0,.2f}),{.5f,.5f,.3f}));frame.Meshes.push_back(box);
         for(unsigned quality=0;quality<4;++quality) {
             frame.Presentation.AmbientOcclusion.Quality=quality;
@@ -213,6 +279,12 @@ inline void XeGTAOQualification(const std::filesystem::path& output,
             if(inspection==SurfaceView::DiffuseIBL && darkened<10)throw std::runtime_error("XeGTAO did not affect diffuse IBL contacts");
             if(inspection==SurfaceView::DiffuseIBL) {
                 frame.Presentation.AmbientOcclusion.Enabled=true;frame.AmbientOcclusionView=1;auto visibility=render();frame.AmbientOcclusionView=0;
+                material->Textures[2].Image="Reference/Direct_v1/Surfaces/NormalPlusY.tga";
+                frame.AmbientOcclusionView=1;
+                if(render()->Color!=visibility->Color)
+                    throw std::runtime_error("Material normal mapping perturbed screen AO");
+                frame.AmbientOcclusionView=0;
+                material->Textures[2].Image.clear();
                 // This existing constant image has red=128/255 and is sampled as linear AO data.
                 material->Textures[3].Image="Reference/Direct_v1/Surfaces/NormalPlusY.tga";
                 auto mapped=render();

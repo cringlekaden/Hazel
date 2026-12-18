@@ -29,7 +29,7 @@ public:
     struct Sample { uint32_t Viewport; int X,Y; std::array<int,3> BGR; };
     struct Capture { std::shared_ptr<Hazel::MetalEditorCapture> Result; std::vector<Sample> Samples; };
     std::vector<Capture> Captures;
-    unsigned Frames = 0, FinalFrames = 900, CaptureStart = 30, GateAt = 0, CloseAt = 0;
+    unsigned Frames = 0, FinalFrames = 900, GateAt = 0, CloseAt = 0;
     bool Sampling = false;
     bool PendingShutdown = false;
     bool AbortUI = false;
@@ -139,7 +139,7 @@ public:
             Nearest->SetData(replacement,sizeof(replacement)); NearestReplaced=true;
             Check(!OldImageVersion.expired(),"Pending ImGui texture version released during replacement");
         }
-        const bool captured = FinalFrames == 100 || (Captures.size() >= 2 && Captures[1].Result->Serial != 0);
+        const bool captured = Captures.size() >= 2 && Captures[1].Result->Serial != 0;
         if (GateAt && captured && !RetirementResult) {
             // A compositor may still own one drawable in each three-buffer pool.
             // Fill the third allocator with production offscreen work rather than
@@ -213,9 +213,11 @@ public:
     void OnImGuiRender() override {
         using namespace Hazel;
         Sampling = false;
-        const bool requestCapture = FinalFrames == 100 ? Frames >= CaptureStart : GateAt != 0;
+        // Both lengths must capture the old texture while the queue is
+        // gated, before OnUpdate can replace it and release the gate.
+        const bool requestCapture = GateAt != 0;
         const bool afterReopen = CloseAt && Frames >= CloseAt+16 && ShowConsumers && !Release && Observer->Snapshot().EditorHosts == 4;
-        const size_t captureLimit = FinalFrames!=100 && NativePhase==6 && Frames>=850 ? 4 : (FinalFrames == 100 || afterReopen ? 3 : 2);
+        const size_t captureLimit = FinalFrames!=100 && NativePhase==6 && Frames>=850 ? 4 : (afterReopen ? 3 : 2);
         if (requestCapture && Captures.size() < captureLimit && (Captures.empty() || Captures.back().Result->Serial != 0)) {
             Captures.push_back({Backend().CaptureEditorFrameForTesting(),{}}); Sampling = true;
         } else if (!Captures.empty() && Captures.back().Result->Serial == 0) {
@@ -274,7 +276,7 @@ static int EditorConsumerProof(const std::filesystem::path& output, const std::f
     bool aborted=false;
     {
         Application application(specification);
-        auto layer = CreateScope<EditorConsumers>(); layer->FinalFrames = frames;layer->PendingShutdown=pendingShutdown;layer->AbortUI=abortUI;auto* lifecycle=layer.get(); if (frames == 100) layer->CaptureStart = 70;
+        auto layer = CreateScope<EditorConsumers>(); layer->FinalFrames = frames;layer->PendingShutdown=pendingShutdown;layer->AbortUI=abortUI;auto* lifecycle=layer.get();
         application.PushLayer(std::move(layer)); observer = Backend().Observe();
         application.SetBackgroundTick([lifecycle]{lifecycle->NativeTick();});
         try { application.Run(); }

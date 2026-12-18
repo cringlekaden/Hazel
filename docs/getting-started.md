@@ -1,24 +1,6 @@
 # Getting started
 
-## Download Alpha v1
-
-Open [v0.1.0-alpha](https://github.com/cringlekaden/Hazel/releases/tag/v0.1.0-alpha). Choose the Windows x64 ZIPs or Linux x86-64 tarballs and the matching `.sha256` files. Keep all components on the same version. On macOS, [build from source](#clone-the-source).
-
-| To… | Download |
-| --- | --- |
-| Play a game | **Platformer** or **EndlessRunner**. Each includes Nutella and the runtime. |
-| Edit scenes | **Hazelnut** and a writable [project](../examples/README.md). **Projects** includes both games and both starters. |
-| Compile C# or export | Add the matching **HazelAuthoringTools** and Python 3.12 x64. |
-| Link a C++ application | **HazelSDK** for MSVC 2022 x64 or Ubuntu 24.04 x86-64 GCC 13, plus matching Release Nutella resources. Follow the SDK’s `INSTALL.txt`. |
-
-### Verify and run a download
-
-1. Save the archive and its SHA-256 file together. For a temporary Actions preview, unzip the outer download first.
-2. On Windows compare `Get-FileHash .\Game.zip -Algorithm SHA256` with the digest in `Game.zip.sha256`. On Linux run `sha256sum -c Game.tar.gz.sha256`. Substitute the actual filename. Stop if they differ.
-3. Extract the verified archive into a new folder. On Linux use `tar -xzf Game.tar.gz` to preserve permissions. Keep the folder together.
-4. Run **Nutella.exe** or `./Nutella` for a game. For the editor, put the inner **HazelAuthoringTools** folder beside the editor executable if you downloaded it. Launch **Hazelnut.exe** or `./Hazelnut`.
-
-[Runtime requirements and limitations](platforms-and-dependencies.md) · [Export tools](packaging.md)
+Build Hazelnut and Nutella from source on Apple Silicon with macOS 27+ and Metal 4. Windows and Linux support CPU and managed development while Vulkan graphics are in progress. For legacy configurations, use the [Alpha v1 checkpoint](https://github.com/cringlekaden/Hazel/releases/tag/v0.1.0-alpha).
 
 ## Clone the source
 
@@ -28,23 +10,30 @@ Use Git and Python 3.9+ with pip. On Windows use `python` in place of `python3`.
 
 - **Windows** — Visual Studio 2022 or Build Tools with Desktop development with C++, MSVC x64, MSBuild and a Windows SDK.
 - **Apple Silicon** — macOS 27+, full Xcode with macOS 27 SDK and Metal toolchain. Complete first launch and accept the license. For a custom install set `HAZEL_DEVELOPER_DIR` to Xcode’s `Contents/Developer` directory.
-- **Ubuntu 24.04** — Install the packages below and use an X11 or Xwayland session.
+- **Ubuntu 24.04** — Install the packages below.
 
 ```sh
 sudo apt-get update
-sudo apt-get install -y build-essential git python3 python3-pip pkg-config libgssapi-krb5-2 libicu74 libssl3t64 zlib1g uuid-dev libgtk-3-dev libx11-dev libxext-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev libegl1-mesa-dev
+sudo apt-get install -y build-essential git python3 python3-pip pkg-config libgssapi-krb5-2 libicu74 libssl3t64 zlib1g uuid-dev libgtk-3-dev libx11-dev libxext-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev
 ```
 
 ```sh
-git clone --branch master --recurse-submodules https://github.com/cringlekaden/Hazel.git
+git clone --branch feature/alpha-v2 --recurse-submodules https://github.com/cringlekaden/Hazel.git
 cd Hazel
 python3 scripts/hazel.py setup --config Release
-python3 scripts/hazel.py run Hazelnut --config Release --no-restore
 ```
 
-Setup downloads pinned tools, including Premake, Coral and .NET 10, and builds the editor and player. Allow network access on the first build. If setup stops, run `python3 scripts/hazel.py diagnose`. [More build options](development.md)
+Setup downloads pinned tools, including Premake, Coral and .NET 10, and builds the selected configuration. Allow network access on the first build. If setup stops, run `python3 scripts/hazel.py diagnose`. [More build options](development.md)
+
+## Opening older projects
+
+Opening an older project leaves the project file unchanged. If it explicitly requests retired OpenGL rendering, Hazelnut allows editing but blocks Play, Simulate and export. In **Project Settings → Rendering**, choose **Migrate to Automatic**, then **Save**. Hazel backs up the original project file under `recovery/rendering-v1` in the Hazel user data directory. The new settings retain VSync and drop legacy shader and texture slot options.
+
+Nutella rejects an explicit retired backend even with a launch override. Migrate the source project and export a new player.
 
 ## Start playing
+
+On Apple Silicon, launch `python3 scripts/hazel.py run Hazelnut --config Release --no-restore`.
 
 Choose **File → Open Project** and open `examples/Platformer/Platformer.hproj`. Choose **Project → Build Scripts**. With **Menu** open, press **Play** in the viewport and choose **Play** in the game. Move with A and D, jump with Space. **Stop** returns to the saved game design.
 

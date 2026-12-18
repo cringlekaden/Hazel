@@ -11,14 +11,7 @@ struct GraphJourney
 
 void GraphGraphicsValid(const char* stage)
 {
-    if (MetalEditorTest())
-    {
-        Check(EditorGraphicsValid(), std::string("Metal graph validation failed at ") + stage);
-        return;
-    }
-    const auto error = glGetError();
-    Check(error == GL_NO_ERROR, std::string("OpenGL graph validation failed at ") + stage +
-          " (GL error " + std::to_string(error) + ")");
+    Check(EditorGraphicsValid(), std::string("Metal graph validation failed at ") + stage);
 }
 
 void GraphPlaybackComparison(SpriteGraphPanel& panel)
@@ -510,7 +503,8 @@ void InstalledGraphExport()
         ++run.Stage;
         return;
     case 1:
-        if (auto* window = ImGui::FindWindowByName("Export Game"); window && window->Active)
+        if (!ReviewFixtureForExport()) return;
+        if (auto* window = ImGui::FindWindowByName("Build Settings"); window && window->Active)
             if (ActivateWorkflowItem(window, window->GetID("Export"))) ++run.Stage;
         return;
     case 2:

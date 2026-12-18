@@ -3,7 +3,32 @@ Scene: LocalLights_v1 / chromatic material gallery
 Presentation:
   Mode: SceneReferred
   Exposure: 0
-  Background: [0.008, 0.008, 0.012, 1]
+  TemporalAA: true
+  Background: [0.00800000038, 0.00800000038, 0.0120000001, 1]
+  AmbientOcclusion:
+    Enabled: true
+    Quality: 3
+    Radius: 0.5
+    Strength: 1
+    Falloff: 0.61500001
+  ScreenReflections:
+    Enabled: false
+    Quality: 2
+    Steps: 48
+    Distance: 20
+    Thickness: 0.150000006
+  Bloom:
+    Enabled: true
+    Intensity: 0.159999996
+    Radius: 1
+  Shadows:
+    Enabled: true
+    Resolution: 2048
+    Distance: 100
+    SplitLambda: 0.649999976
+    NormalBias: 0.200000003
+    DepthBias: 0.0500000007
+    Blend: 0.100000001
 Entities:
   - Entity: 1
     Relationship:
@@ -228,13 +253,15 @@ Entities:
       Translation: [-3, 1, 2]
       Rotation: [0, 0, 0]
       Scale: [1, 1, 1]
+    ScriptComponent:
+      ClassName: RenderingReference.LocalLightMotion
     PointLightComponent:
-      Color: [1, 0.12, 0.04]
+      Color: [1, 0.119999997, 0.0399999991]
       Intensity: 18
       Enabled: true
       Range: 6
-    ScriptComponent:
-      ClassName: RenderingReference.LocalLightMotion
+      CastShadows: false
+      ShadowResolution: 256
   - Entity: 201
     Relationship:
       Parent: 0
@@ -242,14 +269,16 @@ Entities:
     TagComponent:
       Tag: Cool overlapping fill
     TransformComponent:
-      Translation: [3, -0.6, 2]
+      Translation: [3, -0.600000024, 2]
       Rotation: [0, 0, 0]
       Scale: [1, 1, 1]
     PointLightComponent:
-      Color: [0.05, 0.25, 1]
+      Color: [0.0500000007, 0.25, 1]
       Intensity: 22
       Enabled: true
       Range: 6
+      CastShadows: false
+      ShadowResolution: 256
   - Entity: 202
     Relationship:
       Parent: 0
@@ -261,10 +290,12 @@ Entities:
       Rotation: [0, 0, 0]
       Scale: [1, 1, 1]
     PointLightComponent:
-      Color: [0.2, 1, 0.45]
+      Color: [0.200000003, 1, 0.449999988]
       Intensity: 10
       Enabled: true
       Range: 6
+      CastShadows: false
+      ShadowResolution: 256
   - Entity: 210
     Relationship:
       Parent: 0
@@ -273,15 +304,17 @@ Entities:
       Tag: Narrow spot
     TransformComponent:
       Translation: [-2, 2.5, 4]
-      Rotation: [-0.45, 0, 0]
+      Rotation: [-0.449999988, 0, 0]
       Scale: [1, 1, 1]
     SpotLightComponent:
-      Color: [1, 0.7, 0.3]
+      Color: [1, 0.699999988, 0.300000012]
       Intensity: 45
       Enabled: true
       Range: 9
-      InnerCone: 0.18
-      OuterCone: 0.34
+      InnerCone: 0.180000007
+      OuterCone: 0.340000004
+      CastShadows: false
+      ShadowResolution: 512
   - Entity: 211
     Relationship:
       Parent: 0
@@ -290,15 +323,17 @@ Entities:
       Tag: Broad spot
     TransformComponent:
       Translation: [2, 2.5, 4]
-      Rotation: [-0.45, 0, 0]
+      Rotation: [-0.449999988, 0, 0]
       Scale: [1, 1, 1]
     SpotLightComponent:
-      Color: [0.4, 0.65, 1]
+      Color: [0.400000006, 0.649999976, 1]
       Intensity: 45
       Enabled: true
       Range: 9
       InnerCone: 0.5
-      OuterCone: 0.85
+      OuterCone: 0.850000024
+      CastShadows: false
+      ShadowResolution: 512
   - Entity: 220
     Relationship:
       Parent: 0
@@ -306,10 +341,11 @@ Entities:
     TagComponent:
       Tag: Neutral gallery backdrop
     TransformComponent:
-      Translation: [0, 0, -1.1]
+      Translation: [0, 0, -1.10000002]
       Rotation: [0, 0, 0]
-      Scale: [12, 7, 0.2]
+      Scale: [12, 7, 0.200000003]
     MeshRendererComponent:
       Version: 1
       Mesh: Native/Direct_v1/UnitCube.hmesh
-      Materials: []
+      Materials:
+        []

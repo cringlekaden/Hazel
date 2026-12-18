@@ -267,9 +267,11 @@ inline void DirectionalShadowQualification(const std::filesystem::path& output,
             frame.Light->ToLight=glm::normalize(glm::vec3(.3f+float(step)*.002f,.8f,.5f));
             if(step==12 && !frame.ShadowCasters.empty()) {
                 const auto identity=frame.ShadowCasters.back().Identity;
-                auto moved=frame.ShadowCasters.back().World;moved[3].x+=.2f;
-                frame.ShadowCasters.back().SetWorld(moved);
-                for(auto& draw:frame.Meshes)if(draw.Identity==identity)draw.SetWorld(moved);
+                study->GetEntityByUUID(identity).GetComponent<TransformComponent>().Translation.x += .2f;
+                auto updated = SceneRenderer::Collect(*study, frame.Camera, {640,360});
+                frame.Revision = updated.Revision;
+                frame.Meshes = std::move(updated.Meshes);
+                frame.ShadowCasters = std::move(updated.ShadowCasters);
             }
             target->Bind();target->Clear(frame.Presentation.Background);target->ClearAttachment(1,-1);
             SceneRenderer::Render(frame,view,target,[]{},[]{});const auto image=capture(target);

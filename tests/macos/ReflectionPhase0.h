@@ -8,7 +8,6 @@
 #include "Hazel/Scene/Entity.h"
 #include "Hazel/Scene/RuntimeCameraTour.h"
 #include "Hazel/Scene/SceneSerializer.h"
-#include <glad/glad.h>
 #include <glm/gtc/matrix_transform.hpp>
 #include <array>
 #include <chrono>
@@ -73,35 +72,20 @@ inline void Run(const std::filesystem::path& output, const Ref<Project>& project
     spec.Width = fixture ? 320 : timing ? 1920 : 960;
     spec.Height = spec.Width * 9 / 16;
     spec.Attachments = {FramebufferTextureFormat::RGBA32F, FramebufferTextureFormat::RED_INTEGER,
-        metal ? FramebufferTextureFormat::DEPTH32F : FramebufferTextureFormat::Depth};
+        FramebufferTextureFormat::DEPTH32F};
     const auto target = Framebuffer::Create(spec);
-    struct Elapsed {
-        GLuint ID = 0;
-        ~Elapsed() { if (ID) glDeleteQueries(1, &ID); }
-    } elapsed;
-    if (timing && !metal) glGenQueries(1, &elapsed.ID);
+
     const auto record = [&](const SceneSubmission& frame, SceneRenderView& view) {
         target->Bind();
-        if (metal) target->Clear(frame.Presentation.Background);
-        else {
-            RenderCommand::SetClearColor(frame.Presentation.Background);
-            RenderCommand::Clear();
-        }
+        target->Clear(frame.Presentation.Background);
         target->ClearAttachment(1, -1);
-        if (elapsed.ID) glBeginQuery(GL_TIME_ELAPSED, elapsed.ID);
-        SceneRenderer::Render(frame, view, target, [] {}, [] {}, nullptr, scene.get());
-        if (elapsed.ID) glEndQuery(GL_TIME_ELAPSED);
+        SceneRenderer::Render(frame, view, target, [] {}, [] {});
     };
-    const auto draw = [&](const SceneSubmission& frame, SceneRenderView& view, GLuint64& ns, double& recordMs) {
+    const auto draw = [&](const SceneSubmission& frame, SceneRenderView& view, double& recordMs) {
         const auto start = std::chrono::steady_clock::now();
         record(frame, view);
         recordMs = std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();
         const auto image = capture(target);
-        if (elapsed.ID) {
-            glGetQueryObjectui64v(elapsed.ID, GL_QUERY_RESULT, &ns);
-            if (!ns || glGetError() != GL_NO_ERROR)
-                throw std::runtime_error("Invalid planar GL elapsed query");
-        }
         if (!image || !image->Completed || !image->Error.empty() || image->Color.size() != size_t(spec.Width)*spec.Height)
             throw std::runtime_error("Incomplete reflection Phase 0 readback");
         return image;
@@ -117,11 +101,11 @@ inline void Run(const std::filesystem::path& output, const Ref<Project>& project
     metadata << '\n' << std::setprecision(10);
     const auto emit = [&](const SceneSubmission& frame, SceneRenderView& view, const std::string& clip,
                           int index, const std::string& mode, bool save) {
-        GLuint64 ns = 0;
+        constexpr uint64_t ns = 0;
         const auto draws = RenderCommand::GetDrawSubmissionCount();
         const auto start = std::chrono::steady_clock::now();
         double recordMs = 0;
-        const auto image = draw(frame, view, ns, recordMs);
+        const auto image = draw(frame, view, recordMs);
         const double milliseconds = std::chrono::duration<double,std::milli>(
             std::chrono::steady_clock::now() - start).count();
         metadata << clip << ',' << index << ',' << mode << ',' << image->Serial << ','

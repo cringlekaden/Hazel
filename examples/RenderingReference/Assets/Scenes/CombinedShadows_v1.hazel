@@ -3,21 +3,28 @@ Scene: Combined shadow quality study
 Presentation:
   Mode: SceneReferred
   Exposure: 0
-  Background: [0.008, 0.008, 0.012, 1]
+  TemporalAA: true
+  Background: [0.00800000038, 0.00800000038, 0.0120000001, 1]
   Environment:
     Asset: Reference/IBL_v1/Constant.henv
     Yaw: 0
-    Gain: 0.16
+    Gain: 0.159999996
     Lighting: true
     Background: false
+  AmbientOcclusion:
+    Enabled: true
+    Quality: 2
+    Radius: 0.5
+    Strength: 1
+    Falloff: 0.61500001
   Shadows:
     Enabled: true
-    Resolution: 1024
+    Resolution: 2048
     Distance: 20
-    SplitLambda: 0.65
-    NormalBias: 0.2
-    DepthBias: 0.05
-    Blend: 0.1
+    SplitLambda: 0.649999976
+    NormalBias: 0.200000003
+    DepthBias: 0.0500000007
+    Blend: 0.100000001
 Entities:
   - Entity: 1
     Relationship:
@@ -27,13 +34,13 @@ Entities:
       Tag: Perspective camera
     TransformComponent:
       Translation: [0, -3, 6]
-      Rotation: [0.4636476090008061, 0, 0]
+      Rotation: [0.463647604, 0, 0]
       Scale: [1, 1, 1]
     CameraComponent:
       Camera:
         ProjectionType: 0
-        PerspectiveFOV: 0.69
-        PerspectiveNear: 0.1
+        PerspectiveFOV: 0.689999998
+        PerspectiveNear: 0.100000001
         PerspectiveFar: 30
         OrthographicSize: 10
         OrthographicNear: -1
@@ -47,11 +54,11 @@ Entities:
     TagComponent:
       Tag: Amber point light
     TransformComponent:
-      Translation: [-2.6, 0.75, 2.8]
+      Translation: [-2.5999999, 0.75, 2.79999995]
       Rotation: [0, 0, 0]
       Scale: [1, 1, 1]
     PointLightComponent:
-      Color: [1, 0.48, 0.18]
+      Color: [1, 0.479999989, 0.180000007]
       Intensity: 45
       Enabled: true
       Range: 7
@@ -64,16 +71,16 @@ Entities:
     TagComponent:
       Tag: Blue spotlight
     TransformComponent:
-      Translation: [2.5, -0.8, 3.3]
-      Rotation: [0.19088185032128066, 0.6483319890872608, 0]
+      Translation: [2.5, -0.800000012, 3.29999995]
+      Rotation: [0.190881848, 0.648332, 0]
       Scale: [1, 1, 1]
     SpotLightComponent:
-      Color: [0.22, 0.57, 1]
+      Color: [0.219999999, 0.569999993, 1]
       Intensity: 45
       Enabled: true
       Range: 7
-      InnerCone: 0.38
-      OuterCone: 0.65
+      InnerCone: 0.379999995
+      OuterCone: 0.649999976
       CastShadows: true
       ShadowResolution: 1024
   - Entity: 10
@@ -83,13 +90,14 @@ Entities:
     TagComponent:
       Tag: Receiver
     TransformComponent:
-      Translation: [0, 0, -0.08]
+      Translation: [0, 0, -0.0799999982]
       Rotation: [0, 0, 0]
-      Scale: [10, 8, 0.16]
+      Scale: [10, 8, 0.159999996]
     MeshRendererComponent:
       Version: 1
       Mesh: Native/Direct_v1/UnitCube.hmesh
-      Materials: []
+      Materials:
+        []
   - Entity: 11
     Relationship:
       Parent: 0
@@ -97,13 +105,14 @@ Entities:
     TagComponent:
       Tag: Contact block
     TransformComponent:
-      Translation: [-0.45, 0.25, 0.5]
+      Translation: [-0.449999988, 0.25, 0.5]
       Rotation: [0, 0, 0.25]
-      Scale: [1.05, 0.72, 1]
+      Scale: [1.04999995, 0.720000029, 1]
     MeshRendererComponent:
       Version: 1
       Mesh: Native/Direct_v1/UnitCube.hmesh
-      Materials: []
+      Materials:
+        []
   - Entity: 12
     Relationship:
       Parent: 0
@@ -111,13 +120,14 @@ Entities:
     TagComponent:
       Tag: Mirrored block
     TransformComponent:
-      Translation: [1.13, 0.12, 0.36]
-      Rotation: [0, 0, -0.38]
-      Scale: [-0.5, 0.85, 0.72]
+      Translation: [1.13, 0.119999997, 0.360000014]
+      Rotation: [0, 0, -0.379999995]
+      Scale: [-0.5, 0.850000024, 0.720000029]
     MeshRendererComponent:
       Version: 1
       Mesh: Native/Direct_v1/UnitCube.hmesh
-      Materials: []
+      Materials:
+        []
   - Entity: 13
     Relationship:
       Parent: 0
@@ -125,9 +135,9 @@ Entities:
     TagComponent:
       Tag: Floating texture cutout
     TransformComponent:
-      Translation: [0.35, 1.25, 1.0]
-      Rotation: [0, 0, 0.12]
-      Scale: [0.93, 1.14, 0.09]
+      Translation: [0.349999994, 1.25, 1]
+      Rotation: [0, 0, 0.119999997]
+      Scale: [0.930000007, 1.13999999, 0.0900000036]
     MeshRendererComponent:
       Version: 1
       Mesh: Native/Direct_v1/UnitCube.hmesh
@@ -141,13 +151,14 @@ Entities:
     TagComponent:
       Tag: Smooth sphere
     TransformComponent:
-      Translation: [-1.55, -0.75, 0.48]
+      Translation: [-1.54999995, -0.75, 0.479999989]
       Rotation: [0, 0, 0]
-      Scale: [0.92, 0.92, 0.92]
+      Scale: [0.920000017, 0.920000017, 0.920000017]
     MeshRendererComponent:
       Version: 1
       Mesh: Reference/Direct_v1/Sphere.hmesh
-      Materials: []
+      Materials:
+        []
   - Entity: 15
     Relationship:
       Parent: 0
@@ -156,10 +167,10 @@ Entities:
       Tag: Sun
     TransformComponent:
       Translation: [0, 0, 4]
-      Rotation: [0.52, -0.6, 0]
+      Rotation: [0.519999981, -0.600000024, 0]
       Scale: [1, 1, 1]
     DirectionalLightComponent:
-      Color: [1, 0.94, 0.86]
+      Color: [1, 0.939999998, 0.860000014]
       Intensity: 0.75
       Enabled: true
   - Entity: 16
@@ -169,16 +180,16 @@ Entities:
     TagComponent:
       Tag: Green spotlight
     TransformComponent:
-      Translation: [-1.25, -2.75, 2.8]
-      Rotation: [0.68, -0.38, 0]
+      Translation: [-1.25, -2.75, 2.79999995]
+      Rotation: [0.680000007, -0.379999995, 0]
       Scale: [1, 1, 1]
     SpotLightComponent:
-      Color: [0.25, 1, 0.34]
+      Color: [0.25, 1, 0.340000004]
       Intensity: 20
       Enabled: true
       Range: 6
-      InnerCone: 0.44
-      OuterCone: 0.72
+      InnerCone: 0.439999998
+      OuterCone: 0.720000029
       CastShadows: true
       ShadowResolution: 1024
   - Entity: 20
@@ -188,14 +199,16 @@ Entities:
     TagComponent:
       Tag: Fill point light 1
     TransformComponent:
-      Translation: [-3.0, -1.75, 1.7]
+      Translation: [-3, -1.75, 1.70000005]
       Rotation: [0, 0, 0]
       Scale: [1, 1, 1]
     PointLightComponent:
-      Color: [0.65, 0.75, 1]
-      Intensity: 0.28
+      Color: [0.649999976, 0.75, 1]
+      Intensity: 0.280000001
       Enabled: true
       Range: 3.5
+      CastShadows: true
+      ShadowResolution: 256
   - Entity: 21
     Relationship:
       Parent: 0
@@ -203,14 +216,16 @@ Entities:
     TagComponent:
       Tag: Fill point light 2
     TransformComponent:
-      Translation: [-1.5, -1.75, 1.7]
+      Translation: [-1.5, -1.75, 1.70000005]
       Rotation: [0, 0, 0]
       Scale: [1, 1, 1]
     PointLightComponent:
-      Color: [0.65, 0.75, 1]
-      Intensity: 0.28
+      Color: [0.649999976, 0.75, 1]
+      Intensity: 0.280000001
       Enabled: true
       Range: 3.5
+      CastShadows: true
+      ShadowResolution: 256
   - Entity: 22
     Relationship:
       Parent: 0
@@ -218,14 +233,16 @@ Entities:
     TagComponent:
       Tag: Fill point light 3
     TransformComponent:
-      Translation: [0.0, -1.75, 1.7]
+      Translation: [0, -1.75, 1.70000005]
       Rotation: [0, 0, 0]
       Scale: [1, 1, 1]
     PointLightComponent:
-      Color: [0.65, 0.75, 1]
-      Intensity: 0.28
+      Color: [0.649999976, 0.75, 1]
+      Intensity: 0.280000001
       Enabled: true
       Range: 3.5
+      CastShadows: true
+      ShadowResolution: 256
   - Entity: 23
     Relationship:
       Parent: 0
@@ -233,14 +250,16 @@ Entities:
     TagComponent:
       Tag: Fill point light 4
     TransformComponent:
-      Translation: [1.5, -1.75, 1.7]
+      Translation: [1.5, -1.75, 1.70000005]
       Rotation: [0, 0, 0]
       Scale: [1, 1, 1]
     PointLightComponent:
-      Color: [0.65, 0.75, 1]
-      Intensity: 0.28
+      Color: [0.649999976, 0.75, 1]
+      Intensity: 0.280000001
       Enabled: true
       Range: 3.5
+      CastShadows: true
+      ShadowResolution: 256
   - Entity: 24
     Relationship:
       Parent: 0
@@ -248,14 +267,16 @@ Entities:
     TagComponent:
       Tag: Fill point light 5
     TransformComponent:
-      Translation: [3.0, -1.75, 1.7]
+      Translation: [3, -1.75, 1.70000005]
       Rotation: [0, 0, 0]
       Scale: [1, 1, 1]
     PointLightComponent:
-      Color: [0.65, 0.75, 1]
-      Intensity: 0.28
+      Color: [0.649999976, 0.75, 1]
+      Intensity: 0.280000001
       Enabled: true
       Range: 3.5
+      CastShadows: true
+      ShadowResolution: 256
   - Entity: 25
     Relationship:
       Parent: 0
@@ -263,14 +284,16 @@ Entities:
     TagComponent:
       Tag: Fill point light 6
     TransformComponent:
-      Translation: [-3.0, 1.75, 1.7]
+      Translation: [-3, 1.75, 1.70000005]
       Rotation: [0, 0, 0]
       Scale: [1, 1, 1]
     PointLightComponent:
-      Color: [0.65, 0.75, 1]
-      Intensity: 0.28
+      Color: [0.649999976, 0.75, 1]
+      Intensity: 0.280000001
       Enabled: true
       Range: 3.5
+      CastShadows: true
+      ShadowResolution: 256
   - Entity: 26
     Relationship:
       Parent: 0
@@ -278,14 +301,16 @@ Entities:
     TagComponent:
       Tag: Fill point light 7
     TransformComponent:
-      Translation: [-1.5, 1.75, 1.7]
+      Translation: [-1.5, 1.75, 1.70000005]
       Rotation: [0, 0, 0]
       Scale: [1, 1, 1]
     PointLightComponent:
-      Color: [0.65, 0.75, 1]
-      Intensity: 0.28
+      Color: [0.649999976, 0.75, 1]
+      Intensity: 0.280000001
       Enabled: true
       Range: 3.5
+      CastShadows: true
+      ShadowResolution: 256
   - Entity: 27
     Relationship:
       Parent: 0
@@ -293,14 +318,16 @@ Entities:
     TagComponent:
       Tag: Fill point light 8
     TransformComponent:
-      Translation: [0.0, 1.75, 1.7]
+      Translation: [0, 1.75, 1.70000005]
       Rotation: [0, 0, 0]
       Scale: [1, 1, 1]
     PointLightComponent:
-      Color: [0.65, 0.75, 1]
-      Intensity: 0.28
+      Color: [0.649999976, 0.75, 1]
+      Intensity: 0.280000001
       Enabled: true
       Range: 3.5
+      CastShadows: true
+      ShadowResolution: 256
   - Entity: 28
     Relationship:
       Parent: 0
@@ -308,14 +335,16 @@ Entities:
     TagComponent:
       Tag: Fill point light 9
     TransformComponent:
-      Translation: [1.5, 1.75, 1.7]
+      Translation: [1.5, 1.75, 1.70000005]
       Rotation: [0, 0, 0]
       Scale: [1, 1, 1]
     PointLightComponent:
-      Color: [0.65, 0.75, 1]
-      Intensity: 0.28
+      Color: [0.649999976, 0.75, 1]
+      Intensity: 0.280000001
       Enabled: true
       Range: 3.5
+      CastShadows: true
+      ShadowResolution: 256
   - Entity: 29
     Relationship:
       Parent: 0
@@ -323,11 +352,13 @@ Entities:
     TagComponent:
       Tag: Fill point light 10
     TransformComponent:
-      Translation: [3.0, 1.75, 1.7]
+      Translation: [3, 1.75, 1.70000005]
       Rotation: [0, 0, 0]
       Scale: [1, 1, 1]
     PointLightComponent:
-      Color: [0.65, 0.75, 1]
-      Intensity: 0.28
+      Color: [0.649999976, 0.75, 1]
+      Intensity: 0.280000001
       Enabled: true
       Range: 3.5
+      CastShadows: true
+      ShadowResolution: 256

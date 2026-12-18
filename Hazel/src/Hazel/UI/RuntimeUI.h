@@ -1,6 +1,5 @@
 #pragma once
 #include "Hazel/Renderer/Drawing/Renderer2D.h"
-#include "Hazel/Renderer/Resources/GPUTimer.h"
 #include "Hazel/Scene/Entity.h"
 #include "Hazel/UI/RuntimeUISnapshot.h"
 #include "Hazel/UI/MeasuredLayout.h"
@@ -336,8 +335,6 @@ class RuntimeUI
     GameUI::InputRouter m_Input;
     std::deque<GameUI::Action> m_Actions;
     GameUI::RuntimeUIDiagnostics m_Diagnostics;
-    Scope<GPUTimer> m_GPUTimer;
-    uint64_t m_PaintSubmission=0;
     size_t m_PreparedBytes=0;
     std::weak_ptr<ProjectAssets> m_AssetOwner;
     uint64_t m_AssetGeneration=0;

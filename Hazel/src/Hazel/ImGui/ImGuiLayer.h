@@ -41,6 +41,6 @@ namespace Hazel {
         std::string m_IniOriginal, m_InstanceToken;
         bool m_IniExisted = false;
         std::unique_ptr<FileLease> m_SettingsLease;
-        bool m_GLFWInitialized = false, m_OpenGLInitialized = false;
+        bool m_GLFWInitialized = false;
     };
 }

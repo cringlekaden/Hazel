@@ -1,5 +1,5 @@
 name: Hazel validation
-description: Build once, test, and qualify Release downloads
+description: Build and validate native CPU, managed, and available Metal 4 targets
 inputs:
   configuration:
     description: Premake configuration
@@ -14,8 +14,7 @@ runs:
       shell: bash
       run: |
         sudo apt-get update
-        sudo apt-get install -y build-essential git pkg-config libgssapi-krb5-2 libicu74 libssl3t64 zlib1g uuid-dev libgtk-3-dev libx11-dev libxext-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev libegl1-mesa-dev libxtst6 xvfb xauth mesa-utils
-        xvfb-run -a glxinfo -B
+        sudo apt-get install -y build-essential git pkg-config libgssapi-krb5-2 libicu74 libssl3t64 zlib1g uuid-dev libgtk-3-dev libx11-dev libxext-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev
     # Cache the pinned SDK archive. Setup verifies its checksum before extraction.
     - id: dependencies
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -45,68 +44,3 @@ runs:
     - name: Engine, scripting and graphics
       shell: bash
       run: python -u scripts/ci.py test "${{ inputs.configuration }}"
-    - name: Package and relocate
-      if: inputs.configuration == 'Release' && runner.os != 'macOS'
-      shell: bash
-      run: python -u scripts/ci.py package Release
-    - name: Select trusted previews
-      id: previews
-      if: success() && inputs.configuration == 'Release' && runner.os != 'macOS' && github.event_name != 'pull_request' && github.repository == 'cringlekaden/Hazel' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/feature/3d-foundations')
-      shell: bash
-      run: echo "publish=true" >> "$GITHUB_OUTPUT"
-    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-      if: steps.previews.outputs.publish == 'true'
-      with:
-        name: Hazelnut-${{ runner.os }}-x64-${{ github.sha }}
-        path: dist/downloads/Hazelnut-*
-        compression-level: 0
-        retention-days: 14
-        if-no-files-found: error
-    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-      if: steps.previews.outputs.publish == 'true'
-      with:
-        name: Nutella-${{ runner.os }}-x64-${{ github.sha }}
-        path: dist/downloads/Nutella-*
-        compression-level: 0
-        retention-days: 14
-        if-no-files-found: error
-    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-      if: steps.previews.outputs.publish == 'true'
-      with:
-        name: Platformer-${{ runner.os }}-x64-${{ github.sha }}
-        path: dist/downloads/Platformer-*
-        compression-level: 0
-        retention-days: 14
-        if-no-files-found: error
-    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-      if: steps.previews.outputs.publish == 'true'
-      with:
-        name: EndlessRunner-${{ runner.os }}-x64-${{ github.sha }}
-        path: dist/downloads/EndlessRunner-*
-        compression-level: 0
-        retention-days: 14
-        if-no-files-found: error
-    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-      if: steps.previews.outputs.publish == 'true'
-      with:
-        name: HazelSDK-${{ runner.os }}-x64-${{ github.sha }}
-        path: dist/downloads/HazelSDK-*
-        compression-level: 0
-        retention-days: 14
-        if-no-files-found: error
-    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-      if: steps.previews.outputs.publish == 'true'
-      with:
-        name: Projects-${{ runner.os }}-x64-${{ github.sha }}
-        path: dist/downloads/Projects-*
-        compression-level: 0
-        retention-days: 14
-        if-no-files-found: error
-    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-      if: steps.previews.outputs.publish == 'true'
-      with:
-        name: HazelAuthoringTools-${{ runner.os }}-x64-${{ github.sha }}
-        path: dist/downloads/HazelAuthoringTools-*
-        compression-level: 0
-        retention-days: 14
-        if-no-files-found: error

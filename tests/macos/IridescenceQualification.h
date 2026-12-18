@@ -65,11 +65,10 @@ inline void Run(const std::filesystem::path& output,
     draw.Materials = {material};
     draw.SetWorld(glm::scale(glm::mat4(1), {.95f,.95f,.05f}));
     frame.Meshes = {draw};
-    const bool metal = RendererAPI::GetAPI() == RendererAPI::API::Metal;
     FramebufferSpecification extent;
     extent.Width = extent.Height = 33;
     extent.Attachments = {FramebufferTextureFormat::RGBA32F, FramebufferTextureFormat::RED_INTEGER,
-        metal ? FramebufferTextureFormat::DEPTH32F : FramebufferTextureFormat::Depth};
+        FramebufferTextureFormat::DEPTH32F};
     const auto target = Framebuffer::Create(extent);
     SceneRenderView view;
     double maxError = 0;
@@ -86,12 +85,7 @@ inline void Run(const std::filesystem::path& output,
     };
     const auto sample = [&] {
         target->Bind();
-        if (metal) target->Clear(glm::vec4(0));
-        else
-        {
-            RenderCommand::SetClearColor(glm::vec4(0));
-            RenderCommand::Clear();
-        }
+        target->Clear(glm::vec4(0));
         target->ClearAttachment(1, -1);
         SceneRenderer::Render(frame, view, target, []{}, []{});
         const auto image = capture(target);
@@ -201,8 +195,7 @@ inline void Run(const std::filesystem::path& output,
     check(glm::dvec3(substrateF0*.25), "Zero optical thickness collapses to the substrate", .002);
 
     // The full material encoding has 17 map roles. Its specular response
-    // must agree with a factor-equivalent encoding on Metal. On a narrower GL
-    // the diagnostic must lead to exactly the applied untextured layer values.
+    // must agree with a factor-equivalent encoding on Metal.
     auto solid = [&](const char* name, unsigned char blue, unsigned char green, unsigned char red) {
         const unsigned char tga[]{0,0,2,0,0,0,0,0,0,0,0,0,1,0,1,0,32,40,blue,green,red,255};
         std::ofstream file(root / name, std::ios::binary);
@@ -243,8 +236,6 @@ inline void Run(const std::filesystem::path& output,
     camera(.42);
     frame.Light=SubmittedDirectional{glm::vec3(direction(.34)),glm::vec3(.9f)};
     const auto mixed = sample();
-    const unsigned budget = RenderCommand::GetCapabilities().MaxTextureSlots;
-    if (metal || budget>=22)
     {
         material->IridescenceFactor = float(factor);
         material->IridescenceThicknessMaximum = float(path);
@@ -254,17 +245,6 @@ inline void Run(const std::filesystem::path& output,
         material->DiffuseTransmissionColor={decode(38./255),decode(173./255),decode(71./255)};
         for (unsigned role=PreDiffuseTransmissionTextureCount; role<ForwardMaterialTextureCount; ++role)
             material->Textures[role]={};
-    }
-    else
-    {
-        unsigned needed = 22;
-        for (unsigned first : {PreDiffuseTransmissionTextureCount, PreSheenTextureCount, PreIridescenceTextureCount})
-        {
-            material->Textures[first]={};
-            material->Textures[first+1]={};
-            needed -= 2;
-            if (needed<=budget) break;
-        }
     }
     check(mixed,"Mixed material maps match the effective factor control",.0002);
 

@@ -31,8 +31,11 @@ namespace Hazel {
     enum class ParentingState { Pending, Applied, Rejected, Expired };
     struct ParentingResult { ParentingState State = ParentingState::Expired; std::string Reason; };
 
+    class ImportedAssetAudit;
+    struct ImportedAssetAuditStats;
     class SceneRenderView;
     struct GeometryData;
+    struct SkinPose;
     class SkeletalPlayback;
     class SkeletalGraphPlayback;
     struct CompiledSkeletalGraph;
@@ -42,7 +45,9 @@ namespace Hazel {
     struct ReachInputs;
     class Framebuffer;
     struct SceneCameraView;
+    struct ViewSurface;
     struct SceneSubmission;
+    struct RenderRevision;
     class Scene
 	{
 	public:
@@ -139,7 +144,7 @@ namespace Hazel {
         void MoveSibling(Entity entity, int direction); // Edit-only adjacent order, stable IDs
         ParentingResult GetParentingResult(uint64_t request) const;
         void ValidateHierarchy() const;
-        void ValidateMeshes() const;
+        void ValidateMeshes(bool includeRendering = false, ImportedAssetAuditStats* stats = nullptr) const;
         struct SkeletalTransport
         {
             double Time = 0;
@@ -169,8 +174,10 @@ namespace Hazel {
         bool SetAnimationGraphFloat(Entity entity, const std::string &parameter, float value);
         const std::string &AnimationGraphError(UUID entity) const;
         ReachInputs ResolveReachInputs(Entity meshEntity, const TwoBoneReach& node,bool useEntityTarget = true);
+        Ref<const SkinPose> PresentedSkin(Entity entity, const GeometryData &source);
         Ref<const GeometryData> PosedGeometry(Entity entity, const GeometryData &source);
         void ValidateRendering() const;
+        void ValidateRectLights(bool prefab = false) const;
         const std::string &RenderError() const
         {
             return m_RenderError;
@@ -209,7 +216,22 @@ namespace Hazel {
 		Entity GetEntityByUUID(UUID uuid);
 
 		Entity GetPrimaryCameraEntity();
-		void SetAssets(const Ref<ProjectAssets>& assets) { m_CompiledGraphs.clear(); m_Assets = assets; }
+        Entity GetActiveCameraEntity();
+        bool SwitchCamera(UUID target, float seconds = 0);
+        enum class Framing { Scene, FitStill };
+        SceneCameraView EvaluateShot(uint64_t pose, const ViewSurface& output, Framing framing = Framing::Scene);
+        SceneCameraView PreviewShot(uint64_t id, SceneRenderView&, const Ref<Framebuffer>&,
+                                    Timestep, const NavigationCamera* pilot);
+		void SetAssets(const Ref<ProjectAssets>& assets) {
+            if (assets != m_Assets) InvalidateRenderScene();
+            m_CompiledGraphs.clear();
+            m_Assets = assets;
+        }
+        void InvalidateRenderScene() { m_RenderRevision.reset(); m_RenderEpoch = UUID(); }
+        uint64_t RenderEpoch() const { return m_RenderEpoch; }
+        uint64_t PickingEpoch() const { return m_NextAuthoringStructureVersion; }
+        Ref<const RenderRevision> SealRenderScene(std::string *bindingErrors = nullptr, bool captureOnly = false, uint64_t extraSubject = 0);
+        Ref<const RenderRevision> PublishedRenderScene() const { return m_RenderRevision; }
 		const Ref<ProjectAssets>& GetAssets() const {return m_Assets;}
 		void PrepareSprites(bool strict = false);
 		void ValidateSprites();
@@ -223,6 +245,22 @@ namespace Hazel {
         uint64_t GetAuthoringStructureVersion(UUID id) const;
         uint64_t GetAuthoringLifetime(UUID id) const;
         uint64_t GetAuthoringComponentVersion(UUID id, std::type_index type) const;
+        // Transient simulation and preview controls. Never written by SceneSerializer.
+        enum class DaylightView { Combined, Background, Direct, Sky };
+        DaylightView InspectDaylight=DaylightView::Combined;
+        void SetSolarTime(double hour);
+        void SetDaylightPlaying(bool playing) { m_Solar.Playing=playing; }
+        void SetDaylightRate(float rate);
+        void SetDaylightHaze(float haze);
+        void ResetDaylight() { m_Solar={}; }
+        double SolarTime() const { return m_Solar.Hour.value_or(m_Presentation.Daylight.Time); }
+        bool DaylightPlaying() const { return m_Solar.Playing.value_or(m_IsRunning && m_Presentation.Daylight.Run); }
+        float DaylightRate() const { return m_Solar.Rate.value_or(m_Presentation.Daylight.Rate); }
+        float DaylightHaze() const { return m_Solar.Haze.value_or(m_Presentation.Daylight.Haze); }
+        const DaylightSample& PublishedDaylight() const { return m_PublishedDaylight; }
+        std::string DaylightProblem() const;
+        void AdvanceDaylight(double seconds);
+
         ScenePresentation& Presentation() { return m_Presentation; }
         const ScenePresentation& Presentation() const { return m_Presentation; }
         const std::string& GetName() const { return m_Name; }
@@ -281,6 +319,10 @@ namespace Hazel {
         std::unordered_map<UUID, std::unordered_map<std::type_index,uint64_t>> m_AuthoringComponentVersions;
         std::unordered_map<UUID, uint64_t> m_AuthoringStructureVersions;
         uint64_t m_NextAuthoringStructureVersion = 0;
+        friend struct RuntimeAudioChecks;
+        friend class RuntimeSession;
+        void ValidateRendering(ImportedAssetAudit* audit) const;
+        Scope<AudioPlayback> RetireRuntime();
         Scope<AudioPlayback> m_Audio;
         float m_AudioMasterVolume=1; // Runtime session value, never authored/copied.
         Scope<RuntimeUI> m_UI;
@@ -358,7 +400,7 @@ namespace Hazel {
             const void *Asset = nullptr;
             Ref<SkeletalPlayback> Playback;
             double Time = -1;
-            Ref<const GeometryData> Posed;
+            Ref<const SkinPose> Posed;
             bool CaptureJoints = false;
             std::vector<glm::mat4> PresentedJoints;
             Ref<SkeletalGraphPlayback> Graph;
@@ -374,6 +416,8 @@ namespace Hazel {
             uint64_t GraphEpoch = 0;
             uint64_t GraphFrame = 0;
         };
+        std::vector<std::weak_ptr<const SkinPose>> m_PresentedSkins;
+        Ref<const SkinPose> ShareSkin(const GeometryData&,const std::vector<glm::mat4>&);
         struct PendingAnimationMarker
         {
             UUID Source, Receiver;
@@ -401,11 +445,25 @@ namespace Hazel {
         std::vector<UUID> m_DestroyOrder;
 		entt::registry m_Registry;
 		Ref<ProjectAssets> m_Assets;
-        UUID m_Identity;
+        Ref<const RenderRevision> m_RenderRevision;
+        uint64_t m_RenderSerial = 0;
+        UUID m_RenderEpoch, m_Identity;
 		uint32_t m_ViewportWidth = 0, m_ViewportHeight = 0;
         std::string m_Name = "Untitled";
         ScenePresentation m_Presentation;
+        struct SolarClock {
+            std::optional<double> Hour;
+            std::optional<float> Rate, Haze;
+            std::optional<bool> Playing;
+        } m_Solar;
+        std::unique_ptr<DaylightProvider> m_Daylight;
+        DaylightSample m_PublishedDaylight;
         std::string m_RenderError;
+        struct CameraPlayback {
+            uint64_t Target = 0, History = 0, Cut = 0;
+            float Duration = 0, Elapsed = 0;
+            glm::mat4 From{1}, Projection{1};
+        } m_CameraPlayback;
         bool m_IsRunning = false;
         bool m_Stopping = false;
         std::vector<UUID> m_PendingStart;

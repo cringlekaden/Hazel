@@ -58,6 +58,7 @@ class SceneHierarchyPanel
     }
     Ref<Scene> AuthoringScene() const {return m_Context;}
     bool AddLocalLight(bool spot);
+    bool AddRectLight();
     bool AddEntity(const std::string &name = "Empty Entity");
     bool AddUI(int kind);
     void UIAddMenu();
@@ -94,6 +95,12 @@ class SceneHierarchyPanel
     void DrawDeleteDialog();
     bool HierarchyFailed(const std::string& reason);
     std::set<uint64_t> m_Matches, m_Reveal;
+    struct SlotCopy {
+        std::filesystem::path Source, Mesh;
+        uint64_t Epoch=0, Lifetime=0;
+        std::string Destination, Error;
+    };
+    SlotCopy m_SlotCopy;
     std::string m_HierarchyError;
     uint64_t m_DragHover=0;
     double m_DragHoverSince=0;

@@ -1,4 +1,4 @@
-// Adapted from TheCherno/Hazel 1feb705 for OpenGL 4.1/4.2 and preserved ownership/error handling.
+// Adapted from TheCherno/Hazel 1feb705 with preserved ownership/error handling.
 #pragma once
 
 #include "Hazel/Core/Base.h"
@@ -68,13 +68,12 @@ namespace Hazel {
 	public:
 		virtual ~Texture() = default;
 
-        virtual EditorTexture GetEditorTexture() const { return {uintptr_t(GetRendererID()), {}}; }
+        virtual EditorTexture GetEditorTexture() const = 0;
 
 		virtual const TextureSpecification& GetSpecification() const = 0;
 
 		virtual uint32_t GetWidth() const = 0;
 		virtual uint32_t GetHeight() const = 0;
-		virtual uint32_t GetRendererID() const = 0;
 
 		// File textures report their resolved UTF-8 load location; serializers derive asset-root references.
 		virtual const std::string& GetPath() const = 0;
@@ -95,6 +94,7 @@ namespace Hazel {
         static Ref<Texture2D> Create(uint32_t width, uint32_t height);
 		static Ref<Texture2D> Create(const std::string& path);
 		static Ref<Texture2D> Create(const std::string& path, const TextureSpecification& specification);
+        static void InspectImage(const std::filesystem::path& path, uint32_t& width, uint32_t& height);
 		static TextureImage ReadImage(const std::filesystem::path& path, ImageFormat format = ImageFormat::None);
         // CPU import decode; never creates GPU objects. Input and pixel counts are bounded before allocation.
         static TextureImage ReadImageBytes(const uint8_t* bytes, size_t size, ImageFormat format, uint64_t pixelLimit, bool embeddedPNGJPEG = false);

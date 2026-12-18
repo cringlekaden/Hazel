@@ -6,6 +6,9 @@
 #include <stdexcept>
 #include <algorithm>
 #include <cctype>
+#ifdef HZ_PLATFORM_MACOS
+#include <CommonCrypto/CommonDigest.h>
+#endif
 namespace Hazel
 {
 namespace
@@ -68,6 +71,18 @@ ContentDigest AssetSHA256(const void *data, size_t bytes)
 {
     if (bytes > UINT64_MAX / 8 || (!data && bytes))
         throw std::runtime_error("Invalid SHA-256 input size");
+#ifdef HZ_PLATFORM_MACOS
+    // The one-shot system digest takes a 32-bit length. Keep the portable
+    // implementation below for larger inputs and for the other platforms.
+    if (bytes <= UINT32_MAX)
+    {
+        ContentDigest digest{};
+        static_assert(sizeof(digest) == CC_SHA256_DIGEST_LENGTH);
+        if (!CC_SHA256(data, static_cast<CC_LONG>(bytes), digest.data()))
+            throw std::runtime_error("Cannot compute asset SHA-256");
+        return digest;
+    }
+#endif
     uint32_t state[]{0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
                      0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
     auto input = static_cast<const uint8_t *>(data);

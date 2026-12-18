@@ -680,7 +680,8 @@ void PoseGraphWorkflow()
         else if (run.Stage == 52)
         {
             Check(panel.m_Draft.Reach && panel.m_Preview && panel.m_Error.empty(),"Final saved composite failed to reopen");
-            if (auto* form = ImGui::FindWindowByName("Export Game"); form && form->Active)
+            if (!ReviewFixtureForExport()) return;
+            if (auto* form = ImGui::FindWindowByName("Build Settings"); form && form->Active)
                 if (ActivateWorkflowItem(form,form->GetID("Export"))) next();
         }
         else if (run.Stage == 53)

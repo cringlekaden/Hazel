@@ -4,62 +4,27 @@
 #include "Hazel/Renderer/Scene/Lighting.h"
 #include "Hazel/Renderer/Scene/ReflectionProbe.h"
 #include <array>
+#include <cstddef>
 #include <string_view>
 
-// Shared CPU ABI for the existing GLSL std140 blocks; no backend-specific shading data.
+// Shared CPU ABI for the direct Slang and remaining GLSL blocks.
+namespace Hazel { struct RenderMesh; struct RenderRevision; }
 namespace Hazel::Renderer3DUniforms
 {
 namespace ForwardMetalBindings
 {
-    // Metal texture and sampler indices are separate namespaces. Texel loads and
-    // the fixed-filter cosine endpoints do not consume dynamic sampler indices.
-    inline constexpr unsigned SpecularWeight = 8;
-    inline constexpr unsigned SpecularColor = 9;
-    inline constexpr unsigned ClearcoatWeight = 10;
-    inline constexpr unsigned ClearcoatRoughness = 11;
-    inline constexpr unsigned ClearcoatNormal = 12;
-    inline constexpr unsigned Anisotropy = 15;
     inline constexpr unsigned ProbeCosine0 = 22;
     inline constexpr unsigned ScreenAO = 17;
     inline constexpr unsigned LightTiles = 18;
     inline constexpr unsigned DirectionalShadow = 19;
     inline constexpr unsigned SpotShadow = 20;
     inline constexpr unsigned PointShadow = 21;
-    inline constexpr unsigned DiffuseTransmissionWeight = 23;
-    inline constexpr unsigned DiffuseTransmissionColor = 24;
-    inline constexpr unsigned SheenColor = 25;
-    inline constexpr unsigned SheenRoughness = 26;
-    inline constexpr unsigned IridescenceWeight = 27;
-    inline constexpr unsigned IridescenceThickness = 28;
-    inline constexpr unsigned TextureCount = IridescenceThickness + 1;
+    inline constexpr unsigned TextureCount = ProbeCosine0 + 1;
     inline constexpr unsigned DynamicSamplerCount = 16;
-    inline constexpr unsigned DrawTextures = TextureCount;
-    inline constexpr unsigned MaterialDescriptorSet = 1;
-    inline constexpr unsigned MaterialDescriptorBuffer = 8;
-    inline constexpr std::array<unsigned, ForwardMaterialTextureCount> MaterialTextureUnits{
-        0, 1, 2, 3, 4, SpecularWeight, SpecularColor, ClearcoatWeight, ClearcoatRoughness,
-        ClearcoatNormal, Anisotropy, DiffuseTransmissionWeight, DiffuseTransmissionColor, SheenColor, SheenRoughness,
-        IridescenceWeight, IridescenceThickness};
+    inline constexpr std::array<unsigned, 7> EnvironmentUnits{5,6,7,13,14,ProbeCosine0,16};
+    inline constexpr std::array<unsigned, 7> EnvironmentSamplers{5,6,7,13,14,11,12};
 
-    constexpr bool UsesFixedSampler(std::string_view name)
-    {
-        return name == "u_ProbeCosine0" || name == "u_ProbeCosine1" || name == "u_BRDF";
-    }
-    constexpr bool IsTexelLoad(std::string_view name, unsigned binding)
-    {
-        return (name == "u_ScreenAO" && binding == ScreenAO) ||
-               (name == "u_LightTiles" && binding == LightTiles) ||
-               (name == "u_ShadowAtlas" && binding == DirectionalShadow) ||
-               (name == "u_SpotShadowAtlas" && binding == SpotShadow) ||
-               (name == "u_PointShadowAtlas" && binding == PointShadow) ||
-               (name == "u_OpticalBackground" && binding == 1) ||
-               (name == "u_OpticalDepth" && binding == 2) ||
-               (name == "u_OpticalSurface" && binding == 3) ||
-               (name == "u_OpticalNormalRoughness" && binding == 4) ||
-               (name == "u_OpticalDiffuseThroughput" && binding == 6) ||
-               (name == "u_OpticalFrontDepth" && binding == 7) ||
-               (name == "u_OpticalFrontIdentity" && binding == 9);
-    }
+    inline constexpr unsigned DrawTextures = MaterialTextureCount + EnvironmentUnits.size();
 }
 
 struct alignas(16) ViewData
@@ -71,8 +36,13 @@ struct alignas(16) LocalLightData
 {
     glm::vec4 Meta{0}; // count; remaining fields reserved for transient inspection.
     std::array<glm::vec4, MaxLocalLights * 3> Lights{};
+    // The culling kernel consumes only the unchanged point/spot prefix.
+    glm::vec4 RectMeta{0};
+    std::array<glm::vec4, MaxRectLights * 4> RectLights{};
 };
-static_assert(sizeof(LocalLightData) == 15376, "Local light std140 ABI");
+static_assert(offsetof(LocalLightData, RectMeta) == 15376 &&
+              offsetof(LocalLightData, RectLights) == 15392 &&
+              sizeof(LocalLightData) == 15648, "Local light std140 ABI");
 struct alignas(16) ObjectData
 {
     glm::mat4 Model, Normal;
@@ -94,14 +64,38 @@ struct alignas(16) MaterialData
 };
 static_assert(sizeof(ViewData) == 128 && sizeof(ObjectData) == 144 && sizeof(MaterialData) == 720,
               "std140 direct forward layout");
-struct alignas(16) OpticalMaterialData
+// All direct vertex stages share the ObjectData prefix. Canonical
+// triangle = (epoch, topology, primitive ordinal, local index / 3).
+struct alignas(16) InstanceRow
 {
-    glm::vec4 Transmission, CoordinatesX, CoordinatesY;
-    glm::vec4 Base, BaseCoordinatesX, BaseCoordinatesY;
-    glm::vec4 Attenuation, ThicknessCoordinatesX, ThicknessCoordinatesY;
-    glm::vec4 Dispersion;
+    ObjectData Transform;
+    uint64_t Epoch, Entity, Instance, Generation;
+    uint64_t Geometry, GeometryGeneration, Topology, Format;
+    uint64_t Vertices, Indices, VertexOffset, IndexOffset, VertexCount, IndexCount;
 };
-static_assert(sizeof(OpticalMaterialData) == 160, "Transmission std140 ABI");
+struct alignas(16) DrawRow
+{
+    glm::ivec4 Indices; // material row, image, sampler, primitive
+    uint64_t Slot, Material, Generation, InstanceVersion, MaterialVersion, Previous;
+    uint32_t First, Count, Attributes, Stride;
+};
+static_assert(sizeof(InstanceRow) == 256 && sizeof(DrawRow) == 80);
+
+// Scene ABI 2. Logical image slots are scoped to the revision, sampler keys
+// encode independent state. Only the admitted subset becomes native descriptors.
+inline constexpr unsigned CoveragePageSize = 32;
+struct alignas(16) SceneMaterial
+{
+    MaterialData Forward;
+    std::array<glm::vec4, 4> OpticalUV;
+    glm::vec4 Transmission, Attenuation, Emission;
+    glm::ivec4 Revision;
+    std::array<glm::ivec4, MaterialTextureCount> Roles;
+};
+MaterialData MaterialFactors(const MaterialDefinition&, uint32_t attributes, bool blend);
+SceneMaterial PackMaterial(const MaterialData&, const RenderMesh&, size_t primitive, const RenderRevision*);
+static_assert(sizeof(SceneMaterial) == 1152 && offsetof(SceneMaterial, Forward) == 0 &&
+              offsetof(SceneMaterial, OpticalUV) == 720 && offsetof(SceneMaterial, Roles) == 848);
 struct alignas(16) VolumeViewData
 {
     glm::vec4 Background, RotationGain;
@@ -112,6 +106,7 @@ struct alignas(16) EnvironmentData
     glm::mat4 InverseVP;
     glm::vec4 RotationGain, Options;
     std::array<glm::vec4, MaxReflectionProbes * 4> Probes{};
+    glm::vec4 SolarDisk{}, SolarBeam{}, AirSource{};
 };
-static_assert(sizeof(EnvironmentData) == 224, "std140 environment layout");
+static_assert(sizeof(EnvironmentData) == 272 && offsetof(EnvironmentData, SolarDisk) == 224, "std140 environment layout");
 }

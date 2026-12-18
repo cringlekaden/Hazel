@@ -289,7 +289,8 @@ void RelocationWorkflow()
         break;
     }
     case 6:
-        if (auto* form=ImGui::FindWindowByName("Export Game"); form && form->Active &&
+        if (!ReviewFixtureForExport()) return;
+        if (auto* form=ImGui::FindWindowByName("Build Settings"); form && form->Active &&
             ActivateWorkflowItem(form,form->GetID("Export"))) next();
         break;
     case 7:

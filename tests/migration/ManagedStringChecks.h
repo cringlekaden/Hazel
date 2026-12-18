@@ -26,14 +26,13 @@ static void ManagedStringChecks(const Ref<Project>& project, const std::filesyst
     auto scene = session.GetScene();
     const auto count = scene->GetAllEntitiesWith<IDComponent>().size();
     auto instance = ScriptEngine::GetEntityScriptInstance(2);
-    session.Update(.016f);
+    RunRuntimeTick(session, .016f);
     Check(instance->GetFieldValue<bool>("Passed"), "Managed string/save/path rejection probe failed");
-    session.Update(.016f);
+    RunRuntimeTick(session, .016f);
     Check(session.GetScene() == scene && ScriptEngine::GetEntityScriptInstance(2) == instance &&
           scene->GetAllEntitiesWith<IDComponent>().size() == count,
           "Malformed path queued a truncated-prefix transition or instantiated content");
-    RuntimeStorage disk;
-    disk.Configure(saves, "managed-strings", true);
+    auto& disk = session.Storage(); // Persistent Read always validates the actual disk record.
     Check(disk.Read("journey") == u8"Café Ελληνικά 🚀" && disk.Read("boundary").size() == 65536,
           "Rejected managed replacement changed actual persisted contents");
     size_t slots = 0;
@@ -70,9 +69,9 @@ static void ManagedStringChecks(const Ref<Project>& project, const std::filesyst
         invoke("ClearSnapshot");
     }
     instance->SetFieldValue<bool>("LoadValid", true);
-    session.Update(.016f);
+    RunRuntimeTick(session, .016f);
     Check(session.GetScene() == scene, "Valid managed transition committed inside callback");
-    session.Update(.016f);
+    RunRuntimeTick(session, .016f);
     Check(session.GetScene() != scene && session.GetScene()->FindEntityByName("String target"),
           "Valid Unicode scene path was lost");
     session.Stop();

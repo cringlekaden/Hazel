@@ -128,6 +128,10 @@ std::string SceneSerializer::CaptureAuthoredState(Entity only, const std::type_i
         state.Value(m_Scene->Presentation().Exposure);
         const auto& bloom = m_Scene->Presentation().Bloom;
         state.Value(bloom.Enabled); state.Value(bloom.Intensity); state.Value(bloom.Radius);
+        const auto& d=presentation.Daylight;
+        state.Value(d.Sun); state.Value(d.Linked); state.Value(d.Manual); state.Value(d.Run);
+        state.Value(d.Time); state.Value(d.Rate); state.Value(d.Latitude); state.Value(d.Day);
+        state.Value(d.North); state.Value(d.Haze); state.Value(d.Azimuth); state.Value(d.Elevation);
         const auto &environment=m_Scene->Presentation().Environment;
         state.Value(environment.Asset);state.Value(environment.Yaw);state.Value(environment.Gain);
         state.Value(environment.Lighting);state.Value(environment.Background);
@@ -189,7 +193,7 @@ std::string SceneSerializer::CaptureAuthoredState(Entity only, const std::type_i
             state.Value(c.MotionBlur.ShutterAngleDegrees);
             state.Value(unsigned(c.MotionBlur.Quality));
             const auto& optics = c.LensEffects;
-            state.Value(optics.FlareStrength); state.Value(optics.GhostCount); state.Value(optics.GhostSpacing);
+            state.Value(static_cast<unsigned char>(optics.Style)); state.Value(optics.FlareStrength); state.Value(optics.GhostCount); state.Value(optics.GhostSpacing);
             state.Value(optics.HaloStrength); state.Value(optics.HaloRadius); state.Value(optics.Starburst);
             state.Value(optics.AnamorphicStreak); state.Value(optics.DirtTexture);
             state.Value(optics.DirtStrength); state.Value(optics.DirtScale); state.Value(optics.Vignette);
@@ -249,6 +253,10 @@ std::string SceneSerializer::CaptureAuthoredState(Entity only, const std::type_i
         state.Component<SpotLightComponent>(e, [&](auto &c) {
             localLight(c);state.Value(c.InnerCone);state.Value(c.OuterCone);
             state.Value(c.CastShadows);state.Value(c.ShadowResolution);
+        });
+        state.Component<RectLightComponent>(e, [&](auto &c) {
+            state.Value(c.Color);state.Value(c.Intensity);state.Value(c.Enabled);
+            state.Value(c.Width);state.Value(c.Height);state.Value(c.NormalizePower);state.Value(c.CastShadows);
         });
         state.Component<ReflectionProbeComponent>(e, [&](auto &c) {
             state.Value(c.Environment);state.Value(c.InfluenceHalfSize);state.Value(c.ProjectionOffset);

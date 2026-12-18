@@ -14,7 +14,6 @@ flowchart LR
     D <--> E[Coral and ScriptCore]
     D --> F[SceneRenderer]
     F --> G[Metal 4]
-    F --> H[OpenGL 4.1]
 ```
 
 - [Scene](../Hazel/src/Hazel/Scene/Scene.cpp) runs callbacks and simulation. [ScriptGlue](../Hazel/src/Hazel/Scripting/ScriptGlue.cpp) connects native code to [ScriptCore](../Hazel-ScriptCore/Source/Hazel).
@@ -32,15 +31,15 @@ python3 scripts/hazel.py test --config Release --only CoralSmoke
 
 For subsequent edits rebuild just the affected target, for example `python3 scripts/hazel.py build --config Release --tests --target MigrationSceneSmoke`, then run `python3 scripts/hazel.py test --config Release --only SceneSmoke`. On a Mac, `python3 scripts/hazel.py open` opens the Xcode workspace.
 
-[CI](../.github/workflows) runs one Release build per host. Use the [dispatcher](../scripts/ci.py) to reproduce a job with `build Release`, then `test Release` and, on Windows or Linux, `package Release`. Linux headless graphics need Xvfb, xauth, libxtst6 and mesa-utils. Select Debug manually to investigate a failure.
+[CI](../.github/workflows) runs one Release build per host. Reproduce a job with `python3 scripts/ci.py build Release` followed by `python3 scripts/ci.py test Release`. Windows and Linux exercise CPU and managed contracts. macOS adds product startup, presentation and shutdown when the runner exposes Metal 4. Select Debug manually to investigate a failure.
 
 ## Packages
 
-Use a clean Release build with tests. These commands package existing products and create the matching editor tools.
+For runnable packages, use a clean Apple Silicon Release build with tests. These commands package existing products and create the matching editor tools.
 
 ```sh
-python3 scripts/hazel.py package
+python3 scripts/hazel.py package --app Hazelnut
 python3 scripts/hazel.py package-tooling
 ```
 
-The default player includes Platformer. For a different game use [editor-export](packaging.md#export-from-source). Check the extracted archive with source directories unavailable. Keep the file inventory, notices and archive checksum together.
+For a game use [editor-export](packaging.md#export-from-source). The default combined package also needs Platformer’s two dynamic levels reviewed and saved first. Check the extracted archive with source directories unavailable. Keep the file inventory, notices and archive checksum together.

@@ -1,0 +1,46 @@
+Material:
+  Version: 15
+  Name: Brush
+  Model: MetallicRoughness
+  BaseColor: [0.92, 0.62, 0.33, 1]
+  Emissive: [0, 0, 0]
+  AnisotropyStrength: 0.84
+  AnisotropyRotation: 0.35
+  Metallic: 1
+  Roughness: 0.29
+  NormalScale: 1
+  OcclusionStrength: 1
+  Alpha: Opaque
+  AlphaCutoff: 0.5
+  DoubleSided: true
+  Textures:
+    BaseColor:
+      Image: ""
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    MetallicRoughness:
+      Image: ""
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    Normal:
+      Image: ""
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    Occlusion:
+      Image: ""
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    Emissive:
+      Image: ""
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat

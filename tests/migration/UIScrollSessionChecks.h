@@ -76,7 +76,7 @@ static void UIScrollSessionChecks(const Ref<Project> &project)
         route();
         sample.Keys[Key::Enter] = true;
         route();
-        scene->OnUpdateRuntime(.016f);
+        RunNativeSceneTick(scene, .016f);
         Check(owner->GetFieldValue<bool>("Revealed") && scene->GetUIDiagnostics().Focus == 202 &&
                   scene->GetUIScroll(200).Offset.y == 200,
               "Managed reveal did not publish before focus");
@@ -84,7 +84,7 @@ static void UIScrollSessionChecks(const Ref<Project> &project)
         route();
         sample.Keys[Key::PageUp] = true;
         route();
-        scene->OnUpdateRuntime(.016f);
+        RunNativeSceneTick(scene, .016f);
         Check(scene->GetUIScroll(200).Offset.y == 110 && owner->GetFieldValue<int>("Events") == 1,
               "Page action failed or emitted owner events");
         sample.Keys.fill(false);

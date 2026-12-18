@@ -17,7 +17,6 @@
 #include "Hazel/Core/FileDocument.h"
 #include "Hazel/Core/UUID.h"
 #include <imgui_impl_glfw.h>
-#include <imgui_impl_opengl3.h>
 
 #include <GLFW/glfw3.h>
 #include "Hazel/Renderer/Renderer.h"
@@ -180,11 +179,7 @@ namespace Hazel {
             return;
         }
 #endif
-        m_GLFWInitialized = ImGui_ImplGlfw_InitForOpenGL(window, true);
-        if (!m_GLFWInitialized) throw std::runtime_error("Failed to initialize ImGui GLFW backend");
-        ForwardPlatformEvents();
-        m_OpenGLInitialized = ImGui_ImplOpenGL3_Init("#version 410 core");
-        if (!m_OpenGLInitialized) throw std::runtime_error("Failed to initialize ImGui OpenGL backend");
+        throw std::runtime_error("Editor graphics backend unavailable");
     }
 
     void ImGuiLayer::OnDetach()
@@ -196,6 +191,7 @@ namespace Hazel {
                 size_t size = 0;
                 const auto* ini = ImGui::SaveIniSettingsToMemory(&size);
                 try {
+                    FileDocument::Admit(size);
                     auto path=std::filesystem::u8path(m_IniPath);
                     bool unchanged=std::filesystem::exists(path)==m_IniExisted;
                     if(unchanged && m_IniExisted)unchanged=FileDocument::Read(path)==m_IniOriginal;
@@ -212,18 +208,16 @@ namespace Hazel {
             if (Renderer::GetAPI() == RendererAPI::API::Metal)
                 static_cast<MetalRendererAPI&>(RenderCommand::Backend()).Device()->ShutdownEditor();
 #endif
-            if (m_OpenGLInitialized) ImGui_ImplOpenGL3_Shutdown();
             if (m_GLFWInitialized) ImGui_ImplGlfw_Shutdown();
             ImGui::DestroyContext();
         }
-        m_OpenGLInitialized = m_GLFWInitialized = false;
+        m_GLFWInitialized = false;
     }
 
     void ImGuiLayer::Begin()
     {
         HZ_PROFILE_FUNCTION();
         m_Textures.clear();
-        if (m_OpenGLInitialized) ImGui_ImplOpenGL3_NewFrame();
         ImGui_ImplGlfw_NewFrame();
         ImGui::NewFrame();
     }
@@ -234,20 +228,14 @@ namespace Hazel {
         ImGuiIO& io = ImGui::GetIO();
         ImGui::Render();
         ImGui::GetDrawData()->FramebufferScale=FramebufferScale(ImGui::GetMainViewport());
-        if (m_OpenGLInitialized) ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
         if(io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable)
         {
-            GLFWwindow* backupCurrentContext = glfwGetCurrentContext();
             ImGui::UpdatePlatformWindows();
             // The pinned ImGui core inherits the main window's scale for every
             // draw list. Resolve each native host here, at the GLFW integration
             // boundary, so detached windows can move between unlike displays.
             for(auto* viewport:ImGui::GetPlatformIO().Viewports)
                 if(viewport->DrawData)viewport->DrawData->FramebufferScale=FramebufferScale(viewport);
-            if (m_OpenGLInitialized) {
-                ImGui::RenderPlatformWindowsDefault();
-                glfwMakeContextCurrent(backupCurrentContext);
-            }
         }
 #ifdef HZ_PLATFORM_MACOS
         if (Renderer::GetAPI() == RendererAPI::API::Metal)

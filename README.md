@@ -1,14 +1,15 @@
 [![Hazel](docs/brand/hero.svg)](docs/brand/README.md)
 
-[![Windows x64 CI](https://github.com/cringlekaden/Hazel/actions/workflows/windows.yml/badge.svg?branch=master)](https://github.com/cringlekaden/Hazel/actions/workflows/windows.yml?query=branch%3Amaster)
-[![Linux x64 CI](https://github.com/cringlekaden/Hazel/actions/workflows/linux.yml/badge.svg?branch=master)](https://github.com/cringlekaden/Hazel/actions/workflows/linux.yml?query=branch%3Amaster)
-[![macOS ARM64 CI](https://github.com/cringlekaden/Hazel/actions/workflows/macos.yml/badge.svg?branch=master)](https://github.com/cringlekaden/Hazel/actions/workflows/macos.yml?query=branch%3Amaster)
 [![Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 
 
+**Alpha v2 development source through C5c**
+
+This checkpoint is under development. Use [Alpha v1](https://github.com/cringlekaden/Hazel/releases/tag/v0.1.0-alpha) for the existing release.
+
 Hazel is a C++ game engine for 2D and 3D games. Edit scenes in **Hazelnut**, write gameplay in **C#** and export a standalone game with **Nutella**.
 
-**[Download Alpha v1 for Windows and Linux](https://github.com/cringlekaden/Hazel/releases/tag/v0.1.0-alpha) · [Quickstart](docs/getting-started.md) · [Manual](docs/README.md) · [Examples](examples/README.md)**
+**[Quickstart](docs/getting-started.md) · [Manual](docs/README.md) · [Examples](examples/README.md)**
 
 [![Evening light in Sponza, rendered in Nutella on Apple M4](docs/images/Sponza-Evening.png)](examples/Sponza/README.md)
 
@@ -26,14 +27,14 @@ Hazel is a C++ game engine for 2D and 3D games. Edit scenes in **Hazelnut**, wri
 - Import glTF models, edit physically based materials and bake reflections.
 - Animate sprites and characters. Inspect graph inputs during Play.
 - Build menus, play audio and save progress through the [C# API](docs/api.md).
-- [Export](docs/packaging.md) the saved game for your operating system.
+- [Export](docs/packaging.md) the saved game for Apple Silicon.
 
 ## Build from source
 
-Install the [prerequisites](docs/getting-started.md#prerequisites-installed-by-you). Use `python` on Windows.
+Install the [prerequisites](docs/getting-started.md#prerequisites-installed-by-you). These launch instructions require Apple Silicon.
 
 ```sh
-git clone --branch master --recurse-submodules https://github.com/cringlekaden/Hazel.git
+git clone --branch feature/alpha-v2 --recurse-submodules https://github.com/cringlekaden/Hazel.git
 cd Hazel
 python3 scripts/hazel.py setup --config Release
 python3 scripts/hazel.py run Hazelnut --config Release --no-restore
@@ -41,7 +42,7 @@ python3 scripts/hazel.py run Hazelnut --config Release --no-restore
 
 Choose **File → New Project** or [make your first game](docs/first-game.md).
 
-[Verify and install Alpha v1](docs/getting-started.md) on Windows or Linux. Apple Silicon on macOS 27+ uses Metal 4 where available. OpenGL 4.1 covers Mac compatibility, Windows x64 and Linux x86-64 with X11. [Platform limits](docs/platforms-and-dependencies.md)
+This branch runs Hazelnut and Nutella on Apple Silicon with macOS 27+ and Metal 4. Windows and Linux graphics are temporarily unavailable during Vulkan development. Use the Alpha v1 checkpoint for legacy platforms. [Platform limits](docs/platforms-and-dependencies.md) · [Alpha v1 checkpoint](https://github.com/cringlekaden/Hazel/releases/tag/v0.1.0-alpha)
 
 This independent fork is based on [Yan Chernikov’s public Hazel engine](https://github.com/TheCherno/Hazel). It has no affiliation with the commercial Hazel product.
 

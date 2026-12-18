@@ -1,4 +1,5 @@
 #include "hzpch.h"
+#include "Hazel/Core/FileDocument.h"
 #include "SkeletalGraph.h"
 #include "Hazel/Assets/AssetData.h"
 #include "Hazel/Core/DocumentSchema.h"
@@ -120,6 +121,7 @@ std::string WriteClipMarkers(const ClipMarkerLibrary& library)
     }
     out << YAML::EndMap << YAML::EndMap;
     Check(out.good(), "Could not serialize clip markers");
+    FileDocument::Admit(out.size(), 1024 * 1024);
     return out.c_str();
 }
 
@@ -808,6 +810,7 @@ std::string WriteSkeletalGraph(const SkeletalGraph &graph)
     }
     out << YAML::EndMap;
     Check(out.good(), "Could not serialize skeletal graph");
+    FileDocument::Admit(out.size(), 1024 * 1024);
     return out.c_str();
 }
 

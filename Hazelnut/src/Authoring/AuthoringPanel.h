@@ -19,6 +19,7 @@
 #include "Hazel/Core/DocumentLoadReport.h"
 #include "EditorState.h"
 #include <deque>
+#include <map>
 #include <functional>
 #include <optional>
 #include <unordered_map>
@@ -43,6 +44,10 @@ class AuthoringPanel
     void DrawAnimationOverlay(glm::vec2 origin,glm::vec2 size);
     void Tick(double timestep = 0);
     void PollTools(); // Main thread, including minimized frames.
+    enum class Issue { Daylight, Play, Simulation, Reload, Build, Export, Import };
+    void Report(Issue issue, std::string title, std::string reason, uint64_t entity = 0,
+                const std::string& component = {}, uint64_t operation = 0);
+    void Resolve(Issue issue) { m_Problems.erase(issue); }
     void ShowConsole() { m_Console.Show(); }
     bool CapturingUIBinding() const {return m_UIBindings.Capturing();}
     void BindProject(const ProjectWorkspace* relocatedWorkspace = nullptr);
@@ -87,6 +92,7 @@ private:
     void Preferences();
     void RecoveryControls();
     void SaveConflictControls();
+    void SaveConflictCopy(const std::filesystem::path& target);
     void WorkspaceControls();
     void CaptureWorkspace();
     void ProjectSettings();
@@ -111,6 +117,9 @@ private:
     bool ApplicationValid() const;
     static void DrawSceneReconstruction(ScenePresentation& settings);
     void SceneSettings();
+    bool EditDaylight(ScenePresentation& settings);
+    bool CreateSun();
+    bool m_ArrangeDaylight=false;
     void EditPresentation(bool quick);
     void PublishPresentation(const ScenePresentation& settings, bool continuous = false);
     int m_SceneCategory = 0, m_ProjectCategory = 0;
@@ -135,11 +144,14 @@ private:
     void Readiness();
     void DeviceDiagnostics();
     void ShowSetupOperation(SetupOperation operation);
-    bool StartSetup(SetupOperation operation, std::string packageName = {}, std::filesystem::path destination = {});
+    bool StartSetup(SetupOperation operation, std::string packageName = {}, std::filesystem::path destination = {},
+                    ReviewAction review = ReviewAction::None);
     const ToolReport *SetupReport(SetupOperation operation) const;
     void RecoverSetup(uint64_t id);
     bool CreateProject(const std::string& name,const std::string& identifier,const std::filesystem::path& destination);
     void Export();
+    void BuildContents();
+    BuildSettings m_BuildSettings;
     void Prefabs();
     void PrefabPreview();
     bool ToolStatus(SetupOperation operation, bool showingAttemptedInputs = true);
@@ -191,6 +203,22 @@ private:
     Scope<ProbeBake> m_ProbeBake;
     ProjectTools m_Tools;
     ToolReport m_Report;
+    // One latest attempt per independent operation. Never retain registry pointers,
+    // runtime entities, review rows or log strings owned by the background worker.
+    struct Problem {
+        std::string Title, Reason, Section;
+        std::filesystem::path Import;
+        uint64_t ImportID=0, Generation=0;
+        uint64_t Project=0, Scene=0, EntityID=0, Lifetime=0, Structure=0, Epoch=0, Operation=0;
+    };
+    std::map<Issue, Problem> m_Problems;
+    bool m_ShowProblems=false, m_FocusProblems=false;
+    void ShowProblems();
+    bool Current(const Problem& problem) const;
+    bool Locate(const Problem& problem);
+    void DrawProblems();
+    void UpdateToolProblems();
+    bool RevealImport(const Problem& problem);
     ConsolePanel m_Console;
     uint64_t m_ProjectGeneration=0;
     EditorDocuments m_Documents;

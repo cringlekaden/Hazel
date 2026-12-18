@@ -25,7 +25,7 @@ bool GalleryGridChecks()
         SceneRenderView view;
         editor.m_EditorScene->OnUpdateEditor(0,camera,&view,target);
         editor.OnOverlayRender();
-        if(MetalEditorTest()) {target->Unbind();CompleteEditorTarget(target);}
+        target->Unbind();CompleteEditorTarget(target);
 
         std::vector<glm::vec4> colors;
         std::vector<int> ids;
@@ -34,12 +34,8 @@ bool GalleryGridChecks()
         {
             colors.push_back(target->ReadColorPixel(0,x,y));
             ids.push_back(target->ReadPixel(1,x,y));
-            float z=1.f;
-            if(MetalEditorTest()) z=target->ReadDepthPixel(x,y);
-            else glReadPixels(x,y,1,1,GL_DEPTH_COMPONENT,GL_FLOAT,&z);
-            depth.push_back(z);
+            depth.push_back(target->ReadDepthPixel(x,y));
         }
-        if(!MetalEditorTest()) target->Unbind();
         if(step==4)
         {
             m_GridColors=std::move(colors);m_GridIDs=std::move(ids);m_GridDepth=std::move(depth);

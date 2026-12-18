@@ -5,6 +5,7 @@
 #include "Platform/macOS/MacOSWindow.h"
 #endif
 namespace Hazel {
+    void Window::PollStartupEvents() { glfwPollEvents(); }
     void Window::SetCustomCaption(bool requested) {
         m_CaptionState={requested,false,requested?"Native WM decorations retained: this platform has no complete custom-caption bridge":"Native decorations"};
         m_CaptionLayout={};

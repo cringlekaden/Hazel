@@ -1,4 +1,5 @@
 #include "hzpch.h"
+#include "Hazel/Core/FileDocument.h"
 #include "FontFamily.h"
 #include "Hazel/Project/Project.h"
 #include "Hazel/Core/DocumentSchema.h"
@@ -90,7 +91,8 @@ std::string WriteFontFamilyText(const FontFamilyDefinition& def) {
         out<<YAML::Key<<"Notices"<<YAML::Value<<YAML::BeginSeq;for(auto& path:def.Faces[i].Notices)out<<path.generic_u8string();out<<YAML::EndSeq<<YAML::EndMap;
     }
     out<<YAML::EndMap<<YAML::Key<<"Required"<<YAML::Value<<def.Required<<YAML::Key<<"Sample"<<YAML::Value<<def.Sample<<YAML::EndMap<<YAML::EndMap;
-    std::string text=out.c_str();if(text.size()>65536)throw std::runtime_error("Encoded font family exceeds 64 KiB; reduce paths/corpora");return text;
+    FileDocument::Admit(out.size(), 65536);
+    return out.c_str();
 }
 std::vector<FamilyCoverage> InspectFontFamily(const std::filesystem::path& root,const FontFamilyDefinition& def) {
     def.Validate();std::vector<FamilyCoverage> result;

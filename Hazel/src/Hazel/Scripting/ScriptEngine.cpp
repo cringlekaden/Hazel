@@ -2,6 +2,7 @@
 #include "Hazel/Scene/RuntimeSession.h"
 #include "Hazel/Core/Resources.h"
 #include "ScriptEngine.h"
+#include "ScriptInitializationError.h"
 #include "ScriptGlue.h"
 #include <Coral/HostInstance.hpp>
 #include <Coral/GC.hpp>
@@ -188,7 +189,7 @@ namespace Hazel {
 		if (change_type != FileWatchEvent::modified && change_type != FileWatchEvent::added && change_type != FileWatchEvent::renamed_new) return;
 		if (s_Data->AssemblyReloadPending.exchange(true)) return;
 		const auto generation = s_Data->Generation;
-		if (auto* application = Application::TryGet())
+		if (auto* application = Application::TryGet()) {
 			application->SubmitToMainThread([generation]() {
 				if (!s_Data || s_Data->Generation != generation || s_Data->ShuttingDown) return;
 				try { ScriptEngine::ReloadAssembly(); }
@@ -196,7 +197,8 @@ namespace Hazel {
 				if (s_Data && s_Data->Generation == generation)
                     s_Data->AssemblyReloadPending = false;
             });
-		else s_Data->AssemblyReloadPending = false; // Hosts without an application explicitly call ReloadAssembly.
+            HZ_CORE_TRACE("Queued script reload for generation {}", generation);
+        } else s_Data->AssemblyReloadPending = false; // Hosts without an application explicitly call ReloadAssembly.
 	}
 
     ScriptAssemblyCandidate::ScriptAssemblyCandidate()=default;
@@ -218,6 +220,34 @@ namespace Hazel {
         candidate->m_Generation=s_Data->Generation;
         return candidate;
 	}
+    void ScriptEngine::ActivateBuild(const std::filesystem::path& staged, const Ref<Scene>& authored)
+    {
+        RequireReload();
+        if (!Project::GetActive() || GetRuntimeSession() || (s_Data && s_Data->SceneContext))
+            throw std::runtime_error("Return to Edit and retry Build Scripts.");
+        const auto target = Project::ResolveOwnedAsset(Project::GetAssetDirectory(),
+                                                       Project::GetActive()->GetConfig().ScriptModulePath);
+        auto bytes = FileSystem::ReadFileBinary(staged);
+        if (!bytes) throw std::runtime_error("Missing staged module. Retry Build Scripts.");
+        if (!s_Data) {
+            s_Data = CreateScope<ScriptEngineData>();
+            s_Data->Generation = ++s_Generation;
+        }
+        std::filesystem::create_directories(target.parent_path());
+        Scope<ScriptAssemblyCandidate> candidate(new ScriptAssemblyCandidate());
+        candidate->m_Generation = s_Data->Generation;
+        candidate->m_Data = PrepareDomain(Resources::Resolve("Scripts/Hazel-ScriptCore.dll"), target, &bytes);
+        if (authored) for (const auto& name : RuntimeSession::RequiredScriptClasses(authored))
+            if (!candidate->m_Data->EntityClasses.count(name))
+                throw std::runtime_error("Build is missing " + name + ". Restore the class or correct the scene assignment.");
+        // CommitAssembly checks generation and retention before this final fallible step.
+        CommitAssembly(std::move(candidate), [&] {
+            FileSystem::WriteFileAtomically(target, [&](std::ostream& out) {
+                out.write(reinterpret_cast<const char*>(bytes.Data), bytes.Size);
+            });
+        });
+    }
+
     void ScriptEngine::CommitAssembly(Scope<ScriptAssemblyCandidate> candidate,const std::function<void()>& beforeReplacement)
     {
         if(!candidate || !candidate->m_Data || !s_Data || candidate->m_Generation!=s_Data->Generation)
@@ -256,10 +286,13 @@ namespace Hazel {
         s_Data->Generation=++s_Generation;
     }
 
-    Scope<ScriptEngineData> ScriptEngine::PrepareDomain(const std::filesystem::path& corePath, const std::filesystem::path& appPath)
+    Scope<ScriptEngineData> ScriptEngine::PrepareDomain(const std::filesystem::path& corePath, const std::filesystem::path& appPath, const Buffer* staged)
 	{
-		ScopedBuffer core(FileSystem::ReadFileBinary(corePath)), app(FileSystem::ReadFileBinary(appPath));
+		ScopedBuffer core(FileSystem::ReadFileBinary(corePath)), app(staged ? Buffer::Copy(*staged) : FileSystem::ReadFileBinary(appPath));
 		if (!core || !app) throw std::runtime_error("Missing or empty script assembly: " + corePath.generic_u8string() + " / " + appPath.generic_u8string());
+        if (core.Size() == app.Size() && std::memcmp(core.As<const char>(), app.As<const char>(), core.Size()) == 0)
+            throw std::runtime_error("Game module is ScriptCore: " + appPath.generic_u8string() +
+                ". Set ScriptModulePath to your game DLL and rebuild trusted sources.");
 		auto candidate = CreateScope<ScriptEngineData>();
 		candidate->CoreAssemblyFilepath = corePath;
 		candidate->AppAssemblyFilepath = appPath;
@@ -272,7 +305,7 @@ namespace Hazel {
         auto load = [&](ScopedBuffer& bytes, const std::filesystem::path& path) -> Coral::ManagedAssembly& {
             auto& assembly = runtime.Context.LoadAssemblyFromMemory(bytes.As<const std::byte>(), bytes.Size());
             if (assembly.GetLoadStatus()!=Coral::AssemblyLoadStatus::Success || !s_Error.empty())
-                throw std::runtime_error("Invalid script assembly " + path.generic_u8string() + ": " + s_Error);
+                throw std::runtime_error("Invalid script assembly " + path.generic_u8string() + ". Replace or rebuild for .NET 10 with matching ScriptCore. " + s_Error);
             return assembly;
         };
         auto& api = load(core, corePath);
@@ -306,7 +339,8 @@ namespace Hazel {
             } catch (...) { return 0; }
         };
         if (!runtime.Invoke(Operation::Discover,&call) || !s_Error.empty())
-            throw std::runtime_error("Script discovery failed: " + s_Error);
+            throw std::runtime_error("Script discovery failed in " + appPath.generic_u8string() +
+                ". Check sibling dependencies and rebuild with matching ScriptCore. " + s_Error);
         auto* owner = candidate.get();
         candidate->AppAssemblyFileWatcher = FileWatcher::Create(appPath, [owner](const auto& path, auto event) {
             if (!owner->ShuttingDown) OnAppAssemblyFileSystemEvent(path,event);
@@ -358,7 +392,12 @@ void ScriptEngine::ReplaceAssembly(const std::filesystem::path& core, const std:
 	void ScriptEngine::ReloadAssembly()
 	{
 		if (!IsInitialized()) throw std::runtime_error("Open a valid project before reloading scripts");
-		ReplaceAssembly(s_Data->CoreAssemblyFilepath, s_Data->AppAssemblyFilepath, true);
+        try { ReplaceAssembly(s_Data->CoreAssemblyFilepath, s_Data->AppAssemblyFilepath, true); }
+        catch (const ScriptInitializationError& error) {
+            // Only recreation can fail this way. Preflight failures keep the old world.
+            if (auto* session = GetRuntimeSession()) session->FailInitialization(error);
+            throw;
+        }
 	}
 
 	void ScriptEngine::OnRuntimeStart(Scene* scene)
@@ -493,8 +532,16 @@ void ScriptEngine::ReplaceAssembly(const std::filesystem::path& core, const std:
         };
         s_Error.clear();
         if (s_Data->Runtime->Invoke(op,&call)) return true;
-        HZ_CORE_ERROR("Managed exception {}", s_Error);
+        if (op != Operation::Construct && op != Operation::Create)
+            HZ_CORE_ERROR("Managed exception {}", s_Error);
         return false;
+    }
+
+    static ScriptInitializationError InitializationError(const Call& call, const char* phase) {
+        return ScriptInitializationError(fmt::format(
+            "{} failed for {} on entity {} ({} generation {}): {}", phase, call.Name, call.Id,
+            s_Data->AppAssemblyFilepath.filename().generic_u8string(), s_Data->Generation,
+            s_Error.empty() ? "Managed initialization failed without exception details" : s_Error));
     }
 
     ScriptInstance::ScriptInstance(Ref<ScriptClass> scriptClass, Entity entity)
@@ -502,7 +549,7 @@ void ScriptEngine::ReplaceAssembly(const std::filesystem::path& core, const std:
     {
         Call call{m_EntityID};
         call.Name = scriptClass->m_ClassName.c_str();
-        if (!Send(Operation::Construct,call)) throw std::runtime_error("Script constructor failed: " + s_Error);
+        if (!Send(Operation::Construct,call)) throw InitializationError(call, "Script constructor");
     }
 
     ScriptInstance::~ScriptInstance() { Invalidate(); }
@@ -529,9 +576,10 @@ void ScriptEngine::ReplaceAssembly(const std::filesystem::path& core, const std:
 
     void ScriptInstance::InvokeOnCreate() {
         if (!IsValid() || m_Created) return;
-        m_Created = true;
         Call call{m_EntityID};
-        Send(Operation::Create,call);
+        call.Name = m_ScriptClass->m_ClassName.c_str();
+        if (!Send(Operation::Create,call)) throw InitializationError(call, "OnCreate");
+        m_Created = true;
     }
     void ScriptInstance::InvokeOnDestroy() {
         if (!m_Created) return;

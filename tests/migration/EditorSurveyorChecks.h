@@ -136,7 +136,7 @@ namespace Field {
         next();return;
     }
     case 13:
-        if(click("Export Game","Export"))next();
+        if(ReviewFixtureForExport() && click("Build Settings","Export"))next();
         return;
     case 14:
         if(const auto* report=a.SetupReport(SetupOperation::Export); report && report->Operation && !a.m_Tools.Busy()) {

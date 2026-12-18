@@ -1,3 +1,4 @@
+#include "Hazel/Core/FileDocument.h"
 #include "AuthoringPanel.h"
 #include "EditorLayer.h"
 #include "Hazel/Core/Resources.h"
@@ -110,6 +111,24 @@ void AuthoringPanel::RecoveryControls()
         }
     ImGui::PopID();
 }
+void AuthoringPanel::SaveConflictCopy(const std::filesystem::path& target)
+{
+    std::string text;
+    if(m_ConflictDocument==EditorDocument::Scene)text=SceneSerializer(m_Editor.m_EditorScene).SerializeText();
+    else if(m_ConflictDocument==EditorDocument::Prefab)text=Prefab::Serialize(Project::GetAssetDirectory(),m_PrefabScene,Prefab::GetEntity(m_PrefabScene),true);
+    else if(m_ConflictDocument==EditorDocument::Environment)text=m_Environments.CopyDraftText();
+    else if(m_ConflictDocument==EditorDocument::Material)text=m_Materials.CopyDraftText();
+    else if(m_ConflictDocument==EditorDocument::UIStyle)text=m_Styles.CopyDraftText();
+    else if(m_ConflictDocument==EditorDocument::FontFamily)text=m_Fonts.CopyDraftText();
+    else if(m_ConflictDocument==EditorDocument::SkeletalGraph)text=m_SkeletalGraph.CopyDraftText();
+    else if(m_ConflictDocument==EditorDocument::SpriteGraph)text=m_SpriteGraph.CopyDraftText();
+    else text=m_Sprites.CopyDraftText();
+    if(!Require(m_ConflictDocument==EditorDocument::Scene?EditorAction::SaveScene:EditorAction::SaveAsset))throw std::runtime_error("Save unavailable; draft retained");
+    FileDocument::Admit(text.size()); // Typed encoders enforce their own tighter limits.
+    FileSystem::WriteFileAtomically(target,[&](auto& out){out<<text;},WriteMode::CreateNew);
+    Notify("Saved copy: "+target.generic_u8string()+"; original draft retained");
+    m_ShowSaveConflict=false;
+}
 void AuthoringPanel::SaveConflictControls()
 {
     if(!m_ShowSaveConflict)return;
@@ -124,21 +143,8 @@ void AuthoringPanel::SaveConflictControls()
     if(ImGui::Button("Save Copy")) {
         const auto path=FileDialogs::SaveFile("Hazel document\0*\0");
         if(!path.empty())try {
-            const auto target=std::filesystem::u8path(path);
-            std::string text;
-            if(m_ConflictDocument==EditorDocument::Scene)text=SceneSerializer(m_Editor.m_EditorScene).SerializeText();
-            else if(m_ConflictDocument==EditorDocument::Prefab)text=Prefab::Serialize(Project::GetAssetDirectory(),m_PrefabScene,Prefab::GetEntity(m_PrefabScene),true);
-            else if(m_ConflictDocument==EditorDocument::Environment)text=m_Environments.CopyDraftText();
-            else if(m_ConflictDocument==EditorDocument::Material)text=m_Materials.CopyDraftText();
-            else if(m_ConflictDocument==EditorDocument::UIStyle)text=m_Styles.CopyDraftText();
-            else if(m_ConflictDocument==EditorDocument::FontFamily)text=m_Fonts.CopyDraftText();
-            else if(m_ConflictDocument==EditorDocument::SkeletalGraph)text=m_SkeletalGraph.CopyDraftText();
-            else if(m_ConflictDocument==EditorDocument::SpriteGraph)text=m_SpriteGraph.CopyDraftText();
-            else text=m_Sprites.CopyDraftText();
-            if(!Require(m_ConflictDocument==EditorDocument::Scene?EditorAction::SaveScene:EditorAction::SaveAsset))throw std::runtime_error("Save unavailable; draft retained");
-            FileSystem::WriteFileAtomically(target,[&](auto& out){out<<text;},WriteMode::CreateNew);
-            Notify("Saved copy: "+target.generic_u8string()+"; original draft retained");
-            m_ShowSaveConflict=false;ImGui::CloseCurrentPopup();
+            SaveConflictCopy(std::filesystem::u8path(path));
+            ImGui::CloseCurrentPopup();
         }catch(const std::exception& error){m_Editor.ActionFailed(error.what());}
     }
     ImGui::SameLine();

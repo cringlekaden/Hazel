@@ -12,14 +12,12 @@
 #include <cstdlib>
 #include <array>
 #include <algorithm>
-#include <deque>
 #include <set>
 #include <utility>
 #include "Hazel/Events/ApplicationEvent.h"
 #include "Platform/macOS/Metal/MetalRendererAPI.h"
 #include <GLFW/glfw3.h>
 #include <QuartzCore/CABase.h>
-#include <glad/glad.h>
 #include <chrono>
 #include <thread>
 #include <fstream>
@@ -60,14 +58,8 @@ public:
     bool Audit = false, AuditTour = false;
     Clock::time_point TourStart;
     uint64_t Frames=0;
-    bool Benchmark=false, FP32Display=false, TemporalAA=false;
+    bool Benchmark=false, TemporalAA=false;
     int AOQuality=-2; // -2 authored, -1 disabled, 0..3 explicit benchmark preset.
-    struct Query {uint32_t ID=0;uint64_t Frame=0;bool Pending=false;};
-    std::array<Query,16> Queries{};
-    size_t NextQuery=0;
-    bool QueryActive=false;
-    std::deque<GLsync> GLPendingFrames;
-    size_t GLPeakOutstanding = 0;
     void OnAttach() override {
         if (!QuadProject) return;
         Project::SetActive(QuadProject);
@@ -117,15 +109,9 @@ public:
             ao.Enabled=AOQuality>=0;
             if(ao.Enabled)ao.Quality=unsigned(AOQuality);
         }
-        if(Benchmark && Renderer::GetAPI()==RendererAPI::API::OpenGL) {
-            GLint bits=0;glGetQueryiv(GL_TIME_ELAPSED,GL_QUERY_COUNTER_BITS,&bits);
-            Check(bits>0,"OpenGL elapsed GPU timing unavailable");
-            for(auto& query:Queries)glGenQueries(1,&query.ID);
-        }
     }
     std::set<std::pair<unsigned,unsigned>> FramebufferExtents;
-    void OnDetach() override { for(auto& q:Queries)if(q.ID)glDeleteQueries(1,&q.ID);
-        for (auto fence : GLPendingFrames) glDeleteSync(fence);
+    void OnDetach() override {
         StudyView.Reset(); Session.Stop(); Display.reset(); Retirement.reset(); if(QuadProject) Project::SetActive(nullptr); }
     void OnUpdate(Timestep dt) override {
         if (!QuadProject) return;
@@ -136,36 +122,18 @@ public:
         Session.SetInput(Benchmark ? glm::vec2(-1,-1) : Input::GetMousePosition(),!Benchmark && window.IsFocused());
         const auto begin=Clock::now();
         const double mediaBegin = Audit ? CACurrentMediaTime() : 0;
-        const bool metal=Renderer::GetAPI()==RendererAPI::API::Metal;
         const auto serial=Frames+1;
-        if(Benchmark && !metal) {
-            while (!GLPendingFrames.empty()) {
-                const auto status=glClientWaitSync(GLPendingFrames.front(),0,0);
-                Check(status != GL_WAIT_FAILED,"Cannot inspect native GL frame fence");
-                if (status == GL_TIMEOUT_EXPIRED) break;
-                glDeleteSync(GLPendingFrames.front());
-                GLPendingFrames.pop_front();
-            }
-            for(auto& query:Queries)if(query.Pending) {
-                GLint ready=0;glGetQueryObjectiv(query.ID,GL_QUERY_RESULT_AVAILABLE,&ready);
-                if(ready){GLuint64 elapsed=0;glGetQueryObjectui64v(query.ID,GL_QUERY_RESULT,&elapsed);
-                    std::printf("M4_BENCH_GPU frame=%llu ms=%.6f\n",(unsigned long long)query.Frame,double(elapsed)/1e6);query.Pending=false;}
-            }
-            auto& query=Queries[NextQuery];QueryActive=!query.Pending;
-            if(QueryActive){query.Frame=serial;glBeginQuery(GL_TIME_ELAPSED,query.ID);}
-        }
         if (!Display) {
             FramebufferSpecification spec; spec.Width=size.first;spec.Height=size.second;
-            spec.Attachments={(metal || FP32Display) ? FramebufferTextureFormat::RGBA32F : FramebufferTextureFormat::RGBA16F,
-                FramebufferTextureFormat::RED_INTEGER,metal ? FramebufferTextureFormat::DEPTH32F : FramebufferTextureFormat::Depth};
+            spec.Attachments={FramebufferTextureFormat::RGBA32F,
+                FramebufferTextureFormat::RED_INTEGER,FramebufferTextureFormat::DEPTH32F};
             Display=Framebuffer::Create(spec);
         } else Display->Resize(size.first,size.second);
         auto camera=Session.GetScene()->GetPrimaryCameraEntity();
         if(!Benchmark) camera.GetComponent<TransformComponent>().Translation.x=.35f*std::sin(float(Frames)*.03f);
         ++Frames;
         Display->Bind();
-        if(metal) Display->Clear(Session.GetScene()->Presentation().Background);
-        else {RenderCommand::SetClearColor(Session.GetScene()->Presentation().Background);RenderCommand::Clear();}
+        Display->Clear(Session.GetScene()->Presentation().Background);
         Display->ClearAttachment(1,-1);
         const auto draws=RenderCommand::GetDrawSubmissionCount();
         const auto sceneStart=Clock::now();
@@ -189,15 +157,6 @@ public:
         const auto sceneEnd=Clock::now();
         Check(Session.GetScene()->RenderError().empty(),"Production benchmark scene failed");
         Display->Unbind();Display->EncodeOutput();
-        if(QueryActive) {glEndQuery(GL_TIME_ELAPSED);Queries[NextQuery].Pending=true;NextQuery=(NextQuery+1)%Queries.size();QueryActive=false;}
-        if (Audit && !metal) {
-            auto fence = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE,0);
-            Check(fence != nullptr,"Cannot fence native GL frame");
-            GLPendingFrames.push_back(fence);
-            GLPeakOutstanding=std::max(GLPeakOutstanding,GLPendingFrames.size());
-            std::printf("PAV_GL_QUEUE tick=%llu submitted_not_observed_complete=%zu\n",
-                (unsigned long long)serial,GLPendingFrames.size());
-        }
         if(Benchmark) {
             if (Audit) {
                 std::printf("PAV_CPU tick=%llu start=%.9f end=%.9f pose=%.6f\n",
@@ -227,11 +186,10 @@ static void Print(const char* name,const MetalProofSnapshot& s) {
       <<" zero_present_time="<<s.ZeroPresentationTime<<" pixels="<<s.PixelWidth<<'x'<<s.PixelHeight<<" logical="<<s.LogicalWidth<<'x'<<s.LogicalHeight
       <<" backing_scale="<<s.BackingScale<<" vsync="<<s.VSync<<" errors="<<s.Errors<<std::endl;
 }
-static int Benchmark(const std::filesystem::path& output,const std::filesystem::path& resources,bool metal,bool fp32=false, const std::filesystem::path& project={}, int aoQuality=-2, bool temporal=false)
+static int Benchmark(const std::filesystem::path& output,const std::filesystem::path& resources,const std::filesystem::path& project={}, int aoQuality=-2, bool temporal=false)
 {
     Log::Init();std::filesystem::create_directories(output);
-    auto spec=Specification(output);spec.Name=metal?"M4 Metal benchmark":"M4 OpenGL benchmark";
-    spec.GraphicsAPI=metal?RendererAPI::API::Metal:RendererAPI::API::OpenGL;
+    auto spec=Specification(output);spec.Name="M4 Metal benchmark";
     spec.RendererMode=RendererInitialization::Drawing;spec.Resources.Root=resources;
     spec.Rendering.TextureSlots=4;spec.WindowVSync=false;
     std::shared_ptr<MetalProofObserver> observer;
@@ -243,11 +201,11 @@ static int Benchmark(const std::filesystem::path& output,const std::filesystem::
     const bool include1440 = localBenchmark && !FileSystem::GetEnvironmentPath("HAZEL_PRESENT_1440").empty();
     const auto startup=Clock::now();
     {
-        Application app(spec);if(metal)observer=Backend().Observe();
+        Application app(spec);observer=Backend().Observe();
         auto* window=static_cast<GLFWwindow*>(app.GetWindow().GetNativeWindow());
-        if (!audit.empty() && metal && std::getenv("HAZEL_PAVILION_TWO_DRAWABLES"))
+        if (!audit.empty() && std::getenv("HAZEL_PAVILION_TWO_DRAWABLES"))
             MetalM1UseTwoDrawables(window);
-        if (!audit.empty() && metal && std::getenv("HAZEL_PAVILION_PACE")) {
+        if (!audit.empty() && std::getenv("HAZEL_PAVILION_PACE")) {
             const auto* mode = glfwGetVideoMode(glfwGetPrimaryMonitor());
             Check(mode && mode->refreshRate > 0, "Pavilion pacing study requires the display refresh rate");
             const double interval = std::ceil(mode->refreshRate / 30.) / mode->refreshRate;
@@ -260,7 +218,7 @@ static int Benchmark(const std::filesystem::path& output,const std::filesystem::
         if(!audit.empty())glfwSetWindowSize(window,int(1920/physicalScale),int(1080/physicalScale));
         else if(localBenchmark)glfwSetWindowSize(window,int(1280/physicalScale),int(720/physicalScale));
         MetalM1Environment(window,(output/"environment.json").c_str());
-        auto layer=CreateScope<EventProof>();auto* proof=layer.get();layer->Benchmark=true;layer->FP32Display=fp32;layer->AOQuality=aoQuality;layer->TemporalAA=temporal;
+        auto layer=CreateScope<EventProof>();auto* proof=layer.get();layer->Benchmark=true;layer->AOQuality=aoQuality;layer->TemporalAA=temporal;
         layer->QuadProject=Project::LoadCandidate(project.empty()?std::filesystem::absolute("examples/RenderingReference/RenderingReference-IBLQuality-Photo.hproj"):project);
         auto requests=layer->QuadProject->GetRendererRequests();requests.TextureSlots=4;requests.VSync=sync;
         layer->QuadProject->GetConfig().Rendering=requests;
@@ -284,13 +242,6 @@ static int Benchmark(const std::filesystem::path& output,const std::filesystem::
                     (unsigned long long)proof->Frames,(unsigned long long)done.Submitted);
             }}
             if (!audit.empty()) {
-                if (!metal) {
-                    if (proof->Frames >= 120) {
-                        std::printf("PAV_GL_FINAL peak_fences=%zu\n", proof->GLPeakOutstanding);
-                        app.GetWindow().RequestClose();
-                    }
-                    return;
-                }
                 if (capture && !startedCapture && lastSubmitted >= 40) {
                     Backend().StartCapture(output/"pavilion.gputrace");
                     startedCapture = true;
@@ -362,14 +313,14 @@ int main(int argc,char** argv) {
         if (argc == 4 && std::string(argv[2]) == "--editor-pending-shutdown") return EditorConsumerProof(std::filesystem::absolute(argv[1]),std::filesystem::absolute(argv[3]),900,true);
         if (argc == 4 && std::string(argv[2]) == "--editor-encode-recovery") return EditorConsumerProof(std::filesystem::absolute(argv[1]),std::filesystem::absolute(argv[3]),900,false,true,true);
         if (argc == 4 && std::string(argv[2]) == "--editor-encode-abort") return EditorConsumerProof(std::filesystem::absolute(argv[1]),std::filesystem::absolute(argv[3]),900,false,true);
-        if((argc==6 || argc==7) && (std::string(argv[2])=="--benchmark-metal" || std::string(argv[2])=="--benchmark-opengl")) {
+        if((argc==6 || argc==7) && std::string(argv[2])=="--benchmark-metal") {
             const int quality=std::stoi(argv[5]);Check(quality>=-2 && quality<=3,"AO benchmark preset requires -2..3");
             return Benchmark(std::filesystem::absolute(argv[1]),std::filesystem::absolute(argv[3]),
-                std::string(argv[2])=="--benchmark-metal",false,std::filesystem::absolute(argv[4]),quality,
+                std::filesystem::absolute(argv[4]),quality,
                 argc==7 && std::string(argv[6])=="--taa");
         }
-        if(argc==4 && (std::string(argv[2])=="--benchmark-metal" || std::string(argv[2])=="--benchmark-opengl" || std::string(argv[2])=="--benchmark-opengl-fp32"))
-            return Benchmark(std::filesystem::absolute(argv[1]),std::filesystem::absolute(argv[3]),std::string(argv[2])=="--benchmark-metal",std::string(argv[2])=="--benchmark-opengl-fp32");
+        if(argc==4 && std::string(argv[2])=="--benchmark-metal")
+            return Benchmark(std::filesystem::absolute(argv[1]),std::filesystem::absolute(argv[3]));
         const bool temporalScene=argc==4 && std::string(argv[2])=="--taa";
         const bool xegtao=temporalScene || (argc==4 && std::string(argv[2])=="--xegtao");
         const bool renderer3D=xegtao || (argc==4 && std::string(argv[2])=="--renderer3d");
@@ -381,7 +332,7 @@ int main(int argc,char** argv) {
         auto spec=Specification(output);
         spec.Rendering.LimitPresentationTo30FPS = limited;
         if (quads) { spec.RendererMode=RendererInitialization::Drawing; spec.Resources.Root=std::filesystem::absolute(argv[3]); }
-        Check(!RenderCommand::IsConfigured()&&glad_glGetString==nullptr,"Implicit OpenGL initialization before Metal startup");
+        Check(!RenderCommand::IsConfigured(),"Implicit renderer initialization before Metal startup");
         for(auto point:{MetalStartupFailure::AfterDevice,MetalStartupFailure::AfterQueue,MetalStartupFailure::AfterSurface}) {
             MetalRendererAPI::FailNextStartupForTesting(point);
             bool failed=false; try { Application rejected(spec); } catch(const std::runtime_error& e) { failed=std::string(e.what())=="Injected Metal startup failure"; }
@@ -407,8 +358,8 @@ int main(int argc,char** argv) {
             auto* window=static_cast<GLFWwindow*>(application.GetWindow().GetNativeWindow());
             MetalM1Environment(window,(output/"environment.json").c_str());
             int initialWidth=0,initialHeight=0; glfwGetWindowSize(window,&initialWidth,&initialHeight);
-            Check(glfwGetWindowAttrib(window,GLFW_CLIENT_API)==GLFW_NO_API&&glfwGetCurrentContext()==nullptr&&glad_glGetString==nullptr,
-                  "Metal startup created or loaded OpenGL");
+            Check(glfwGetWindowAttrib(window,GLFW_CLIENT_API)==GLFW_NO_API&&glfwGetCurrentContext()==nullptr,
+                  "Metal startup created a GLFW client API context");
             auto eventLayer=CreateScope<EventProof>(); auto* eventProof=eventLayer.get();eventLayer->TemporalAA=temporalScene;
             if(quads) {
                 const auto selected=FileSystem::GetEnvironmentPath("HAZEL_RENDERING_REFERENCE_PROJECT");
@@ -417,7 +368,7 @@ int main(int argc,char** argv) {
                 eventLayer->QuadProject=Project::LoadCandidate(projectPath);
             }
             application.PushLayer(std::move(eventLayer));
-            bool immutable=false; try { RenderCommand::Configure(RendererAPI::API::OpenGL); } catch(const std::logic_error&) { immutable=true; }
+            bool immutable=false; try { RenderCommand::Configure(RendererAPI::API::None); } catch(const std::logic_error&) { immutable=true; }
             Check(immutable&&Renderer::GetAPI()==RendererAPI::API::Metal,"Backend changed during a live graphics lifetime");
             double firstPresentTime = 0;
             uint64_t firstPresentCount = 0;
@@ -459,6 +410,13 @@ int main(int argc,char** argv) {
                 if(s.CompletedPresented>=320&&!gated) {
                     Check((quads || s.Verified>=320)&&s.SkippedZero&&s.SkippedUnavailable&&(quads || scaleRecovered)&&restored&&vsyncOn&&s.VSync,
                           "Presentation count reached before window/lifetime exercises passed");
+                    // As in the multiwindow test, first let the previous
+                    // presentation retire. The gate can hold its feedback
+                    // and leave fewer than three free slots indefinitely.
+                    if (!quads && s.InFlight) {
+                        Backend().SkipNextDrawableForTesting();
+                        return;
+                    }
                     auto release=Backend().GateQueueForTesting();
                     releaseGate=std::thread([release,quads] { std::this_thread::sleep_for(std::chrono::milliseconds(quads ? 1000 : 250)); release(); });
                     heldSubmission=s.Submitted; gated=true;
@@ -497,11 +455,12 @@ int main(int argc,char** argv) {
         std::cout<<"M1_ATTACHMENTS extents="<<framebufferExtents<<" allocations="<<final.AttachmentAllocations<<" reuses="<<final.AttachmentReuses<<" live="<<final.AttachmentGenerations<<" bytes="<<final.AttachmentBytes<<std::endl;
         if (quads) Check(final.AttachmentGenerations==0 && final.AttachmentBytes==0 && final.PeakAttachmentBytes>0 && final.AttachmentReuses>300 && final.AttachmentAllocations<=(temporalScene?16u*framebufferExtents+1u:xegtao?12u*framebufferExtents+1u:16u),
                          "Scene framebuffer generations survived shutdown");
-        // The same process must return to the default production OpenGL path after Metal.
-        { ApplicationSpecification gl; gl.Name="M1 OpenGL recovery"; gl.EnableImGui=false;
-          gl.Resources.Root=std::filesystem::absolute("Hazel/Resources"); gl.Resources.UserData=output/"gl-profile"; Application application(gl);
-          Check(Renderer::GetAPI()==RendererAPI::API::OpenGL&&glfwGetCurrentContext()!=nullptr,"OpenGL default/context not restored");
-          application.GetWindow().OnUpdate(); }
+        {
+            Application recovery(Specification(output/"recovery"));
+            Check(Renderer::GetAPI()==RendererAPI::API::Metal && glfwGetCurrentContext()==nullptr,
+                  "Metal device did not restart after teardown");
+            recovery.GetWindow().OnUpdate();
+        }
         std::ofstream report(output/"summary.txt");
         report<<(quads ? "PASS Metal 4 integrated quad scene\nsubmitted=" : "PASS Metal 4 M1\nsubmitted=")<<final.Submitted<<"\ncompleted="<<final.Completed<<"\nverified="<<final.Verified
           <<"\npresented="<<final.Presented<<"\ncompleted_presented="<<final.CompletedPresented<<"\npeak_inflight="<<final.PeakInFlight
@@ -509,7 +468,7 @@ int main(int argc,char** argv) {
           <<"\npeak_attachment_bytes="<<final.PeakAttachmentBytes<<"\nattachment_allocations="<<final.AttachmentAllocations<<"\nattachment_reuses="<<final.AttachmentReuses
           <<"\npending_at_shutdown="<<final.PendingAtShutdown<<"\nresize_events="<<events<<"\nerrors="<<final.Errors
           <<(quads ? "\nIntegrated scene used actual native framebuffer dimensions; backing scale was " : "\nNote: 2x drawable extent is explicitly injected; physical display backing scale was ")<<final.BackingScale<<".\n";
-        std::cout<<(quads ? "PASS: integrated Scene quad/world/output presentation, bounded reuse, window recovery and pending-work shutdown; OpenGL default restored\n" : "PASS: native Metal 4 queue/allocator/render/transfer/barrier/residency/event execution, real presentation timestamps, bounded reuse, recovery and pending-work shutdown; OpenGL default restored\n");
+        std::cout<<(quads ? "PASS: integrated Scene quad/world/output presentation, bounded reuse, window recovery and pending-work shutdown; Metal restarted in the same process\n" : "PASS: native Metal 4 queue/allocator/render/transfer/barrier/residency/event execution, real presentation timestamps, bounded reuse, recovery and pending-work shutdown; Metal restarted in the same process\n");
         return 0;
     } catch(const std::exception& e) { std::cerr<<"FAIL: "<<e.what()<<'\n'; return 1; }
 }

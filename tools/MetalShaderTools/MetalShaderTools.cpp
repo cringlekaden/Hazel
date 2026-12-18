@@ -7,6 +7,14 @@ int main(int argc, char** argv)
 {
     try
     {
+        if (argc == 3 && std::string(argv[1]) == "--verify-direct")
+        {
+            const auto bytes = Hazel::ReadMetalShaderFile(std::filesystem::u8path(argv[2]));
+            const auto artifact = Hazel::MetalShaderArtifact::Decode(bytes);
+            if (!artifact.Direct() || artifact.Encode() != bytes)
+                throw std::runtime_error("Direct shader package failed canonical host validation");
+            return 0;
+        }
         if (argc != 6) throw std::runtime_error("Usage: MetalShaderTools --translate|--pack|--check name slots source-path build-directory");
         const std::string mode = argv[1], name = argv[2];
         const uint32_t slots = std::string(argv[3]) == "16" ? 16 : std::string(argv[3]) == "32" ? 32 : 0;

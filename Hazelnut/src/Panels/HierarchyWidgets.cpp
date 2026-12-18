@@ -42,6 +42,8 @@ std::string Types(Entity e) {
         result += " point light";
     if (e.HasComponent<SpotLightComponent>())
         result += " spot light";
+    if (e.HasComponent<RectLightComponent>())
+        result += " rectangle light softbox";
     if (e.HasComponent<CharacterControllerComponent>())
         result += " character controller";
     if (e.HasComponent<StaticCollider3DComponent>())

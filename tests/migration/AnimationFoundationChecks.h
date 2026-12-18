@@ -1,5 +1,6 @@
 #pragma once
 #include "Hazel/Assets/ImportedAsset.h"
+#include "Hazel/Renderer/Scene/RenderRevision.h"
 #include "Hazel/Scripting/ScriptEngine.h"
 #include "Hazel/Core/Resources.h"
 #ifdef HZ_PLATFORM_MACOS
@@ -766,6 +767,22 @@ static void DirectionalCourseChecks(const std::filesystem::path& directory, bool
                 const auto palette = world * glm::inverse(socket.GetComponent<TransformComponent>().GetTransform()) * inverseBind;
                 const auto rigWorld = scene->GetRenderWorldTransform(ra);
                 auto posed = scene->PosedGeometry(ra,mesh->Geometry);
+                if (!frame) {
+                    // The headless course normally disables presentation. Seal
+                    // its lit meshes at the same settled pose as the oracle.
+                    scene->Presentation().SceneReferred = true;
+                    const auto revision = scene->SealRenderScene();
+                    scene->Presentation().SceneReferred = false;
+                    bool rigPublished = false, propPublished = false;
+                    for (const auto &record : revision->Instances) {
+                        const auto &draw = record->Draw;
+                        if (draw.Identity == 123)
+                            rigPublished = &draw.GeometryForDraw() == posed.get() && draw.World == rigWorld;
+                        if (draw.Identity == 9902)
+                            propPublished = draw.World == scene->GetRenderWorldTransform(scene->GetEntityByUUID(9902));
+                    }
+                    Check(rigPublished && propPublished, "Revision lost completed rig or attached baton");
+                }
                 for (auto i : probes)
                 {
                     const auto predicted = palette * glm::vec4(mesh->Geometry.Vertices[i].Position,1);

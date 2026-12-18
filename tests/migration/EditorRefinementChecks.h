@@ -45,14 +45,8 @@ void RefinementWorkflow() {
             Check(Project::GetActive()->GetConfig().Application.DisplayName == "Green Studio" &&
                       Project::GetActive()->GetConfig().SceneDefaults.Presentation.OpaqueSamples == 2,
                   "Project settings lost");
-            if (MetalEditorTest()) {
-                Check(std::string(a.EffectiveReconstruction()) == "MetalFX Temporal",
-                      "Expected MetalFX Temporal on M4");
-            } else {
-                Check(std::string(a.EffectiveReconstruction()) != "MetalFX Temporal", "GL reported MetalFX");
-                Check(e.SaveScene() && Read(e.m_EditorScenePath).find("MetalFXTemporal") != std::string::npos,
-                      "GL fallback overwrote scene request");
-            }
+            Check(std::string(a.EffectiveReconstruction()) == "MetalFX Temporal",
+                  "Expected MetalFX Temporal on M4");
             std::cout << "PASS: process restart, saved project, editor, workspace and MetalFX request. Active "
                       << a.EffectiveReconstruction() << std::endl;
             done();

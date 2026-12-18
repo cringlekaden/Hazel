@@ -427,6 +427,8 @@ void EnvironmentPanel::Render(bool editable)
             ImGui::Checkbox("Use as sky",&m_UseSky);
             ImGui::SameLine();
             ImGui::Checkbox("Use for lighting",&m_UseLighting);
+            if (DaylightLinked && DaylightLinked())
+                ImGui::TextWrapped("Applying switches to Independent HDRI and restores the authored light. Undo restores daylight.");
             ImGui::BeginDisabled((!m_UseSky && !m_UseLighting) || Dirty());
             if (PropertyUI::PrimaryButton("Apply to scene"))
                 Apply(m_Document->Reference(),m_UseSky,m_UseLighting);

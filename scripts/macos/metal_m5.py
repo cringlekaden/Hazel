@@ -2,7 +2,7 @@
 """Run focused M5 production editor-consumer/compute/authored-editor gates.
 
 This does not replace manual editor workflows, physical DPI/multi-monitor checks,
-M3/M4 comparisons or the maintained OpenGL suite. A focused PASS is not M5 PASS.
+the M3/M4 controls. A focused PASS is not M5 PASS.
 """
 from contextlib import nullcontext
 import argparse
@@ -152,14 +152,10 @@ def main():
                 run([binaries/'MetalM1Smoke/MetalM1Smoke', output/'recovery', '--editor-encode-recovery', binaries/'Hazelnut/Resources'], output/'recovery', 'PASS native editor UI encoder recovery', native=True)
             if args.only in (None, 'workflow'):
                 env['HAZEL_EDITOR_CAPTURE'] = str(output/'workflow/editor.ppm')
-                saved = env.get('HAZEL_TEST_METAL_EDITOR')
-                env['HAZEL_TEST_METAL_EDITOR'] = '1'
                 try:
                     run([sys.executable, hz.ROOT/'scripts/hazel.py', 'test', '--config', args.config, '--only', 'EditorSmoke'], output/'workflow', '1 sequential regression executables')
                 finally:
                     env.pop('HAZEL_EDITOR_CAPTURE', None)
-                    if saved is None: env.pop('HAZEL_TEST_METAL_EDITOR', None)
-                    else: env['HAZEL_TEST_METAL_EDITOR'] = saved
                 native = hz.ROOT/'build/testing/logs'/('macos-'+args.config+'-native-EditorSmoke.log')
                 shutil.copy2(native, output/'workflow/native.log')
                 text = native.read_text()

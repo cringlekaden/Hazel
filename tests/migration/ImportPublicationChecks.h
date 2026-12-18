@@ -1,5 +1,9 @@
 #pragma once
 #include "Import.h"
+#include "Hazel/Assets/ImportedAssetAudit.h"
+#include "Hazel/Scene/RuntimeSession.h"
+#include "Hazel/Scene/SceneSerializer.h"
+#include "RenderRevisionChecks.h"
 #include "Hazel/Assets/AssetRelocation.h"
 #include "Hazel/Assets/MaterialDocument.h"
 #include "Hazel/Assets/RelocateImport.h"
@@ -59,7 +63,19 @@ inline void MeshCacheChecks(const std::filesystem::path &assets, const std::file
     catch (const std::exception &) { rejected = true; }
     Check(rejected, "Scene audit reused a mesh without validating its per-instance override");
     overrideBinding.Materials.clear();
-    scene->ValidateMeshes();
+    ImportedAssetAuditStats audit;
+    scene->ValidateMeshes(true, &audit);
+    Check(audit.MeshRequests == 2 * (meshCount + 2) && audit.MeshReads == meshCount &&
+              audit.ManifestReads == meshCount && audit.GeometryReads == meshCount,
+          "Rendering admission repeated the import audit or skipped an instance");
+    auto& scale = wrongMaterial.GetComponent<TransformComponent>().Scale;
+    scale.x = 0;
+    rejected = false;
+    try { RuntimeSession::Validate(scene, false); }
+    catch (const std::exception &) { rejected = true; }
+    Check(rejected, "Reused mesh bypassed instance transform validation");
+    scale.x = 1;
+    RuntimeSession::Validate(scene, false);
     errors.clear();
     partial = SceneRenderer::Collect(*scene, {}, {}, false, &errors);
     Check(partial.Meshes.size() == meshCount + 2 && errors.empty(),
@@ -81,7 +97,7 @@ inline void MeshCacheChecks(const std::filesystem::path &assets, const std::file
         if (missing) std::filesystem::remove(assets / image);
         else FileSystem::WriteFileAtomically(assets / image, [](auto& out) { out << "truncated"; });
         rejected = false;
-        try { scene->ValidateMeshes(); }
+        try { RuntimeSession::Validate(scene, false); }
         catch (const std::exception &) { rejected = true; }
         Check(rejected, "New scene audit retained stale material dependencies");
         cache->Refresh();
@@ -91,6 +107,7 @@ inline void MeshCacheChecks(const std::filesystem::path &assets, const std::file
               errors.find("Recovery.hmat") != std::string::npos && !cache->Material(material).Accepted,
               "Unavailable texture reached a draw or removed unrelated editor submissions");
         FileSystem::WriteFileAtomically(assets / image, [&](auto& out) { out << pixels; });
+        RuntimeSession::Validate(scene, false);
         cache->Refresh();
         errors.clear();
         partial = SceneRenderer::Collect(*scene, {}, {}, false, &errors);
@@ -98,6 +115,7 @@ inline void MeshCacheChecks(const std::filesystem::path &assets, const std::file
               cache->Material(material).Accepted == previousMaterial,
               "Restored texture failed to resume the previously accepted material");
     }
+    RevisionChecks(cache, overrideBinding, material, image);
     std::cout << "PASS: 70 visible meshes and 140 materials retained across scene submissions\n";
 }
 
@@ -134,6 +152,43 @@ inline void ImportPublicationChecks()
           "Native publication omitted outputs");
     auto original = ReadAssetBytes(assets / imported.Manifest, 4 * 1024 * 1024);
     auto mesh = ReadMeshAsset(assets, manifest.Meshes[0].Output);
+    {
+        // Two distinct bindings reach the same manifest during a single load.
+        auto document = CreateRef<Scene>();
+        SceneSerializer author(document, assets);
+        const auto &output = manifest.Meshes.front().Output;
+        document->CreateEntity().AddComponent<MeshRendererComponent>().Mesh = output;
+        auto &other = document->CreateEntity().AddComponent<MeshRendererComponent>();
+        other.Mesh = output;
+        const auto &slot = mesh.Definition.Slots.front();
+        other.Materials[slot.ID] = slot.Material;
+        const auto text = author.SerializeText();
+        auto target = CreateRef<Scene>();
+        SceneSerializer strict(target, assets);
+        Check(strict.DeserializeText(text), "Two mesh bindings failed initial load");
+        SceneMeshReader reader;
+        Check(reader.Read(assets, output).Generation == manifest.Generation, "Initial import generation lost");
+        auto bad = original;
+        bad.at(bad.find(AssetKey(manifest.Generation))) = 'X';
+        write(assets / imported.Manifest, bad);
+        for (unsigned attempt = 0; attempt < 2; ++attempt)
+        {
+            bool failed = false;
+            try { (void)reader.Read(assets, output); }
+            catch (const std::exception &) { failed = true; }
+            Check(failed, "Changed or rejected manifest reused a stale parse");
+        }
+        Check(!strict.DeserializeText(text) && target->GetAllEntitiesWith<MeshRendererComponent>().size() == 2,
+              "Broken manifest admitted or previous scene lost");
+        SceneSerializer repair(CreateRef<Scene>(), assets, true);
+        Check(repair.DeserializeText(text) && repair.Report().Problems.size() == 2,
+              "Repair mode lost a broken mesh binding");
+        write(assets / imported.Manifest, original);
+        Check(reader.Read(assets, output).Generation == manifest.Generation && strict.DeserializeText(text) &&
+                  repair.DeserializeText(text) && repair.Report().Problems.empty(),
+              "Corrected manifest failed on retry");
+        std::cout << "PASS: scene manifest reuse, changed bytes, repeated rejection and repair\n";
+    }
     auto oldGeometry = EncodeGeometry(mesh.Geometry);
     auto oldGeneration = manifest.Generation;
     auto prefab = Prefab::Load(assets, imported.Prefab, false, ResourceLoading::MetadataOnly);

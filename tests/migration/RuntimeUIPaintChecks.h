@@ -41,20 +41,11 @@ static void RuntimeUIPaintChecks(const std::filesystem::path &root)
     scene->PrepareSprites(true);
     RuntimeUI ui(*scene);
     ui.Resolve({128, 128});
-    FramebufferSpecification specification;
-    specification.Width = specification.Height = 128;
-    specification.Attachments = {FramebufferTextureFormat::RGBA8,
-                                 FramebufferTextureFormat::RED_INTEGER,
-                                 FramebufferTextureFormat::Depth};
-    auto framebuffer = Framebuffer::Create(specification);
-    framebuffer->Bind();
+    auto framebuffer=MakeNativeTestFramebuffer(128,128);
     auto clear = [&] {
-        auto state = RenderCommand::GetRasterState();
-        state.ClipEnabled = false;
-        RenderCommand::SetRasterState(state);
-        RenderCommand::SetClearColor({0, 0, 0, 0});
-        RenderCommand::Clear();
-        framebuffer->ClearAttachment(1, -1);
+        framebuffer->Cancel();
+        framebuffer->Bind();
+        framebuffer->Clear({0,0,0,0});
     };
     clear();
     auto state = RenderCommand::GetRasterState();
@@ -74,6 +65,7 @@ static void RuntimeUIPaintChecks(const std::filesystem::path &root)
               restored.ClipRect == state.ClipRect && restored.Viewport == state.Viewport &&
               restored.LineWidth == state.LineWidth,
           "Runtime UI leaked host raster state");
+    FinishNativeTestFramebuffer(framebuffer);
     Check(framebuffer->ReadPixel(1, 5, 5) == 30000 && framebuffer->ReadPixel(1, 0, 0) == -1,
           "Pending world geometry used UI camera/clip");
     Check(framebuffer->ReadPixel(1, 30, 128 - 95) == int(uint32_t(nine)),
@@ -138,12 +130,11 @@ static void RuntimeUIPaintChecks(const std::filesystem::path &root)
     clear();
     ui.Draw();
     auto pixel = [&] {
-        std::array<unsigned char, 4> p{};
-        glReadBuffer(GL_COLOR_ATTACHMENT0);
-        glReadPixels(24, 128 - 55, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, p.data());
-        return p;
+        FinishNativeTestFramebuffer(framebuffer);
+        return framebuffer->ReadColorPixel(0,24,128-55);
     };
-    Check(pixel()[0] > 250 && pixel()[1] < 5, "Raw image resource mutation did not repaint");
+    const auto firstColor=pixel();
+    Check(firstColor.r > 250.f/255 && firstColor.g < 5.f/255, "Raw image resource mutation did not repaint");
     generation = ui.Snapshot().Generation;
     uint32_t green = 0xff00ff00;
     resource->SetData(&green, 4);
@@ -151,8 +142,10 @@ static void RuntimeUIPaintChecks(const std::filesystem::path &root)
     ui.Resolve({128, 128});
     clear();
     ui.Draw();
-    Check(pixel()[1] > 250 && pixel()[0] < 5 && ui.Snapshot().Generation == generation,
+    const auto secondColor=pixel();
+    Check(secondColor.g > 250.f/255 && secondColor.r < 5.f/255 && ui.Snapshot().Generation == generation,
           "Resource pixel upload hidden by snapshot generation/cache");
+    clear();
     text.GetComponent<TextComponent>().TextString = std::string(4097, 'A');
     ui.Resolve({128, 128});
     ui.Draw();
@@ -206,42 +199,45 @@ static void RuntimeUIPaintChecks(const std::filesystem::path &root)
     tiny.AddComponent<SpriteRendererComponent>();
     tiny.AddComponent<UIButtonComponent>();
     fractionalScene->PrepareSprites(true);
+    framebuffer->Cancel();
     framebuffer->Resize(160, 160);
-    framebuffer->Bind();
     clear();
     RuntimeUI fractional(*fractionalScene);
     fractional.ResolveSurface({{128, 128}, {160, 160}});
     fractional.Draw();
+    FinishNativeTestFramebuffer(framebuffer);
     Check(!fractional.Snapshot().Find(tiny.GetUUID())->FocusEligible &&
               !fractional.Diagnostics().DrawCalls && framebuffer->ReadPixel(1, 1, 158) == -1,
           "Subpixel empty clip rendered or became eligible");
+    clear();
     tr.FixedSize = {2, 2};
     fractional.ResolveSurface({{128, 128}, {160, 160}});
     fractional.Draw();
+    FinishNativeTestFramebuffer(framebuffer);
     Check(fractional.Snapshot().Find(tiny.GetUUID())->FocusEligible &&
               framebuffer->ReadPixel(1, 1, 158) == int(uint32_t(tiny)) &&
               framebuffer->ReadPixel(1, 0, 159) == -1,
           "Fractional GPU coverage differs from snapped hit region");
     framebuffer->Resize(128, 128);
-    framebuffer->Bind();
-    clear();
     NavigationCamera editorCamera(45, 1, .1f, 1000);
     for (int i = 0; i < 3; ++i)
     {
         auto replacement = Scene::Copy(scene);
         replacement->OnViewportResize(128, 128);
-        replacement->OnUpdateEditor(0, editorCamera);
+        clear();
+        replacement->OnUpdateEditor(0, editorCamera, nullptr, framebuffer);
+        FinishNativeTestFramebuffer(framebuffer);
         Check(replacement->GetUIError().empty() &&
                   replacement->GetUIDiagnostics().PreparedRebuilds == 1,
               "Real Scene render inherited a replaced scene's preparation");
         auto published = replacement->GetUISnapshot().Generation;
-        replacement->OnUpdateEditor(0, editorCamera);
+        clear();
+        replacement->OnUpdateEditor(0, editorCamera, nullptr, framebuffer);
+        FinishNativeTestFramebuffer(framebuffer);
         Check(replacement->GetUIDiagnostics().PreparedReuses == 1 &&
                   replacement->GetUISnapshot().Generation == published,
               "Real Scene render failed unchanged snapshot/preparation reuse");
     }
-    framebuffer->Unbind();
-    Check(glGetError() == GL_NO_ERROR, "Runtime paint contract OpenGL error");
     std::cout << "PASS: real UI batching/stat isolation, host drain/state, nine-slice picking, "
                  "native text/font/resource invalidation, preparation reuse and reset/retirement\n";
 }

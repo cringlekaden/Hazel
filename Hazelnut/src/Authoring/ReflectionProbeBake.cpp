@@ -41,7 +41,7 @@ void AuthoringPanel::StartProbeBake(Entity entity)
         if (!scene->GetAssets())
             throw std::runtime_error("Probe capture requires project assets");
         bake->Root = scene->GetAssets()->Root();
-        bake->Capture = CreateRef<ReflectionProbeCapture>(Scene::CopyForAuthoring(scene), bake->Position, bake->Resolution);
+        bake->Capture = CreateRef<ReflectionProbeCapture>(scene, bake->Position, bake->Resolution);
         m_ProbeBake = std::move(bake);
     }
     catch (const std::exception &error)
@@ -70,6 +70,7 @@ void AuthoringPanel::AdvanceProbeBake()
         descriptor.Name = "Captured Reflection Probe";
         descriptor.Image = directory / "Capture.hlight";
         descriptor.SceneCapture = true;
+        descriptor.Daylight = bake.Capture->Daylight();
         descriptor.Profile = {16, bake.Resolution, bake.Resolution == 128 ? 32u : 64u, 1024};
         FileSystem::WriteNewFile(Project::ResolveOwnedAsset(bake.Root, descriptor.Image),
                                  EncodeLightingImage(bake.Capture->Image()));

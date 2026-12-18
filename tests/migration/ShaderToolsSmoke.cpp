@@ -14,15 +14,12 @@ static void Check(bool condition, const char* message)
 }
 
 static std::vector<uint32_t> Compile(shaderc::Compiler& compiler, shaderc_shader_kind kind,
-                                    const std::string& source, bool vulkan)
+                                    const std::string& source)
 {
     shaderc::CompileOptions options;
-    options.SetTargetEnvironment(vulkan ? shaderc_target_env_vulkan : shaderc_target_env_opengl,
-                                 vulkan ? shaderc_env_version_vulkan_1_2 : shaderc_env_version_opengl_4_5);
-    if (vulkan) {
-        options.SetGenerateDebugInfo();
-        options.SetOptimizationLevel(shaderc_optimization_level_performance);
-    }
+    options.SetTargetEnvironment(shaderc_target_env_vulkan, shaderc_env_version_vulkan_1_2);
+    options.SetGenerateDebugInfo();
+    options.SetOptimizationLevel(shaderc_optimization_level_performance);
     auto module = compiler.CompileGlslToSpv(source, kind, "migration-toolchain", options);
     if (module.GetCompilationStatus() != shaderc_compilation_status_success)
         throw std::runtime_error(module.GetErrorMessage());
@@ -47,7 +44,7 @@ layout(binding=5) uniform sampler2D image;
 void main() { color=texture(image,uv); }
 )";
         for (auto kind : {shaderc_glsl_vertex_shader, shaderc_glsl_fragment_shader}) {
-            auto spirv = Compile(compiler, kind, kind == shaderc_glsl_vertex_shader ? vertex : fragment, true);
+            auto spirv = Compile(compiler, kind, kind == shaderc_glsl_vertex_shader ? vertex : fragment);
             Check(!spirv.empty() && spirv.front()==0x07230203u, "Invalid Vulkan SPIR-V magic");
             Check(spvtools::SpirvTools(SPV_ENV_VULKAN_1_2).Validate(spirv), "Optimized Vulkan module failed validation");
             spirv_cross::CompilerGLSL cross(spirv);
@@ -65,23 +62,7 @@ void main() { color=texture(image,uv); }
                 Check(cross.get_decoration(resources.sampled_images.front().id,spv::DecorationBinding)==5,
                       "Sampler binding lost");
             }
-            auto options=cross.get_common_options();
-            options.version=410;
-            options.es=false;
-            options.enable_420pack_extension=false;
-            cross.set_common_options(options);
-            auto glsl410=cross.compile();
-            Check(glsl410.find("#version 410")!=std::string::npos, "GLSL 410 generation failed");
-            Check(glsl410.find("binding =")==std::string::npos, "GLSL 410 retained 420 bindings");
-            Check(glsl410.find("GL_ARB_shading_language_420pack")==std::string::npos,
-                  "GLSL 410 requires 420pack extension");
-            // The accelerated SPIR-V loading path uses OpenGL semantics and locations.
-            options.version=450;
-            options.enable_420pack_extension=true;
-            cross.set_common_options(options);
-            auto opengl=Compile(compiler,kind,cross.compile(),false);
-            Check(!opengl.empty() && opengl.front()==0x07230203u, "OpenGL SPIR-V generation failed");
-            Check(spvtools::SpirvTools(SPV_ENV_OPENGL_4_5).Validate(opengl), "OpenGL module failed validation");
+
         }
         shaderc::CompileOptions hlslOptions;
         hlslOptions.SetSourceLanguage(shaderc_source_language_hlsl);
@@ -95,7 +76,7 @@ void main() { color=texture(image,uv); }
         auto failure=compiler.CompileGlslToSpv("#version 450\ninvalid",shaderc_glsl_vertex_shader,"invalid-shader");
         Check(failure.GetCompilationStatus()!=shaderc_compilation_status_success && !failure.GetErrorMessage().empty(),
               "Invalid shader lacked failure diagnostics");
-        std::cout << "PASS: pinned shaderc/Cross compile GLSL/HLSL, optimize and validate Vulkan/OpenGL SPIR-V, reflect UBO/sampler bindings, generate GLSL 410 without 420pack, and report invalid input\n";
+        std::cout << "PASS: pinned shaderc/Cross compile GLSL/HLSL, optimize and validate Vulkan SPIR-V, reflect UBO/sampler bindings, and report invalid input\n";
         return 0;
     } catch (const std::exception& error) {
         std::cerr << "FAIL: " << error.what() << '\n';

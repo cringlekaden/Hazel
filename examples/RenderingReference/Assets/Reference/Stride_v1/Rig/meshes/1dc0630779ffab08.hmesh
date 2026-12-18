@@ -1,0 +1,12 @@
+Mesh:
+  Version: 1
+  ID: 1dc0630779ffab08
+  Name: Mannequin
+  Import: Reference/Stride_v1/Rig/Import.himport
+  Slots:
+    - ID: af84af04b57650b8
+      Name: Surface 1
+      Material: Reference/Stride_v1/Rig/materials/9cb483d3ff37f77f.hmat
+    - ID: 4576b9a345d12ce6
+      Name: Surface 2
+      Material: Reference/Stride_v1/Rig/materials/0bd990ed35914345.hmat

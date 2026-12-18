@@ -91,6 +91,7 @@ class EnvironmentPanel
 
   public:
     std::function<void(const std::filesystem::path &)> Prepare;
+    std::function<bool()> DaylightLinked;
     std::function<bool(const std::filesystem::path&,bool,bool)> Apply;
     std::function<std::string()> OperationStatus;
     std::function<void()> OpenOperation;

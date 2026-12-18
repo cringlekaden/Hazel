@@ -40,7 +40,9 @@ bool ScenePresentation::SameTemporalInputs(const ScenePresentation& b) const
     for (int i = 0; i < 4; ++i)
         if (std::memcmp(&Background[i], &b.Background[i], sizeof(float)))
             return false;
-    return Environment == b.Environment && AmbientOcclusion == b.AmbientOcclusion &&
+    const bool sameSource = Daylight.Linked && b.Daylight.Linked ?
+        Daylight.Sun == b.Daylight.Sun : Daylight.Linked == b.Daylight.Linked && Environment == b.Environment;
+    return sameSource && AmbientOcclusion == b.AmbientOcclusion &&
         Shadows == b.Shadows && ScreenReflections == b.ScreenReflections;
 }
 void ScenePresentation::Validate() const {
@@ -56,6 +58,9 @@ void ScenePresentation::Validate() const {
         throw std::runtime_error("Screen-space reflections require scene-referred HDR presentation");
     Shadows.Validate();
     Environment.Validate();
+    Daylight.Validate();
+    if (Daylight.Linked && !SceneReferred)
+        throw std::runtime_error("Linked daylight requires scene-referred presentation");
     if((TemporalAA || Reconstruction == ReconstructionMode::MetalFXTemporal) && !SceneReferred)throw std::runtime_error("TAA requires scene-referred HDR presentation");
     if(!Environment.Asset.empty() && !SceneReferred)
         throw std::runtime_error("Prepared image environments require scene-referred presentation; unlit 2D remains independent");
@@ -156,6 +161,16 @@ YAML::Node Encode(const ScenePresentation& value) {
     if(value.TemporalAA)n["TemporalAA"]=true;
     n["Background"]=std::vector<float>{value.Background.r,value.Background.g,value.Background.b,value.Background.a};
     n["Background"].SetStyle(YAML::EmitterStyle::Flow);
+    if (!(value.Daylight == DaylightSettings{})) {
+        const auto& d=value.Daylight;
+        auto sky=n["Daylight"];
+        sky["Version"]=1; sky["Linked"]=d.Linked; sky["Sun"]=d.Sun;
+        sky["Manual"]=d.Manual; sky["Run"]=d.Run;
+        sky["Time"]=d.Time; sky["Rate"]=d.Rate; sky["Latitude"]=d.Latitude;
+        if (d.Aerial) sky["Aerial"]=true;
+        sky["Day"]=d.Day; sky["North"]=d.North; sky["Haze"]=d.Haze;
+        sky["Azimuth"]=d.Azimuth; sky["Elevation"]=d.Elevation;
+    }
     if(!value.Environment.Asset.empty()) {
         auto e=n["Environment"];e["Asset"]=value.Environment.Asset.generic_u8string();
         e["Yaw"]=value.Environment.Yaw;e["Gain"]=value.Environment.Gain;
@@ -186,7 +201,7 @@ YAML::Node Encode(const ScenePresentation& value) {
     return n;
 }
 ScenePresentation ReadPresentation(const YAML::Node& n) {
-    DocumentSchema::Keys(n, {"Mode", "Background", "Exposure", "CameraExposure", "Environment", "AmbientOcclusion", "TemporalAA", "Reconstruction", "OpaqueSamples", "RenderScalePercent", "Shadows", "ScreenReflections", "Bloom"}, "Presentation");
+    DocumentSchema::Keys(n, {"Mode", "Background", "Exposure", "CameraExposure", "Environment", "Daylight", "AmbientOcclusion", "TemporalAA", "Reconstruction", "OpaqueSamples", "RenderScalePercent", "Shadows", "ScreenReflections", "Bloom"}, "Presentation");
     const auto mode = n["Mode"].as<std::string>();
     if (mode != "DisplayReferred" && mode != "SceneReferred")
         throw std::runtime_error("Unknown world presentation");
@@ -214,6 +229,19 @@ ScenePresentation ReadPresentation(const YAML::Node& n) {
         result.Exposure.CompensationStops = legacy.as<float>();
     for (int i = 0; i < 4; ++i)
         result.Background[i] = c[i].as<float>();
+    if (auto sky=n["Daylight"]) {
+        DocumentSchema::Keys(sky,{"Version","Linked","Sun","Manual","Run","Time","Rate",
+            "Latitude","Day","North","Haze","Azimuth","Elevation","Aerial"},"Daylight");
+        if (sky["Version"].as<int>()!=1) throw std::runtime_error("Unknown daylight version");
+        auto& d=result.Daylight;
+        d.Linked=sky["Linked"].as<bool>(); d.Sun=sky["Sun"].as<uint64_t>();
+        d.Manual=sky["Manual"].as<bool>(); d.Run=sky["Run"].as<bool>();
+        d.Time=sky["Time"].as<float>(); d.Rate=sky["Rate"].as<float>();
+        d.Latitude=sky["Latitude"].as<float>(); d.Day=sky["Day"].as<int>();
+        d.North=sky["North"].as<float>(); d.Haze=sky["Haze"].as<float>();
+        if (sky["Aerial"]) d.Aerial=sky["Aerial"].as<bool>();
+        d.Azimuth=sky["Azimuth"].as<float>(); d.Elevation=sky["Elevation"].as<float>();
+    }
     if(auto e=n["Environment"]) {
         DocumentSchema::Keys(e,{"Asset","Yaw","Gain","Lighting","Background"},"scene environment");
         result.Environment.Asset=std::filesystem::u8path(e["Asset"].as<std::string>());

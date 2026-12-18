@@ -51,18 +51,18 @@ static void UIScreenSessionChecks(const Ref<Project> &project)
         route();
         Action unscoped;
         Check(!scene->ConsumeUIAction(0, unscoped), "Managed event escaped through old stream");
-        scene->OnUpdateRuntime(.016f);
+        RunNativeSceneTick(scene, .016f);
         Check(owner->GetFieldValue<int>("Count") == 1 && other->GetFieldValue<int>("Stolen") == 0 &&
                   scene->IsUIScreenOpen(600) && scene->GetUISnapshot().Scope == 600,
               "Owner callback delivery/open boundary failed");
         route();
-        scene->OnUpdateRuntime(.016f);
+        RunNativeSceneTick(scene, .016f);
         Check(owner->GetFieldValue<int>("Count") == 1, "Held Accept activated child screen");
         sample.Keys.fill(false);
         route();
         sample.Keys[Key::Escape] = true;
         route();
-        scene->OnUpdateRuntime(.016f);
+        RunNativeSceneTick(scene, .016f);
         Check(!scene->IsUIScreenOpen(600), "Built-in scoped Cancel did not close child");
         sample.Keys.fill(false);
         route();
@@ -73,12 +73,12 @@ static void UIScreenSessionChecks(const Ref<Project> &project)
         child.Screen.CancelTarget = 601;
         sample.Keys[Key::Enter] = true;
         route();
-        scene->OnUpdateRuntime(.016f);
+        RunNativeSceneTick(scene, .016f);
         sample.Keys.fill(false);
         route();
         sample.Keys[Key::Escape] = true;
         route();
-        scene->OnUpdateRuntime(.016f);
+        RunNativeSceneTick(scene, .016f);
         Check(!scene->IsUIScreenOpen(600) && owner->GetFieldValue<int>("Count") == 3 &&
                   owner->GetFieldValue<int>("LastKind") == int(UIEventKind::Cancel) &&
                   owner->GetFieldValue<uint64_t>("LastSource") == 601,
@@ -109,7 +109,7 @@ static void UIScreenSessionChecks(const Ref<Project> &project)
     InputFrame neutral;
     neutral.Enabled = true;
     running->UpdateUIInput(neutral);
-    running->OnUpdateRuntime(.016f);
+    RunNativeSceneTick(running, .016f);
     Check(!running->IsUIScreenOpen(600) && running->GetUIDiagnostics().RejectedScreens > 0,
           "Retired callback issuer applied queued screen request");
     session.Stop();

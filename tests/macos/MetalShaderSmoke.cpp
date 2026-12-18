@@ -54,7 +54,6 @@ int main(int argc, char** argv)
         Reject("invalid variant", [&] { backend.LoadShader("Renderer2D_Line", 16); }, "variant");
         Reject("unknown shader", [&] { backend.LoadShader("../escape"); }, "shader/variant");
         Reject("noncanonical shader reference", [&] { Hazel::Shader::Create((root.parent_path() / "unrelated/Renderer2D_Line.glsl").u8string()); }, "canonical");
-        Reject("inline GLSL", [&] { Hazel::Shader::Create("inline", "vertex", "fragment"); }, "offline");
 
         // Failed loads must not publish an in-memory entry or damage other owners.
         Hazel::WriteMetalShaderFile(linePath, "corrupt");
@@ -95,8 +94,50 @@ int main(int argc, char** argv)
         first.join(); second.join();
         for (auto& error : errors) if (error) std::rethrow_exception(error);
         Check(concurrent[0] == concurrent[1] && concurrent[0], "Concurrent loads published duplicate resources");
-        for (const auto& name : {"BloomFilter", "DisplayOutput", "EntityOutline", "EnvironmentSky", "ForwardPBR", "DepthPBR", "MotionPBR", "Renderer2D_Circle", "Renderer2D_Text", "WorldPresentation"})
+        for (const auto& name : {"BloomFilter", "DisplayOutput", "EntityOutline", "EnvironmentSky", "Renderer2D_Circle", "Renderer2D_Text", "WorldPresentation"})
             Check(bool(Hazel::Shader::Create((root / (std::string("shaders/") + name + ".glsl")).u8string())), "Production corpus loading failed");
+        for (const auto& name : {"AmbientPBR","ForwardPBR","TransmissionResolve"}) {
+            auto surface = std::dynamic_pointer_cast<Hazel::MetalShader>(
+                Hazel::Shader::Create((root / "shaders" / (std::string(name)+".json")).u8string()));
+            Check(surface && surface->Artifact().Direct() && surface->VertexStride() == 72, "Direct surface factory");
+            std::cout << "PASS " << name << " direct Slang " << surface->Identity() << '\n' << surface->NativeReflection();
+        }
+        auto depth = std::dynamic_pointer_cast<Hazel::MetalShader>(
+            Hazel::Shader::Create((root / "shaders/DepthPBR.json").u8string()));
+        Check(depth && depth->Artifact().Direct() && depth->VertexStride() == 72, "Direct depth factory");
+        std::cout << "PASS DepthPBR direct Slang " << depth->Identity() << '\n' << depth->NativeReflection();
+        const auto motionPath = root / "shaders/metal/MotionPBR.hzmetal";
+        const auto motionBytes = Hazel::ReadMetalShaderFile(motionPath);
+        auto direct = Hazel::MetalShaderArtifact::Decode(motionBytes);
+        Check(direct.Direct() && direct.Encode() == motionBytes, "Slang package round trip failed");
+        auto broken = direct;
+        broken.Producer.replace(broken.Producer.find("2026.24"), 7, "2026.23");
+        Reject("changed compiler", [&] { broken.Encode(); }, "compiler identity");
+        broken = direct;
+        broken.Manifest[1] ^= 1;
+        Reject("changed ABI", [&] { broken.Encode(); }, "interface ABI");
+        broken = direct;
+        std::swap(broken.Stages[0], broken.Stages[1]);
+        Hazel::WriteMetalShaderFile(motionPath, broken.Encode());
+        Reject("swapped direct stages", [&] { backend.LoadShader("MotionPBR"); }, "pipeline");
+        Hazel::WriteMetalShaderFile(motionPath, motionBytes);
+        auto motion = std::dynamic_pointer_cast<Hazel::MetalShader>(
+            Hazel::Shader::Create((root / "shaders/MotionPBR.json").u8string()));
+        Check(motion && motion->Artifact().Direct() && motion->VertexStride() == 72, "Direct motion factory");
+        std::cout << "PASS MotionPBR direct Slang " << motion->Identity() << '\n' << motion->NativeReflection();
+        Reject("incompatible motion attachments", [&] {
+            Hazel::MetalShader invalid(backend.Device(), "MotionPBR", 32, false, nullptr, true);
+        }, "attachment/sample signature");
+        {
+            Hazel::MetalShader coverage(backend.Device(), "MotionPBR", 32, false, nullptr, false, false, false, true);
+            Check(coverage.Pipeline() != motion->Pipeline() && coverage.Identity() == motion->Identity(),
+                  "Coverage needs a separate pipeline over the same immutable library");
+        }
+        const auto staleModules = user / "stale";
+        for (const auto* file : {"Geometry", "Material", "MotionFragment", "MotionVertex", "Resources", "Scene", "Surface", "Transforms"})
+            Hazel::WriteMetalShaderFile(staleModules / (std::string(file) + ".slang"), "edited");
+        Reject("stale imported module", [&] { direct.CheckModules(staleModules); }, "stale Slang module");
+        motion.reset(); depth.reset();
         Check(bool(backend.LoadShader("Renderer2D_Quad", 16)), "16-slot variant unavailable");
         std::weak_ptr<Hazel::Shader> retained = line;
         line.reset(); cold.reset();

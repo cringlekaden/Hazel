@@ -17,6 +17,8 @@ class TextureCube
   public:
     virtual ~TextureCube() = default;
     virtual void Bind(uint32_t slot) const = 0;
+    virtual bool Idle() const = 0;
+    virtual void Upload(const LightingImage& image, uint64_t generation) = 0;
     static Ref<TextureCube> Create(const LightingImage &image);
 };
 // Both kernels belong to local specular prefiltering. The dense cosine mip
@@ -26,28 +28,16 @@ struct ReflectionProbeResources
     Ref<TextureCube> Specular, Cosine;
     explicit ReflectionProbeResources(const PreparedEnvironment &environment);
 };
-// OpenGL groups related lighting cubes on one sampler. Different source
-// resolutions start at different mips without resampling the original texels.
-struct LightingCubeArray
-{
-    using Images = std::array<const LightingImage *, 3>;
-    struct Layout
-    {
-        unsigned Side = 0, CubeCount = 0;
-        std::array<unsigned, 3> Mips{};
-        unsigned Levels = 1;
-        size_t Bytes() const;
-    };
-    static Layout Describe(const Images &images, LightingImageKind kind);
-    LightingCubeArray(const Images &images, Layout layout);
-    const Layout Texels;
-    Ref<TextureCube> Texture;
-};
 class EnvironmentResources
 {
   public:
     Ref<TextureCube> Background, Irradiance, Specular;
     Ref<Texture2D> BRDF;
     explicit EnvironmentResources(const PreparedEnvironment &accepted);
+    EnvironmentResources(const PreparedEnvironment& sky, Ref<Texture2D> sharedBRDF);
+    bool Idle() const;
+    void Upload(const PreparedEnvironment& sky);
+    uint64_t Generation=0;
+    std::weak_ptr<const PreparedEnvironment> Source;
 };
 } // namespace Hazel

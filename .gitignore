@@ -7,7 +7,6 @@ __pycache__/
 /Makefile
 /Hazel/Makefile
 /Nutella/Makefile
-/Hazel/vendor/Glad/Makefile
 /build/
 *.xcodeproj/
 *.xcworkspace/
@@ -67,3 +66,5 @@ compile_commands.json
 
 # Finder metadata
 .DS_Store
+
+/Hazel/Resources/shaders/metal/

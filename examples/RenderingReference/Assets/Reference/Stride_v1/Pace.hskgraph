@@ -1,0 +1,65 @@
+{
+  "Version": 6,
+  "ID": "Pace",
+  "Entry": "March",
+  "Parameters": [],
+  "Transitions": [],
+  "Motions": [
+    {
+      "ID": "March",
+      "Name": "March",
+      "Clip": "1eb77ed57f98c83af6e46f0b321774abd457cffd65a92dcbd52188482f0799f4",
+      "Rate": 0.86,
+      "Start": 0,
+      "Loop": true,
+      "Root": {
+        "Node": "node:55",
+        "Mode": "Extract",
+        "RigToActorYaw": 0
+      }
+    }
+  ],
+  "RootGraph": {
+    "Nodes": [
+      {
+        "ID": "out",
+        "Operation": "Output Pose"
+      },
+      {
+        "ID": "source",
+        "Operation": "State Machine"
+      }
+    ],
+    "Connections": [
+      {
+        "ID": "pose",
+        "From": "source",
+        "To": "out",
+        "Port": "Pose"
+      }
+    ]
+  },
+  "StateGraphs": {
+    "March": {
+      "Nodes": [
+        {
+          "ID": "out",
+          "Operation": "Output Pose"
+        },
+        {
+          "ID": "source",
+          "Operation": "Animation Player",
+          "Binding": "March"
+        }
+      ],
+      "Connections": [
+        {
+          "ID": "pose",
+          "From": "source",
+          "To": "out",
+          "Port": "Pose"
+        }
+      ]
+    }
+  }
+}

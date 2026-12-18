@@ -512,7 +512,7 @@ void SkeletalGraphPanel::DrawCharacter(const Ref<const MeshAsset> &mesh, Scene* 
         m_RenderedCamera != frame.Camera.ViewProjection || m_RenderedPose != pose)
     {
         HZ_PROFILE_SCOPE("Skeletal preview render");
-        submitted.Posed = CreateRef<GeometryData>(DeformGeometry(mesh->Geometry, pose));
+        submitted.Posed = CreateRef<SkinPose>(CreateRef<SkinEnvelope>(mesh->Geometry),pose);
         ResolvePreviewMaterials(submitted,*m_Assets,binding);
         frame.Meshes.push_back(std::move(submitted));
         frame.Meshes.insert(frame.Meshes.end(),attachments.begin(),attachments.end());
@@ -933,6 +933,13 @@ bool SkeletalGraphPanel::DrawReachInspector(const Ref<const MeshAsset>& mesh, Sc
                         if (scene->IsEntityValid(id) && ImGui::Selectable((label(id) + "###" + std::to_string(id)).c_str(), node.TargetEntity == id))
                         { node.TargetEntity = id; changed = true; }
             ImGui::EndCombo();
+        }
+        if (node.TargetEntity) {
+            if (scene && !scene->IsEntityValid(node.TargetEntity))
+                ImGui::TextWrapped("Target #%llu is missing. Restore it or choose an entity or Position.",
+                                   static_cast<unsigned long long>(node.TargetEntity));
+            ImGui::TextWrapped("All rigs using this graph share target #%llu. Duplicates and prefab instances keep this target. Use a separate graph for a different target.",
+                               static_cast<unsigned long long>(node.TargetEntity));
         }
     }
     if (!node.TargetEntity)

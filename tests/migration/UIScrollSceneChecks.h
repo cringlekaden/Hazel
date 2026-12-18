@@ -1,6 +1,6 @@
 #include "Hazel/UI/RuntimeUIConfig.h"
 #include "Hazel/UI/UIActions.h"
-// Static documents use real scene layout/publication, production actions and GL picking.
+// Static documents use real scene layout/publication, production actions and signed picking.
 static void UIScrollSceneChecks(const std::filesystem::path &root)
 {
     using namespace GameUI;
@@ -98,22 +98,16 @@ static void UIScrollSceneChecks(const std::filesystem::path &root)
           "Idle scroll state republished generation");
     Action event;
     Check(!scene->ConsumeUIEvent(900, event), "Internal scrolling flooded owner event queue");
-    auto target = Framebuffer::Create(
-        {400,
-         300,
-         {{FramebufferTextureFormat::RGBA8, FramebufferTextureFormat::RED_INTEGER,
-           FramebufferTextureFormat::Depth}}});
+    auto target = MakeNativeTestFramebuffer(400,300);
     auto draw = [&] {
         target->Bind();
-        RenderCommand::SetClearColor({0, 0, 0, 1});
-        RenderCommand::Clear();
-        target->ClearAttachment(1, -1);
-        scene->OnUpdateRuntime(0);
+        target->Clear({0,0,0,1});
+        scene->OnUpdateRuntime(0,nullptr,target);
+        FinishNativeTestFramebuffer(target);
     };
     draw();
     Check(target->ReadPixel(1, 50, 300 - 55) == int(uint32_t(rows[1])),
           "Picking did not follow scrolled row geometry");
-    target->Unbind();
     scene->ScrollUITo(200, {});
     f = {};
     f.Enabled = true;
@@ -154,7 +148,6 @@ static void UIScrollSceneChecks(const std::filesystem::path &root)
     Check(target->ReadPixel(1, 50, 300 - 25) == int(uint32_t(rows[4])) &&
               target->ReadPixel(1, 235, 300 - 110) == int(uint32_t(thumb)),
           "Scrolled row/derived scrollbar thumb pixels disagree");
-    target->Unbind();
     // Once all static labels have been prepared, repeated translation reuses text/pages.
     for (int i = 0; i < 3; ++i)
     {
@@ -163,7 +156,6 @@ static void UIScrollSceneChecks(const std::filesystem::path &root)
         scene->ScrollUITo(200, {0, 180});
         draw();
     }
-    target->Unbind();
     auto fonts = Font::Resources();
     auto measured = scene->GetUIDiagnostics().Measurements;
     for (int i = 0; i < 4; ++i)
@@ -171,7 +163,6 @@ static void UIScrollSceneChecks(const std::filesystem::path &root)
         scene->ScrollUITo(200, {0, float((i % 2) * 180)});
         draw();
     }
-    target->Unbind();
     auto warm = Font::Resources();
     Check(warm.Generations == fonts.Generations && warm.LayoutBuilds == fonts.LayoutBuilds &&
               scene->GetUIDiagnostics().Measurements == measured,
@@ -261,7 +252,7 @@ static void UIScrollSceneChecks(const std::filesystem::path &root)
         e.GetComponent<UIRectComponent>().WidthMode = SizeMode::Fill;
         e.AddComponent<UIButtonComponent>().TabOrder = 20 + i;
     }
-    scene->OnUpdateRuntime(0); scene->RefreshUI();
+    RunNativeSceneTick(scene, 0); scene->RefreshUI();
     f = {};
     f.Enabled = true;
     route();
@@ -282,7 +273,7 @@ static void UIScrollSceneChecks(const std::filesystem::path &root)
     bv.Horizontal = bv.Vertical = true;
     bv.PixelsPerUnit = 20;
     rect(401, both, {}, {300, 300});
-    scene->OnUpdateRuntime(0); scene->RefreshUI();
+    RunNativeSceneTick(scene, 0); scene->RefreshUI();
     adapter.ScrollEdge({.25f, -.5f}, {300, 30});
     scene->UpdateUIInput(adapter.Sample(sample, .016f, true));
     Check(scene->GetUIScroll(400).Offset == glm::vec2(5, 10),
@@ -291,24 +282,24 @@ static void UIScrollSceneChecks(const std::filesystem::path &root)
     auto &bc = blocking.AddComponent<UICanvasComponent>();
     bc.ReferenceSize = {400, 300}; bc.SafeInsets = {}; bc.Modal = true;
     bc.Screen.Managed = true; bc.Screen.EventOwner = 900;
-    scene->OnUpdateRuntime(0); scene->RefreshUI();
+    RunNativeSceneTick(scene, 0); scene->RefreshUI();
     auto isolated = scene->GetUIScroll(400).Offset;
     f = {}; f.Enabled = true; route();
     f.Scroll = {0, 1}; f.Mouse = {300, 30}; route();
     Check(scene->GetUIScroll(400).Offset == isolated && scene->IsGameplayInputBlocked(),
           "Modal boundary leaked scrolling into underlying view/gameplay");
-    scene->DestroyEntity(blocking); scene->OnUpdateRuntime(0); scene->RefreshUI();
+    scene->DestroyEntity(blocking); RunNativeSceneTick(scene, 0); scene->RefreshUI();
     f = {}; f.Enabled = true; route();
     auto clipper = rect(450, content, {}, {206, 40});
     clipper.GetComponent<UIRectComponent>().ClipChildren = true;
     auto unreachable = rect(451, clipper, {0, 300}, {100, 20});
     unreachable.AddComponent<UIButtonComponent>();
-    scene->OnUpdateRuntime(0); scene->RefreshUI();
+    RunNativeSceneTick(scene, 0); scene->RefreshUI();
     auto beforeRejected = scene->GetUIScroll(200).Offset;
     Check(!scene->EnsureUIVisible(200, 451, true) &&
               scene->GetUIScroll(200).Offset == beforeRejected,
           "Unreachable non-scroll clip left partial reveal offsets");
-    scene->DestroyEntity(clipper); scene->OnUpdateRuntime(0); scene->RefreshUI();
+    scene->DestroyEntity(clipper); RunNativeSceneTick(scene, 0); scene->RefreshUI();
     // Slider in scroll content keeps capture geometry stable; explicit ScrollTo interrupts it.
     auto slider = rect(500, content, {}, {206, 50});
     slider.GetComponent<UIRectComponent>().WidthMode = SizeMode::Fill;
@@ -322,7 +313,7 @@ static void UIScrollSceneChecks(const std::filesystem::path &root)
     st.AddComponent<SpriteRendererComponent>();
     auto sh = rect(502, slider, {}, {20, 30});
     sh.AddComponent<SpriteRendererComponent>();
-    scene->OnUpdateRuntime(0); scene->RefreshUI();
+    RunNativeSceneTick(scene, 0); scene->RefreshUI();
     f = {};
     f.Enabled = true;
     route();
@@ -334,7 +325,6 @@ static void UIScrollSceneChecks(const std::filesystem::path &root)
     auto center = scrolledThumb.Position + scrolledThumb.Size * .5f;
     Check(target->ReadPixel(1, int(center.x), 300 - int(center.y)) == int(uint32_t(sh)),
           "Derived slider thumb picking did not follow scroll displacement");
-    target->Unbind();
     f.AcceptDown = true;
     route();
     f.AcceptDown = false;
@@ -353,7 +343,7 @@ static void UIScrollSceneChecks(const std::filesystem::path &root)
     paragraph.GetComponent<UIRectComponent>().HeightMode = SizeMode::Content;
     paragraph.AddComponent<TextComponent>().TextString = "Wrapped text in a finite width.";
     paragraph.AddComponent<UITextStyleComponent>().Size = 20;
-    scene->OnUpdateRuntime(0); scene->RefreshUI();
+    RunNativeSceneTick(scene, 0); scene->RefreshUI();
     float height = scene->GetUIScroll(200).Extent.y;
     paragraph.GetComponent<TextComponent>().TextString =
         std::string(30, 'W') + " a longer paragraph with several words and wrapping";
@@ -436,7 +426,7 @@ static void UIScrollSceneChecks(const std::filesystem::path &root)
     scene->ScrollUITo(200, {0, 1000000});
     auto children = scene->GetChildrenView(content.GetUUID());
     for (auto child : children)scene->DestroyEntity(scene->GetEntityByUUID(child));
-    scene->OnUpdateRuntime(0);
+    RunNativeSceneTick(scene, 0);
     Check(scene->GetUIScroll(200).Offset == glm::vec2(0) &&
               scene->GetUIScroll(200).Range == glm::vec2(0),
           "Content removal did not clamp range and offsets");

@@ -54,7 +54,7 @@ namespace Hazel {
             if (w.Width < 1 || w.Width > 100000 || w.Height < 1 || w.Height > 100000 ||
                 std::llabs(static_cast<long long>(w.X)) > 1000000 ||
                 std::llabs(static_cast<long long>(w.Y)) > 1000000 || !std::isfinite(w.Scale) ||
-                w.Scale < .25f || w.Scale > 8 || s.Panels > 31 || s.Severities > 0x3f ||
+                w.Scale < .25f || w.Scale > 8 || s.Panels > 63 || s.Severities > 0x3f ||
                 s.Sources > 0x7f)
                 throw std::runtime_error("Invalid window/filter settings");
             ValidateStateText(s.LastProject);
@@ -106,7 +106,26 @@ namespace Hazel {
         try {
             for (size_t i = 1; i < args.size(); ++i) {
                 const auto &arg = args[i];
-                if (arg == "--metal" || arg == "--opengl" || arg == "--automatic") continue; // Renderer selected before window creation.
+                if (const auto backend = RendererPolicy::ParseBackendOption(arg)) {
+                    if (result.BackendOverride)
+                        throw std::invalid_argument("Specify only one backend override: --metal or --automatic");
+                    result.BackendOverride = backend;
+                    continue;
+                }
+                if (arg=="--path-trace" || arg.rfind("--path-denoised",0)==0) {
+                    if (result.PathTrace) throw std::invalid_argument("Specify one path rendering mode");
+                    result.Paths=PathOptions::Parse(arg);
+                    result.PathTrace=true;
+                    continue;
+                }
+                if (arg == "--daylight-review") {
+                    result.DaylightReview=true;
+                    continue;
+                }
+                if (arg == "--presentation-viewport") {
+                    result.PresentationViewport = true;
+                    continue;
+                }
                 if (arg == "--no-restore") {
                     result.Restore = false;
                     continue;
@@ -127,7 +146,7 @@ namespace Hazel {
                     if (!result.Scene.empty())
                         throw std::runtime_error("Scene specified twice");
                     result.Scene = path();
-                } else if (arg.rfind("--", 0) == 0)
+                } else if (arg.rfind("-", 0) == 0)
                     throw std::runtime_error("Unknown editor argument: " + arg);
                 else {
                     result.Explicit = true;
@@ -245,7 +264,7 @@ namespace Hazel {
                     "SheetVisible", "Prefab",      "PrefabVisible", "Sections",      "Focus",
                     "Pitch",        "Navigation",  "PlanarFocus",   "PlanarSize",    "Gizmo", "WorldGizmo",
                     "Grid", "FieldOfView", "CameraSpeed", "ObjectIcons", "SelectionDetails", "SurfaceView", "Yaw",           "Distance",      "ExportFolder",
-                    "ExportName", "Material", "Environment", "SpriteGraph", "SkeletalGraph", "ActiveAsset"},
+                    "ExportName", "BuildSettingsVisible", "Material", "Environment", "SpriteGraph", "SkeletalGraph", "ActiveAsset"},
                 "Project workspace");
             Field(n, "Scene", s.Scene);
             Field(n, "BrowserFolder", s.BrowserFolder);
@@ -294,6 +313,7 @@ namespace Hazel {
             Field(n, "Distance", s.Distance);
             Field(n, "ExportFolder", s.ExportFolder);
             Field(n, "ExportName", s.ExportName);
+            Field(n, "BuildSettingsVisible", s.BuildSettingsVisible);
             if (n["Focus"]) {
                 auto v = n["Focus"].as<std::vector<float>>();
                 if (v.size() != 3)
@@ -370,6 +390,7 @@ namespace Hazel {
         n["Distance"] = s.Distance;
         n["ExportFolder"] = s.ExportFolder;
         n["ExportName"] = s.ExportName;
+        n["BuildSettingsVisible"] = s.BuildSettingsVisible;
         return EmitState(n);
     }
     void EditorState::Write(const std::filesystem::path &shared, const std::string &text,

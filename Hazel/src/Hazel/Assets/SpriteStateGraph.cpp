@@ -217,6 +217,7 @@ std::string WriteSpriteGraphText(const SpriteStateGraph& graph, const SpriteGrap
     }
     out << YAML::EndSeq << YAML::EndMap << YAML::EndMap;
     if (!out.good()) throw std::runtime_error(out.GetLastError());
+    FileDocument::Admit(out.size() + 1); // Includes the final newline.
     return std::string(out.c_str()) + '\n';
 }
 

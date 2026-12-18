@@ -12,6 +12,11 @@ inline void AssetCookingChecks()
     Check(AssetHash(std::string(1000000, 'a')) ==
               "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0",
           "SHA256 multiblock vector");
+    Check(AssetSHA256(nullptr,0)==AssetSHA256("",0),"SHA256 empty input");
+    bool invalidDigest=false;
+    try { (void)AssetSHA256(nullptr,1); }
+    catch (const std::runtime_error&) { invalidDigest=true; }
+    Check(invalidDigest,"SHA256 null payload accepted");
     GeometryData data;
     data.Mesh = 17;
     data.Vertices.resize(3);

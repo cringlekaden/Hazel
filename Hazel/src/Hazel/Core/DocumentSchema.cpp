@@ -91,9 +91,25 @@ MotionBlurSettings ReadMotionBlur(const YAML::Node& node)
     settings.Validate();
     return settings;
 }
+RectLight ReadRectLight(const YAML::Node& node)
+{
+    Keys(node, {"Color", "Intensity", "Enabled", "Width", "Height", "NormalizePower", "CastShadows"},
+         "RectLightComponent");
+    RectLight light;
+    Vector(node["Color"], 3);
+    for (int i = 0; i < 3; ++i) light.Color[i] = node["Color"][i].as<float>();
+    light.Intensity = node["Intensity"].as<float>();
+    light.Enabled = node["Enabled"].as<bool>();
+    light.Width = node["Width"].as<float>();
+    light.Height = node["Height"].as<float>();
+    light.NormalizePower = node["NormalizePower"].as<bool>();
+    light.CastShadows = node["CastShadows"].as<bool>();
+    light.Validate();
+    return light;
+}
 LensEffectsSettings ReadLensEffects(const YAML::Node& node)
 {
-    Keys(node, {"Version", "FlareStrength", "GhostCount", "GhostSpacing", "HaloStrength", "HaloRadius",
+    Keys(node, {"Version", "SoftFlare", "FlareStyle", "FlareStrength", "GhostCount", "GhostSpacing", "HaloStrength", "HaloRadius",
         "Starburst", "AnamorphicStreak", "DirtTexture", "DirtStrength", "DirtScale", "Vignette",
         "ChromaticPixels1080p", "Distortion", "Grain"}, "LensEffects");
     if (node["Version"].as<unsigned>() != 1)
@@ -102,6 +118,13 @@ LensEffectsSettings ReadLensEffects(const YAML::Node& node)
     const auto optional = [&](const char* key, auto& value) {
         if (const auto field = node[key]) value = field.as<std::decay_t<decltype(value)>>();
     };
+    if (const auto style = node["FlareStyle"]) {
+        if (node["SoftFlare"] || style.as<std::string>() != "Aperture")
+            throw std::runtime_error("Unknown or conflicting lens flare selection");
+        settings.Style = FlareStyle::Aperture;
+    } else if (node["SoftFlare"] && node["SoftFlare"].as<bool>()) {
+        settings.Style = FlareStyle::Soft;
+    }
     optional("FlareStrength", settings.FlareStrength);
     optional("GhostCount", settings.GhostCount);
     optional("GhostSpacing", settings.GhostSpacing);
@@ -125,6 +148,8 @@ YAML::Node EncodeLensEffects(const LensEffectsSettings& settings)
     settings.Validate();
     YAML::Node node;
     node["Version"] = 1;
+    if (settings.Style == FlareStyle::Soft) node["SoftFlare"] = true;
+    if (settings.Style == FlareStyle::Aperture) node["FlareStyle"] = "Aperture";
     node["FlareStrength"] = settings.FlareStrength;
     node["GhostCount"] = settings.GhostCount;
     node["GhostSpacing"] = settings.GhostSpacing;
@@ -225,7 +250,8 @@ bool Project(const YAML::Node& root)
     }
     const auto rendering=project["Rendering"];
     return !project["Version"] || !project["ScriptProject"] ||
-           (rendering && (!rendering["VSync"] || !rendering["TextureSlots"] || !rendering["ShaderLoading"]));
+           (rendering && rendering["Version"].as<int>() == 1 &&
+            (!rendering["VSync"] || !rendering["TextureSlots"] || !rendering["ShaderLoading"]));
 }
 bool Scene(const YAML::Node& root, bool prefabDocument)
 {
@@ -262,7 +288,7 @@ bool Scene(const YAML::Node& root, bool prefabDocument)
               "TransformComponent",
               "CameraComponent",
               "ScriptComponent",
-              "DirectionalLightComponent", "PointLightComponent", "SpotLightComponent",
+              "DirectionalLightComponent", "PointLightComponent", "SpotLightComponent", "RectLightComponent",
               "MeshRendererComponent", "JointAttachmentComponent", "ReflectionProbeComponent",
               "SpriteRendererComponent",
               "SpriteAnimationComponent",
@@ -403,6 +429,7 @@ bool Scene(const YAML::Node& root, bool prefabDocument)
         };
         readLocal(PointLight{}, "PointLightComponent");
         readLocal(SpotLight{}, "SpotLightComponent");
+        if (auto n = entity["RectLightComponent"]) ReadRectLight(n);
         if (auto n = entity["ReflectionProbeComponent"]; n && ReadReflectionProbe(n).Enabled &&
             ++enabledProbes > MaxReflectionProbes)
             throw std::runtime_error("Only two enabled reflection probes are supported");

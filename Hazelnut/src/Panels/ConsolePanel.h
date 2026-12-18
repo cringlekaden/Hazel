@@ -22,6 +22,13 @@ class ConsolePanel
         Visible = true;
         m_RevealRequested = true;
     } // Explicit user request, never a log/failure callback.
+    void ShowMessages()
+    {
+        m_Operations=false;
+        m_Filter.Operation=m_Operation=0;
+        m_Revision=UINT64_MAX;
+        Show();
+    }
     void ShowLatestOperation();
     void ShowOperation(uint64_t id)
     {

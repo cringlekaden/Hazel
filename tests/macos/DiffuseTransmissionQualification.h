@@ -67,22 +67,16 @@ inline void Run(const std::filesystem::path& output,
     draw.Picking = 51;
     draw.Materials = {material};
     frame.Meshes = {draw};
-    const bool metal = RendererAPI::GetAPI() == RendererAPI::API::Metal;
     FramebufferSpecification extent;
     extent.Width = extent.Height = 33;
     extent.Attachments = {FramebufferTextureFormat::RGBA32F, FramebufferTextureFormat::RED_INTEGER,
-        metal ? FramebufferTextureFormat::DEPTH32F : FramebufferTextureFormat::Depth};
+        FramebufferTextureFormat::DEPTH32F};
     auto target = Framebuffer::Create(extent);
     SceneRenderView view;
     double maxError = 0;
     const auto sample = [&] {
         target->Bind();
-        if (metal) target->Clear(glm::vec4(0));
-        else
-        {
-            RenderCommand::SetClearColor(glm::vec4(0));
-            RenderCommand::Clear();
-        }
+        target->Clear(glm::vec4(0));
         target->ClearAttachment(1, -1);
         SceneRenderer::Render(frame, view, target, []{}, []{});
         const auto image = capture(target);
@@ -150,7 +144,6 @@ inline void Run(const std::filesystem::path& output,
         check(glm::dvec3(.25), "White furnace preserves the full base response", .001);
     }
 
-    // A genuinely over-capacity GL material must still render a valid result.
     // All ordinary and existing advanced maps remain attached to this draw.
     writeMap("White.tga", 255, 255, 255, 255);
     writeMap("Normal.tga", 255, 128, 128, 255);
@@ -170,9 +163,8 @@ inline void Run(const std::filesystem::path& output,
     frame.LinearLightingInspection = true;
     frame.Debug = SurfaceView::Direct;
     const auto mixed = sample().r;
-    const bool fullBudget = metal || RenderCommand::GetCapabilities().MaxTextureSlots >= 18;
-    if (!std::isfinite(mixed) || mixed < (fullBudget ? .04 : .25) || mixed > (fullBudget ? .12 : .32))
-        throw std::runtime_error("Full material inventory failed native binding or explicit GL fallback");
+    if (!std::isfinite(mixed) || mixed < .04 || mixed > .12)
+        throw std::runtime_error("Full material inventory failed native binding");
     std::cout << "PASS diffuse transmission FP64 front/back, independent linear alpha and sRGB color, "
               << "global/local IBL, white furnace and mixed resource capacity; max error=" << maxError << '\n';
 }

@@ -16,6 +16,8 @@ import sys
 
 ROOT = Path(__file__).resolve().parent.parent
 INSTALLED = (ROOT/'authoring-tools.json').is_file()
+if INSTALLED:
+    sys.dont_write_bytecode = True  # The sealed inventory has no Python caches.
 AUTHORING_CACHE = ROOT/'build'
 PINS = json.loads((ROOT / 'scripts/internal/toolchain.json').read_text())
 from internal import dotnet
@@ -89,11 +91,11 @@ def diagnose(report=True):
     if SYSTEM == 'windows':
         vs_toolchain()
     elif SYSTEM == 'linux':
-        for name in ('gtk+-3.0', 'x11', 'xrandr', 'xinerama', 'xcursor', 'xi', 'gl', 'uuid'):
+        for name in ('gtk+-3.0', 'x11', 'xrandr', 'xinerama', 'xcursor', 'xi', 'uuid'):
             if subprocess.run(['pkg-config', '--exists', name]).returncode:
                 raise RuntimeError(f'Missing {name} development files. See docs/getting-started.md Ubuntu/Arch prerequisite commands.')
     result = {
-        'support_status': 'native macOS development and local ad-hoc packaging (see docs/platforms-and-dependencies.md)' if SYSTEM == 'macos' else 'maintained',
+        'support_status': 'native macOS development and local ad-hoc packaging (see docs/platforms-and-dependencies.md)' if SYSTEM == 'macos' else 'CPU and managed development; graphics temporarily unavailable',
         'host_system': platform.system(),
         'host_version': platform.mac_ver()[0] if SYSTEM == 'macos' else platform.release(),
         'host_architecture': host_arch,
@@ -262,10 +264,13 @@ def copy_changed(source, destination):
         shutil.copy2(source, destination)
 
 
-def copy_tree(source, destination):
+def copy_tree(source, destination, *, exclude=None):
     for path in source.rglob('*'):
+        relative = path.relative_to(source)
+        if exclude is not None and relative.is_relative_to(exclude):
+            continue
         if path.is_file() and not path.name.endswith('.henv.prepare.lock'):
-            copy_changed(path, destination / path.relative_to(source))
+            copy_changed(path, destination / relative)
 
 
 def binaries(configuration):
@@ -278,7 +283,12 @@ def stage(configuration, targets=None):
     for name in targets or ('Hazelnut', 'Nutella', 'HazelProject', 'SpriteAssetAudit'):
         if not (base/name).is_dir():continue
         app = base / name
-        copy_tree(ROOT / 'Hazel/Resources', app / 'Resources')
+        resources = app / 'Resources'
+        stage_shaders = SYSTEM == 'macos' and name in ('Hazelnut', 'Nutella')
+        copy_tree(ROOT / 'Hazel/Resources', resources, exclude='shaders/metal' if stage_shaders else None)
+        if stage_shaders:
+            from macos.metal_shaders import stage_artifacts
+            stage_artifacts(configuration, resources/'shaders/metal')
         if name == 'Hazelnut':
             copy_tree(ROOT / 'Hazelnut/Resources/Icons', app / 'Resources/Icons')
             copy_changed(ROOT / 'Hazelnut/Resources/imgui.ini', app / 'Resources/imgui.ini')
@@ -297,9 +307,9 @@ def stage(configuration, targets=None):
                 copy_changed(source, target)
 
 
-def script_build(project, configuration, intermediate=None):
+def script_build(project, configuration, intermediate=None, stage_module=None):
     from internal.authoring import native_contract
-    from internal.managed_tools import compile_project, publish_output
+    from internal.managed_tools import compile_project, publish_output, trusted_inputs, audit_build
     from internal.packaging import load_project, resolve_owned
     descriptor, config, assets = load_project(project, configuration)
     module = resolve_owned(assets, config['ScriptModulePath'], exists=False)
@@ -311,8 +321,17 @@ def script_build(project, configuration, intermediate=None):
     cache = intermediate if intermediate is not None else AUTHORING_CACHE/'projects'/identity/f'{configuration}-{SYSTEM}-{ARCHITECTURE}'
     cache.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='compile-', dir=cache) as temporary:
-        output = compile_project(assets/'Scripts', core, module.stem, configuration, Path(temporary))
-        publish_output(output, module)
+        scripts = assets/'Scripts' if intermediate is not None else trusted_inputs(assets, module, Path(temporary))
+        output = compile_project(scripts, core, module.stem, configuration, Path(temporary),
+                                 export_root=intermediate.parent if intermediate is not None else None)
+        if intermediate is None:
+            audit_build(configuration, core, output, module)
+        if stage_module is None:
+            publish_output(output, module)
+        else:
+            # Editor owns activation after rechecking the project, scene and live generation.
+            with stage_module.open('xb') as staged:
+                staged.write((output/module.name).read_bytes())
 
 
 @contextlib.contextmanager
@@ -370,26 +389,34 @@ def main():
         p.add_argument('--config', choices=('Debug', 'Release'), default='Debug')
         if action in ('setup', 'build'):p.add_argument('--tests', action='store_true')
         if action == 'build':p.add_argument('--target', action='append', help='Build only named Premake targets and dependencies; repeat for multiple targets')
-        if action == 'test': p.add_argument('--profile', choices=('native','gl41','software'), default='software' if SYSTEM=='windows' else 'native')
-        if action == 'test': p.add_argument('--suite',choices=('all','cpu','graphics'),default='all',help='CPU and graphics partitions together cover all maintained executables; neither alone qualifies all tests')
+        if action == 'test': p.add_argument('--profile', choices=('native',), default='native')
+        if action == 'test': p.add_argument('--suite',choices=('all','cpu','graphics'),default='all' if SYSTEM=='macos' else 'cpu',help='CPU and graphics partitions together cover all maintained executables; neither alone qualifies all tests')
         if action == 'test':
             choices = None if INSTALLED else [
                 record['name'] for record in json.loads((ROOT/'scripts/internal/testing/native-tests.json').read_text())]
             p.add_argument('--only', action='append', choices=choices,
                            help='Run selected maintained regression(s); other tests are not qualified')
-    p = sub.add_parser('run'); p.add_argument('app', choices=('Hazelnut', 'Nutella')); p.add_argument('--config', choices=('Debug', 'Release'), default='Debug'); p.add_argument('--project', type=Path); p.add_argument('--inspect-camera', action='store_true', help='Nutella transient perspective inspection'); p.add_argument('--metal-renderer2d', action='store_true', help='Nutella legacy opt-in Metal 4 runtime alias'); p.add_argument('--metal', action='store_true', help='macOS: explicitly select Metal 4 before window creation'); p.add_argument('--opengl', action='store_true', help='Explicit OpenGL override before window creation'); p.add_argument('--automatic', action='store_true', help='Override project backend with platform Automatic policy'); p.add_argument('--no-restore', action='store_true', help='Hazelnut: skip remembered workspace restoration')
+    p = sub.add_parser('run'); p.add_argument('app', choices=('Hazelnut', 'Nutella')); p.add_argument('--config', choices=('Debug', 'Release'), default='Debug'); p.add_argument('--project', type=Path); p.add_argument('--inspect-camera', action='store_true', help='Nutella transient perspective inspection'); p.add_argument('--metal-renderer2d', action='store_true', help='Nutella legacy opt-in Metal 4 runtime alias'); p.add_argument('--metal', action='store_true', help='macOS: explicitly select Metal 4 before window creation'); p.add_argument('--automatic', action='store_true', help='Override project backend with platform Automatic policy'); p.add_argument('--no-restore', action='store_true', help='Hazelnut: skip remembered workspace restoration')
     p.add_argument('--fps-limit', choices=('30',), help='Nutella: limit Metal presentation to 30 FPS')
-    p = sub.add_parser('script-build'); p.add_argument('project', type=Path); p.add_argument('--config', choices=('Debug', 'Release'), default='Debug')
-    p = sub.add_parser('test-packages'); p.add_argument('--output', type=Path, default=ROOT/'dist'); p.add_argument('--profile', choices=('native','gl41','software'), default='software' if SYSTEM=='windows' else 'native')
+    p = sub.add_parser('script-build'); p.add_argument('--stage-module', type=Path, help=argparse.SUPPRESS); p.add_argument('project', type=Path); p.add_argument('--config', choices=('Debug', 'Release'), default='Debug')
+    p = sub.add_parser('test-packages'); p.add_argument('--output', type=Path, default=ROOT/'dist'); p.add_argument('--profile', choices=('native',), default='native')
     p.add_argument('--interactive',action='store_true',help='macOS: launch pristine relocated products for human interaction and normal close')
     p.add_argument('--interactive-app',choices=('Hazelnut','Nutella'),help='With --interactive, check only this product desktop; the other remains unexecuted')
-    p = sub.add_parser('test-games'); p.add_argument('--config', choices=('Debug','Release'), default='Debug'); p.add_argument('--profile', choices=('native','gl41','software'), default='software' if SYSTEM=='windows' else 'native'); p.add_argument('--packages', action='store_true'); p.add_argument('--output', type=Path, default=ROOT/'dist/games')
+    p = sub.add_parser('test-games'); p.add_argument('--config', choices=('Debug','Release'), default='Debug'); p.add_argument('--profile', choices=('native',), default='native'); p.add_argument('--packages', action='store_true'); p.add_argument('--output', type=Path, default=ROOT/'dist/games')
     p = sub.add_parser('authoring-preflight'); p.add_argument('--operation', choices=('scripts','export'), default='scripts'); p.add_argument('--config', choices=('Debug','Release'), default='Debug')
     p = sub.add_parser('new-project'); p.add_argument('--name', required=True); p.add_argument('--identifier', required=True); p.add_argument('--destination', type=Path, required=True); p.add_argument('--build-scripts', action='store_true', help='Compile after native creation; build failure retains editable project')
     p = sub.add_parser('editor-export'); p.add_argument('project', type=Path); p.add_argument('--name', required=True); p.add_argument('--output', type=Path, required=True)
+    p.add_argument('--review', type=Path, help='Write a local Build Settings report without building project scripts')
+    p.add_argument('--include', action='append', default=[], help='Add one project-relative dynamic asset')
+    p.add_argument('--exclude', action='append', default=[], help='Confirm an unused legacy asset')
+    p.add_argument('--replace-selection', action='store_true', help='Start from empty explicit decisions')
+    p.add_argument('--save-selection', metavar='PLAN_ID', help='Save exactly the reviewed choices')
+    p.add_argument('--plan-id', help='Export this saved plan only')
     p = sub.add_parser('package-tooling', help='Package matched Release editor authoring tools')
     p.add_argument('--output', type=Path, default=ROOT/'dist')
     p = sub.add_parser('package'); p.add_argument('--app', choices=('Hazelnut', 'Nutella', 'all'), default='all'); p.add_argument('--name', help='Archive/directory name for a single application package'); p.add_argument('--project', type=Path, default=ROOT/'examples/Platformer/Platformer.hproj'); p.add_argument('--output', type=Path, default=ROOT/'dist'); p.add_argument('--external-assets', choices=('reject',), default='reject', help='External references must be moved into the project and saved before packaging')
+    if sys.argv[1:2] == ['run'] and '--opengl' in sys.argv[2:]:
+        parser.error('OpenGL was retired. Use Automatic on a supported native host.')
     args = parser.parse_args()
     if INSTALLED:
         if args.action not in ('script-build', 'editor-export', 'authoring-preflight'):
@@ -444,16 +471,15 @@ def main():
             print('[authoring-failure] tools', flush=True)
             raise
     if args.action == 'run':
-        if args.fps_limit and (args.app != 'Nutella' or SYSTEM != 'macos' or args.opengl):
+        if SYSTEM != 'macos': raise RuntimeError('Running Hazelnut or Nutella requires Apple Silicon macOS with Metal 4')
+        if args.fps_limit and args.app != 'Nutella':
             raise RuntimeError('--fps-limit 30 requires the Metal player')
-        if args.metal and SYSTEM != 'macos': raise RuntimeError('--metal requires native Apple Silicon macOS')
         if args.no_restore and args.app != 'Hazelnut': raise RuntimeError('--no-restore requires Hazelnut')
-        if sum((args.metal, args.metal_renderer2d, args.opengl, args.automatic)) > 1: raise RuntimeError('Select one backend override: --metal, --opengl or --automatic')
+        if sum((args.metal, args.metal_renderer2d, args.automatic)) > 1: raise RuntimeError('Select one backend override: --metal or --automatic')
         with build_lock(): stage(args.config)
         exe = binaries(args.config) / args.app / (args.app + ('.exe' if SYSTEM == 'windows' else ''))
         command = [exe]
         if args.metal: command += ['--metal']
-        if args.opengl: command += ['--opengl']
         if args.automatic: command += ['--automatic']
         if args.no_restore: command += ['--no-restore']
         if args.fps_limit: command += ['--fps-limit', args.fps_limit]
@@ -479,8 +505,10 @@ def main():
                 diagnose(); run(['git', 'submodule', 'update', '--init', '--recursive']); yaml_tools()
             build(args.config, getattr(args, 'tests', False), args.action == 'database', getattr(args, 'target', None))
             if args.action == 'setup':
-                print('Ready. python scripts/hazel.py run Hazelnut\nHazelnut restores the last project; --project explicitly selects one.')
-                print('Use hazel.py open for the generated Xcode workspace.' if SYSTEM=='macos' else 'F5: copy scripts/internal/vscode/'+SYSTEM+'/ templates into .vscode.')
+                if SYSTEM == 'macos':
+                    print('Ready. python scripts/hazel.py run Hazelnut\nUse hazel.py open for the generated Xcode workspace.')
+                else:
+                    print('Ready for CPU and managed development. Graphics are temporarily unavailable on this host.')
         elif args.action == 'new-project':
             from internal.authoring import create_project
             create_project(args.name, args.identifier, args.destination,args.build_scripts)
@@ -489,26 +517,18 @@ def main():
             from internal.installed_authoring import package_tools
             package_tools(args.output)
         elif args.action == 'editor-export':
-            from internal.authoring import stage as report_stage
-            from internal.packaging import package, prepared_export_project
+            from internal.export_plan import export_game
             yaml_tools()
-            if not INSTALLED:
-                report_stage('Preparing the standalone runtime')
-                build('Release',targets=('Nutella','Hazel-ScriptCore','PackageAudit','SpriteAssetAudit','HazelProject'))
-            with prepared_export_project(args.project, args.output.resolve()) as project:
-                report_stage('Validating and packaging the game')
-                if INSTALLED:
-                    from internal.installed_authoring import export_installed
-                    export_installed(project, args.output, args.name)
-                else:
-                    package('Nutella', project, args.output, args.name)
+            export_game(args.project, args.output, args.name, review=args.review,
+                        include=args.include, exclude=args.exclude, replace=args.replace_selection,
+                        save=args.save_selection, plan_id=args.plan_id)
         elif args.action == 'script-build':
             from internal.authoring import stage as report_stage, tools_ready, validate_build_tools
             yaml_tools()
             validate_build_tools(args.config)
             tools_ready()
             report_stage('Compiling project scripts')
-            script_build(args.project, args.config)
+            script_build(args.project, args.config, stage_module=args.stage_module)
         elif args.action == 'package':
             yaml_tools()
             from internal.packaging import package

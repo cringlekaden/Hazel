@@ -1,5 +1,6 @@
 #include "hzpch.h"
 #include <set>
+#include <map>
 #include "Geometry.h"
 #include <cmath>
 #include <cstring>
@@ -324,14 +325,80 @@ void GeometryData::LoadSkeletalPayload()
     Clips = DecodeSkeletalLibrary(SkeletalBytes);
     Skeleton = Clips.front().Animation;
 }
-GeometryData DeformGeometry(const GeometryData &source, const std::vector<glm::mat4> &pose)
+static std::vector<glm::mat4> SkinPalette(const SkeletalAnimation& rig, const std::vector<glm::mat4>& pose)
 {
-    Require(source.Skeleton && pose.size() == source.Skeleton->Info().Tracks,
-        "Geometry and skeletal pose are incompatible");
+    Require(pose.size() == rig.Info().Tracks, "Geometry and skeletal pose are incompatible");
     std::vector<glm::mat4> palette;
-    for (const auto &joint : source.Skeleton->Info().Joints)
-        palette.push_back(pose[joint.Track] * joint.InverseBind);
+    palette.reserve(rig.Info().Joints.size());
+    for (const auto& joint : rig.Info().Joints)
+    {
+        const auto matrix = pose.at(joint.Track) * joint.InverseBind;
+        for (int c=0;c<4;++c) for (int r=0;r<4;++r)
+            Require(std::isfinite(matrix[c][r]), "Nonfinite skin palette");
+        palette.push_back(matrix);
+    }
+    return palette;
+}
 
+SkinEnvelope::SkinEnvelope(const GeometryData& source) : Source(&source), Rig(source.Skeleton)
+{
+    source.Validate();
+    Require(bool(Rig), "Skin bounds require a rig");
+    for (const auto& part : source.Primitives)
+    {
+        std::map<unsigned,MeshBounds> boxes;
+        for (unsigned k=0;k<part.IndexCount;++k)
+        {
+            const auto& v=source.Vertices[source.Indices[part.FirstIndex+k]];
+            double sum=0;
+            for (int i=0;i<4;++i) if (v.Weights[i]>0)
+            {
+                auto& box=boxes.try_emplace(v.Joints[i], MeshBounds{v.Position,v.Position}).first->second;
+                box.Min=glm::min(box.Min,v.Position);
+                box.Max=glm::max(box.Max,v.Position);
+                sum+=v.Weights[i];
+            }
+            WeightError=std::max(WeightError,float(std::abs(sum-1.)));
+        }
+        Sections.emplace_back(boxes.begin(),boxes.end());
+    }
+}
+
+SkinPose::SkinPose(std::shared_ptr<const SkinEnvelope> envelope, const std::vector<glm::mat4>& model)
+    : Envelope(std::move(envelope)), Palette(SkinPalette(*Envelope->Rig,model))
+{
+    Bounds={glm::vec3(INFINITY),glm::vec3(-INFINITY)};
+    Sections.reserve(Envelope->Sections.size());
+    // Positive influences place each vertex inside the union's convex hull.
+    // Allow for the actual weight sum and cancellation in the affine transform.
+    for (const auto& section : Envelope->Sections)
+    {
+        MeshBounds box{glm::vec3(INFINITY),glm::vec3(-INFINITY)};
+        glm::vec3 scale(0);
+        for (const auto& [id,b] : section)
+        {
+            const auto& m=Palette.at(id);
+            const auto mid=(b.Max+b.Min)*.5f, radius=(b.Max-b.Min)*.5f;
+            glm::vec3 center=m*glm::vec4(mid,1);
+            const glm::mat3 absolute(glm::abs(glm::vec3(m[0])),glm::abs(glm::vec3(m[1])),glm::abs(glm::vec3(m[2])));
+            const auto extent=absolute*radius;
+            scale=glm::max(scale,absolute*(glm::abs(mid)+radius)+glm::abs(glm::vec3(m[3])));
+            box.Min=glm::min(box.Min,center-extent);
+            box.Max=glm::max(box.Max,center+extent);
+        }
+        const auto pad=(Envelope->WeightError+32*std::numeric_limits<float>::epsilon())*(scale+glm::vec3(1));
+        box.Min-=pad;
+        box.Max+=pad;
+        for (int k=0;k<3;++k)
+            Require(std::isfinite(box.Min[k]) && std::isfinite(box.Max[k]), "Nonfinite skin bounds");
+        Sections.push_back(box);
+        Bounds.Min=glm::min(Bounds.Min,box.Min);
+        Bounds.Max=glm::max(Bounds.Max,box.Max);
+    }
+}
+
+static GeometryData ApplySkin(const GeometryData& source,const std::vector<glm::mat4>& palette)
+{
     GeometryData posed;
     posed.Mesh = source.Mesh;
     posed.Vertices = source.Vertices;
@@ -365,6 +432,19 @@ GeometryData DeformGeometry(const GeometryData &source, const std::vector<glm::m
     posed.UpdateBounds();
     return posed;
 }
+GeometryData DeformGeometry(const GeometryData& source,const std::vector<glm::mat4>& model)
+{
+    Require(bool(source.Skeleton), "Missing skin rig");
+    return ApplySkin(source,SkinPalette(*source.Skeleton,model));
+}
+
+std::shared_ptr<const GeometryData> SkinPose::CPU(const GeometryData& source) const
+{
+    Require(&source==Envelope->Source && source.Skeleton==Envelope->Rig,"Stale skin topology");
+    std::call_once(m_Once,[&]{ m_CPU=std::make_shared<GeometryData>(ApplySkin(source,Palette)); });
+    return m_CPU;
+}
+
 GeometryData ReadGeometry(const std::filesystem::path &file)
 {
     return DecodeGeometry(ReadAssetBytes(file, GeometryByteLimit));

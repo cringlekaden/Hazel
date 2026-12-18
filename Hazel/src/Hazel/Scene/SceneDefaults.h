@@ -1,4 +1,5 @@
 #pragma once
+#include "Hazel/Renderer/Scene/Daylight.h"
 #include "Hazel/Renderer/Cameras/CameraExposure.h"
 #include <glm/glm.hpp>
 #include "Hazel/Renderer/Scene/PresentationResolution.h"
@@ -58,6 +59,7 @@ namespace Hazel {
         CameraExposure Exposure;
         glm::vec4 Background{0.010022826f, 0.010022826f, 0.010022826f, 1};
         SceneEnvironment Environment;
+        DaylightSettings Daylight;
         AmbientOcclusionSettings AmbientOcclusion;
         DirectionalShadowSettings Shadows;
         ScreenReflectionSettings ScreenReflections;
@@ -65,7 +67,7 @@ namespace Hazel {
         bool SameTemporalInputs(const ScenePresentation& b) const;
         bool operator==(const ScenePresentation &b) const
         {
-            return SameTemporalInputs(b) && Exposure == b.Exposure &&
+            return SameTemporalInputs(b) && Environment == b.Environment && Daylight == b.Daylight && Exposure == b.Exposure &&
                 Bloom == b.Bloom;
         }
         bool operator!=(const ScenePresentation& b) const { return !(*this==b); }

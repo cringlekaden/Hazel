@@ -4,7 +4,6 @@
 #include <cmath>
 #include <fstream>
 #include <stdexcept>
-#include <glad/glad.h>
 
 inline void ShadowContinuityChecks(const std::filesystem::path& output,
     const std::function<Hazel::Ref<const Hazel::FramebufferReadback>(const Hazel::Ref<Hazel::Framebuffer>&)>& capture)
@@ -21,12 +20,8 @@ inline void ShadowContinuityChecks(const std::filesystem::path& output,
     auto material=CreateRef<MaterialDefinition>();material->BaseColor={.5f,.5f,.5f,1};material->Roughness=.8f;
     FramebufferSpecification spec;spec.Width=1024;spec.Height=512;
     spec.Attachments={FramebufferTextureFormat::RGBA32F,FramebufferTextureFormat::RED_INTEGER,
-        (RendererAPI::GetAPI()==RendererAPI::API::Metal || !FileSystem::GetEnvironmentPath("HAZEL_CSM_FLOAT_DEPTH").empty())?FramebufferTextureFormat::DEPTH32F:FramebufferTextureFormat::Depth};
+        FramebufferTextureFormat::DEPTH32F};
     auto target=Framebuffer::Create(spec);SceneRenderView view;
-    if(RendererAPI::GetAPI()==RendererAPI::API::OpenGL) {
-        GLint bits=0;glGetIntegerv(GL_SUBPIXEL_BITS,&bits);
-        std::ofstream(output/"raster.txt")<<"GL_SUBPIXEL_BITS="<<bits<<'\n';
-    }
     SceneSubmission frame;frame.Assets=assets;frame.Presentation.SceneReferred=true;
     frame.Presentation.Shadows.Enabled=true;frame.Presentation.Shadows.Distance=80;
     frame.Camera.Position={8,10,18};frame.Camera.ToCamera=glm::normalize(frame.Camera.Position-glm::vec3(0,0,-20));
@@ -158,9 +153,15 @@ inline void ShadowContinuityChecks(const std::filesystem::path& output,
             }
             if(motion==6 && frame.Light)frame.Light->ToLight=glm::vec3(glm::rotate(glm::mat4(1),float(step)*.003f,glm::vec3(0,1,0))*glm::vec4(base.Light->ToLight,0));
             if(motion==7 && !frame.ShadowCasters.empty()) {
-                auto& caster=frame.ShadowCasters.back();auto moved=caster.World;moved[3].x+=float(step)*.02f;
-                caster.SetWorld(moved);
-                for(auto& draw:frame.Meshes)if(draw.Identity==caster.Identity)draw.SetWorld(moved);
+                auto& x = study->GetEntityByUUID(frame.ShadowCasters.back().Identity)
+                              .GetComponent<TransformComponent>().Translation.x;
+                const float original = x;
+                x += float(step)*.02f;
+                auto updated = SceneRenderer::Collect(*study, camera, {1280,720});
+                x = original;
+                frame.Revision = updated.Revision;
+                frame.Meshes = std::move(updated.Meshes);
+                frame.ShadowCasters = std::move(updated.ShadowCasters);
             }
             frame.Debug=SurfaceView::Shaded;target->Bind();target->ClearEditor(frame.Presentation.Background);target->ClearAttachment(1,-1);
             SceneRenderer::Render(frame,view,target,[]{},[]{});image=capture(target);

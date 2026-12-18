@@ -38,7 +38,7 @@ void AuthoringPanel::DocumentGuard()
     if (intent == OperationIntent::Play || intent == OperationIntent::Simulate)
         ImGui::TextWrapped("Use saved assets to keep editing your unsaved changes after Stop.");
     else if (intent == OperationIntent::Export)
-        ImGui::TextWrapped("Export uses files on disk. Unsaved changes stay open.");
+        ImGui::TextWrapped("Export saved files to keep drafts open. Saving drafts first will refresh the review before export.");
     else if (EditorDocuments::AllowsDiscard(intent))
         ImGui::TextDisabled("Changes are discarded only if the operation succeeds.");
     else
@@ -62,7 +62,7 @@ void AuthoringPanel::DocumentGuard()
         };
     };
     const char *saveLabel = intent == OperationIntent::SaveAll    ? "Save Listed Documents"
-                            : intent == OperationIntent::Export   ? "Save All and Export"
+                            : intent == OperationIntent::Export   ? "Save All and Review"
                             : intent == OperationIntent::Play     ? "Save Assets and Play"
                             : intent == OperationIntent::Simulate ? "Save Assets and Simulate"
                                                                   : "Save and Continue";

@@ -56,6 +56,7 @@ static void EditorHistoryChecks()
         optics.DirtTexture = "CameraStudy/Glass.png";
         optics.DirtStrength = .2f;
         optics.FlareStrength = .15f;
+        optics.Style = FlareStyle::Aperture;
         proposed.Camera->LensEffects = optics;
         ColorGradeSettings grade;
         grade.WhiteKelvin = 4700;

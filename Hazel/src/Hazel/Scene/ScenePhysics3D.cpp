@@ -1,5 +1,7 @@
 #include "hzpch.h"
 #include "Scene.h"
+#include "RuntimeReadiness.h"
+#include "Hazel/Physics/BodyAdmission.h"
 #include "Entity.h"
 #include "Hazel/Animation/SkeletalGraph.h"
 
@@ -67,6 +69,27 @@ namespace Hazel {
                 }
             }
         }
+    }
+
+    static ReadinessError PhysicsError(Scene& scene, Entity entity, const std::string& reason)
+    {
+        const char* component = entity.HasComponent<StaticCollider3DComponent>() ? "StaticCollider3DComponent" :
+            entity.HasComponent<CharacterControllerComponent>() ? "CharacterControllerComponent" : "CapsuleProbe3DComponent";
+        return {entity.GetUUID(), component, fmt::format("{} / {} ({}), {}: {}", scene.GetName(),
+            entity.GetName(), uint64_t(entity.GetUUID()), component, reason)};
+    }
+
+    void ValidatePhysicsReadiness(Scene& scene)
+    {
+        auto validate = [&](Entity entity) {
+            auto reason = scene.GetPhysics3DDiagnostic(entity);
+            if (reason.empty() && entity.HasComponent<StaticCollider3DComponent>())
+                reason = AssessBody(entity.GetComponent<StaticCollider3DComponent>(), scene.GetWorldTransform(entity));
+            if (!reason.empty()) throw PhysicsError(scene, entity, reason);
+        };
+        for (auto h : scene.GetAllEntitiesWith<StaticCollider3DComponent>()) validate({h,&scene});
+        for (auto h : scene.GetAllEntitiesWith<CapsuleProbe3DComponent>()) validate({h,&scene});
+        for (auto h : scene.GetAllEntitiesWith<CharacterControllerComponent>()) validate({h,&scene});
     }
 
     void Scene::StartPhysics3D()
@@ -138,7 +161,7 @@ namespace Hazel {
         if (!PhysicsWorld3D::IsRigid(world) ||
             ((probe || character) && uint64_t(parent) &&
              !PhysicsWorld3D::IsRigid(World(parent, m_Relationships, {}))))
-            return "Physics 3D requires a rigid world transform. Scale, reflection and shear are unsupported.";
+            return "Physics 3D requires a rigid world transform. Reset scale to 1 on this entity and its parents, then edit collider dimensions.";
         const auto transform = m_Static3DTransforms.find(id);
         if (transform != m_Static3DTransforms.end() && !m_Physics3D->MovingBody(id) && world != transform->second)
             return "Static collider retains its initial pose during Play. Restart to apply the new transform.";
@@ -168,8 +191,7 @@ namespace Hazel {
                 error = create(id, GetWorldTransform(entity));
             if (!error.empty())
             {
-                HZ_CORE_WARN("Physics 3D: {} ({}): {}", entity.GetName(), uint64_t(id), error);
-                m_Physics3DErrors.emplace(id, std::move(error));
+                throw PhysicsError(*this, entity, error);
             }
         };
         for (auto handle : statics)
@@ -451,7 +473,7 @@ namespace Hazel {
             const float inputSpeed = std::hypot(instance.HeldVelocity.x, instance.HeldVelocity.z);
             UUID motionRig{0};
             SkeletalGraphPlayback* motionGraph = nullptr;
-            if (m_IsRunning)
+            if (m_IsRunning || IsSimulating())
             {
                 const auto consider = [&](Entity rig) {
                     if (motionGraph || !rig) return;
@@ -622,7 +644,7 @@ namespace Hazel {
             instance.PreviousJumped = state.Jumped;
             instance.PreviousLanded = landed;
             instance.PreviousRising = rising;
-            if (m_IsRunning)
+            if (m_IsRunning || IsSimulating())
             {
                 const auto advance = [&](Entity rig) {
                     if (!rig || (motion.RootDriven && rig.GetUUID() == motionRig)) return;
@@ -674,7 +696,7 @@ namespace Hazel {
             }
         }
         const auto resolved = GetWorldTransform(entity);
-        if (!m_IsRunning || !m_Physics3D || (m_MovingBodyIDs.empty() && m_Characters.empty())) return resolved;
+        if ((!m_IsRunning && !IsSimulating()) || !m_Physics3D || (m_MovingBodyIDs.empty() && m_Characters.empty())) return resolved;
 
         auto owner = entity.GetUUID();
         for (; owner; owner = m_Relationships.at(owner).Parent)
@@ -726,7 +748,7 @@ namespace Hazel {
         for (const auto& draw : frame.Meshes)
         {
             const auto parent = m_Relationships.at(UUID(draw.Identity)).Parent;
-            if ((!draw.Posed || draw.Posed->Vertices.empty()) ||
+            if ((!draw.Posed || draw.GeometryForDraw().Vertices.empty()) ||
                 (UUID(draw.Identity) != m_FollowCharacter && parent != m_FollowCharacter))
                 continue;
             const auto project = [&](glm::vec3 local) {
@@ -734,7 +756,7 @@ namespace Hazel {
                 return (glm::vec2(clip) / clip.w * .5f + .5f) * extent;
             };
             const auto anchor = project({0, .84f, 0});
-            const auto vertex = project(draw.Posed->Vertices.front().Position);
+            const auto vertex = project(draw.GeometryForDraw().Vertices.front().Position);
             const auto body = glm::vec3(draw.World[3]);
             const auto camera = frame.Camera.Position;
             // Keep this in stream order with the Metal submission serial.

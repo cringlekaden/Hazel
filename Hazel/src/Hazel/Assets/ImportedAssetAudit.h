@@ -7,6 +7,18 @@
 
 namespace Hazel
 {
+// Stack-local to one scene load. Only the last validated import document is
+// reusable, and only after reading and comparing its entire contents again.
+class SceneMeshReader
+{
+public:
+    MeshAsset Read(const std::filesystem::path &root, const std::filesystem::path &reference);
+
+private:
+    std::string m_Bytes;
+    ImportManifest m_Manifest;
+};
+
 struct ImportedAssetAuditStats
 {
     uint64_t MeshRequests = 0, MeshReads = 0;
@@ -24,7 +36,7 @@ public:
     explicit ImportedAssetAudit(const std::filesystem::path &root, ImportedAssetAuditStats *stats = nullptr);
     ImportedAssetAudit(const ImportedAssetAudit &) = delete;
     ImportedAssetAudit &operator=(const ImportedAssetAudit &) = delete;
-    void VisitMesh(const std::filesystem::path &reference) { Mesh(reference); }
+    const MeshDefinition &VisitMesh(const std::filesystem::path &reference) { return Mesh(reference).Definition; }
     void Import(const std::filesystem::path &reference);
     void Binding(const MeshBinding &binding);
     const MaterialDefinition &Material(const std::filesystem::path &reference);

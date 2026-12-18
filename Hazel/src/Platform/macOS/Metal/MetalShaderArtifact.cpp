@@ -12,6 +12,12 @@
 
 namespace Hazel {
 namespace {
+constexpr auto DirectProfile = "Hazel-Slang-2026.24-metal-1";
+constexpr auto MotionABI = "99acf98cdac116e9380b327b329df87a91000ff5301b5591c031f1f203e8fca9";
+constexpr auto AmbientABI = "a53d133dadfba14a6152b68d557e2c0aedce4bded8aec789da0f18a1c4a71735";
+constexpr auto DepthABI = "24d0fcde7614d710552be177c1498e969334bec4316009f62861d1d2e1ea0911";
+constexpr auto ForwardABI = "cfdb09d7cd6b1c1d9d84083b4e9d7efe59e4e258d80b2a4531c2833654fc5a6b";
+constexpr auto OpticalABI = "aad8ad24adb6108ff42eca48e82bee2ee06f0d1872b40c1f9e0988e669e8fb13";
 constexpr size_t Limit = 64 * 1024 * 1024;
 void Check(bool value, const std::string& message)
 {
@@ -49,7 +55,7 @@ std::string MetalShaderArtifact::Digest(const std::string& bytes)
 }
 void MetalShaderArtifact::ValidateName(const std::string& name, uint32_t slots)
 {
-    const std::set<std::string> names = {"BloomFilter", "DefocusTile", "DefocusPrefilter", "DefocusGather", "DisplayOutput", "EntityOutline", "EnvironmentSky", "ForwardPBR", "DepthPBR", "MotionPBR", "SkyMotion", "ScreenReflections", "TransmissionResolve",
+    const std::set<std::string> names = {"BloomFilter", "DefocusTile", "DefocusPrefilter", "DefocusGather", "DisplayOutput", "EntityOutline", "EnvironmentSky", "ForwardPBR", "DepthPBR", "AmbientPBR", "MotionPBR", "SkyMotion", "ScreenReflections", "TransmissionResolve",
         "LensFlare", "Renderer2D_Circle", "Renderer2D_Line", "Renderer2D_Quad", "Renderer2D_Text", "ShutterFilter", "SpatialComposition", "WorldPresentation"};
     Check(names.count(name) == 1 && (slots == 32 || (name == "Renderer2D_Quad" && slots == 16)), "unsupported shader/variant " + name);
 }
@@ -60,11 +66,42 @@ std::string MetalShaderArtifact::SourceKey(const std::string& name, const std::s
     for (const auto& field : {Profile(), name, std::to_string(slots), source}) Put(identity, field);
     return Digest(identity);
 }
+void MetalShaderArtifact::CheckModules(const std::filesystem::path& directory) const
+{
+    if (!Direct() || !std::filesystem::exists(directory)) return;
+    std::istringstream input(Dependencies);
+    std::string sha, path;
+    size_t count = 0;
+    while (input >> sha >> path)
+    {
+        Check(std::filesystem::path(path).filename() == path && std::filesystem::path(path).extension() == ".slang",
+            "invalid module name");
+        Check(Digest(ReadMetalShaderFile(directory / path)) == sha, "stale Slang module " + path);
+        ++count;
+    }
+    Check(count && input.eof(), "missing or malformed module identity");
+}
 void MetalShaderArtifact::Validate(bool libraries) const
 {
     ValidateName(Name, TextureSlots);
     Check(SourceIdentity.size() == 64 && SourceIdentity.find_first_not_of("0123456789abcdef") == std::string::npos, "invalid source identity");
     if (libraries) Check(!Producer.empty(), "missing Apple producer fingerprint");
+    if (Direct())
+    {
+        Check((Name == "ForwardPBR" && Digest(Manifest) == ForwardABI) ||
+              (Name == "TransmissionResolve" && Digest(Manifest) == OpticalABI) ||
+              (Name == "MotionPBR" && Digest(Manifest) == MotionABI) ||
+              (Name == "AmbientPBR" && Digest(Manifest) == AmbientABI) ||
+              (Name == "DepthPBR" && Digest(Manifest) == DepthABI), Name + " interface ABI mismatch");
+        Check(Producer.substr(0, Producer.find('\n')) ==
+            "2026.24 6cff7c443e2e670bf166d300501c9061ce7627685046be6951aecd22098c284b",
+            "unqualified Slang compiler identity");
+        Check(!Dependencies.empty() && SourceIdentity == Digest(Dependencies), "module identity mismatch");
+        for (const auto& stage : Stages)
+            Check(stage.Library.compare(0, 4, "MTLB") == 0, "invalid direct metallib");
+        return;
+    }
+    Check(Name != "ForwardPBR" && Name != "TransmissionResolve" && Name != "MotionPBR" && Name != "DepthPBR" && Name != "AmbientPBR", Name + " requires the direct Slang profile");
     for (size_t i = 0; i < Stages.size(); ++i)
     {
         const auto& stage = Stages[i];
@@ -81,6 +118,13 @@ std::string MetalShaderArtifact::Encode() const
 {
     Validate();
     std::string payload;
+    if (Direct())
+    {
+        Put(payload, DirectProfile);
+        for (const auto* field : {&Name, &Manifest, &Dependencies, &Producer, &Stages[0].Library, &Stages[1].Library})
+            Put(payload, *field);
+        return "HZMETAL2" + Digest(payload) + payload;
+    }
     for (const auto& field : {Profile(), Name, std::to_string(TextureSlots), SourceIdentity, Producer}) Put(payload, field);
     for (const auto& stage : Stages)
     {
@@ -91,12 +135,25 @@ std::string MetalShaderArtifact::Encode() const
 }
 MetalShaderArtifact MetalShaderArtifact::Decode(const std::string& bytes)
 {
-    Check(bytes.size() >= 72 && bytes.size() <= Limit && bytes.substr(0, 8) == "HZMETAL1", "invalid magic/version/size");
+    const bool direct = bytes.compare(0, 8, "HZMETAL2") == 0;
+    Check(bytes.size() >= 72 && bytes.size() <= Limit && (direct || bytes.compare(0, 8, "HZMETAL1") == 0), "invalid magic/version/size");
     Check(Digest(bytes.substr(72)) == bytes.substr(8, 64), "payload checksum mismatch");
     size_t offset = 72;
-    Check(Take(bytes, offset) == Profile(), "stale toolchain/profile; regenerate offline shader package");
+    Check(Take(bytes, offset) == (direct ? DirectProfile : Profile()), "stale toolchain/profile; regenerate offline shader package");
     MetalShaderArtifact result;
     result.Name = Take(bytes, offset);
+    if (direct)
+    {
+        result.Manifest = Take(bytes, offset);
+        Check(result.Direct(), "missing shader manifest");
+        result.Dependencies = Take(bytes, offset);
+        result.SourceIdentity = Digest(result.Dependencies);
+        result.Producer = Take(bytes, offset);
+        for (auto& stage : result.Stages) stage.Library = Take(bytes, offset);
+        Check(offset == bytes.size(), "trailing data");
+        result.Validate();
+        return result;
+    }
     const auto slots = Take(bytes, offset);
     Check(slots == "16" || slots == "32", "invalid variant");
     result.TextureSlots = slots == "16" ? 16 : 32;

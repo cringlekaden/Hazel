@@ -77,7 +77,7 @@ void RuntimeUI::Reset()
     m_PageTabs.clear();m_TooltipBodies.clear();m_TabGroups.clear();m_TooltipIDs.clear();m_TabPreviews.clear();m_PageFocus=m_PageFocusPage=m_PageFallback=0;m_RetainPageEvents=false;m_TipCandidate=m_TipVisible=m_TipPreview=0;m_TipElapsed=0;
     m_DropdownIDs.clear();m_DropdownTriggers.clear();m_DropdownPopups.clear();m_Choice.reset();m_PreviewDropdown=m_DropdownFocus=0;++m_DropdownRevision;
     m_Cache.clear();m_Values.clear();m_ControlVisuals.clear();m_AssetOwner.reset();
-    m_GPUTimer.reset();m_PaintSubmission=0;m_PreparedBytes=0;
+    m_PreparedBytes=0;
     m_Screens.clear();m_OpenScreens.clear();m_ScreenRequests.clear();m_ScreenFocus.clear();
     m_LastScope=m_ReturnFallback=m_PendingFocus=m_PreviewScreen=0;m_TransitionNeutral=false;++m_ScreenRevision;
     m_Diagnostics = {};
@@ -994,7 +994,6 @@ void RuntimeUI::Draw()
         m_Diagnostics.FontTransitions = 0;
     m_Diagnostics.FlushReasons = {};
     m_Diagnostics.LastPrepareMilliseconds = m_Diagnostics.LastSubmitMilliseconds = 0;
-    m_Diagnostics.GPUAvailable = false;
     m_Diagnostics.PreparedRebuilds = m_Diagnostics.PreparedReuses = 0;
     m_Diagnostics.PreparedBytes = m_PreparedBytes;
     if (!m_Resolved.Valid || m_Resolved.PainterOrder.empty() ||
@@ -1013,10 +1012,6 @@ void RuntimeUI::Draw()
                              0.f, -1.f, 1.f));
     Renderer2D::BeginOrderedScene(camera, glm::mat4(1));
     RenderCommand::SetRasterState(state);
-    if (!m_GPUTimer)
-        m_GPUTimer = GPUTimer::Create();
-    if (m_GPUTimer)
-        m_GPUTimer->Begin(++m_PaintSubmission);
     try
     {
         for (auto index : m_Resolved.PainterOrder)
@@ -1296,15 +1291,11 @@ void RuntimeUI::Draw()
                 ++m_Diagnostics.SubmittedElements;
         }
         Renderer2D::EndScene();
-        if (m_GPUTimer)
-            m_GPUTimer->End();
     }
     catch (...)
     {
         m_ScratchGlyphs.clear();
         Renderer2D::EndScene();
-        if (m_GPUTimer)
-            m_GPUTimer->End();
         RenderCommand::SetRasterState(prior);
         throw;
     }
@@ -1318,14 +1309,6 @@ void RuntimeUI::Draw()
     {
         m_Diagnostics.FlushReasons[i] = after.Flushes[i] - before.Flushes[i];
         m_Diagnostics.UploadGroups += m_Diagnostics.FlushReasons[i];
-    }
-    m_Diagnostics.PaintSubmission = m_PaintSubmission;
-    if (m_GPUTimer)
-    {
-        auto result = m_GPUTimer->Latest();
-        m_Diagnostics.GPUAvailable = result.Available;
-        m_Diagnostics.LastGPUMilliseconds = result.Milliseconds;
-        m_Diagnostics.GPUSubmission = result.Submission;
     }
     m_Diagnostics.LastSubmitMilliseconds = Renderer2D::GetStats().SubmitMilliseconds - submitStart;
     m_Diagnostics.LastPrepareMilliseconds = std::max(

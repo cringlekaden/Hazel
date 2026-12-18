@@ -7,7 +7,7 @@ namespace Hazel
 void LensEffectsSettings::Validate() const
 {
     const auto within = [](float value, float low, float high) { return value >= low && value <= high; };
-    if (!within(FlareStrength, 0, 1) || GhostCount > 4 || !within(GhostSpacing, .12f, .8f) ||
+    if (Style > FlareStyle::Aperture || !within(FlareStrength, 0, 1) || GhostCount > 4 || !within(GhostSpacing, .12f, .8f) ||
         !within(HaloStrength, 0, 1) || !within(HaloRadius, .05f, .5f) ||
         !within(Starburst, 0, 1) || !within(AnamorphicStreak, 0, 1) ||
         !within(DirtStrength, 0, 4) || !within(DirtScale, .25f, 4) ||

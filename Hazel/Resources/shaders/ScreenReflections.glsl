@@ -16,16 +16,14 @@ layout(binding=3) uniform sampler2D u_Normals;
 layout(binding=4) uniform sampler2D u_Weight;
 layout(binding=5) uniform sampler2D u_Fallback;
 layout(binding=6) uniform sampler2D u_Planar;
-#ifdef HZ_METAL
 layout(binding=7) uniform isampler2D u_CenterIdentity;
-#endif
 layout(std140,binding=5) uniform Reflections
 {
     mat4 u_Projection;
     mat4 u_InverseProjection;
     mat4 u_View;
     vec4 u_Trace; // World distance, view-depth thickness, steps, maximum pixel stride.
-    vec4 u_Camera; // Near plane, orthographic flag, camera world Y.
+    vec4 u_Camera; // Near plane, orthographic flag, camera world Y, A2-R mode.
     mat4 u_ViewToPlanar;
     vec4 u_FloorBounds;
     vec4 u_Floor; // Height, enabled, plane distance tolerance, normal alignment.
@@ -314,6 +312,24 @@ vec4 shadeReflectionSample(ivec2 pixel, out int entity)
             }
         }
 
+        // Native mirror and planar views never share slot 6. GBA holds
+        // incident RGB or a replicated negative code, independent of A2-H.
+        vec3 mirror = vec3(-2);
+        if (viewMode == 0 && u_Floor.y == 0 && u_Camera.w > 0 && weight.a <= .11)
+            mirror = texelFetch(u_Planar, pixel, 0).gba;
+        bool miss = all(equal(mirror, vec3(-1)));
+        bool hit = validRadiance(mirror);
+        bool panel = all(equal(mirror, vec3(-3)));
+        // Either side of a primary panel blocks the indirect path. A true
+        // miss keeps the existing probe/environment contribution exactly.
+        if (panel || hit) {
+            vec3 fallback = texelFetch(u_Fallback, pixel, 0).rgb;
+            color.rgb = replaceSpecular(radiance.rgb, panel ? vec3(0) : mirror, weight.rgb, fallback, 1);
+            return color;
+        }
+        if (miss)
+            return color;
+
         if (!planarSample && (traceDebug || u_Options.z != 0)) {
             vec3 ray = reflect(u_Camera.y > .5 ? vec3(0, 0, -1) : normalize(point), decodeNormal(normals.xy));
             float horizon = dot(geometric, ray);
@@ -346,7 +362,6 @@ vec4 shadeReflectionSample(ivec2 pixel, out int entity)
 void main()
 {
     ivec2 pixel = ivec2(gl_FragCoord.xy);
-#ifdef HZ_METAL
     if (u_Options.w == 4) {
         // The Metal pass installs the same four quarter-pixel sites in this
         // order and uses a scene-linear multisample color resolve.
@@ -366,6 +381,5 @@ void main()
         o_Entity = texelFetch(u_CenterIdentity, pixel, 0).r;
         return;
     }
-#endif
     o_Color = shadeReflectionSample(pixel, o_Entity);
 }

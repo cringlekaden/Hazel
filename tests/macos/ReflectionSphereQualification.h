@@ -28,13 +28,8 @@ inline Ref<const FramebufferReadback> Render(const std::filesystem::path& output
     const SceneSubmission& frame, SceneRenderView& view, const Ref<Framebuffer>& target,
     const std::function<Ref<const FramebufferReadback>(const Ref<Framebuffer>&)>& capture)
 {
-    const bool metal=RendererAPI::GetAPI()==RendererAPI::API::Metal;
     target->Bind();
-    if (metal) target->Clear({0,0,0,1});
-    else {
-        RenderCommand::SetClearColor({0,0,0,1});
-        RenderCommand::Clear();
-    }
+    target->Clear({0,0,0,1});
     target->ClearAttachment(1,-1);
     SceneRenderer::Render(frame,view,target,[]{},[]{});
     auto result=capture(target);

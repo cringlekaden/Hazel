@@ -59,6 +59,7 @@ static bool SetupPathField(const char *label, std::string &value, const char *hi
     const bool stack = space < ImGui::GetFontSize() * 18;
     ImGui::SetNextItemWidth(stack ? -1.f : space - browseWidth - ImGui::GetStyle().ItemSpacing.x);
     bool changed = ImGui::InputTextWithHint("##location", hint, &value);
+    PropertyUI::Help(value.c_str());
     if (!stack) ImGui::SameLine();
     if (ImGui::Button("Browse"))
     {
@@ -107,7 +108,7 @@ AuthoringPanel::AuthoringPanel(EditorLayer &editor) : m_Editor(editor), m_Consol
             return report.Operation == op.ID && report.Request.Generation == m_ProjectGeneration;
         };
         if (std::any_of(m_SetupHistory.begin(), m_SetupHistory.end(), match) &&
-            ImGui::Button(op.Label == "Export Game" ? "Open export setup" : "Open build setup"))
+            ImGui::Button(op.Label == "Build Scripts" ? "Open build setup" : "Open Build Settings"))
             RecoverSetup(op.ID);
     };
     auto &hierarchy = m_Editor.m_SceneHierarchyPanel;
@@ -128,6 +129,7 @@ AuthoringPanel::AuthoringPanel(EditorLayer &editor) : m_Editor(editor), m_Consol
     m_Editor.m_SceneHierarchyPanel.HierarchyVisible=(session.Panels&1)!=0;
     m_Editor.m_SceneHierarchyPanel.PropertiesVisible=(session.Panels&2)!=0;
     m_Editor.m_ShowStats=(session.Panels&8)!=0;
+    m_Editor.m_Studio.Visible=(session.Panels&32)!=0;
     Application::Get().GetWindow().SetVSync(m_Preferences.VSync);
     if(!m_State->Diagnostic.empty())Notify(m_State->Diagnostic,spdlog::level::warn);
     ImGui::GetIO().FontGlobalScale = m_Preferences.UIScale*std::clamp(Application::Get().GetWindow().GetContentScale(),.75f,2.f);
@@ -159,6 +161,7 @@ bool AuthoringPanel::Require(EditorAction action)
 }
 void AuthoringPanel::MarkSceneSaved() {
     if(!m_Editor.m_EditorScene)return;
+    if (m_BuildSettings.Review) m_BuildSettings.Stale = true;
     m_SceneHistory.Bind(m_Editor.m_EditorScene->GetIdentity());
     m_SceneHistory.MarkSaved(SceneText());
     m_Editor.m_SceneHierarchyPanel.BindHistory(&m_SceneHistory);
@@ -189,6 +192,9 @@ void AuthoringPanel::BindProject(const ProjectWorkspace* relocatedWorkspace)
     m_RestoreRelocatedAssets = relocatedWorkspace != nullptr;
     m_RelocationNeedsReopen = false;
     ++m_ProjectGeneration;
+    m_Problems.clear();
+    m_BuildSettings = {};
+    m_ShowExport = false;
     m_IconPreview = {};
     m_SplashPreview = {};
     m_IconPicker = {};
@@ -360,11 +366,17 @@ void AuthoringPanel::BindProject(const ProjectWorkspace* relocatedWorkspace)
     m_Environments.AssetsChanged=[this]{if(m_Editor.m_ContentBrowserPanel)m_Editor.m_ContentBrowserPanel->Refresh();};
     m_Environments.ReplaceDocument=[this](std::function<bool()> action){Guard(OperationIntent::OpenEnvironment,std::move(action));};
     m_Environments.RequestClose=[this]{Guard(OperationIntent::CloseEnvironment,[this]{m_Environments.Close();if(m_ActiveDocument==EditorDocument::Environment)m_ActiveDocument=EditorDocument::Scene;return true;});};
+    m_Environments.DaylightLinked=[this] {
+        return m_Editor.m_EditorScene && m_Editor.m_EditorScene->Presentation().Daylight.Linked;
+    };
     m_Environments.Apply=[this](const std::filesystem::path& reference,bool sky,bool lighting) {
         if (!Require(EditorAction::EditScene) || !m_Editor.m_EditorScene) return false;
         auto& scene = *m_Editor.m_EditorScene;
         auto settings = scene.Presentation();
         settings.SceneReferred = true;
+        // Applying an HDRI changes the active source in the same undo step.
+        // Keep the linked settings available if the author switches back.
+        settings.Daylight.Linked = false;
         settings.Environment.Asset = reference;
         settings.Environment.Background = sky;
         settings.Environment.Lighting = lighting;
@@ -699,8 +711,11 @@ void AuthoringPanel::PollTools()
             if (m_Report.Request.Completion == ToolCompletion::ReloadScripts) {
                 m_Report.Stage = "Reloading project scripts";
                 m_Editor.m_Console->Stage(m_Report.Operation, m_Report.Stage);
-                if (!m_Editor.ReloadScripts())
-                    throw std::runtime_error(m_Editor.m_ActionError);
+                if (m_Report.Request.Artifact != Project::ResolveOwnedAsset(Project::GetAssetDirectory(),
+                        Project::GetActive()->GetConfig().ScriptModulePath))
+                    throw std::runtime_error("The game module location changed. Retry Build Scripts.");
+                ScriptEngine::ActivateBuild(m_Report.Request.StagedModule, m_Editor.m_EditorScene);
+                m_Editor.m_ActionError.clear();
             }
             else if (m_Report.Request.Completion == ToolCompletion::ApplyReflectionBake)
                 FinishProbeBake(true);
@@ -727,20 +742,91 @@ void AuthoringPanel::PollTools()
             m_Editor.ActionFailed(error.what());
         }
     }
+    if (m_Report.Request.Completion == ToolCompletion::ReloadScripts && m_Report.ExitCode == 0 &&
+        !m_Report.Request.StagedModule.empty() && m_Report.Request.StagedModule.parent_path() == m_Report.Request.Cache) {
+        std::error_code error;
+        std::filesystem::remove(m_Report.Request.StagedModule, error);
+        if (error) HZ_CORE_WARN("Cannot retire staged game module: {}", error.message());
+    }
     if (m_Report.Request.Setup != SetupOperation::None && m_Report.Outcome != ToolOutcome::Superseded)
     {
+        const auto &request = m_Report.Request;
+        if (request.Review != ReviewAction::None && m_Report.Success)
+        {
+            auto &settings = m_BuildSettings;
+            settings.Review = std::move(m_Report.Review);
+            const auto &plan = *settings.Review;
+            settings.Include = plan.Include;
+            settings.Exclude = plan.Exclude;
+            settings.Descriptor = m_Editor.m_ProjectFile.Original();
+            settings.Epoch = Project::GetActive()->GetAssets()->Epoch();
+            settings.SDK = request.SDK.generic_u8string();
+            settings.Python = request.Python.generic_u8string();
+            settings.Stale = false;
+            settings.Editing = settings.Editing && !plan.Saved;
+            settings.Selected = -1;
+            settings.Filter = plan.Ambiguous ? 1 : 0;
+            settings.Search.clear();
+            settings.Refilter = true;
+        }
+        else if (request.Setup == SetupOperation::Export && m_Report.Outcome == ToolOutcome::Failed &&
+                 m_Report.Recovery != ToolRecovery::ChangeDestination)
+            m_BuildSettings.Stale = true;
         if (m_SetupHistory.size() == 20) m_SetupHistory.pop_front();
         m_SetupHistory.push_back(m_Report);
         std::string{}.swap(m_SetupHistory.back().Output); // Console owns bounded output retention.
         m_PinnedSetupOperation = 0;
     }
-    if(!m_Report.Request.NativeExecutable.empty()&&!m_Report.Success)m_ImportError=m_Report.Output;
+    UpdateToolProblems();
+    if(!m_Report.Request.NativeExecutable.empty()&&!m_Report.Success && m_Report.Outcome!=ToolOutcome::Superseded)
+        m_ImportError=m_Report.Output;
     if (m_ExitAfterJob)
     {
         m_ExitAfterJob = false;
         RequestClose();
     }
 }
+void AuthoringPanel::UpdateToolProblems()
+{
+    const auto& request=m_Report.Request;
+    if (m_Report.Outcome==ToolOutcome::Superseded || m_Report.Outcome==ToolOutcome::Cancelled ||
+        request.Generation!=m_ProjectGeneration || request.Project!=m_Editor.m_ProjectPath) return;
+    if (request.Completion==ToolCompletion::RefreshImportedAssets && request.Arguments.size()>=3 &&
+        request.Arguments.front()=="reimport-glb") {
+        const auto reference=Path(request.Arguments[2]);
+        if (m_Report.Success) {
+            const auto previous=m_Problems.find(Issue::Import);
+            if (previous!=m_Problems.end() && previous->second.Import==reference) Resolve(Issue::Import);
+            return;
+        }
+        auto reason=m_Report.Output;
+        auto position=reason.find("Reimport conflict:");
+        if (position!=std::string::npos) reason.erase(0,position);
+        if (reason.empty()) reason="Check the source and its linked files, then retry.";
+        Report(Issue::Import,"Reimport failed",reason,0,{},m_Report.Operation);
+        auto& problem=m_Problems.at(Issue::Import);
+        problem.Import=reference;
+        try {
+            const auto accepted=ReadImport(Project::ResolveOwnedAsset(Project::GetAssetDirectory(),reference));
+            problem.ImportID=accepted.ID;
+            problem.Generation=accepted.Generation;
+            problem.Reason += " The current import is still available. Check the owned copy and original in import metadata.";
+        } catch (const std::exception&) {
+            problem.Reason += " Import metadata unavailable. Refresh and check the manifest in the Content Browser.";
+        }
+    } else if (request.Setup==SetupOperation::Export) {
+        if (!m_Report.Success)
+            Report(Issue::Export, "Export could not finish", "Open Build Settings to check the destination, required files and tool setup.",0,{},m_Report.Operation);
+        else if (request.Review!=ReviewAction::None && m_BuildSettings.Review &&
+                 !m_BuildSettings.Review->Blockers.empty())
+            Report(Issue::Export,"Export needs attention",m_BuildSettings.Review->Blockers.front(),0,{},m_Report.Operation);
+        else Resolve(Issue::Export);
+    } else if (request.Completion==ToolCompletion::ReloadScripts) {
+        if (m_Report.Success) { Resolve(Issue::Build); Resolve(Issue::Reload); }
+        else Report(Issue::Build, "Build Scripts failed", "Check the first compiler error or tool setup. The previous module was kept.",0,{},m_Report.Operation);
+    }
+}
+
 void AuthoringPanel::RequestClose()
 {
     if (m_Documents.Pending())
@@ -752,9 +838,12 @@ void AuthoringPanel::RequestClose()
         return;
     }
     Guard(OperationIntent::CloseEditor,
-          []
+          [this]
           {
-              Application::Get().Close();
+              if (m_Editor.m_Studio.Busy()) {
+                  m_Editor.m_CloseAfterStill=true;
+                  m_Editor.m_Studio.Cancel();
+              } else Application::Get().Close();
               return true;
           });
 }
@@ -1025,12 +1114,10 @@ void AuthoringPanel::Menus()
                             ScriptEngine::IsInitialized() &&
                                 bool(Availability(EditorAction::ReloadScripts))))
             m_Editor.ReloadScripts();
-        if (ImGui::MenuItem("Export Game...", nullptr, false,
-                            bool(Availability(EditorAction::StartTool)) ||
-                                (m_Tools.Busy() && m_Tools.Request().Setup == SetupOperation::Export)))
-        {
+        if (ImGui::MenuItem("Build Settings...", nullptr, m_ShowExport, project))
             ShowSetupOperation(SetupOperation::Export);
-        }
+        if (ImGui::MenuItem("Export Game...", nullptr, false, project))
+            ShowSetupOperation(SetupOperation::Export);
         if (ImGui::MenuItem("Open Project Folder", nullptr, false, project))
             if (!FileDialogs::OpenPath(m_Editor.m_ProjectPath.parent_path().generic_u8string()))
                 m_Editor.ActionFailed("No application could open the project folder");
@@ -1046,6 +1133,8 @@ void AuthoringPanel::Menus()
             m_Editor.m_SceneHierarchyPanel.AddLocalLight(false);
         if (ImGui::MenuItem("Add Spot Light",nullptr,false,bool(Availability(EditorAction::EditScene))))
             m_Editor.m_SceneHierarchyPanel.AddLocalLight(true);
+        if (ImGui::MenuItem("Add Rectangle Light", nullptr, false, bool(Availability(EditorAction::EditScene))))
+            m_Editor.m_SceneHierarchyPanel.AddRectLight();
         if (ImGui::MenuItem("Duplicate Selected Subtree", "Ctrl+D", false,
                             bool(Availability(EditorAction::EditScene)) &&
                                 bool(m_Editor.m_SceneHierarchyPanel.GetSelectedEntity())))
@@ -1087,6 +1176,8 @@ void AuthoringPanel::Menus()
         if(m_Editor.m_ContentBrowserPanel)ImGui::MenuItem("Content Browser",nullptr,&m_Editor.m_ContentBrowserPanel->Visible);
         ImGui::MenuItem("Game view","G",&m_Editor.m_GameView);
         ImGui::MenuItem("Statistics",nullptr,&m_Editor.m_ShowStats);
+        if (ImGui::MenuItem("Render Studio",nullptr,m_Editor.m_Studio.Visible))
+            m_Editor.m_Studio.Open();
         if (ImGui::MenuItem("Diagnostics...", nullptr, m_ShowDiagnostics))
         {
             m_ShowDiagnostics = true;
@@ -1110,6 +1201,10 @@ void AuthoringPanel::Menus()
             m_ShowPrefab = !m_ShowPrefab;
             if (!m_ShowPrefab && m_ActiveDocument == EditorDocument::Prefab)
                 m_DocumentFocus = m_ActiveDocument = EditorDocument::Scene;
+        }
+        if (ImGui::MenuItem("Problems", nullptr, m_ShowProblems)) {
+            if (m_ShowProblems) m_ShowProblems=false;
+            else ShowProblems();
         }
         if (ImGui::MenuItem("Console", nullptr, m_Console.Visible))
             {if(m_Console.Visible)m_Console.Visible=false;else m_Console.Show();}
@@ -1279,7 +1374,7 @@ void AuthoringPanel::DeviceDiagnostics()
 {
     auto &caps = Renderer::GetCapabilities();
     if (ImGui::CollapsingHeader("Detected renderer (read-only)",ImGuiTreeNodeFlags_DefaultOpen)) {
-        PropertyUI::ReadOnly("api","Graphics API",Renderer::GetAPI()==RendererAPI::API::OpenGL?"OpenGL":"Metal 4");
+        PropertyUI::ReadOnly("api","Graphics API",Renderer::GetAPI()==RendererAPI::API::Metal?"Metal 4":"Unavailable");
         PropertyUI::ReadOnly("driver","API version / driver",caps.Driver.c_str());
         PropertyUI::ReadOnly("vendor", "Vendor", caps.Vendor.c_str());
         PropertyUI::ReadOnly("device", "Device", caps.Device.c_str());
@@ -1291,8 +1386,6 @@ void AuthoringPanel::DeviceDiagnostics()
         PropertyUI::ReadOnly("color-attachments","Color attachments",std::to_string(caps.MaxColorAttachments).c_str());
         PropertyUI::ReadOnly("draw-buffers","Draw buffers",std::to_string(caps.MaxDrawBuffers).c_str());
         PropertyUI::ReadOnly("samples","Device sample limit",std::to_string(caps.MaxSamples).c_str());
-        PropertyUI::ReadOnly("shader-binaries","GL SPIR-V specialization",caps.ShaderBinaries?"Supported":"Unavailable");
-        PropertyUI::ReadOnly("debug-output","GL debug callback",caps.DebugOutput?"Supported":"Unavailable");
         PropertyUI::ReadOnly("line-range","Line width range",(std::to_string(caps.MinLineWidth)+" to "+std::to_string(caps.MaxLineWidth)).c_str());
         if(ImGui::Button("Copy device report"))CopyDeviceReport();
 
@@ -1788,23 +1881,49 @@ void AuthoringPanel::Export()
 {
     if (!m_ShowExport || !Project::GetActive())
         return;
-    SetupWindow({548, 420});
-    if (!ImGui::Begin("Export Game", &m_ShowExport))
+    SetupWindow({780, 730});
+    if (!ImGui::Begin("Build Settings", &m_ShowExport))
     {
         ImGui::End();
         return;
     }
+
+    auto &settings = m_BuildSettings;
+    const auto *plan = settings.Review.get();
+    const auto &config = Project::GetActive()->GetConfig();
     const auto &identity = BuildIdentity::Current();
     const auto *target = identity.System == "macos" ? "macOS" : identity.System == "windows" ? "Windows" : "Linux";
-    ImGui::TextUnformatted(Project::GetActive()->GetConfig().Name.c_str());
-    ImGui::TextDisabled("%s · %s · Release", target, identity.Architecture.c_str());
-    ImGui::Spacing();
     const bool active = m_Tools.Busy() && m_Tools.Request().Setup == SetupOperation::Export;
+    const bool narrow = ImGui::GetContentRegionAvail().x < ImGui::GetFontSize() * 32;
+    if (plan && (settings.Epoch != Project::GetActive()->GetAssets()->Epoch() ||
+                 settings.Descriptor != m_Editor.m_ProjectFile.Original() ||
+                 settings.SDK != m_Preferences.SDK || settings.Python != m_Preferences.Python))
+        settings.Stale = true;
+
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextColored(PropertyUI::Emerald, "%s  /  %s  /  Release", target, identity.Architecture.c_str());
+    if (!narrow) ImGui::SameLine();
+    if (ImGui::Button("Project Settings..."))
+    {
+        if (!m_ShowProject) OpenProjectSettings();
+        ImGui::SetWindowFocus("Project Settings");
+    }
+    ImGui::TextWrapped("%s   ·   %s", config.DisplayName().c_str(), m_Editor.m_ProjectPath.filename().generic_u8string().c_str());
+    ImGui::TextWrapped("Startup   %s", config.StartScene.generic_u8string().c_str());
     ImGui::BeginDisabled(active);
+    const bool columns = !narrow && ImGui::BeginTable("package", 2, ImGuiTableFlags_NoSavedSettings);
+    if (columns)
+    {
+        ImGui::TableSetupColumn("Archive", ImGuiTableColumnFlags_WidthStretch, 0.28f);
+        ImGui::TableSetupColumn("Destination", ImGuiTableColumnFlags_WidthStretch, 0.72f);
+        ImGui::TableNextColumn();
+    }
     ImGui::TextUnformatted("Package name");
     ImGui::SetNextItemWidth(-1);
     ImGui::InputText("##package-name", &m_PackageName);
-    SetupPathField("Destination", m_ExportPath, "Choose where to save the archive");
+    if (columns) ImGui::TableNextColumn();
+    SetupPathField("Destination", m_ExportPath, "Choose a folder outside the project");
+    if (columns) ImGui::EndTable();
     ImGui::EndDisabled();
 
     const auto alphanumeric = [](char c)
@@ -1815,42 +1934,242 @@ void AuthoringPanel::Export()
                       std::all_of(m_PackageName.begin(), m_PackageName.end(),
                                   [&](char c) { return alphanumeric(c) || c == '_' || c == '-'; });
     const auto destination = Path(m_ExportPath);
-    const bool valid = destination.is_absolute() && name;
-    if (!identity.ExportSupported)
+    const bool migration = RendererPolicy::RequiresMigration(Project::GetActive()->GetRendererRequests());
+    if (migration)
+        PropertyUI::Validation("Migrate retired OpenGL settings in Project Settings before exporting.");
+    else if (!identity.ExportSupported)
         PropertyUI::Validation("Standalone export is unavailable on this target.");
     else if (!name)
         PropertyUI::Validation("Start with a letter or digit. Use letters, digits, hyphens or underscores.");
     else if (!destination.is_absolute() && !m_ExportPath.empty())
         PropertyUI::Validation("Choose an absolute destination.");
 
-    ImGui::Spacing();
-    const auto *report = SetupReport(SetupOperation::Export);
-    const bool sameInputs = report && report->Request.PackageName == m_PackageName &&
-                            report->Request.Artifact.parent_path() == destination;
-    const bool recoveryPrimary = ToolStatus(SetupOperation::Export, sameInputs);
-    if (!active && report && !sameInputs && report->Operation == m_PinnedSetupOperation)
+    ImGui::Separator();
+    ImGui::TextWrapped("Saved files only. Export rebuilds assigned scripts. Declare paths loaded by script below.");
+    if (plan)
     {
-        if (ImGui::Button("Use attempted inputs"))
+        ImGui::TextWrapped("%zu files  /  ~%.2f MiB unpacked  /  %zu blockers", plan->Included,
+                           double(plan->Bytes) / 1048576.0, std::max(plan->Blockers.size(), plan->Ambiguous));
+        if (!settings.Stale && !plan->Blockers.empty())
+            PropertyUI::Validation(plan->Blockers.front().c_str());
+        if (plan->Blockers.size() > 1 && ImGui::TreeNode("All blockers"))
         {
-            m_PackageName = report->Request.PackageName;
-            m_ExportPath = report->Request.Artifact.parent_path().generic_u8string();
+            for (const auto &message : plan->Blockers) ImGui::TextWrapped("%s", message.c_str());
+            ImGui::TreePop();
         }
+        if (settings.Stale) PropertyUI::Validation("Review is stale. Refresh before saving or exporting.");
+        else if (!plan->Ambiguous && plan->Blockers.empty())
+            ImGui::TextWrapped("%s", plan->Saved ? "Selection saved. Inputs are verified again on export." :
+                                                  "Review the changes and save this selection to export.");
     }
-    if (!active && !(sameInputs && report->Success))
+    const auto *report = SetupReport(SetupOperation::Export);
+    const bool sameInputs = report && report->Request.Review == ReviewAction::None &&
+                            report->Request.PackageName == m_PackageName &&
+                            report->Request.Artifact.parent_path() == destination;
+    const bool ready = plan && !settings.Stale && !plan->Ambiguous && plan->Blockers.empty();
+    if (!active)
     {
-        ImGui::BeginDisabled(!valid || !identity.ExportSupported || !Availability(EditorAction::StartTool));
-        const char *action = sameInputs ? "Retry" : "Export";
-        if (recoveryPrimary ? ImGui::Button(action) : PropertyUI::PrimaryButton(action))
+        const bool canStart = identity.ExportSupported && name && !migration && Availability(EditorAction::StartTool);
+        ImGui::BeginDisabled(!canStart);
+        const char *refresh = !plan ? "Review files" : "Refresh";
+        if (!ready ? PropertyUI::PrimaryButton(refresh) : ImGui::Button(refresh))
+            StartSetup(SetupOperation::Export, m_PackageName, destination, ReviewAction::Refresh);
+        PropertyUI::WrapButton("Save selection");
+        const bool save = ready && !plan->Saved;
+        ImGui::BeginDisabled(!save);
+        if (save ? PropertyUI::PrimaryButton("Save selection") : ImGui::Button("Save selection"))
+            StartSetup(SetupOperation::Export, m_PackageName, destination, ReviewAction::Save);
+        ImGui::EndDisabled();
+        if (settings.Editing)
+        {
+            PropertyUI::WrapButton("Revert");
+            if (ImGui::Button("Revert"))
+            {
+                settings.Editing = false;
+                settings.Stale = true;
+                StartSetup(SetupOperation::Export, m_PackageName, destination, ReviewAction::Refresh);
+            }
+        }
+        const char *action = sameInputs && !report->Success ? "Retry" : "Export";
+        PropertyUI::WrapButton(action);
+        const bool canExport = ready && plan->Saved && destination.is_absolute() && !(sameInputs && report->Success);
+        ImGui::BeginDisabled(!canExport);
+        if (canExport ? PropertyUI::PrimaryButton(action) : ImGui::Button(action))
         {
             const auto packageName = m_PackageName;
             Guard(OperationIntent::Export, [this, packageName, destination]
             {
+                // A guard save changes the bytes the user just reviewed.
+                if (!m_Documents.Results().empty())
+                    return StartSetup(SetupOperation::Export, packageName, destination, ReviewAction::Refresh);
                 return StartSetup(SetupOperation::Export, packageName, destination);
             });
         }
         ImGui::EndDisabled();
+        ImGui::EndDisabled();
     }
+    ToolStatus(SetupOperation::Export, sameInputs);
+    if (!active && report && !sameInputs && report->Request.Review == ReviewAction::None &&
+        report->Operation == m_PinnedSetupOperation && ImGui::Button("Use attempted inputs"))
+    {
+        m_PackageName = report->Request.PackageName;
+        m_ExportPath = report->Request.Artifact.parent_path().generic_u8string();
+    }
+    if (!active && report && !report->Success && m_Report.Operation == report->Operation &&
+        report->Outcome == ToolOutcome::Failed && report->Recovery == ToolRecovery::Retry)
+    {
+        const auto start = m_Report.Output.rfind("Hazel: ");
+        if (start != std::string::npos) PropertyUI::Validation(m_Report.Output.c_str() + start);
+    }
+    BuildContents();
     ImGui::End();
+}
+void AuthoringPanel::BuildContents()
+{
+    auto &settings = m_BuildSettings;
+    const auto *plan = settings.Review.get();
+    const bool busy = m_Tools.Busy();
+    ImGui::Separator();
+    if (!plan)
+    {
+        ImGui::TextWrapped("Review files to inspect dependencies and choose additional scenes or files. "
+                           "Review does not build scripts or save documents.");
+        if (settings.Stale && !busy && ImGui::Button("Review without saved choices"))
+        {
+            settings.Include.clear();
+            settings.Exclude.clear();
+            settings.Editing = true;
+            StartSetup(SetupOperation::Export, m_PackageName, Path(m_ExportPath), ReviewAction::Refresh);
+        }
+        return;
+    }
+    ImGui::BeginDisabled(busy);
+    ImGui::TextUnformatted("Dynamic content");
+    const float width = ImGui::GetContentRegionAvail().x;
+    const float includeWidth = ImGui::CalcTextSize("Include").x + ImGui::GetStyle().FramePadding.x * 2;
+    const bool stack = width < ImGui::GetFontSize() * 19;
+    ImGui::SetNextItemWidth(stack ? -1.f : width - includeWidth - ImGui::GetStyle().ItemSpacing.x);
+    const bool submit = ImGui::InputTextWithHint("##dynamic", "Assets/Scenes/Level.hazel", &settings.Path,
+                                                 ImGuiInputTextFlags_EnterReturnsTrue);
+    if (!stack) ImGui::SameLine();
+    ImGui::BeginDisabled(settings.Path.empty());
+    if ((ImGui::Button("Include") || submit) && !settings.Path.empty())
+    {
+        settings.Choose(settings.Path, true);
+        settings.Path.clear();
+    }
+    ImGui::EndDisabled();
+    if (!settings.Include.empty() || !settings.Exclude.empty())
+    {
+        const auto count = settings.Include.size() + settings.Exclude.size();
+        if (ImGui::TreeNode("dynamic-choices", "%zu choices%s", count, settings.Editing ? " (draft)" : ""))
+        {
+            for (auto *choices : {&settings.Include, &settings.Exclude})
+            {
+                for (auto it = choices->begin(); it != choices->end();)
+                {
+                    ImGui::PushID(it->c_str());
+                    const bool reset = ImGui::SmallButton("Remove");
+                    ImGui::SameLine();
+                    ImGui::TextWrapped("%s   %s", choices == &settings.Include ? "Include" : "Exclude", it->c_str());
+                    ImGui::PopID();
+                    if (reset)
+                    {
+                        it = choices->erase(it);
+                        settings.Stale = settings.Editing = true;
+                    }
+                    else ++it;
+                }
+            }
+            if (ImGui::Button("Clear choices"))
+            {
+                settings.Include.clear();
+                settings.Exclude.clear();
+                settings.Stale = settings.Editing = true;
+            }
+            ImGui::TreePop();
+        }
+    }
+    ImGui::EndDisabled();
+
+    const float comboWidth = ImGui::GetFontSize() * 9;
+    ImGui::SetNextItemWidth(stack ? -1.f : comboWidth);
+    settings.Refilter |= ImGui::Combo("##filter", &settings.Filter,
+                                      "Included\0Decide\0Changes\0Excluded\0All files\0");
+    if (!stack) ImGui::SameLine();
+    ImGui::SetNextItemWidth(-1);
+    settings.Refilter |= ImGui::InputTextWithHint("##search", "Search path or reason", &settings.Search);
+    if (settings.Refilter)
+    {
+        settings.Matches.clear();
+        const auto matches = [&](const std::string &text) {
+            return ImStristr(text.c_str(), nullptr, settings.Search.c_str(), nullptr) != nullptr;
+        };
+        for (size_t index = 0; index < plan->Files.size(); ++index)
+        {
+            const auto &file = plan->Files[index];
+            if ((settings.Filter == 0 && index >= plan->Included) ||
+                (settings.Filter == 1 && !file.Ambiguous) ||
+                (settings.Filter == 2 && file.Change.empty()) ||
+                (settings.Filter == 3 && file.Kind != "excluded" && !file.Ambiguous))
+                continue;
+            if (settings.Search.empty() || matches(file.Source) || matches(file.Destination) || matches(file.Reason))
+                settings.Matches.push_back(static_cast<int>(index));
+        }
+        settings.Selected = settings.Matches.empty() ? -1 : settings.Matches.front();
+        settings.Refilter = false;
+    }
+    const float line = ImGui::GetTextLineHeightWithSpacing();
+    if (ImGui::BeginChild("Game files", {0, std::max(line * 4, ImGui::GetContentRegionAvail().y - line * 5)}, true))
+    {
+        if (settings.Matches.empty()) ImGui::TextWrapped("No matching files");
+        ImGuiListClipper clipper;
+        clipper.Begin(static_cast<int>(settings.Matches.size()), line);
+        while (clipper.Step())
+            for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; ++row)
+            {
+                const int id = settings.Matches[row];
+                const auto &file = plan->Files[id];
+                ImGui::PushID(id);
+                if (ImGui::Selectable("##entry", settings.Selected == id)) settings.Selected = id;
+                ImGui::SameLine();
+                const auto &label = file.Change.empty() ? file.Kind : file.Change;
+                ImGui::TextColored(file.Ambiguous ? ImVec4{1.f,.7f,.4f,1.f} : PropertyUI::Emerald, "%s", label.c_str());
+                ImGui::SameLine(ImGui::GetFontSize() * 5.2f);
+                ImGui::TextUnformatted((file.Source.empty() ? file.Destination : file.Source).c_str());
+                ImGui::PopID();
+            }
+    }
+    ImGui::EndChild();
+    if (settings.Selected >= 0)
+    {
+        const auto &file = plan->Files[settings.Selected];
+        if (file.Ambiguous)
+        {
+            ImGui::BeginDisabled(busy);
+            if (ImGui::Button("Include file")) settings.Choose(file.Source, true);
+            PropertyUI::WrapButton("Exclude file");
+            if (ImGui::Button("Exclude file")) settings.Choose(file.Source, false);
+            if (settings.Include.count(file.Source)) ImGui::TextUnformatted("Marked for inclusion");
+            if (settings.Exclude.count(file.Source)) ImGui::TextUnformatted("Marked for exclusion");
+            ImGui::EndDisabled();
+        }
+        if (!file.Source.empty())
+            ImGui::TextWrapped("%s   %s", file.Root.empty() ? "Project" : file.Root.c_str(), file.Source.c_str());
+        if (file.Kind == "removed")
+            ImGui::TextWrapped("Removed   %s", file.Destination.c_str());
+        else if (!file.Destination.empty())
+            ImGui::TextWrapped("%s   %llu bytes   %s", file.Kind.c_str(),
+                               static_cast<unsigned long long>(file.Bytes), file.Destination.c_str());
+        ImGui::TextWrapped("%s", file.Reason.c_str());
+    }
+    if (ImGui::TreeNode("Details"))
+    {
+        ImGui::TextWrapped("Plan   %s", plan->ID.c_str());
+        if (settings.Selected >= 0 && !plan->Files[settings.Selected].Digest.empty())
+            ImGui::TextWrapped("Input SHA-256   %s", plan->Files[settings.Selected].Digest.c_str());
+        ImGui::TreePop();
+    }
 }
 void AuthoringPanel::OpenScript(const std::filesystem::path &path)
 {
@@ -2245,6 +2564,7 @@ void AuthoringPanel::Render()
     ApplyDocumentFocus();
     m_Console.ExitRequested = m_ExitAfterJob;
     m_Console.CapturePreferenceAvailable = m_PreferenceRecovery.empty();
+    DrawProblems();
     m_Console.Render();
     if (m_Editor.m_Console->CaptureLevel != m_Console.CaptureLevel)
     {

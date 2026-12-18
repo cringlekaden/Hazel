@@ -1,8 +1,10 @@
 #include "hzpch.h"
+#include "RuntimeReadiness.h"
 #include "Hazel/Text/TextSpanSerialization.h"
 #include "Hazel/UI/UIStyleApplication.h"
 #include "Hazel/Core/OperationProgress.h"
 #include "Hazel/Assets/ImportedAsset.h"
+#include "Hazel/Assets/ImportedAssetAudit.h"
 #include <cmath>
 #include "SceneSerializer.h"
 
@@ -425,6 +427,19 @@ namespace Hazel {
         };
         writeLocal(PointLightComponent{}, "PointLightComponent");
         writeLocal(SpotLightComponent{}, "SpotLightComponent");
+        if (entity.HasComponent<RectLightComponent>())
+        {
+            const auto &light = entity.GetComponent<RectLightComponent>();
+            light.Validate();
+            out << YAML::Key << "RectLightComponent" << YAML::Value << YAML::BeginMap
+                << YAML::Key << "Color" << YAML::Value << light.Color
+                << YAML::Key << "Intensity" << YAML::Value << light.Intensity
+                << YAML::Key << "Enabled" << YAML::Value << light.Enabled
+                << YAML::Key << "Width" << YAML::Value << light.Width
+                << YAML::Key << "Height" << YAML::Value << light.Height
+                << YAML::Key << "NormalizePower" << YAML::Value << light.NormalizePower
+                << YAML::Key << "CastShadows" << YAML::Value << light.CastShadows << YAML::EndMap;
+        }
         if (entity.HasComponent<ReflectionProbeComponent>())
         {
             out << YAML::Key << "ReflectionProbeComponent" << YAML::Value;
@@ -617,6 +632,7 @@ namespace Hazel {
 
     void SceneSerializer::Serialize(const std::string& filepath) {
         auto text=SerializeText();
+        FileDocument::Admit(text.size());
         FileSystem::WriteFileAtomically(std::filesystem::u8path(filepath), [&](std::ostream& stream) { stream << text; });
 	}
 
@@ -848,6 +864,9 @@ namespace Hazel {
                 };
                 readLocal(PointLightComponent{}, "PointLightComponent");
                 readLocal(SpotLightComponent{}, "SpotLightComponent");
+                if (auto node = entity["RectLightComponent"])
+                    static_cast<RectLight &>(deserializedEntity.AddComponent<RectLightComponent>()) =
+                        DocumentSchema::ReadRectLight(node);
                 if (auto node = entity["ReflectionProbeComponent"])
                     static_cast<ReflectionProbe &>(deserializedEntity.AddComponent<ReflectionProbeComponent>()) =
                         ReadReflectionProbe(node);
@@ -950,6 +969,9 @@ namespace Hazel {
 		}
 
         OperationProgress::Report("Validate hierarchy and physics");staged->RebuildChildren();staged->ValidateHierarchy();staged->ValidateUI(resources==ResourceLoading::Resolve,false);
+        try { staged->ValidateRectLights(prefabDocument); }
+        catch (const ReadinessError &error) { m_Report.Problems.push_back({error.EntityID, error.Component, error.what(), {}}); }
+        catch (const std::runtime_error &error) { m_Report.Problems.push_back({0, "Rectangle lights", error.what(), {}}); }
         // Keep authored references repairable. Runtime Start/Save/export remain strict;
         // Edit previews use the service's safe missing-part/group behavior.
         try{staged->ValidateUIControls();}catch(const std::exception &error){m_Report.Problems.push_back({0,"UI controls",error.what(),{}});}
@@ -1021,6 +1043,7 @@ namespace Hazel {
         {
             using BindingKey = std::pair<std::filesystem::path, std::map<uint64_t, std::filesystem::path>>;
             std::map<BindingKey, std::string> checked;
+            SceneMeshReader reader;
             for (auto handle : staged->GetAllEntitiesWith<MeshRendererComponent>())
             {
                 Entity entity(handle, staged.get());
@@ -1035,7 +1058,7 @@ namespace Hazel {
                             throw std::runtime_error("Mesh renderer is unassigned; select a .hmesh asset");
                         // Scene loading checks the selected mesh and material slots.
                         // Packaging separately validates every accepted import output.
-                        const auto mesh = ReadMeshAsset(m_AssetRoot, binding.Mesh);
+                        const auto mesh = reader.Read(m_AssetRoot, binding.Mesh);
                         if (!binding.Materials.empty())
                             ValidateMeshAssignment(m_AssetRoot, mesh, {});
                         ValidateMeshAssignment(m_AssetRoot, mesh, binding.Materials);
@@ -1076,7 +1099,8 @@ namespace Hazel {
 		m_Scene->m_Registry.each([&](auto id) { oldEntities.emplace_back(id, m_Scene.get()); });
 		for (auto entity : oldEntities) m_Scene->DestroyEntity(entity);
         m_Scene->ResetUI();
-		m_Scene->m_Registry = std::move(staged->m_Registry);
+		m_Scene->InvalidateRenderScene();
+        m_Scene->m_Registry = std::move(staged->m_Registry);
 		m_Scene->m_EntityMap = std::move(staged->m_EntityMap);
         // A same-Scene document replacement must never reuse authoring lifetime
         // tokens from either the old content or the staging Scene.

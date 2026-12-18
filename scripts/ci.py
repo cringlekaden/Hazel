@@ -1,4 +1,4 @@
-"""Run the same dispatcher and package acceptance commands locally and on Actions."""
+"""Run the same dispatcher and validation commands locally and on Actions."""
 import os
 from pathlib import Path
 import platform
@@ -16,11 +16,10 @@ def report(message):
             print(message, file=summary)
 
 
-def dispatch(*args, graphics=False, **env):
-    prefix = ['xvfb-run', '-a', '-s', '-screen 0 1600x1000x24 -noreset'] if graphics and hz.SYSTEM == 'linux' else []
-    command = [*prefix, sys.executable, hz.ROOT/'scripts/hazel.py', *args]
+def dispatch(*args):
+    command = [sys.executable, hz.ROOT/'scripts/hazel.py', *args]
     report('- Running `python scripts/hazel.py ' + ' '.join(map(str, args)) + '`')
-    subprocess.run(command, check=True, env={**os.environ, **env})
+    subprocess.run(command, check=True)
 
 
 def build(config):
@@ -38,55 +37,65 @@ def build(config):
         report('Windows SDKs ' + str([p.name for p in (Path(os.environ['ProgramFiles(x86)'])/'Windows Kits/10/Include').iterdir()]))
     else:
         subprocess.run(['g++', '-v'], check=True)
-        subprocess.run(['pkg-config', '--modversion', 'gtk+-3.0', 'gl'], check=True)
+        subprocess.run(['pkg-config', '--modversion', 'gtk+-3.0'], check=True)
     dispatch('setup', '--config', config, '--tests')
 
 
-def smoke(app, directory, backend, working, project=None, **env):
-    command = [directory/(app+hz.EXECUTABLE_SUFFIX), '--smoke-test', '--'+backend]
-    if project:
-        command += ['--project', project]
+def smoke(app, directory, working, project, *, conflict=False):
+    import hashlib
+    from macos import test_launch
+
+    run = working/app
+    run.mkdir(mode=0o700)
+    env = test_launch.environment(run)
+    binary = directory/app
+    digest = hashlib.sha256(binary.read_bytes()).hexdigest()
+    hz.copy_changed(binary, run/app)
+    args = ['--smoke-test', '--metal', '--project', project]
     if app == 'Hazelnut':
-        command.append('--no-restore')
-    if hz.SYSTEM == "linux":
-        command = ["xvfb-run", "-a", *command]
-    result = subprocess.run(command, cwd=working, timeout=180, stdout=subprocess.PIPE,
-                            stderr=subprocess.STDOUT, text=True, errors='replace',
-                            env={**(env or os.environ), 'HAZEL_DATA': str(working/'profile'),
-                                 'HAZEL_SAVE_ROOT': str(working/'saves')})
+        args.append('--no-restore')
+    if conflict:
+        args.append('--automatic')
+    else:
+        hz.copy_tree(directory/'Resources', run/'Resources')
+        if app == 'Hazelnut':
+            hz.copy_changed(directory/'HazelProject', run/'HazelProject')
+    command = test_launch.command(run/app, digest, working, project, env, args)
+    result = subprocess.run(command, cwd=working, timeout=30 if conflict else 180, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, text=True, errors='replace', env=env)
+    if conflict:
+        if result.returncode != 1 or 'backend' not in result.stdout or 'Creating window' in result.stdout:
+            raise RuntimeError(f'{app} conflicting backend check failed: {result.stdout}')
+        report(f'- {app} rejected conflicting backend requests before window creation')
+        return
     print(result.stdout)
-    active = 'Metal 4' if backend == 'metal' else 'OpenGL'
-    if result.returncode or 'SMOKE PASS: application teardown completed' not in result.stdout or 'active '+active not in result.stdout:
-        raise RuntimeError(f'{app} {backend} smoke failed')
-    report(f'- {app} passed explicit {active} startup, presentation and teardown')
+    if result.returncode or 'SMOKE PASS: application teardown completed' not in result.stdout or 'active Metal 4' not in result.stdout:
+        raise RuntimeError(f'{app} Metal 4 smoke failed')
+    report(f'- {app} passed explicit Metal 4 startup, presentation and teardown')
 
 
 def apple(config):
-    from internal.game_tests import model_tests
+    # Verify the completed post-build before any test can restage it.
+    subprocess.run([sys.executable, 'scripts/macos/verify_shaders.py', '--config', config], check=True)
+    subprocess.run([sys.executable, 'scripts/macos/test_launch.py'], check=True)
+    subprocess.run([sys.executable, '-m', 'internal.export_archive_checks'], cwd=hz.ROOT/'scripts', check=True)
     from internal.testing.projects import snapshot
-    model_tests(config)
     # Both product parsers run even on a VM without accelerated drawables.
     with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp).resolve()
+        project = snapshot('Starters/Starter3D', root/'project', 'Starter3D.hproj')
         for app in ('Hazelnut', 'Nutella'):
-            binary = hz.binaries(config)/app/app
-            result = subprocess.run([binary, '--opengl', '--metal'], cwd=tmp, text=True,
-                                    capture_output=True, timeout=30,
-                                    env={**os.environ, 'HAZEL_DATA': tmp, 'HAZEL_SAVE_ROOT': tmp})
-            message = result.stdout + result.stderr
-            if result.returncode != 1 or 'backend' not in message or 'Creating window' in message:
-                raise RuntimeError(f'{app} conflicting backend check failed: {message}')
-            report(f'- {app} rejected conflicting backend requests before window creation')
-    capabilities = subprocess.check_output(['swift', '-Xcc', '-DGL_SILENCE_DEPRECATION', 'scripts/macos/ci_graphics.swift'], text=True)
+            smoke(app, hz.binaries(config)/app, root, project, conflict=True)
+    capabilities = subprocess.check_output(['swift', 'scripts/macos/ci_graphics.swift'], text=True)
     report(capabilities + '\nMetalFX execution, visual quality and timing are unqualified.')
-    for backend in ('opengl', 'metal'):
-        if backend not in capabilities.splitlines():
-            report(f'::warning::{backend} accelerated context unavailable. No drawable or rendered product coverage for this backend.')
-            continue
-        with tempfile.TemporaryDirectory() as folder:
-            root = Path(folder)
-            project = snapshot('Starters/Starter3D', root/'project', 'Starter3D.hproj')
-            for app in ('Hazelnut', 'Nutella'):
-                smoke(app, hz.binaries(config)/app, backend, root, project)
+    if 'metal' not in capabilities.splitlines():
+        report('::warning::Metal 4 unavailable. No drawable or rendered product coverage.')
+        return
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder).resolve()
+        project = snapshot('Starters/Starter3D', root/'project', 'Starter3D.hproj')
+        for app in ('Hazelnut', 'Nutella'):
+            smoke(app, hz.binaries(config)/app, root, project)
 
 
 def test(config):
@@ -95,36 +104,17 @@ def test(config):
     if config == 'Release':
         from internal.branding_checks import check_identity
         check_identity()
+    from internal.game_tests import model_tests
+    model_tests(config)
     if hz.SYSTEM == 'macos':
         apple(config)
-        return
-    dispatch('test-games', *args, '--profile', 'software', graphics=True)
-    dispatch('test', *args, '--profile', 'software', '--suite', 'graphics', graphics=True)
-    dispatch('test', *args, '--profile', 'gl41', '--suite', 'graphics', graphics=True,
-             HAZEL_FINAL_UI_PROJECT=str(hz.ROOT/'tests/fixtures/Tutorial/Tutorial.hproj'))
-
-
-def package(config):
-    from internal.preview import publish
-    if config != 'Release' or hz.SYSTEM == 'macos':
-        raise ValueError('Preview packaging requires Windows or Linux Release')
-    dispatch('package')
-    for profile in ('software', 'gl41'):
-        dispatch('test-packages', '--profile', profile, graphics=True)
-    from internal.game_tests import PROJECTS
-    for name, project in PROJECTS.items():
-        dispatch('package', '--app', 'Nutella', '--project', project, '--name', name, '--output', 'dist/games')
-    for profile in ('software', 'gl41'):
-        dispatch('test-games', '--config', config, '--packages', '--profile', profile, graphics=True)
-    dispatch('package-tooling')
-    publish(report)
 
 
 if __name__ == '__main__':
     os.chdir(hz.ROOT)
     phase, configuration = sys.argv[1:]
     try:
-        {'build': build, 'test': test, 'package': package}[phase](configuration)
+        {'build': build, 'test': test}[phase](configuration)
     except Exception as exc:
         report(f'::error::{phase} failed: {exc}')
         raise

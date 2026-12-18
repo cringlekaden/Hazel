@@ -42,28 +42,17 @@ static void UIStyleSceneChecks(const std::filesystem::path &directory)
     input.Mouse = {399, 299};
     s->UpdateUIInput(input);
     s->UpdateUIInput(input);
-    auto target = Framebuffer::Create(
-        {400,
-         300,
-         {{FramebufferTextureFormat::RGBA8, FramebufferTextureFormat::RED_INTEGER,
-           FramebufferTextureFormat::Depth}}});
+    auto target=MakeNativeTestFramebuffer(400,300);
     auto paint = [&] {
         target->Bind();
-        RenderCommand::SetClearColor({0, 0, 0, 1});
-        RenderCommand::Clear();
-        target->ClearAttachment(1, -1);
-        s->OnUpdateRuntime(0);
+        target->Clear({0,0,0,1});
+        s->OnUpdateRuntime(0,nullptr,target);
+        FinishNativeTestFramebuffer(target);
     };
     auto pixel = [&](uint64_t id, int dx = 1, int dy = 1) {
-        auto n = s->GetUISnapshot().Find(id);
-        std::array<uint8_t, 4> rgba{};
-        GLint saved;
-        glGetIntegerv(GL_READ_BUFFER, &saved);
-        glReadBuffer(GL_COLOR_ATTACHMENT0);
-        glReadPixels(int(n->Bounds.Position.x) + dx, 300 - int(n->Bounds.Position.y) - dy, 1, 1,
-                     GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
-        glReadBuffer(saved);
-        return rgba;
+        const auto n=s->GetUISnapshot().Find(id);
+        return NativeTestColorBytes(target->ReadColorPixel(0,int(n->Bounds.Position.x)+dx,
+            300-int(n->Bounds.Position.y)-dy));
     };
     paint();
     auto inherited = pixel(500), overridden = pixel(501);
@@ -115,7 +104,7 @@ static void UIStyleSceneChecks(const std::filesystem::path &directory)
     Check(FileDocument::Read(folder / "Shared.hstyle") == good,
           "Style repair did not restore the exact accepted bytes");
     assets->Reload("Shared.hstyle");
-    target->Unbind();
+
     s->SetUITextEntry(500, "Live value");
     Check(s->FocusUI(500), "Styled input focus failed");
     input.Events = {{UIAction::Accept, true}, {UIAction::Accept, false}};
@@ -170,7 +159,7 @@ static void UIStyleSceneChecks(const std::filesystem::path &directory)
           "Variant repair changed accepted style line endings");
     assets->Reload("Shared.hstyle");
     paint();
-    target->Unbind();
+
     // Every declared variant contributes families, faces/notices and state images.
     std::filesystem::copy_file(Resources::Resolve("fonts/opensans/OpenSans-Regular.ttf"),
                                folder / "Face.ttf");
@@ -231,7 +220,7 @@ static void UIStyleSceneChecks(const std::filesystem::path &directory)
     UIImageVisual visual;
     Check(s->GetUIImageVisual(500, visual) && visual.SourceSize == glm::vec2(4),
           "Style atlas image bypassed the fitted-image/region-size path");
-    target->Unbind();
+
     auto sliced = s->CreateEntityWithUUID(600,"Inherited slice image");
     s->Reparent(sliced,s->GetEntityByUUID(100),TransformPolicy::KeepLocal);
     auto& slicedRect=sliced.AddComponent<UIRectComponent>();slicedRect.Offset={320,220};slicedRect.FixedSize={40,40};
@@ -239,13 +228,13 @@ static void UIStyleSceneChecks(const std::filesystem::path &directory)
     auto& slicedStyle=sliced.AddComponent<UIAppearanceComponent>();slicedStyle.Styled=true;slicedStyle.Selection={"Shared.hstyle","Control"};
     s->ValidateUI();paint();
     Check(target->ReadPixel(1,340,60)==int(uint32_t(sliced)),"Styled nine-slice did not preserve actual image geometry/picking");
-    target->Unbind();
+
     auto sliceSelection=s->GetUIStyle(600);bool badSlice=false;
     try{s->SetUIStyle(600,{{},"Control"});}catch(const std::exception&){badSlice=true;}
     Check(badSlice&&s->GetUIStyle(600)==sliceSelection,"Style assignment published an incompatible nine-slice composition");
     file.Draft().Variants[0].Values.Slice.Borders=glm::vec4(3);file.Changed();file.Save();paint();
     Check(target->ReadPixel(1,340,60)==int(uint32_t(sliced))&&!s->GetUIDiagnostics().ControlProblem.empty(),"Invalid native/reloaded slice took down unaffected UI instead of diagnosed unsliced fallback");
-    file.Draft().Variants[0].Values.Slice.Borders=glm::vec4(1);file.Changed();file.Save();paint();target->Unbind();
+    file.Draft().Variants[0].Values.Slice.Borders=glm::vec4(1);file.Changed();file.Save();paint();
     s->OnRuntimeStop();
     SceneSerializer(s).Serialize((folder/"StyledSlice.hazel").generic_u8string());
     (void)AuditSpriteAssets(folder,{"StyledSlice.hazel"});
@@ -320,10 +309,11 @@ static void UIStyleSceneChecks(const std::filesystem::path &directory)
     auto& nativeStyle=primitive.AddComponent<UIAppearanceComponent>();nativeStyle.Styled=true;nativeStyle.Overrides=UIStyleBit(UIStyleGroup::Image)|UIStyleBit(UIStyleGroup::Background);
     auto& nativeButton=primitive.AddComponent<UIButtonComponent>();nativeButton.Interactable=false;nativeButton.Colors.fill(glm::vec4(1));
     nativeStyle.Overrides|=UIStyleBit(UIStyleGroup::States);
-    native->OnRuntimeStart();target->Bind();RenderCommand::SetClearColor({0,0,0,1});RenderCommand::Clear();target->ClearAttachment(1,-1);native->OnUpdateRuntime(0);
-    std::array<uint8_t,4> nativePixel{};GLint read;glGetIntegerv(GL_READ_BUFFER,&read);glReadBuffer(GL_COLOR_ATTACHMENT0);glReadPixels(20,280,1,1,GL_RGBA,GL_UNSIGNED_BYTE,nativePixel.data());glReadBuffer(read);
+    native->OnRuntimeStart();target->Bind();target->Clear({0,0,0,1});
+    native->OnUpdateRuntime(0,nullptr,target);FinishNativeTestFramebuffer(target);
+    const auto nativePixel=NativeTestColorBytes(target->ReadColorPixel(0,20,280));
     Check(nativePixel[0]>250&&nativePixel[1]<3&&nativePixel[2]<3&&target->ReadPixel(1,20,280)==int(uint32_t(primitive)),"Styled native texture override lost ownership without project assets");
-    target->Unbind();
+
     auto broken=native->CreateEntity("Rejected appearance target");native->Reparent(broken,canvas,TransformPolicy::KeepLocal);
     auto& brokenRect=broken.AddComponent<UIRectComponent>();brokenRect.FixedSize.x=std::numeric_limits<float>::quiet_NaN();
     bool assignmentRejected=false;try{native->SetUIStyle(broken.GetUUID(),{{},"Control"});}catch(const std::exception&){assignmentRejected=true;}

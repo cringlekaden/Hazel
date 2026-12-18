@@ -67,6 +67,9 @@ namespace Hazel
             get => InternalCalls.CameraComponent_GetOrthographicSize(Entity.CheckedID);
             set => InternalCalls.CameraComponent_SetOrthographicSize(Entity.CheckedID, value);
         }
+        /// Zero seconds cuts even when already active. Different projections cut immediately.
+        public bool Activate(float seconds = 0) => InternalCalls.CameraComponent_Activate(Entity.CheckedID, seconds);
+        public void SetFlare(float strength, bool soft) => InternalCalls.CameraComponent_Flare(Entity.CheckedID, strength, soft);
         public float AspectRatio => InternalCalls.CameraComponent_GetAspectRatio(Entity.CheckedID);
     }
 

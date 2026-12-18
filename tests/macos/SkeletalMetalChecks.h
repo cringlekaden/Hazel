@@ -70,7 +70,7 @@ static int SkeletalMetalChecks(const std::filesystem::path &output, const std::f
     receiverGeometry->Indices = {0,1,2,0,2,3};
     receiverGeometry->Primitives.push_back({1, 0, 6, 0, {}});
     receiverGeometry->UpdateBounds();
-    Ref<const GeometryData> previous;
+    Ref<const SkinPose> previous;
     double previousTime = 0;
     for (double time : {0., std::nextafter(1., 0.), 1., 1.5})
     {
@@ -95,12 +95,26 @@ static int SkeletalMetalChecks(const std::filesystem::path &output, const std::f
         draw.PreviousPose = previous;
         draw.PreviousValid = bool(previous);
         draw.PreviousWorld = world;
+        // This numerical oracle deliberately substitutes materials and a
+        // synthetic receiver. Do not claim either as a published instance.
+        frame.Revision.reset();
+        draw.Instance = {};
+        draw.InstanceContent = 0;
+        draw.Topology = {};
+        draw.Bindings.clear();
         frame.Meshes = {draw};
         frame.PreviousViewProjection = camera.ViewProjection;
         target->Bind();
         target->Clear({0, 0, 0, 0});
+        const auto before = Backend().GraphStats();
         Renderer3D::Render(frame, false, false, true);
         const auto motion = capture();
+        const auto after = Backend().GraphStats();
+        if (previous) Check(after.PreviousBytes-before.PreviousBytes == source.Vertices.size()*72 &&
+            after.GeometryHits >= before.GeometryHits+2, "Motion failed to reuse retained pose and topology");
+        std::cout << "Pose uploaded=" << after.GeometryBytes-before.GeometryBytes
+                  << " retained=" << after.PreviousBytes-before.PreviousBytes
+                  << " record_bytes=" << after.RecordBytes-before.RecordBytes << '\n';
         size_t checked = 0, testedPixel = 0;
         for (const auto &primitive : source.Primitives)
             for (size_t i = primitive.FirstIndex; i < primitive.FirstIndex + primitive.IndexCount && !checked; i += 3)
@@ -138,11 +152,11 @@ static int SkeletalMetalChecks(const std::filesystem::path &output, const std::f
         Check(checked, "No interior analytic pixels were tested");
         auto metal = std::static_pointer_cast<MetalFramebuffer>(target);
         material->Alpha = MaterialAlpha::Mask;
-        auto opaque = [&](float alpha) {
+        auto opaque = [&](float alpha, unsigned samples = 4) {
             material->BaseColor.a = alpha;
             target->Bind();
             target->Clear({0,0,0,0});
-            metal->BeginOpaqueMultisampling(4);
+            metal->BeginOpaqueMultisampling(samples);
             Renderer3D::Render(frame, false);
             metal->EndOpaqueMultisampling();
             return capture();
@@ -150,14 +164,18 @@ static int SkeletalMetalChecks(const std::filesystem::path &output, const std::f
         const auto visible = opaque(1);
         Check(visible->Entity == motion->Entity && visible->Depth == motion->Depth,
               "Deformed center guides disagree with motion coverage");
+        const auto two = opaque(1,2);
+        Check(two->Entity == motion->Entity && two->Depth == motion->Depth,
+              "2x center guides disagree with motion coverage");
         const auto hole = opaque(0);
         Check(hole->Entity[testedPixel] == -1 && hole->Depth[testedPixel] == 1 &&
               hole->Color[testedPixel] == glm::vec4(0), "Masked deformed surface survived discard");
         material->Alpha = MaterialAlpha::Opaque;
         material->BaseColor.a = 1;
         SubmittedMesh receiver;
-        receiver.Geometry = draw.Geometry;
-        receiver.Posed = receiverGeometry;
+        auto plane = CreateRef<MeshAsset>();
+        plane->Geometry = *receiverGeometry;
+        receiver.Geometry = plane;
         receiver.Materials = {material};
         receiver.Picking = id + 1000;
         frame.Meshes = {receiver};

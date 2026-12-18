@@ -1,0 +1,284 @@
+SceneVersion: 3
+Scene: Hollow glass
+Presentation:
+  Mode: SceneReferred
+  Exposure: 0
+  Background: [0, 0, 0, 1]
+Entities:
+  - Entity: 1
+    Relationship:
+      Parent: 0
+      Order: 0
+    TagComponent:
+      Tag: Front camera
+    TransformComponent:
+      Translation: [0, 1, 3.55]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    CameraComponent:
+      Camera:
+        ProjectionType: 0
+        PerspectiveFOV: 0.785398185
+        PerspectiveNear: 0.100000001
+        PerspectiveFar: 100
+        OrthographicSize: 10
+        OrthographicNear: -1
+        OrthographicFar: 1
+      Primary: true
+      FixedAspectRatio: false
+  - Entity: 2
+    Relationship:
+      Parent: 0
+      Order: 1
+    TagComponent:
+      Tag: Frosted square vessel
+    TransformComponent:
+      Translation: [0.72, 1, 0]
+      Rotation: [0.23, 0.36, 0]
+      Scale: [-0.91, 1.35, 0.78]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Reference/Hollow_v1/meshes/a6a98b1c58f97878.hmesh
+      Materials:
+        - Slot: 1741fc1dc4ace855
+          Material: Reference/Optics_v2/FrostBulk.hmat
+  - Entity: 3
+    Relationship:
+      Parent: 0
+      Order: 2
+    TagComponent:
+      Tag: Blue glass vase
+    TransformComponent:
+      Translation: [-0.64, 1, 0]
+      Rotation: [0.21, 0, 0]
+      Scale: [1.18, 1.65, 1.18]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Reference/Hollow_v1/meshes/5c025eb10d343f7e.hmesh
+      Materials:
+        - Slot: d0bfbf99964590d3
+          Material: Reference/Optics_v2/Absorber.hmat
+  - Entity: 4
+    Relationship:
+      Parent: 0
+      Order: 3
+    TagComponent:
+      Tag: Backdrop
+    TransformComponent:
+      Translation: [0, 1, -2]
+      Rotation: [0, 0, 0]
+      Scale: [14, 10, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Reference/Optics_v1/meshes/be450e97c67d5ac2.hmesh
+      Materials:
+        - Slot: b9054a1c71f640c3
+          Material: Reference/Optics_v1/Night.hmat
+  - Entity: 5
+    Relationship:
+      Parent: 0
+      Order: 4
+    TagComponent:
+      Tag: Vertical 0
+    TransformComponent:
+      Translation: [-2.32, 1.36, -1.97]
+      Rotation: [0, 0, 0]
+      Scale: [0.33, 2.1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Reference/Optics_v1/meshes/be450e97c67d5ac2.hmesh
+      Materials:
+        - Slot: b9054a1c71f640c3
+          Material: Reference/Optics_v1/Sky.hmat
+  - Entity: 6
+    Relationship:
+      Parent: 0
+      Order: 5
+    TagComponent:
+      Tag: Vertical 1
+    TransformComponent:
+      Translation: [-1.7399999999999998, 1.36, -1.97]
+      Rotation: [0, 0, 0]
+      Scale: [0.33, 2.1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Reference/Optics_v1/meshes/be450e97c67d5ac2.hmesh
+      Materials:
+        - Slot: b9054a1c71f640c3
+          Material: Reference/Optics_v1/Light.hmat
+  - Entity: 7
+    Relationship:
+      Parent: 0
+      Order: 6
+    TagComponent:
+      Tag: Vertical 2
+    TransformComponent:
+      Translation: [-1.16, 1.36, -1.97]
+      Rotation: [0, 0, 0]
+      Scale: [0.33, 2.1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Reference/Optics_v1/meshes/be450e97c67d5ac2.hmesh
+      Materials:
+        - Slot: b9054a1c71f640c3
+          Material: Reference/Optics_v1/Gold.hmat
+  - Entity: 8
+    Relationship:
+      Parent: 0
+      Order: 7
+    TagComponent:
+      Tag: Vertical 3
+    TransformComponent:
+      Translation: [-0.58, 1.36, -1.97]
+      Rotation: [0, 0, 0]
+      Scale: [0.33, 2.1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Reference/Optics_v1/meshes/be450e97c67d5ac2.hmesh
+      Materials:
+        - Slot: b9054a1c71f640c3
+          Material: Reference/Optics_v1/Sky.hmat
+  - Entity: 9
+    Relationship:
+      Parent: 0
+      Order: 8
+    TagComponent:
+      Tag: Vertical 4
+    TransformComponent:
+      Translation: [0.0, 1.36, -1.97]
+      Rotation: [0, 0, 0]
+      Scale: [0.33, 2.1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Reference/Optics_v1/meshes/be450e97c67d5ac2.hmesh
+      Materials:
+        - Slot: b9054a1c71f640c3
+          Material: Reference/Optics_v1/Light.hmat
+  - Entity: 10
+    Relationship:
+      Parent: 0
+      Order: 9
+    TagComponent:
+      Tag: Vertical 5
+    TransformComponent:
+      Translation: [0.58, 1.36, -1.97]
+      Rotation: [0, 0, 0]
+      Scale: [0.33, 2.1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Reference/Optics_v1/meshes/be450e97c67d5ac2.hmesh
+      Materials:
+        - Slot: b9054a1c71f640c3
+          Material: Reference/Optics_v1/Gold.hmat
+  - Entity: 11
+    Relationship:
+      Parent: 0
+      Order: 10
+    TagComponent:
+      Tag: Vertical 6
+    TransformComponent:
+      Translation: [1.16, 1.36, -1.97]
+      Rotation: [0, 0, 0]
+      Scale: [0.33, 2.1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Reference/Optics_v1/meshes/be450e97c67d5ac2.hmesh
+      Materials:
+        - Slot: b9054a1c71f640c3
+          Material: Reference/Optics_v1/Sky.hmat
+  - Entity: 12
+    Relationship:
+      Parent: 0
+      Order: 11
+    TagComponent:
+      Tag: Vertical 7
+    TransformComponent:
+      Translation: [1.7399999999999998, 1.36, -1.97]
+      Rotation: [0, 0, 0]
+      Scale: [0.33, 2.1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Reference/Optics_v1/meshes/be450e97c67d5ac2.hmesh
+      Materials:
+        - Slot: b9054a1c71f640c3
+          Material: Reference/Optics_v1/Light.hmat
+  - Entity: 13
+    Relationship:
+      Parent: 0
+      Order: 12
+    TagComponent:
+      Tag: Vertical 8
+    TransformComponent:
+      Translation: [2.32, 1.36, -1.97]
+      Rotation: [0, 0, 0]
+      Scale: [0.33, 2.1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Reference/Optics_v1/meshes/be450e97c67d5ac2.hmesh
+      Materials:
+        - Slot: b9054a1c71f640c3
+          Material: Reference/Optics_v1/Gold.hmat
+  - Entity: 14
+    Relationship:
+      Parent: 0
+      Order: 13
+    TagComponent:
+      Tag: Lower band
+    TransformComponent:
+      Translation: [0, -0.14, -1.91]
+      Rotation: [0, 0, 0]
+      Scale: [9, 0.14, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Reference/Optics_v1/meshes/be450e97c67d5ac2.hmesh
+      Materials:
+        - Slot: b9054a1c71f640c3
+          Material: Reference/Optics_v1/Gold.hmat
+  - Entity: 15
+    Relationship:
+      Parent: 0
+      Order: 14
+    TagComponent:
+      Tag: Softbox
+    TransformComponent:
+      Translation: [-1.7, 3, 4]
+      Rotation: [0, 0, 0]
+      Scale: [1.1, 5, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Reference/Optics_v1/meshes/be450e97c67d5ac2.hmesh
+      Materials:
+        - Slot: b9054a1c71f640c3
+          Material: Reference/Optics_v1/Strip.hmat
+  - Entity: 16
+    Relationship:
+      Parent: 0
+      Order: 15
+    TagComponent:
+      Tag: Rim
+    TransformComponent:
+      Translation: [3, 1, 3.9]
+      Rotation: [0, 0, 0]
+      Scale: [1.5, 6, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Reference/Optics_v1/meshes/be450e97c67d5ac2.hmesh
+      Materials:
+        - Slot: b9054a1c71f640c3
+          Material: Reference/Optics_v1/Sky.hmat
+  - Entity: 17
+    Relationship:
+      Parent: 0
+      Order: 16
+    TagComponent:
+      Tag: Floor
+    TransformComponent:
+      Translation: [0, -1.9, -1.9]
+      Rotation: [0, 0, 0]
+      Scale: [9, 3, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Reference/Optics_v1/meshes/be450e97c67d5ac2.hmesh
+      Materials:
+        - Slot: b9054a1c71f640c3
+          Material: Reference/Optics_v1/Night.hmat

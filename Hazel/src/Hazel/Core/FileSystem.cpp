@@ -33,7 +33,19 @@ namespace Hazel {
 
 	void FileSystem::WriteFileAtomically(const std::filesystem::path& path, const std::function<void(std::ostream&)>& writer, WriteMode mode)
 	{
-		std::filesystem::path temporary;
+        Stage(path, writer, mode, {});
+    }
+
+    void FileSystem::WriteChecked(const std::filesystem::path& path, const std::string& bytes,
+                                  WriteMode mode, const std::function<void()>& beforePublish)
+    {
+        Stage(path, [&](auto& stream) { stream << bytes; }, mode, beforePublish);
+    }
+
+    void FileSystem::Stage(const std::filesystem::path& path, const std::function<void(std::ostream&)>& writer,
+                           WriteMode mode, const std::function<void()>& beforePublish)
+    {
+        std::filesystem::path temporary;
 		std::FILE* file = nullptr;
 		for (int attempt = 0; attempt < 32 && !file; ++attempt) {
 			temporary = path;
@@ -50,6 +62,7 @@ namespace Hazel {
 			const int closed = std::fclose(file);
 			file = nullptr;
 			if (closed != 0) throw std::runtime_error("Cannot close save temporary for " + path.generic_u8string());
+			if (beforePublish) beforePublish();
 			ReplaceFile(temporary, path, mode);
 		} catch (...) {
 			if (file) std::fclose(file);

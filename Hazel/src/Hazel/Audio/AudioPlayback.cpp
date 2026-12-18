@@ -15,7 +15,16 @@ struct AudioPlayback::State {
     bool Ready=false;
     struct Voice { ma_sound Sound{}; bool Ready=false; ~Voice(){if(Ready)ma_sound_uninit(&Sound);} };
     std::map<uint64_t,std::unique_ptr<Voice>> Voices;
-    State() { Ready=ma_engine_init(nullptr,&Engine)==MA_SUCCESS;if(!Ready)HZ_CORE_WARN("Audio device unavailable; runtime continues with visual feedback"); }
+    explicit State(bool offline) {
+        auto config = ma_engine_config_init();
+        if (offline) {
+            config.noDevice = MA_TRUE;
+            config.channels = 2;
+            config.sampleRate = 48000;
+        }
+        Ready = ma_engine_init(&config, &Engine) == MA_SUCCESS;
+        if (!Ready) HZ_CORE_WARN("Audio device unavailable; runtime continues with visual feedback");
+    }
     ~State(){Voices.clear();if(Ready)ma_engine_uninit(&Engine);}
 };
 void AudioPlayback::ValidateClip(const std::filesystem::path& file) {
@@ -30,7 +39,15 @@ void AudioPlayback::ValidateClip(const std::filesystem::path& file) {
     ma_uint64 frames=0;result=ma_decoder_get_length_in_pcm_frames(&decoder,&frames);ma_decoder_uninit(&decoder);
     if(result!=MA_SUCCESS || !frames)throw std::runtime_error("Audio clip has no decodable PCM frames: "+file.generic_u8string());
 }
-AudioPlayback::AudioPlayback() : m_State(std::make_unique<State>()) {}
+AudioPlayback::AudioPlayback() : AudioPlayback(false) {}
+AudioPlayback::AudioPlayback(bool offline) : m_State(std::make_unique<State>(offline)) {}
+void AudioPlayback::ReadOffline(float* stereo, uint32_t frames) {
+    auto& engine = m_State->Engine;
+    if (!m_State->Ready || engine.pDevice ||
+        ma_engine_read_pcm_frames(&engine, stereo, frames, nullptr) != MA_SUCCESS)
+        throw std::logic_error("Expected a manual audio sink");
+}
+void AudioPlayback::StopAll() { m_State->Voices.clear(); }
 AudioPlayback::~AudioPlayback()=default;
 void AudioPlayback::SetMasterVolume(float volume) {
     if(!std::isfinite(volume)||volume<0||volume>1)throw std::invalid_argument("Audio volume must be finite and between 0 and 1");

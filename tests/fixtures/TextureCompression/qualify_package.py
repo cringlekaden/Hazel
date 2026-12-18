@@ -1,4 +1,4 @@
-"""Qualify a relocated Apple Nutella texture package on both backends."""
+"""Qualify a relocated Apple Nutella texture package on Metal 4."""
 import argparse
 from pathlib import Path
 import tempfile
@@ -28,13 +28,11 @@ def main():
     with tempfile.TemporaryDirectory(prefix='Hazel texture verification café ') as temp:
         directory = Path(temp)
         app = extract_verified(args.archive.resolve(), directory/'Relocated Nutella é')/'Nutella.app'
-        for metal, forced, selection in [(True, False, 'Metal BC supported'),
-                                         (False, False, 'BPTC unavailable'),
-                                         (True, True, 'forced RGBA8')]:
+        for forced, selection in [(False, 'Metal BC supported'), (True, 'forced RGBA8')]:
             profile = directory / selection
             profile.mkdir()
-            product_acceptance('Nutella', app, profile, evidence, sdk, metal=metal, force_cooked_rgba8=forced)
-            backend = ('Metal' if metal else 'OpenGL') + ('-ForcedRGBA8' if forced else '')
+            product_acceptance('Nutella', app, profile, evidence, sdk, force_cooked_rgba8=forced)
+            backend = 'Metal' + ('-ForcedRGBA8' if forced else '')
             log = (evidence/f'Nutella-Smoke-{backend}.log').read_text()
             if log.count(selection) != 4:
                 raise RuntimeError(f'{backend} did not bind four cooked images using {selection}')

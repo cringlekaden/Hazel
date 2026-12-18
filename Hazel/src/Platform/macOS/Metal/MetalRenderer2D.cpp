@@ -43,6 +43,7 @@ bool MetalRendererAPI::IsFramebufferBound(const std::shared_ptr<MetalRenderer2DF
 void MetalRendererAPI::UnbindFramebuffer(const std::shared_ptr<MetalRenderer2DFrame>& frame)
 {
     Check(IsFramebufferBound(frame) && !m_Renderer2DScene, "End Renderer2D scene before unbinding/cancelling its framebuffer");
+    for (auto& texture : m_Textures) if (texture && texture->Image) texture.reset();
     m_Renderer2DFrame.reset();
 }
 void MetalRendererAPI::CheckFramebufferClear(const std::shared_ptr<MetalRenderer2DFrame>& frame) const

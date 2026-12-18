@@ -27,7 +27,7 @@ private:
 };
 
 static int PavilionEditorResize(const std::filesystem::path& project,
-    const std::filesystem::path& resources, bool metal, const std::filesystem::path& output)
+    const std::filesystem::path& resources, const std::filesystem::path& output)
 {
     Log::Init();
     ConsoleSession console;
@@ -40,15 +40,11 @@ static int PavilionEditorResize(const std::filesystem::path& project,
         ApplicationSpecification spec;
         spec.Name = name;
         spec.Resources.Root = resources;
-        spec.GraphicsAPI = metal ? RendererAPI::API::Metal : RendererAPI::API::OpenGL;
         spec.CommandLineArgs = {2, args};
         Application app(spec);
-        MetalRendererAPI* backend = nullptr;
-        if (metal) {
-            backend = &static_cast<MetalRendererAPI&>(RenderCommand::Backend());
-            backend->EnableEditorReadbackForTesting();
-            observer = backend->Observe();
-        }
+        auto& backend = static_cast<MetalRendererAPI&>(RenderCommand::Backend());
+        backend.EnableEditorReadbackForTesting();
+        observer = backend.Observe();
         auto layer = CreateScope<EditorLayer>(console.Model);
         auto* editor = layer.get();
         app.PushLayer(std::move(layer));
@@ -76,13 +72,13 @@ static int PavilionEditorResize(const std::filesystem::path& project,
             previousDraws = draws;
             const auto state = observer ? observer->Snapshot() : MetalProofSnapshot{};
             Check(state.Errors == 0, "Pavilion editor reported a GPU submission error");
-            if (!phase && rendered >= 12 && (!metal || state.CompletedPresented >= 8)) {
+            if (!phase && rendered >= 12 && state.CompletedPresented >= 8) {
                 glfwSetWindowSize(window, 1120, 760);
                 separated = state.CompletedPresented;
                 phase = 1;
                 rendered = 0;
             }
-            if (phase==1 && rendered>=12 && (!metal || state.CompletedPresented>=separated+8)) {
+            if (phase==1 && rendered>=12 && state.CompletedPresented>=separated+8) {
                 glfwIconifyWindow(window);
                 phase=2;
                 return;
@@ -96,15 +92,12 @@ static int PavilionEditorResize(const std::filesystem::path& project,
                 phase=3;
                 return;
             }
-            if (phase==3 && rendered >= 12 && (!metal || state.CompletedPresented >= separated + 8)) {
+            if (phase==3 && rendered >= 12 && state.CompletedPresented >= separated + 8) {
                 const auto size = host.GetFramebufferSize();
                 Check(size != initialSize && host.GetWidth() == 1120 && host.GetHeight() == 760,
                       "Pavilion editor did not reach the requested drawable extent");
-                if (metal) {
-                    if (!capture) capture = backend->CaptureEditorFrameForTesting();
-                    if (!capture || !capture->Completed) return;
-                } else
-                    Check(glGetError() == GL_NO_ERROR, "OpenGL Pavilion editor resize failed");
+                if (!capture) capture = backend.CaptureEditorFrameForTesting();
+                if (!capture || !capture->Completed) return;
                 std::cout << "PAVILION_EDITOR " << initialSize.first << 'x' << initialSize.second
                     << " -> " << size.first << 'x' << size.second << " draws=" << draws << '\n';
                 app.Close();

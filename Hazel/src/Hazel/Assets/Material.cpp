@@ -1,4 +1,5 @@
 #include "hzpch.h"
+#include "Hazel/Core/FileDocument.h"
 #include <set>
 #include "Material.h"
 #include "CookedTexture.h"
@@ -543,6 +544,7 @@ std::string WriteMaterialText(const MaterialDefinition &d)
         o << YAML::EndMap;
     }
     o << YAML::EndMap << YAML::EndMap << YAML::EndMap;
+    FileDocument::Admit(o.size(), 65536);
     return o.c_str();
 }
 std::vector<std::filesystem::path> AuditMaterial(const std::filesystem::path &root,

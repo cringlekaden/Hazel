@@ -55,16 +55,12 @@ static void UICompositionSceneChecks(const std::filesystem::path &directory)
     commit();
     Check(s->GetUIDiagnostics().Focus == 231, "Remembered eligible page focus was not revealed/restored");
     auto framebuffer =
-        Framebuffer::Create({400,
-                             300,
-                             {{FramebufferTextureFormat::RGBA8, FramebufferTextureFormat::RED_INTEGER,
-                               FramebufferTextureFormat::Depth}}});
+        MakeNativeTestFramebuffer(400,300);
     auto draw = [&](float seconds) {
         framebuffer->Bind();
-        RenderCommand::SetClearColor({0, 0, 0, 1});
-        RenderCommand::Clear();
-        framebuffer->ClearAttachment(1, -1);
-        s->OnUpdateRuntime(seconds);
+        framebuffer->Clear({0,0,0,1});
+        s->OnUpdateRuntime(seconds,nullptr,framebuffer);
+        FinishNativeTestFramebuffer(framebuffer);
     };
     s->GetEntityByUUID(230).GetComponent<SpriteRendererComponent>().Color.a = 0;
     draw(.05f);
@@ -103,7 +99,6 @@ static void UICompositionSceneChecks(const std::filesystem::path &directory)
     int basePick = framebuffer->ReadPixel(1, int(point.x), 300 - int(point.y));
     Check(basePick == tipPick && s->GetUISnapshot().Tooltips.empty(),
           "Tooltip picking was not pass-through or ownership loss retained it");
-    framebuffer->Unbind();
     neutral();
     s->SetUISelection(200, 210);
     commit();
@@ -247,7 +242,7 @@ static void UICompositionSceneChecks(const std::filesystem::path &directory)
     moved->SetUISelection(200, 210);
     movedCommit();
     moved->Reparent(moved->GetEntityByUUID(231), moved->GetEntityByUUID(100), TransformPolicy::KeepLocal);
-    moved->OnUpdateRuntime(0); // Runtime parenting commits at the administrative boundary.
+    RunNativeSceneTick(moved, 0); // Runtime parenting commits at the administrative boundary.
     Check(moved->GetRelationship(moved->GetEntityByUUID(231)).Parent == UUID(100),
           "Page-focus fixture did not commit the runtime reparent");
     moved->RefreshUI();

@@ -1,5 +1,7 @@
 #pragma once
 #include "MetalFramebuffer.h"
+#include "Hazel/Renderer/Graph/RenderGraph.h"
+#include <optional>
 #include <atomic>
 namespace Hazel {
 struct TemporalTiming;
@@ -18,6 +20,7 @@ struct MetalTemporalPipeline {
 struct MetalTemporalHistory {
     std::shared_ptr<const MetalFramebufferAttachments> Color; // RGB radiance / alpha depth, separate exact R32Sint IDs.
     std::shared_ptr<std::atomic<bool>> Submitted;
+    std::shared_ptr<const GPU::Receipt> Writer;
 };
 struct MetalTemporalCounters {
     NS::SharedPtr<MTL4::CounterHeap> Heap;
@@ -38,5 +41,38 @@ struct MetalTemporalPass {
     bool Trace=false, TimingsResolved=false;
     std::shared_ptr<TemporalTiming> Timing;
     void ResolveTimings();
+private:
+    friend class MetalDevice;
+    friend class MetalFramebuffer;
+    enum class Source { Sample, Motion, Coverage, Previous, Current, Resolved };
+    enum class Op { Resolve, Composite, Copy };
+    struct Binding {
+        Source From{};
+        unsigned Plane=0;
+        GPU::Access Mode=GPU::Access::Read;
+        MTL::Texture* Texture=nullptr;
+        MTL::Texture* Actual(const MetalRenderer2DFrame& frame) const;
+    };
+    struct Step {
+        Op Kind{};
+        const char* Name=nullptr;
+        unsigned Count=0;
+        std::array<Binding,18> Slots{};
+    };
+    struct Program {
+        explicit Program(const MetalRenderer2DFrame& frame);
+        void Validate(const MetalRenderer2DFrame& frame) const;
+        const Step* begin() const { return Steps.data(); }
+        const Step* end() const { return begin()+Count; }
+        const MetalTemporalHistory* Previous;
+        const MetalTemporalHistory* Current;
+        const MetalTemporalPipeline* Resolve;
+        const MetalTemporalPipeline* Composite;
+        unsigned Debug, Count=0;
+        std::array<Step,3> Steps{};
+    };
+    std::optional<const Program> Frozen;
+    const Program *Admitted=nullptr, *Bound=nullptr;
+    uint64_t Recording=0;
 };
 }

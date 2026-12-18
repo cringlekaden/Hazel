@@ -1,0 +1,110 @@
+{
+  "Version": 6,
+  "ID": "Interval",
+  "Entry": "Jog",
+  "Parameters": [],
+  "Transitions": [
+    {
+      "ID": "goJog",
+      "From": "Jog",
+      "To": "Dash",
+      "Priority": 0,
+      "Fade": 0.19,
+      "ExitTime": 0.95,
+      "Conditions": [],
+      "MatchPhase": true
+    },
+    {
+      "ID": "goDash",
+      "From": "Dash",
+      "To": "Jog",
+      "Priority": 0,
+      "Fade": 0.19,
+      "ExitTime": 0.95,
+      "Conditions": [],
+      "MatchPhase": true
+    }
+  ],
+  "Motions": [
+    {
+      "ID": "Jog",
+      "Name": "Jog",
+      "Clip": "bb94471587ff7798099c35be3f66af33c4e97a75060fecb3f055698fe5846de0",
+      "Rate": 0.82,
+      "Start": 0,
+      "Loop": true
+    },
+    {
+      "ID": "Dash",
+      "Name": "Dash",
+      "Clip": "70f7037ffa9439ec20a589a2b9929ee0bc96cbe1532504d50837adf7baef9fa8",
+      "Rate": 0.91,
+      "Start": 0,
+      "Loop": true
+    }
+  ],
+  "RootGraph": {
+    "Nodes": [
+      {
+        "ID": "out",
+        "Operation": "Output Pose"
+      },
+      {
+        "ID": "source",
+        "Operation": "State Machine"
+      }
+    ],
+    "Connections": [
+      {
+        "ID": "pose",
+        "From": "source",
+        "To": "out",
+        "Port": "Pose"
+      }
+    ]
+  },
+  "StateGraphs": {
+    "Jog": {
+      "Nodes": [
+        {
+          "ID": "out",
+          "Operation": "Output Pose"
+        },
+        {
+          "ID": "source",
+          "Operation": "Animation Player",
+          "Binding": "Jog"
+        }
+      ],
+      "Connections": [
+        {
+          "ID": "pose",
+          "From": "source",
+          "To": "out",
+          "Port": "Pose"
+        }
+      ]
+    },
+    "Dash": {
+      "Nodes": [
+        {
+          "ID": "out",
+          "Operation": "Output Pose"
+        },
+        {
+          "ID": "source",
+          "Operation": "Animation Player",
+          "Binding": "Dash"
+        }
+      ],
+      "Connections": [
+        {
+          "ID": "pose",
+          "From": "source",
+          "To": "out",
+          "Port": "Pose"
+        }
+      ]
+    }
+  }
+}

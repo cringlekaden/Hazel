@@ -30,7 +30,7 @@ inline void Run(const std::filesystem::path& output, const std::filesystem::path
     spec.Width = 768;
     spec.Height = 432;
     spec.Attachments = {FramebufferTextureFormat::RGBA32F, FramebufferTextureFormat::RED_INTEGER,
-        metal ? FramebufferTextureFormat::DEPTH32F : FramebufferTextureFormat::Depth};
+        FramebufferTextureFormat::DEPTH32F};
     const auto target = Framebuffer::Create(spec);
     SceneSubmission frame;
     frame.Assets = assets;
@@ -73,13 +73,7 @@ inline void Run(const std::filesystem::path& output, const std::filesystem::path
         while (frames--)
         {
             target->Bind();
-            if (metal)
-                target->Clear(submission.Presentation.Background);
-            else
-            {
-                RenderCommand::SetClearColor(submission.Presentation.Background);
-                RenderCommand::Clear();
-            }
+            target->Clear(submission.Presentation.Background);
             target->ClearAttachment(1,-1);
             SceneRenderer::Render(submission, view, target, [] {}, [] {});
             result = capture(target);

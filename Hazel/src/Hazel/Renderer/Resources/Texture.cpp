@@ -1,7 +1,6 @@
 #include "hzpch.h"
 #include "Hazel/Renderer/Resources/Texture.h"
 #include "Hazel/Renderer/Renderer.h"
-#include "Platform/OpenGL/OpenGLTexture.h"
 #include "Hazel/Core/FileSystem.h"
 #include <stb_image.h>
 #include "Hazel/Renderer/Resources/ImageDecodeMemory.h"
@@ -93,6 +92,31 @@ void TextureSpecification::Validate(bool file) const {
         throw std::invalid_argument("Unsupported texture format");
     if(file && (Format==ImageFormat::RGBA32F || Format==ImageFormat::RG32F || Format==ImageFormat::RGBA16F)) throw std::invalid_argument("Floating-point textures require explicit generated data");
 }
+void Texture2D::InspectImage(const std::filesystem::path& path, uint32_t& width, uint32_t& height)
+{
+    // Publication inspects framing and extent. Only reached draws decode pixels.
+    std::ifstream file(path, std::ios::binary);
+    const stbi_io_callbacks io{
+        [](void* p, char* dst, int count) {
+            auto& stream = *static_cast<std::ifstream*>(p);
+            stream.read(dst, count);
+            return int(stream.gcount());
+        },
+        [](void* p, int n) { static_cast<std::ifstream*>(p)->seekg(n, std::ios::cur); },
+        [](void* p) { return int(!*static_cast<std::ifstream*>(p)); }
+    };
+    std::lock_guard<std::mutex> lock(DecodeMutex);
+    int w = 0, h = 0, channels = 0;
+    if (!file || stbi_is_hdr_from_callbacks(&io, &file))
+        throw std::runtime_error("Expected ordinary material image");
+    file.clear();
+    file.seekg(0);
+    if (!stbi_info_from_callbacks(&io, &file, &w, &h, &channels) || w <= 0 || h <= 0 ||
+        uint64_t(w) * h > 67108864)
+        throw std::runtime_error("Invalid material image header or extent");
+    width = uint32_t(w);
+    height = uint32_t(h);
+}
 TextureImage Texture2D::ReadImage(const std::filesystem::path& path, ImageFormat format) {
     TextureSpecification spec=TextureSpecification::FileDefaults(); spec.Format=format; spec.Encoding=TextureEncoding::Linear; spec.Validate(true);
     if (path.extension() == ".htex") {
@@ -164,8 +188,7 @@ Ref<Texture2D> Texture2D::Create(const TextureSpecification& specification) {
     if(Renderer::GetAPI()==RendererAPI::API::Metal)
         return static_cast<MetalRendererAPI&>(RenderCommand::Backend()).CreateTexture(specification);
 #endif
-    if(Renderer::GetAPI()!=RendererAPI::API::OpenGL) throw std::runtime_error("Texture backend unavailable");
-    return CreateRef<OpenGLTexture2D>(specification);
+    throw std::runtime_error("Texture backend unavailable");
 }
 Ref<Texture2D> Texture2D::Create(uint32_t width,uint32_t height) {
     TextureSpecification specification; specification.Width=width; specification.Height=height; return Create(specification);
@@ -209,10 +232,8 @@ Ref<Texture2D> Texture2D::Create(const std::string& path,const TextureSpecificat
         spec.Height = info.Height;
         spec.Format = ImageFormat::RGBA8;
         Ref<Texture2D> texture;
-        if (Renderer::GetAPI() == RendererAPI::API::OpenGL)
-            texture = CreateRef<OpenGLTexture2D>(path, spec, info, file);
 #ifdef HZ_PLATFORM_MACOS
-        else if (Renderer::GetAPI() == RendererAPI::API::Metal) {
+        if (Renderer::GetAPI() == RendererAPI::API::Metal) {
             auto& backend = static_cast<MetalRendererAPI&>(RenderCommand::Backend());
             auto metal = CreateRef<MetalTexture2D>(backend.Device(), spec, path);
             metal->UploadCooked(info, file);
@@ -251,7 +272,6 @@ Ref<Texture2D> Texture2D::Create(const std::string& path,const TextureSpecificat
                          image.Pixels.size());
         return texture;
     }
-    if(Renderer::GetAPI()!=RendererAPI::API::OpenGL) throw std::runtime_error("Texture backend unavailable");
-    return CreateRef<OpenGLTexture2D>(path,specification);
+    throw std::runtime_error("Texture backend unavailable");
 }
 }

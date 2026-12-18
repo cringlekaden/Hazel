@@ -1,4 +1,5 @@
 #include "hzpch.h"
+#include "Hazel/Renderer/Scene/Daylight.h"
 #include "Hazel/Renderer/Resources/EnvironmentResources.h"
 #include "Hazel/Renderer/RenderCommand.h"
 #include "ProjectAssets.h"
@@ -73,6 +74,41 @@ Ref<EnvironmentResources> ProjectAssets::RealizeEnvironment(const Ref<const Prep
 {
     if (!e)
         throw std::runtime_error("No accepted environment to realize");
+    if (e->GeneratedSky) {
+        if (!e->Generation || e->Background.Kind!=LightingImageKind::Background ||
+            e->Irradiance.Kind!=LightingImageKind::Irradiance || e->Specular.Kind!=LightingImageKind::Specular)
+            throw std::invalid_argument("Invalid daylight set");
+        for (const auto& slot:m_DaylightGPU)
+            if (slot->Generation==e->Generation) {
+                if (slot->Source.lock()!=e)
+                    throw std::invalid_argument("Daylight generation identifies different pixels");
+                return slot;
+            }
+        const auto start=DaylightTraceEnabled() ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
+        // The view retains its last complete publication. Encoded packets retain
+        // their set, bindings and registry images until event AND feedback.
+        Ref<EnvironmentResources> result;
+        for (auto& slot:m_DaylightGPU) {
+            if (slot.use_count()!=1 || !slot->Idle()) continue;
+            slot->Upload(*e);
+            result=slot;
+            break;
+        }
+        const bool allocated=!result;
+        if (allocated) {
+            if (m_DaylightGPU.size()>=8)
+                throw std::runtime_error("All eight daylight sets still have readers");
+            result=CreateRef<EnvironmentResources>(*e,m_DaylightGPU.empty() ? nullptr : m_DaylightGPU.front()->BRDF);
+            m_DaylightGPU.push_back(result);
+        }
+        result->Source=e;
+        if (DaylightTraceEnabled())
+            std::fprintf(stderr,"DAYLIGHT_GPU generation=%llu upload_ms=%.4f allocated=%d slots=%zu\n",
+                (unsigned long long)e->Generation,
+                std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count(),
+                int(allocated),m_DaylightGPU.size());
+        return result;
+    }
     auto key = e->Identity + AssetKey(e->Generation);
     auto it = m_EnvironmentGPU.find(key);
     if (it != m_EnvironmentGPU.end())
@@ -107,41 +143,10 @@ Ref<ReflectionProbeResources> ProjectAssets::RealizeReflectionProbe(const Ref<co
         if (!EvictReflectionProbe())
             throw std::runtime_error("Reflection probe GPU cache exceeds eight pinned generations");
     while (m_ReflectionProbeGPUBytes + bytes > MaxProbeGPUBytes)
-        if (!EvictLightingCubes() && !EvictReflectionProbe())
+        if (!EvictReflectionProbe())
             throw std::runtime_error("Pinned reflection probe resources exceed 128 MiB");
     auto resource = CreateRef<ReflectionProbeResources>(*environment);
     m_ReflectionProbeGPU.emplace(key, ProbeGPUEntry{resource, bytes});
-    m_ReflectionProbeGPUBytes += bytes;
-    return resource;
-}
-Ref<LightingCubeArray> ProjectAssets::RealizeLightingCubes(
-    LightingImageKind kind, const std::array<Ref<const PreparedEnvironment>, 3> &environments)
-{
-    const auto identity = [](const Ref<const PreparedEnvironment> &value) {
-        return value ? value->Identity + AssetKey(value->Generation) : std::string{};
-    };
-    auto key = std::to_string(unsigned(kind));
-    for (const auto &environment : environments)
-        key += '\0' + identity(environment);
-    if (const auto entry = m_LightingCubeGPU.find(key); entry != m_LightingCubeGPU.end())
-        return entry->second;
-    LightingCubeArray::Images images{};
-    for (unsigned i = 0; i < environments.size(); ++i)
-        if (const auto &environment = environments[i])
-            images[i] = kind == LightingImageKind::Irradiance ? &environment->Irradiance : &environment->Specular;
-    const auto layout = LightingCubeArray::Describe(images, kind);
-    constexpr size_t maxArrays = 8;
-    const size_t bytes = layout.Bytes();
-    if (bytes > MaxProbeGPUBytes)
-        throw std::runtime_error("Lighting cube array exceeds its GPU texture budget");
-    while (m_LightingCubeGPU.size() >= maxArrays)
-        if (!EvictLightingCubes())
-            throw std::runtime_error("Lighting cube cache exceeds eight pinned arrays");
-    while (m_ReflectionProbeGPUBytes + bytes > MaxProbeGPUBytes)
-        if (!EvictLightingCubes() && !EvictReflectionProbe())
-            throw std::runtime_error("Pinned reflection probe resources exceed 128 MiB");
-    auto resource = CreateRef<LightingCubeArray>(images, layout);
-    m_LightingCubeGPU.emplace(key, resource);
     m_ReflectionProbeGPUBytes += bytes;
     return resource;
 }
@@ -153,16 +158,6 @@ bool ProjectAssets::EvictReflectionProbe()
         return false;
     m_ReflectionProbeGPUBytes -= victim->second.Bytes;
     m_ReflectionProbeGPU.erase(victim);
-    return true;
-}
-bool ProjectAssets::EvictLightingCubes()
-{
-    const auto victim = std::find_if(m_LightingCubeGPU.begin(), m_LightingCubeGPU.end(),
-        [](const auto &entry) { return entry.second.use_count() == 1; });
-    if (victim == m_LightingCubeGPU.end())
-        return false;
-    m_ReflectionProbeGPUBytes -= victim->second->Texels.Bytes();
-    m_LightingCubeGPU.erase(victim);
     return true;
 }
 void ProjectAssets::RefreshEnvironments()

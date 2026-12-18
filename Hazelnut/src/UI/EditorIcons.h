@@ -50,6 +50,8 @@ inline Icon ForEntity(Entity e) {
         return Bulb;
     if (e.HasComponent<SpotLightComponent>())
         return Spot;
+    if (e.HasComponent<RectLightComponent>())
+        return Monitor;
     if (e.HasComponent<ReflectionProbeComponent>())
         return Globe;
     if (e.HasComponent<AudioSourceComponent>())

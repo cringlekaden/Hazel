@@ -23,4 +23,4 @@ All types below are in `Hazel`. Follow a type name for its complete public signa
 | [SpriteAnimationComponent](../Hazel-ScriptCore/Source/Hazel/Scene/Sprite.cs) | `Play(clip)`, `Pause()`, `Resume()`, `Stop()`. [Example](animation.md) |
 | [GameUI](../Hazel-ScriptCore/Source/Hazel/Scene/GameUI.cs) | `TryConsumeEvent(out e)` returns one owned event. Inspect `Kind`, `Action` and `Source`. |
 | [TextComponent and AudioSourceComponent](../Hazel-ScriptCore/Source/Hazel/Scene/Components.cs) | Setting `Text` clears emphasis. `SetRichText` replaces text and spans together. Audio `Play()` returns false when playback is unavailable. |
-| [SaveData](../Hazel-ScriptCore/Source/Hazel/Scene/SaveData.cs) | `IsPersistent`, `Read(slot)`, `Write(slot, payload)`. Invalid data and I/O failures throw. [Examples](runtime-game-ui.md) |
+| [SaveData](../Hazel-ScriptCore/Source/Hazel/Scene/SaveData.cs) | `IsPersistent`, `Read(slot)`, `Write(slot, payload)`. Invalid data and I/O failures throw. Writes to `engine-ui-bindings` in any case throw, including in Play. [Examples and recovery](runtime-game-ui.md#save-progress) |

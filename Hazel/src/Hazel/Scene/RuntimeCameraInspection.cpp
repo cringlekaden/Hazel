@@ -20,7 +20,8 @@ void RuntimeSession::SetCameraInspection(bool enabled)
     }
     if (!m_Scene)
         throw std::logic_error("Start Play before enabling camera inspection");
-    auto entity = m_Scene->GetPrimaryCameraEntity();
+    CaptureGameplayPointer(false);
+    auto entity = m_Scene->GetActiveCameraEntity();
     if (!entity || entity.GetComponent<CameraComponent>().Camera.GetProjectionType() !=
                        SceneCamera::ProjectionType::Perspective)
         throw std::runtime_error("Camera inspection requires a primary perspective camera");
@@ -29,7 +30,7 @@ void RuntimeSession::SetCameraInspection(bool enabled)
                             projection.GetAspectRatio(), projection.GetPerspectiveNearClip(),
                             projection.GetPerspectiveFarClip());
     glm::vec3 position, rotation, scale;
-    if (!Math::DecomposeTransform(m_Scene->GetWorldTransform(entity), position, rotation, scale))
+    if (!Math::DecomposeTransform(m_Scene->GetRenderWorldTransform(entity), position, rotation, scale))
         throw std::runtime_error("Camera inspection cannot resolve the camera world pose");
     if (glm::length(scale - glm::vec3(1)) > .0001f)
         throw std::runtime_error("Camera inspection requires unit camera/parent scale; the fixed "

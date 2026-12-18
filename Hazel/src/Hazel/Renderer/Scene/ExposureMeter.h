@@ -23,5 +23,6 @@ struct ExposureMeterPass {
     ExposureMeterParameters Parameters;
     std::shared_ptr<std::atomic<bool>> Submitted;
     std::shared_ptr<ExposureMeterTiming> Timing;
+    std::shared_ptr<std::atomic<bool>> Predecessor{};
 };
 }

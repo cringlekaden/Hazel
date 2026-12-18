@@ -1,11 +1,10 @@
-// Adapted from TheCherno/Hazel 1feb705 for OpenGL 4.1/4.2 and preserved ownership/error handling.
+// Adapted from TheCherno/Hazel 1feb705 with preserved ownership/error handling.
 #include "hzpch.h"
 #include "Hazel/Renderer/Resources/Framebuffer.h"
 
 #include "Hazel/Renderer/Renderer.h"
 #include "Hazel/Renderer/RenderCommand.h"
 
-#include "Platform/OpenGL/OpenGLFramebuffer.h"
 #ifdef HZ_PLATFORM_MACOS
 #include "Platform/macOS/Metal/MetalRendererAPI.h"
 #include "Hazel/Renderer/RenderCommand.h"
@@ -15,12 +14,10 @@
 namespace Hazel {
     namespace { [[noreturn]] void AsyncUnavailable() { throw std::logic_error("Explicit asynchronous framebuffer operation is unavailable on this backend"); } }
     void Framebuffer::DispatchColorTo(const Ref<Framebuffer>&, const Ref<ComputePipeline>&, const std::vector<uint8_t>&) { AsyncUnavailable(); }
-    void Framebuffer::ClearEditor(glm::vec4 color) { RenderCommand::SetClearColor(color); RenderCommand::Clear(); }
     void Framebuffer::Clear(glm::vec4) { AsyncUnavailable(); }
     Ref<const FramebufferReadback> Framebuffer::Submit() { AsyncUnavailable(); }
     void Framebuffer::Poll() { AsyncUnavailable(); }
     void Framebuffer::Cancel() { AsyncUnavailable(); }
-    std::vector<glm::vec4> Framebuffer::ReadColorPixels() { AsyncUnavailable(); }
     float Framebuffer::ReadDepthPixel(int, int) { AsyncUnavailable(); }
 
 
@@ -40,7 +37,6 @@ namespace Hazel {
 		switch (Renderer::GetAPI())
 		{
 			case RendererAPI::API::None:    HZ_CORE_ASSERT(false, "RendererAPI::None is currently not supported!"); return nullptr;
-			case RendererAPI::API::OpenGL:  return CreateRef<OpenGLFramebuffer>(spec);
 #ifdef HZ_PLATFORM_MACOS
             case RendererAPI::API::Metal:
                 return static_cast<MetalRendererAPI&>(RenderCommand::Backend()).CreateFramebuffer(spec);

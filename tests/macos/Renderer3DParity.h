@@ -83,9 +83,8 @@ inline void ImportedEmissiveParity(const std::filesystem::path& descriptor,
 
     FramebufferSpecification spec;
     spec.Width = spec.Height = 64;
-    const bool metal = RendererAPI::GetAPI() == RendererAPI::API::Metal;
     spec.Attachments = {FramebufferTextureFormat::RGBA32F, FramebufferTextureFormat::RED_INTEGER,
-        metal ? FramebufferTextureFormat::DEPTH32F : FramebufferTextureFormat::Depth};
+        FramebufferTextureFormat::DEPTH32F};
     auto target = Framebuffer::Create(spec);
     SceneRenderView view;
     unsigned checked = 0;
@@ -114,8 +113,7 @@ inline void ImportedEmissiveParity(const std::filesystem::path& descriptor,
         draw.Picking = 401;
         frame.Meshes = {draw};
         target->Bind();
-        if (metal) target->Clear({0, 0, 0, 1});
-        else { RenderCommand::SetClearColor({0, 0, 0, 1}); RenderCommand::Clear(); }
+        target->Clear({0, 0, 0, 1});
         target->ClearAttachment(1, -1);
         SceneRenderer::Render(frame, view, target, [] {}, [] {});
         const auto result = capture(target);
@@ -197,16 +195,14 @@ inline void MaterialCoordinateParity(const std::filesystem::path& output,
     draw.PreviousValid = true;
     frame.Meshes = {draw};
 
-    const bool metal = RendererAPI::GetAPI() == RendererAPI::API::Metal;
     FramebufferSpecification spec;
     spec.Width = spec.Height = 64;
     spec.Attachments = {FramebufferTextureFormat::RGBA32F, FramebufferTextureFormat::RED_INTEGER,
-        metal ? FramebufferTextureFormat::DEPTH32F : FramebufferTextureFormat::Depth};
+        FramebufferTextureFormat::DEPTH32F};
     auto target = Framebuffer::Create(spec);
     const auto render = [&](bool depth, bool motion) {
         target->Bind();
-        if (metal) target->Clear({0,0,0,1});
-        else { RenderCommand::SetClearColor({0,0,0,1}); RenderCommand::Clear(); }
+        target->Clear({0,0,0,1});
         target->ClearAttachment(1, -1);
         Renderer3D::Render(frame, false, depth, motion);
         auto result = capture(target);
@@ -215,10 +211,9 @@ inline void MaterialCoordinateParity(const std::filesystem::path& output,
         return result;
     };
     const auto color = render(false, false), motion = render(false, true);
-    // OpenGL can directly read depth. Metal's preparation target has no color
-    // attachment and is consumed by the real AO pass instead of being submitted alone.
+    // Exercise the production AO depth producer.
     Ref<const FramebufferReadback> depth;
-    if (metal) {
+    {
         frame.Presentation.AmbientOcclusion.Enabled = true;
         SceneRenderView view;
         target->Bind();
@@ -228,8 +223,6 @@ inline void MaterialCoordinateParity(const std::filesystem::path& output,
         frame.Presentation.AmbientOcclusion.Enabled = false;
         if (!view.AmbientDepth || !depth || !depth->Completed || !depth->Error.empty())
             throw std::runtime_error("Metal's transformed-mask depth producer failed");
-    } else {
-        depth = render(true, false);
     }
     for (unsigned y : {16u, 48u}) for (unsigned x : {16u, 48u}) {
         const auto pixel = size_t(y) * spec.Width + x;
@@ -484,23 +477,17 @@ inline void OpticalTransmissionParity(const std::filesystem::path& output,
         return item;
     };
     frame.Meshes={draw(field,100,-.5f,1.8f),draw(glass,-123456789,.2f,1)};
-    const bool metal=RendererAPI::GetAPI()==RendererAPI::API::Metal;
     FramebufferSpecification size;
     size.Width=65;
     size.Height=63;
     size.Attachments={FramebufferTextureFormat::RGBA32F,FramebufferTextureFormat::RED_INTEGER,
-        metal ? FramebufferTextureFormat::DEPTH32F : FramebufferTextureFormat::Depth};
+        FramebufferTextureFormat::DEPTH32F};
     auto target=Framebuffer::Create(size);
     SceneRenderView view;
     double maximumError=0;
     auto check=[&](const char* label, glm::dvec3 expected, int id, double depth) {
         target->Bind();
-        if (metal) target->Clear(glm::vec4(0));
-        else {
-            RenderCommand::SetClearColor(glm::vec4(0));
-            RenderCommand::Clear();
-            target->ClearAttachment(1,-1);
-        }
+        target->Clear(glm::vec4(0));
         SceneRenderer::Render(frame,view,target,[] {},[] {});
         const auto result=capture(target);
         const auto pixel=size_t(result->Height/2)*result->Width+result->Width/2;
@@ -643,11 +630,10 @@ inline void Renderer3DParity(const std::filesystem::path& output,
     const auto selected=FileSystem::GetEnvironmentPath("HAZEL_RENDERING_REFERENCE_PROJECT");
     const auto projectRoot=selected.empty()?std::filesystem::absolute("examples/RenderingReference"):selected.parent_path();
     const auto runtimeBRDF=ReadRuntimeBRDF();
-    const bool metal = RendererAPI::GetAPI() == RendererAPI::API::Metal;
     FramebufferSpecification spec;
     spec.Width = 320; spec.Height = 180;
     spec.Attachments = {FramebufferTextureFormat::RGBA32F, FramebufferTextureFormat::RED_INTEGER,
-        metal ? FramebufferTextureFormat::DEPTH32F : FramebufferTextureFormat::Depth};
+        FramebufferTextureFormat::DEPTH32F};
     Ref<Framebuffer> display;
     const auto save = [&](const std::string& name, const Ref<const FramebufferReadback>& result) {
         if (!result || !result->Completed || !result->Error.empty()) throw std::runtime_error("Incomplete 3D capture");
@@ -681,8 +667,7 @@ inline void Renderer3DParity(const std::filesystem::path& output,
         SceneRenderView view;
         const auto render = [&] {
             display->Bind();
-            if (metal) display->Clear({0,0,0,1});
-            else { RenderCommand::SetClearColor({0,0,0,1}); RenderCommand::Clear(); }
+            display->Clear({0,0,0,1});
             display->ClearAttachment(1,-1);
             SceneRenderer::Render(frame,view,display,[]{},[]{});
             return capture(display);
@@ -1113,7 +1098,7 @@ inline void Renderer3DParity(const std::filesystem::path& output,
             throw std::runtime_error("Environment linear gain failed");
         frame.Environment.reset();frame.Debug=SurfaceView::Shaded;frame.LinearLightingInspection=false;
         material->Model=MaterialModel::Unlit;
-        spec.Attachments.Attachments[0].TextureFormat=metal?FramebufferTextureFormat::RGBA32F:FramebufferTextureFormat::RGBA16F;
+        spec.Attachments.Attachments[0].TextureFormat=FramebufferTextureFormat::RGBA32F;
         display=Framebuffer::Create(spec);
         for(float ev:{-2.f,0.f,2.f}) {
             frame.Presentation.Exposure.CompensationStops=ev;auto result=render();
@@ -1147,14 +1132,12 @@ inline void Renderer3DParity(const std::filesystem::path& output,
         RuntimeSession session;
         session.Start(project, project->LoadScene(project->GetConfig().StartScene));
         session.Resize(spec.Width, spec.Height); session.ResizeFramebuffer(spec.Width, spec.Height);
-        spec.Attachments.Attachments[0].TextureFormat = !metal && session.GetScene()->Presentation().SceneReferred ?
-            FramebufferTextureFormat::RGBA16F : FramebufferTextureFormat::RGBA32F;
+        spec.Attachments.Attachments[0].TextureFormat = FramebufferTextureFormat::RGBA32F;
         display = Framebuffer::Create(spec);
         session.SetRenderTarget(display); session.SetInput({-1,-1}, false);
         SceneRenderView view;
         display->Bind();
-        if (metal) display->Clear(session.GetScene()->Presentation().Background);
-        else { RenderCommand::SetClearColor(session.GetScene()->Presentation().Background); RenderCommand::Clear(); }
+        display->Clear(session.GetScene()->Presentation().Background);
         display->ClearAttachment(1, -1);
         session.GetScene()->OnUpdateRuntime(Timestep(0), &view, display);
         if (!session.GetScene()->RenderError().empty()) throw std::runtime_error(session.GetScene()->RenderError());
@@ -1175,20 +1158,18 @@ inline void Renderer3DParity(const std::filesystem::path& output,
         for (unsigned mode = unsigned(SurfaceView::Direct); mode <= unsigned(SurfaceView::NormalHorizon); ++mode) {
             frame.Debug = SurfaceView(mode);
             display->Bind();
-            if (metal) display->Clear({0,0,0,1});
-            else { RenderCommand::SetClearColor({0,0,0,1}); RenderCommand::Clear(); }
+            display->Clear({0,0,0,1});
             display->ClearAttachment(1,-1);
             SceneRenderer::Render(frame, view, display, [] {}, [] {});
             save(name+"-linear-"+std::to_string(mode), capture(display));
         }
         if (name == "IBLQuality-Photo") for (const auto extent : {glm::uvec2(1280,720),glm::uvec2(1920,1080)}) {
             spec.Width=extent.x;spec.Height=extent.y;
-            spec.Attachments.Attachments[0].TextureFormat=metal?FramebufferTextureFormat::RGBA32F:FramebufferTextureFormat::RGBA16F;
+            spec.Attachments.Attachments[0].TextureFormat=FramebufferTextureFormat::RGBA32F;
             display=Framebuffer::Create(spec);
             session.Resize(extent.x,extent.y);session.ResizeFramebuffer(extent.x,extent.y);session.SetRenderTarget(display);
             display->Bind();
-            if(metal)display->Clear(scene->Presentation().Background);
-            else {RenderCommand::SetClearColor(scene->Presentation().Background);RenderCommand::Clear();}
+            display->Clear(scene->Presentation().Background);
             display->ClearAttachment(1,-1);scene->OnUpdateRuntime(Timestep(0),&view,display);
             if(!scene->RenderError().empty())throw std::runtime_error(scene->RenderError());
             save(name+"-"+std::to_string(extent.x)+"x"+std::to_string(extent.y),capture(display));

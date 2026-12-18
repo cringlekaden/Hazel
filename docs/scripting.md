@@ -9,7 +9,9 @@ Hazel hosts .NET 10 through Coral. Setup and the matching authoring tools supply
 3. Choose **Project → Build Scripts**. Select an entity and use **Add Component → Script**. Pick the class and assign any public fields in Properties.
 4. Save the scene. Press **Play** and click the viewport. **Stop** returns to the authored values.
 
-A build error leaves the last compiled assembly available. Start with the first error in **Console**. Use **Reload Scripts** to load a module you compiled outside the editor.
+A scene without assigned scripts can open and play without a compiler. Its project DLL may still be unloaded. Use **Reload Scripts** to discover classes in a trusted prebuilt game DLL. For a binary-only project, supply the matching .NET 10 DLL and its dependencies beside it. Keep ScriptCore separate from the game DLL.
+
+Use **Build Scripts** only for trusted source. Hazel uses the offline project recipe and checks a staged build before replacing the game DLL. If a class is missing, check its full namespace and the assignment on the entity. A build error leaves the previous assembly available. Start with the first error in **Console**. If a script keeps a retired assembly alive, save your work and restart Hazelnut before reloading or switching projects.
 
 ## When code runs
 
@@ -22,6 +24,19 @@ A build error leaves the last compiled assembly available. Start with the first 
 Call Hazel APIs on the scene thread. Reacquire references when the scene changes. `Destroy()` invalidates a wrapper immediately. `GetComponent<T>()` returns null when the component is missing.
 
 [Level.cs](../examples/Platformer/Assets/Scripts/Source/Level.cs) uses `Scene.LoadScene("Scenes/Level2.hazel")` to request a scene change. The first accepted request wins until the transition. Return from the current update after requesting it.
+
+## Linked daylight
+
+In the experimental Alpha v2 build, the running scene owns one local solar clock. In a linked scene using solar time, these overrides affect only the current runtime instance.
+
+```csharp
+Scene.SolarTime = 6.42;       // Hours, wrapping at 24
+Scene.DaylightRate = 4f;      // Solar minutes per second, −240 to 240
+Scene.DaylightPaused = false;
+Scene.DaylightHaze = 1.26f;   // Aerosol multiplier, 0.25 to 3
+```
+
+Use the script thread. Haze also works with a linked manual sun. Clock operations require **Local solar time**. Independent scenes reject these calls. Restart reads the authored settings. See [Headland](../examples/Headland/README.md) for the editor controls.
 
 ## Dependencies and hot reload
 

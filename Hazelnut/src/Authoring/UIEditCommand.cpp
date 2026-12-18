@@ -9,7 +9,7 @@ namespace Hazel
 {
 namespace
 {
-const std::array<std::type_index, 26> UIHistoryComponents = {
+const std::array<std::type_index, 27> UIHistoryComponents = {
     typeid(UICanvasComponent),     typeid(UIRectComponent),          typeid(UILayoutComponent),
     typeid(UITextStyleComponent),  typeid(UINineSliceComponent),     typeid(UIButtonComponent),
     typeid(TextComponent),         typeid(SpriteRendererComponent),  typeid(UIRadioGroupComponent),
@@ -18,7 +18,8 @@ const std::array<std::type_index, 26> UIHistoryComponents = {
     typeid(UITooltipComponent),    typeid(UITextEntryComponent),     typeid(UIAppearanceComponent),
     typeid(TransformComponent),    typeid(CircleRendererComponent),  typeid(CameraComponent),
     typeid(MeshRendererComponent), typeid(DirectionalLightComponent),
-    typeid(PointLightComponent), typeid(SpotLightComponent), typeid(ReflectionProbeComponent)};
+    typeid(PointLightComponent), typeid(SpotLightComponent), typeid(ReflectionProbeComponent),
+    typeid(RectLightComponent)};
 void Strip(SpriteSource &source)
 {
     if (auto t = std::get_if<TextureSpriteSource>(&source))
@@ -76,6 +77,10 @@ template <class A, class B, class C, class F> void Fields(A &a, B &b, C &c, F f)
     }
     COMPONENT(Point) {FIELD(Point,Color);FIELD(Point,Intensity);FIELD(Point,Enabled);FIELD(Point,Range);FIELD(Point,CastShadows);FIELD(Point,ShadowResolution);}
     COMPONENT(Spot) {FIELD(Spot,Color);FIELD(Spot,Intensity);FIELD(Spot,Enabled);FIELD(Spot,Range);FIELD(Spot,InnerCone);FIELD(Spot,OuterCone);FIELD(Spot,CastShadows);FIELD(Spot,ShadowResolution);}
+    COMPONENT(Panel) {
+        FIELD(Panel, Color); FIELD(Panel, Intensity); FIELD(Panel, Enabled);
+        FIELD(Panel, Width); FIELD(Panel, Height); FIELD(Panel, NormalizePower); FIELD(Panel, CastShadows);
+    }
     COMPONENT(Probe)
     {
         FIELD(Probe, Environment); FIELD(Probe, Enabled); FIELD(Probe, InfluenceHalfSize);
@@ -259,6 +264,7 @@ void Validate(Scene &scene, const UIEditValues &v, const UIEditValues &old)
         v.Light->Validate();
     if(v.Point)v.Point->Validate();
     if(v.Spot)v.Spot->Validate();
+    if(v.Panel)v.Panel->Validate();
     if(v.Probe)v.Probe->Validate();
     if(v.Mesh){v.Mesh->Validate();if(!v.Mesh->Mesh.empty()&&(!old.Mesh||!(*v.Mesh==*old.Mesh))){if(!scene.GetAssets())throw std::runtime_error("Open a project before assigning mesh assets");AuditMeshBinding(scene.GetAssets()->Root(),*v.Mesh);}}
     if(v.Transform){Finite(v.Transform->Translation);Finite(v.Transform->Rotation);Finite(v.Transform->Scale);}
@@ -396,6 +402,10 @@ FIELD(Light, Enabled);
 }
     COMPONENT(Point,PointLightComponent) FIELD(Point,Color);FIELD(Point,Intensity);FIELD(Point,Enabled);FIELD(Point,Range);FIELD(Point,CastShadows);FIELD(Point,ShadowResolution);}
     COMPONENT(Spot,SpotLightComponent) FIELD(Spot,Color);FIELD(Spot,Intensity);FIELD(Spot,Enabled);FIELD(Spot,Range);FIELD(Spot,InnerCone);FIELD(Spot,OuterCone);FIELD(Spot,CastShadows);FIELD(Spot,ShadowResolution);}
+    COMPONENT(Panel, RectLightComponent)
+        FIELD(Panel, Color); FIELD(Panel, Intensity); FIELD(Panel, Enabled);
+        FIELD(Panel, Width); FIELD(Panel, Height); FIELD(Panel, NormalizePower); FIELD(Panel, CastShadows);
+    }
     COMPONENT(Probe, ReflectionProbeComponent)
         FIELD(Probe, Environment); FIELD(Probe, Enabled); FIELD(Probe, InfluenceHalfSize);
         FIELD(Probe, ProjectionOffset); FIELD(Probe, ProjectionHalfSize); FIELD(Probe, BlendDistance); FIELD(Probe, BakeResolution);
@@ -539,6 +549,7 @@ UIEditValues UIEditValues::Capture(Entity e)
     CAPTURE(DirectionalLightComponent, Light);
     CAPTURE(PointLightComponent, Point);
     CAPTURE(SpotLightComponent, Spot);
+    CAPTURE(RectLightComponent, Panel);
     CAPTURE(ReflectionProbeComponent, Probe);
     CAPTURE(CameraComponent,Camera);
     CAPTURE(UICanvasComponent, Canvas);
@@ -789,6 +800,7 @@ void UIEditCommand::Cancel(Scene &scene)
     KEEP(Point, PointLightComponent, 23);
     KEEP(Spot, SpotLightComponent, 24);
     KEEP(Probe, ReflectionProbeComponent, 25);
+    KEEP(Panel, RectLightComponent, 26);
     KEEP(Canvas, UICanvasComponent, 0);
     KEEP(Rect, UIRectComponent, 1);
     KEEP(Flow, UILayoutComponent, 2);
@@ -820,6 +832,7 @@ void UIEditCommand::Cancel(Scene &scene)
     RESTORE(Point);
     RESTORE(Spot);
     RESTORE(Probe);
+    RESTORE(Panel);
     RESTORE(Canvas);
     RESTORE(Rect);
     RESTORE(Flow);

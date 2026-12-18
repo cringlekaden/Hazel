@@ -1,4 +1,5 @@
 #include "hzpch.h"
+#include "Hazel/Core/FileDocument.h"
 #include "Hazel/Animation/SkeletalGraph.h"
 #include <set>
 #include "ImportedAssetAudit.h"
@@ -55,6 +56,17 @@ void MeshDefinition::Validate() const
     AssetName(Name);
     AssetPath(Import, ".himport");
     Check(!Slots.empty() && Slots.size() <= 4096, "Mesh requires 1..4096 material slots");
+    if (!StampGroups.empty() || !StampGeometry.empty()) {
+        Hash(StampGeometry);
+        Check(Slots.size()==1 && !StampGroups.empty() && StampGroups.size()<=256,
+              "Ordered stamps require one section and 1..256 sheets");
+        std::set<uint32_t> faces;
+        for (const auto& group : StampGroups) {
+            Check(group.size()>=2 && group.size()<=64, "Expected 2..64 triangles per stamp sheet");
+            for (auto face : group)
+                Check(faces.insert(face).second, "Repeated stamp triangle");
+        }
+    }
     std::set<uint64_t> ids;
     for (auto &s : Slots)
     {
@@ -134,11 +146,21 @@ void ImportManifest::Validate() const
 MeshDefinition ReadMeshText(const std::string &bytes)
 {
     auto n = Root(bytes, "Mesh");
-    DocumentSchema::Keys(n, {"Version", "ID", "Name", "Import", "Slots"}, "Mesh");
+    DocumentSchema::Keys(n, {"Version", "ID", "Name", "Import", "Slots", "OrderedStamps"}, "Mesh");
     MeshDefinition d;
     d.ID = ReadAssetKey(n["ID"].as<std::string>());
     d.Name = n["Name"].as<std::string>();
     d.Import = Path(n["Import"]);
+    if (auto stamps=n["OrderedStamps"]) {
+        DocumentSchema::Keys(stamps, {"GeometryHash", "Sheets"}, "OrderedStamps");
+        d.StampGeometry=stamps["GeometryHash"].as<std::string>();
+        Hash(d.StampGeometry);
+        Sequence(stamps["Sheets"],256);
+        for (auto group : stamps["Sheets"]) {
+            Sequence(group,64);
+            d.StampGroups.push_back(group.as<std::vector<uint32_t>>());
+        }
+    }
     Sequence(n["Slots"], 4096);
     for (auto s : n["Slots"])
     {
@@ -163,6 +185,13 @@ std::string WriteMeshText(const MeshDefinition &d)
     Field(o, "ID") << AssetKey(d.ID);
     Field(o, "Name") << d.Name;
     Field(o, "Import") << d.Import.generic_u8string();
+    if (!d.StampGroups.empty()) {
+        Field(o, "OrderedStamps") << YAML::BeginMap;
+        Field(o, "GeometryHash") << d.StampGeometry;
+        Field(o, "Sheets") << YAML::BeginSeq;
+        for (const auto& group : d.StampGroups) o << YAML::Flow << group;
+        o << YAML::EndSeq << YAML::EndMap;
+    }
     Field(o, "Slots") << YAML::BeginSeq;
     for (auto &s : d.Slots)
     {
@@ -173,6 +202,7 @@ std::string WriteMeshText(const MeshDefinition &d)
         o << YAML::EndMap;
     }
     o << YAML::EndSeq << YAML::EndMap << YAML::EndMap;
+    FileDocument::Admit(o.size(), 4 * 1024 * 1024);
     return o.c_str();
 }
 ImportManifest ReadImportText(const std::string &bytes)
@@ -311,6 +341,7 @@ std::string WriteImportText(const ImportManifest &d)
         o << YAML::EndMap;
     }
     o << YAML::EndSeq << YAML::EndMap << YAML::EndMap;
+    FileDocument::Admit(o.size(), 4 * 1024 * 1024);
     return o.c_str();
 }
 void MeshBinding::Validate() const
@@ -364,8 +395,15 @@ void WriteMeshBinding(YAML::Emitter &o, const MeshBinding &b)
 namespace
 {
 void ValidateGeometrySlots(const MeshDefinition &definition, uint64_t mesh,
-                           const std::vector<MeshPrimitive> &primitives)
+                           const std::vector<MeshPrimitive> &primitives, const std::string& digest)
 {
+    if (!definition.StampGroups.empty()) {
+        Check(definition.StampGeometry==digest && primitives.size()==1,
+              "Ordered stamps require their original geometry");
+        for (const auto& group : definition.StampGroups)
+            for (auto face : group)
+                Check(face<primitives.front().IndexCount/3, "Stamp triangle outside accepted section");
+    }
     Check(mesh == definition.ID && primitives.size() == definition.Slots.size(),
           "Mesh geometry identity/slot count mismatch");
     std::set<uint64_t> ids;
@@ -374,13 +412,14 @@ void ValidateGeometrySlots(const MeshDefinition &definition, uint64_t mesh,
     for (const auto &primitive : primitives)
         Check(ids.count(primitive.Slot), "Mesh slot is missing from geometry");
 }
-}
-MeshAsset ReadMeshAsset(const std::filesystem::path &root, const std::filesystem::path &reference)
+template <typename ReadManifest>
+MeshAsset ReadMeshWithManifest(const std::filesystem::path &root, const std::filesystem::path &reference,
+                               ReadManifest readManifest)
 {
     AssetPath(reference, ".hmesh");
     MeshAsset a;
     a.Definition = ReadMesh(Project::ResolveOwnedAsset(root, reference));
-    auto manifest = ReadImport(Project::ResolveOwnedAsset(root, a.Definition.Import));
+    const auto &manifest = readManifest(Project::ResolveOwnedAsset(root, a.Definition.Import));
     a.Generation = manifest.Generation;
     auto found = std::find_if(manifest.Meshes.begin(), manifest.Meshes.end(), [&](auto &m) {
         return m.ID == a.Definition.ID && m.Output == reference;
@@ -390,8 +429,27 @@ MeshAsset ReadMeshAsset(const std::filesystem::path &root, const std::filesystem
         ReadAssetBytes(Project::ResolveOwnedAsset(root, found->Geometry), GeometryByteLimit);
     Check(AssetHash(bytes) == found->GeometryHash, "Accepted geometry digest mismatch");
     a.Geometry = DecodeGeometry(bytes);
-    ValidateGeometrySlots(a.Definition, a.Geometry.Mesh, a.Geometry.Primitives);
+    ValidateGeometrySlots(a.Definition, a.Geometry.Mesh, a.Geometry.Primitives, found->GeometryHash);
     return a;
+}
+} // namespace
+MeshAsset ReadMeshAsset(const std::filesystem::path &root, const std::filesystem::path &reference)
+{
+    return ReadMeshWithManifest(root, reference, ReadImport);
+}
+MeshAsset SceneMeshReader::Read(const std::filesystem::path &root, const std::filesystem::path &reference)
+{
+    return ReadMeshWithManifest(root, reference, [&](const auto &file) -> const ImportManifest & {
+        auto bytes = ReadAssetBytes(file, 4 * 1024 * 1024);
+        if (m_Bytes.empty() || bytes != m_Bytes)
+        {
+            // Publish the new key only after validation succeeds. Repair mode
+            // can continue to another binding after a failed parse.
+            m_Manifest = ReadImportText(bytes);
+            m_Bytes = std::move(bytes);
+        }
+        return m_Manifest;
+    });
 }
 void ValidateMeshAssignment(const std::filesystem::path &root, const MeshAsset &a,
                             const std::map<uint64_t, std::filesystem::path> &overrides)
@@ -542,7 +600,7 @@ const ImportedAssetAudit::MeshSummary &ImportedAssetAudit::Mesh(const std::files
     });
     Check(accepted != manifest.Meshes.end(), "Mesh is absent from accepted import generation");
     const auto &geometry = Geometry(*accepted);
-    ValidateGeometrySlots(definition, geometry.ID, geometry.Primitives);
+    ValidateGeometrySlots(definition, geometry.ID, geometry.Primitives, geometry.Digest);
     for (const auto &slot : definition.Slots)
         Material(slot.Material);
     for (const auto &primitive : geometry.Primitives)

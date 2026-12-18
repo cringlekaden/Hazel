@@ -1,4 +1,4 @@
-// Adapted from TheCherno/Hazel 1feb705 for OpenGL 4.1/4.2 and preserved ownership/error handling.
+// Adapted from TheCherno/Hazel 1feb705 with preserved ownership/error handling.
 #pragma once
 
 #include "Hazel/Core/Base.h"
@@ -30,6 +30,7 @@ namespace Hazel {
 		// Depth/stencil
 		DEPTH24STENCIL8,
         DEPTH32F,
+        RGB10A2Unorm,
 
 		// Defaults
 		Depth = DEPTH24STENCIL8
@@ -128,7 +129,7 @@ namespace Hazel {
         // Explicit asynchronous offscreen pass boundary. Unsupported backends throw.
         // Bind starts a clear/store pass; EndScene then Unbind precede Submit.
         virtual void Clear(glm::vec4 color);
-        virtual void ClearEditor(glm::vec4 color);
+        void ClearEditor(glm::vec4 color) { Clear(color); }
         // Consume an unbound, depth-only atlas before this view's forward draws.
         virtual void PrepareShadowDepth(const Ref<Framebuffer>& depth, ShadowMapKind kind) = 0;
         // Continue an unbound HDR raster with its opaque color/depth frozen in
@@ -140,7 +141,6 @@ namespace Hazel {
         virtual Ref<const FramebufferReadback> Submit(); // null: busy; retry unchanged packet
         virtual void Poll(); // nonblocking; readback fields publish on the render thread
         virtual void Cancel(); // discard unsubmitted work; submitted work is never aborted
-        virtual std::vector<glm::vec4> ReadColorPixels(); // Synchronous single-sample float attachment 0.
         virtual float ReadDepthPixel(int x, int y);
         // Display-linear attachment 0 -> encoded RGBA8 output (or window).
         // Does not touch entity IDs. ImGui samples the encoded output unchanged.
@@ -149,7 +149,7 @@ namespace Hazel {
             return layout.Scene.Extent != layout.Output.Extent;
         }
         Ref<Framebuffer> BeginOutputComposition(Ref<Framebuffer>& storage);
-        virtual void EncodeOutput(const Ref<Framebuffer>& destination = {}) = 0;
+        virtual void EncodeOutput(const Ref<Framebuffer>& destination = {}, bool editorPicking = true) = 0;
         // Optional editor presentation operation: reads depth-resolved ID coverage,
         // writes only a separate encoded RGBA8 output. Radius is framebuffer pixels.
         virtual void DrawEntityOutlineTo(const Ref<Framebuffer>& destination,int entity,int radius,glm::vec4 encodedColor) = 0;
@@ -160,15 +160,16 @@ namespace Hazel {
             const DepthOfFieldPass* defocus = nullptr, const CameraMotionPass* shutter = nullptr,
             const LensEffectsPass* optics = nullptr, const ColorGradePass* color = nullptr) = 0;
         virtual glm::vec4 ReadColorPixel(uint32_t attachment, int x, int y) = 0;
+        virtual void RequestFocusDepth(bool) {}
+        virtual float ReadFocusDepth(int, int) { return 1.f; }
         virtual void ResetEditorReadback() {}
         virtual int ReadEditorEntity(int x, int y) { return ReadPixel(1, x, y); }
         virtual int ReadPixel(uint32_t attachmentIndex, int x, int y) = 0;
 
 		virtual void ClearAttachment(uint32_t attachmentIndex, int value) = 0;
 
-		virtual uint32_t GetColorAttachmentRendererID(uint32_t index = 0) const = 0;
 
-        virtual EditorTexture GetEditorTexture() const { return {uintptr_t(GetColorAttachmentRendererID()), {}, true}; }
+        virtual EditorTexture GetEditorTexture() const = 0;
 
 		virtual const FramebufferSpecification& GetSpecification() const = 0;
 

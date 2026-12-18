@@ -3,7 +3,8 @@ Material:
   Name: r=0.750000 m=0.000000
   Model: MetallicRoughness
   BaseColor: [0.5, 0.180000007, 0.0549999997, 1]
-  Emissive: [0, 0, 0]
+  Emissive: [1, 0, 0]
+  EmissiveStrength: 10
   Metallic: 0
   Roughness: 0.75
   NormalScale: 1

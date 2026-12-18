@@ -1,3 +1,7 @@
+#include "Hazel/Scene/Entity.h"
+#include "Hazel/Scene/RuntimeSession.h"
+#include "Hazel/Scene/SceneSerializer.h"
+#include "Hazel/Assets/ProjectAssets.h"
 // Actual target project serialization and pinned Box2D CPU prerequisites.
 #include "Hazel/Core/Log.h"
 #include "Hazel/Core/FileSystem.h"
@@ -142,8 +146,82 @@ static void Physics() {
         world.DestroyBody(box); world.DestroyBody(circle); Check(world.GetBodyCount()==2,"Body destruction failed");
     }
 }
+static void BodyReadiness() {
+    Fixture fixture;
+    RuntimeSession session;
+    int missed = 0;
+    for (unsigned mode=0;mode<6;++mode) {
+        auto scene = CreateRef<Scene>();
+        auto actor = scene->CreateEntityWithUUID(101,"Ball");
+        auto& body = actor.AddComponent<StaticCollider3DComponent>();
+        body.Primitive = Primitive3D::Sphere;
+        body.Motion = BodyMotion3D::Dynamic;
+        body.Radius = mode==3 ? .05f : .02f;
+        if (mode==1) actor.GetComponent<TransformComponent>().Scale.x=2;
+        if (mode==2) {
+            body.Primitive = Primitive3D::Box;
+            body.Hull={{0,0,0},{0,1,0},{1,1,0},{1,0,0}};
+        }
+        if (mode>=4) body.Motion = BodyMotion3D::Static;
+        if (mode==5) body.Layer = CollisionLayer3D::Sensor;
+        const auto path = fixture.Path/"Selected.hazel";
+        SceneSerializer(scene).Serialize(path.string());
+        auto edited=CreateRef<Scene>();
+        Check(SceneSerializer(edited).Deserialize(path.string()),"Repairable body failed to open");
+        std::string error, exportError;
+        try { session.Start({},edited); }
+        catch(const std::runtime_error& e) { error=e.what(); }
+        auto audit = [&] {
+            std::set<std::string> scripts;
+            AuditSpriteAssets(fixture.Path,{"Selected.hazel"},&scripts);
+        };
+        try { audit(); } catch(const std::exception& e) { exportError=e.what(); }
+        std::cout<<"Body "<<mode<<" Play="<<error<<" export="<<exportError<<std::endl;
+        if (mode<3) {
+            if (error.find("Ball")==std::string::npos || exportError.find("Ball")==std::string::npos) ++missed;
+            if (session.GetScene()) {
+                auto live=session.GetScene();
+                std::cout<<"Registration "<<live->GetPhysics3DDiagnostic(live->GetEntityByUUID(101))<<std::endl;
+                session.Stop();
+            }
+            if (!mode) {
+                auto project=Project::New();
+                project->GetConfig().AssetDirectory="Assets";
+                project->GetConfig().StartScene="Selected.hazel";
+                std::filesystem::create_directory(fixture.Path/"Assets");
+                std::filesystem::copy_file(path,fixture.Path/"Assets/Selected.hazel");
+                Check(Project::SaveActive(fixture.Path/"Body.hproj"),"Save runtime transition fixture");
+                session.Start(project,CreateRef<Scene>());
+                auto previous=session.GetScene();
+                bool refused=false;
+                try { previous->InstantiateEntity(edited->GetEntityByUUID(101),{}); }
+                catch (const std::runtime_error& failure) { refused=std::string(failure.what()).find("0.05")!=std::string::npos; }
+                Check(refused && previous->GetChildren().empty(),"Invalid runtime body partially spawned");
+                Check(session.RequestSceneLoad("Selected.hazel"),"Queue transition");
+                session.Update(1.f/60);
+                Check(session.GetScene()==previous && session.GetError().find("Ball")!=std::string::npos,
+                      "Invalid replacement displaced the live scene");
+                session.Stop();
+            }
+            auto repaired=edited->GetEntityByUUID(101);
+            repaired.GetComponent<TransformComponent>().Scale={1,1,1};
+            auto& fixed=repaired.GetComponent<StaticCollider3DComponent>();
+            fixed.Primitive=Primitive3D::Sphere;
+            fixed.Hull.clear();
+            fixed.Radius=.05f;
+            session.Start({},edited);
+            SceneSerializer(edited).Serialize(path.string());
+            audit();
+        } else Check(error.empty() && exportError.empty(),"Supported physics configuration refused");
+        auto live=session.GetScene();
+        const auto hit=live->GetPhysics3D()->RayCast({0,1,0},{0,-2,0},{CollisionAll3D});
+        Check(hit && hit->Entity==101,"Accepted body did not register");
+        session.Stop();
+    }
+    Check(!missed,"Gameplay or inventory accepted a body registration would reject");
+}
 int main() {
-    try { Log::Init(); SafeSaves(); Projects(); Physics();
+    try { Log::Init(); SafeSaves(); Projects(); Physics(); BodyReadiness();
         std::cout<<"PASS: native UTF-8 project/config round trips, asset resolution, transactional parse/save failures; exact target Box2D gravity, box/circle contacts, body types/materials/destruction and repeated worlds\n"; return 0;
     } catch(const std::exception& e) { std::cerr<<"FAIL: "<<e.what()<<'\n'; return 1; }
 }

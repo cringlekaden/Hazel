@@ -1,5 +1,5 @@
 #pragma once
-// Identical shared Renderer2D workload for native Metal and OpenGL readbacks.
+// Shared Renderer2D workload for native readbacks.
 #include "Hazel/Renderer/Drawing/Renderer2D.h"
 #include "Hazel/Renderer/RenderCommand.h"
 #include "Hazel/Scene/RuntimeSession.h"
@@ -54,7 +54,7 @@ inline void DrawRenderer2DParity(unsigned phase)
     std::array<uint32_t,4> texels{0x800000ff,0x8000ff00,0x80ff0000,0x80ffffff};
     texture->SetData(texels.data(),sizeof(texels));
     Renderer2D::DrawQuad(transform(102,32,24,32),texture,1,{.5f,1,.75f,.5f},-1700000001);
-    Renderer2D::EndScene(); // Match GL texture-update ordering; prior Metal fixtures test retained versions.
+    Renderer2D::EndScene(); // Finish this draw before updating its texture.
     Renderer2D::BeginOrderedScene(camera,glm::mat4(1));
     std::swap(texels[0],texels[2]); texture->SetData(texels.data(),sizeof(texels));
     Renderer2D::DrawQuad(transform(102,64,24,24),texture,1,{1,.5f,1,.75f},1700000001);

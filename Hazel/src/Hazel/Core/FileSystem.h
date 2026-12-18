@@ -22,7 +22,12 @@ namespace Hazel {
         static void PublishDirectoryNew(const std::filesystem::path& source,const std::filesystem::path& destination);
 		// Checked sibling-temporary write followed by replacement; no power-loss durability claim.
 		static void WriteFileAtomically(const std::filesystem::path& filepath, const std::function<void(std::ostream&)>& writer, WriteMode mode = WriteMode::Replace);
-	private:
+        // The guard may throw after the exclusive sibling closes, immediately before publication.
+        static void WriteChecked(const std::filesystem::path& path, const std::string& bytes,
+                                 WriteMode mode, const std::function<void()>& beforePublish);
+    private:
+        static void Stage(const std::filesystem::path&, const std::function<void(std::ostream&)>&,
+                          WriteMode, const std::function<void()>&);
 		static std::FILE* OpenExclusiveOutput(const std::filesystem::path& path);
 		static void ReplaceFile(const std::filesystem::path& source, const std::filesystem::path& destination, WriteMode mode);
 	};

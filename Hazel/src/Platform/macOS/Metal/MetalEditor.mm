@@ -23,7 +23,7 @@ namespace Hazel {
 namespace {
 struct EditorSurface {
     GLFWwindow* Window = nullptr;
-    NS::SharedPtr<CA::MetalLayer> Layer;
+    std::shared_ptr<CA::MetalLayer> Layer;
     bool First = true;
     ~EditorSurface() { if (Layer) DetachMetalLayer(Window, Layer.get()); }
 };
@@ -31,7 +31,7 @@ void CreateEditorWindow(ImGuiViewport* viewport) {
     auto& backend = static_cast<MetalRendererAPI&>(RenderCommand::Backend());
     auto surface = std::make_unique<EditorSurface>();
     surface->Window = static_cast<GLFWwindow*>(viewport->PlatformHandle);
-    surface->Layer = NS::TransferPtr(AttachMetalLayer(surface->Window, backend.Device()->NativeDevice()));
+    surface->Layer = AttachMetalLayer(surface->Window, backend.Device()->NativeDevice());
     viewport->RendererUserData = surface.release();
 }
 void DestroyEditorWindow(ImGuiViewport* viewport) {
@@ -94,7 +94,7 @@ void MetalDevice::QueueEditorTextures(std::vector<EditorTexture> textures) {
     Check(m_Editor && !m_EditorQueued, "Finish the prior Metal editor presentation before queuing another");
     m_EditorTextures = std::move(textures); m_EditorQueued = true;
 }
-void MetalDevice::PresentEditor(CA::MetalLayer* mainLayer, bool visible) {
+void MetalDevice::PresentEditor(const std::shared_ptr<CA::MetalLayer>& mainLayer, bool visible) {
     const auto cpuStart = std::chrono::steady_clock::now();
     Poll(); // retire completed consumers even when the main editor is minimized
     const auto retired = std::chrono::steady_clock::now();
@@ -113,7 +113,7 @@ void MetalDevice::PresentEditor(CA::MetalLayer* mainLayer, bool visible) {
             }
             if (Slot && !Slot->Pending) {
                 Slot->EditorFrames.clear(); Slot->EditorTextures.clear(); Slot->EditorDrawables.clear(); Slot->EditorLayers.clear();
-                Slot->EditorCapture.reset(); Slot->EditorCaptureBuffers.clear(); Slot->EditorFeedback.reset(); Slot->EditorResidency.reset();
+                Slot->EditorCapture.reset(); Slot->EditorCaptureBuffers.clear(); Slot->EditorResidency.reset();
                 Slot->Renderer2DBuffers.clear();
             }
         }
@@ -127,7 +127,7 @@ void MetalDevice::PresentEditor(CA::MetalLayer* mainLayer, bool visible) {
     auto& slot = m_Frames[m_Next];
     if (slot.Pending) return; // bounded nonblocking admission; no allocator or UI buffer reuse
     auto pool = NS::TransferPtr(NS::AutoreleasePool::alloc()->init());
-    struct View { uint32_t ID; ImDrawData* Draw; NS::SharedPtr<CA::MetalDrawable> Drawable; NS::SharedPtr<CA::MetalLayer> Layer; };
+    struct View { uint32_t ID; ImDrawData* Draw; NS::SharedPtr<CA::MetalDrawable> Drawable; std::shared_ptr<CA::MetalLayer> Layer; };
     std::vector<View> views;
     uint64_t geometryBytes = 0;
     for (auto* viewport : ImGui::GetPlatformIO().Viewports) {
@@ -135,7 +135,7 @@ void MetalDevice::PresentEditor(CA::MetalLayer* mainLayer, bool visible) {
         geometryBytes += uint64_t(viewport->DrawData->TotalVtxCount) * sizeof(ImDrawVert) + uint64_t(viewport->DrawData->TotalIdxCount) * 4;
         Check(geometryBytes <= 64ULL * 1024 * 1024, "Editor geometry exceeds 64 MiB per frame");
         if (viewport == ImGui::GetMainViewport() && !visible && m_Serial) continue;
-        auto layer = NS::RetainPtr(mainLayer);
+        auto layer = mainLayer;
         if (viewport != ImGui::GetMainViewport()) {
             auto* surface = static_cast<EditorSurface*>(viewport->RendererUserData);
             if (!surface) continue;
@@ -170,6 +170,7 @@ void MetalDevice::PresentEditor(CA::MetalLayer* mainLayer, bool visible) {
     NS::Error* error = nullptr;
     auto residency = NS::TransferPtr(m_Device->newResidencySet(descriptor.get(), &error));
     Check(bool(residency), "Cannot allocate editor consumer residency");
+    for (const auto& view : views) residency->addAllocation(view.Drawable->texture());
     std::vector<std::shared_ptr<const MetalTextureVersion>> uiVersions;
     for (const auto& texture : textures) {
         auto* native = reinterpret_cast<MTL::Texture*>(texture.Handle);
@@ -187,7 +188,19 @@ void MetalDevice::PresentEditor(CA::MetalLayer* mainLayer, bool visible) {
     pending.Slot = &slot;
     slot.Renderer2DCursor = 0;slot.LocalLightCursor=0;
     for (const auto& scene : scenes) PrepareRenderer2DFrame(scene);
-    if (!m_EditorCapture && CapturePresentationFrame()) m_EditorCapture=std::make_shared<MetalEditorCapture>();
+    if (!m_EditorCapture && !m_DrawableCaptureDirectory.empty()) {
+        bool capture=CapturePresentationFrame();
+        // Offscreen work also consumes serials. A requested path witness
+        // must follow a fresh path image, even on a cold project load.
+        if (const auto* pathFrame=std::getenv("HAZEL_CAPTURE_PATH_FRAME")) {
+            capture=false;
+            for (const auto& scene:scenes) {
+                auto path=scene->DisplaySource ? scene->DisplaySource->Path : nullptr;
+                if (path && path->Samples==std::strtoul(pathFrame,nullptr,10)) capture=true;
+            }
+        }
+        if (capture) m_EditorCapture=std::make_shared<MetalEditorCapture>();
+    }
     if (m_EditorCapture) {
         for (const auto& view : views) {
             const auto width = uint32_t(view.Drawable->texture()->width()), height = uint32_t(view.Drawable->texture()->height());
@@ -209,6 +222,7 @@ void MetalDevice::PresentEditor(CA::MetalLayer* mainLayer, bool visible) {
     for (const auto& view : views) { slot.EditorDrawables.push_back(view.Drawable); slot.EditorLayers.push_back(view.Layer); }
     Account(nullptr, true);
     slot.Allocator->reset();
+    ++m_Recording;
     m_Commands->beginCommandBuffer(slot.Allocator.get());
     m_Commands->useResidencySet(residency.get());
     if (slot.EditorCounters) {
@@ -247,7 +261,6 @@ void MetalDevice::PresentEditor(CA::MetalLayer* mainLayer, bool visible) {
     for (const auto& version : uiVersions)
         ImGui_ImplMetal4_SetTextureSampler((__bridge id<MTLTexture>)version->Texture.get(),(__bridge id<MTLSamplerState>)version->Sampler.get());
     for (const auto& view : views) {
-        m_Commands->useResidencySet(view.Layer->residencySet());
         auto pass = NS::TransferPtr(MTL4::RenderPassDescriptor::alloc()->init());
         auto* color = pass->colorAttachments()->object(0);
         color->setTexture(view.Drawable->texture()); color->setLoadAction(MTL::LoadActionClear); color->setStoreAction(MTL::StoreActionStore);
@@ -289,10 +302,27 @@ void MetalDevice::PresentEditor(CA::MetalLayer* mainLayer, bool visible) {
     for (size_t host=0; host<views.size(); ++host) {
         const auto viewport = views[host].ID;
         const bool primary = viewport == ImGui::GetMainViewport()->ID;
-        if (!primary && !trace) continue;
-        views[host].Drawable->addPresentedHandler(MTL::DrawablePresentedHandlerFunction([observer, receipt, serial, trace, viewport, primary](MTL::Drawable* drawable) {
+        using Ticket=MetalRenderer2DFrame::PathTicket;
+        std::vector<std::shared_ptr<Ticket>> paths;
+        for (const auto& scene:scenes) {
+            if (!scene->DisplaySource || !scene->DisplaySource->Path) continue;
+            const auto id=reinterpret_cast<uintptr_t>(scene->Attachments->Targets[0].get());
+            const auto* draw=views[host].Draw;
+            for (int i=0;i<draw->CmdListsCount;++i)
+                for (const auto& cmd:draw->CmdLists[i]->CmdBuffer)
+                    if (cmd.ElemCount && (uintptr_t)cmd.GetTexID()==id)
+                        paths.push_back(scene->DisplaySource->Path);
+        }
+        const bool captured=bool(slot.EditorCapture);
+        if (!primary && !trace && paths.empty() && !captured) continue;
+        views[host].Drawable->addPresentedHandler(MTL::DrawablePresentedHandlerFunction([observer, receipt, serial, trace, viewport, primary, captured, paths=std::move(paths)](MTL::Drawable* drawable) {
             const auto time = drawable->presentedTime();
+            if (time>0) for (const auto& path:paths) path->Signal(Ticket::Visible);
             std::lock_guard<std::mutex> lock(observer->Mutex);
+            if (time>0 && !paths.empty()) ++observer->Value.PathPresentations;
+            if (captured || (!paths.empty() && std::getenv("HAZEL_PATH_TRACE")))
+                std::printf("EDITOR_PRESENT serial=%llu viewport=%u path=%u capture=%u timestamp=%.9f\n",
+                    (unsigned long long)serial,viewport,paths.empty() ? 0 : paths.front()->Samples,unsigned(captured),time);
             if (primary) {
                 auto& state = observer->Value; ++state.PresentationCallbacks;
                 if (time > 0) { ++state.Presented; state.LastPresentedTime = time; receipt->Presented = true; if (receipt->GPU) ++state.CompletedPresented; }
@@ -302,13 +332,12 @@ void MetalDevice::PresentEditor(CA::MetalLayer* mainLayer, bool visible) {
             if (trace) std::printf("M5_EDITOR_HOST_PRESENT frame=%llu viewport=%u timestamp=%.9f\n",(unsigned long long)serial,viewport,time);
         }));
     }
-    auto feedbackDone = std::make_shared<std::atomic<bool>>(false);
-    slot.EditorFeedback = feedbackDone;
     auto options = NS::TransferPtr(MTL4::CommitOptions::alloc()->init());
-    options->addFeedbackHandler(MTL4::CommitFeedbackHandlerFunction([observer, feedbackDone, serial, trace](MTL4::CommitFeedback* feedback) {
+    auto submission = slot.BeginSubmission(m_Registry.Device(), serial);
+    options->addFeedbackHandler(MTL4::CommitFeedbackHandlerFunction([observer, serial, trace, submission](MTL4::CommitFeedback* feedback) {
         std::lock_guard<std::mutex> lock(observer->Mutex); ++observer->Value.Feedbacks;
         if (auto* error = feedback->error()) { ++observer->Value.Errors; observer->Value.Error = error->localizedDescription()->utf8String(); }
-        feedbackDone->store(true);
+        submission->Report(!feedback->error());
         if (trace) std::printf("M5_EDITOR_GPU frame=%llu start=%.9f end=%.9f\n", (unsigned long long)serial, feedback->GPUStartTime(), feedback->GPUEndTime());
         observer->Changed.notify_all();
     }));
@@ -319,7 +348,7 @@ void MetalDevice::PresentEditor(CA::MetalLayer* mainLayer, bool visible) {
     m_Queue->commit(commands, 1, options.get());
     const auto committed = std::chrono::steady_clock::now();
     pending.Submitted = true; slot.Pending = true;
-    for (const auto& scene : scenes) scene->MarkMipmapsSubmitted();
+    for (const auto& scene : scenes) scene->MarkMipmapsSubmitted(submission);
     for (const auto& version : uiVersions) version->MipsSubmitted=true;
     for (const auto& view : views) {
         m_Queue->signalDrawable(view.Drawable.get()); view.Drawable->present();
@@ -329,7 +358,7 @@ void MetalDevice::PresentEditor(CA::MetalLayer* mainLayer, bool visible) {
     for (const auto& scene : scenes) if (scene->DisplaySource && scene->DisplaySource->Result) scene->DisplaySource->Result->Serial = serial;
     { std::lock_guard<std::mutex> lock(observer->Mutex); auto& state = observer->Value;
       state.EditorHosts=uint32_t(views.size()); state.PeakEditorHosts=std::max(state.PeakEditorHosts,state.EditorHosts);
-      ++state.Submitted; ++state.InFlight; state.PeakInFlight = std::max(state.PeakInFlight, state.InFlight); if (slot.Serial) ++state.SlotReuses; }
+      ++state.Submitted; ++state.DrawableSubmissions; ++state.InFlight; state.PeakInFlight = std::max(state.PeakInFlight, state.InFlight); if (slot.Serial) ++state.SlotReuses; }
     if (m_Trace) {
         const auto milliseconds = [](auto start,auto end) { return std::chrono::duration<double,std::milli>(end-start).count(); };
         std::printf("M5_EDITOR_SUBMIT frame=%llu hosts=%zu producers=%zu geometry_bytes=%llu cpu_ms=%.6f acquire_ms=%.6f prepare_ms=%.6f render_encode_ms=%.6f imgui_encode_ms=%.6f submit_present_ms=%.6f queue_commit_ms=%.6f present_request_ms=%.6f retire_ms=%.6f\n",

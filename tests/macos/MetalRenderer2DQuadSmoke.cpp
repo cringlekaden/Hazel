@@ -26,10 +26,29 @@
 #include "Hazel/Renderer/Drawing/Renderer2D.h"
 #include "Platform/macOS/Metal/MetalRendererAPI.h"
 #include "Platform/macOS/Metal/MetalDevice.h"
+#include "Platform/macOS/Metal/MetalScene.h"
 #include "Hazel/Renderer/Resources/Framebuffer.h"
 #include "Hazel/Renderer/Resources/ComputePipeline.h"
 #include <cstring>
 #include "Platform/macOS/Metal/MetalFramebuffer.h"
+#include "Platform/macOS/Metal/MetalRenderer2DFrame.h"
+#include "Platform/macOS/Metal/MetalTemporalAA.h"
+namespace Hazel {
+struct TemporalPacketCheck {
+    static auto Packet(const Ref<Framebuffer>& target) {
+        return static_cast<MetalFramebuffer&>(*target).m_Frame;
+    }
+    // Prepare only, without entering recording or queue submission.
+    static void Prepare(MetalDevice& device,const Ref<Framebuffer>& target) {
+        auto& slot=device.m_Frames[device.m_Next];
+        if (slot.Pending) throw std::logic_error("Temporal probe needs a free slot");
+        slot.Renderer2DCursor=slot.LocalLightCursor=0;
+        try { device.PrepareAndAdmit(Packet(target)); }
+        catch (...) { slot.Renderer2DBuffers.clear(); throw; }
+        slot.Renderer2DBuffers.clear();
+    }
+};
+}
 #include "Platform/macOS/Metal/MetalTexture.h"
 #include "Platform/macOS/Metal/MetalShader.h"
 #include <glm/gtc/matrix_transform.hpp>
@@ -334,6 +353,36 @@ void SpatialLifetime(Hazel::MetalRendererAPI& backend, bool metalFX = false)
     using namespace Hazel;
     auto scene=Framebuffer::Create(TargetSpecification());
     if (metalFX) scene->SetReconstruction(ReconstructionMode::MetalFX);
+    if (!metalFX && std::getenv("HAZEL_SCALE_CHECK")) {
+        auto other=Framebuffer::Create(TargetSpecification());
+        Ref<Framebuffer> a,b;
+        auto prepare=[](auto& input,auto& output) {
+            Begin(input,31,19,{.25f,.5f,.75f,1});
+            input->SetOutputSize({73,51});
+            auto target=input->BeginOutputComposition(output);
+            target->Unbind();
+            return TemporalPacketCheck::Packet(target);
+        };
+        auto x=prepare(scene,a),y=prepare(other,b);
+        auto count=backend.Observe()->Snapshot().Submitted;
+        x->SpatialSource=y->SpatialSource;
+        std::string reason;
+        try { TemporalPacketCheck::Prepare(*backend.Device(),a); }
+        catch (const std::invalid_argument& error) { reason=error.what(); }
+        std::cout<<"SCALE substituted=["<<reason<<"] count="<<count<<std::endl;
+        Check(reason=="Spatial packet identity" && backend.Observe()->Snapshot().Submitted==count,"Scale producer check");
+        a->Cancel();b->Cancel();
+        prepare(scene,a);
+        auto result=a->Submit();Check(bool(result),"Scale retry");Wait(*a,result);
+        Pixel(*result,1,1,{.25f,.5f,.75f,1},-1,1,1e-6f);
+        scene->SetReconstruction(ReconstructionMode::MetalFX);
+        Begin(scene,64,42,{.25f,.5f,.75f,1});
+        scene->SetOutputSize({37,27});
+        auto fallback=scene->BeginOutputComposition(a);
+        Check(scene->ReconstructionStatus()=="requested=metalfx active=basic fallback: downsampling","Scale fallback policy");
+        auto denied=Submit(fallback);Check(bool(denied),"Denied scale");Wait(*a,denied);
+        scene->SetReconstruction(ReconstructionMode::Basic);
+    }
     Ref<Framebuffer> composition;
     const glm::uvec2 inputs[]={{32,32},{48,27},{48,27},{29,17}};
     const glm::uvec2 outputs[]={{64,64},{64,64},{77,55},{43,31}};
@@ -502,6 +551,156 @@ void TemporalLifetime(Hazel::MetalRendererAPI& backend, bool shadows=false, bool
             }
             Check(mixedInside && mixedOutside, "Missing mixed center foreground/background controls");
         }
+    }
+    if (fx && std::getenv("HAZEL_C4")) {
+        auto sky=frame;
+        sky.Meshes.clear();
+        sky.Environment=CreateRef<PreparedEnvironment>(ReadPreparedEnvironment(project->GetAssetRoot(),"Reference/IBL_v1/Photo.henv"));
+        sky.Presentation.Environment.Background=true;
+        sky.Camera.Orthographic=false;
+        sky.Camera.Position=glm::vec3(0);
+        sky.Camera.Projection=glm::perspective(glm::radians(60.f),1.f,.1f,20.f);
+        auto surface=Framebuffer::Create(TargetSpecification());
+        surface->SetReconstruction(ReconstructionMode::MetalFXTemporal);
+        SceneRenderView skyView;
+        glm::dmat4 previous(1);
+        for (unsigned frameIndex=0;frameIndex<4;++frameIndex) {
+            sky.CameraDiscontinuity=frameIndex==3;
+            sky.Camera.View=glm::rotate(glm::mat4(1),frameIndex<2 ? 0.f : .02f*frameIndex,glm::vec3(0,1,0));
+            sky.Camera.ToCamera=glm::transpose(glm::mat3(sky.Camera.View))*glm::vec3(0,0,1);
+            sky.Camera.ViewProjection=sky.Camera.Projection*sky.Camera.View;
+            Begin(surface,32,32);
+            SceneRenderer::Render(sky,skyView,surface,[]{},[]{});
+            const auto& state=skyView.Temporal;
+            Check(state.MetalFX && state.ResetHistory==(frameIndex==0 || frameIndex==3),"Sky history eligibility");
+            auto world=TemporalPacketCheck::Packet(surface)->World;
+            auto jittered=world->SpatialSource->MotionSource;
+            auto center=world->MotionSource;
+            Check(jittered && center && jittered!=center,"Sky motion producers");
+            jittered->Readback=center->Readback=true;
+            auto result=Submit(surface);
+            Wait(*surface,result);
+            auto motion=static_cast<const glm::vec4*>(jittered->Buffers[0]->contents());
+            auto stable=static_cast<const glm::vec4*>(center->Buffers[0]->contents());
+            glm::dmat4 current(sky.Camera.ViewProjection);
+            if (state.ResetHistory) previous=current;
+            auto projection=previous*glm::inverse(current);
+            double error=0,peak=0;
+            for (unsigned i=0;i<1024;++i) {
+                glm::dvec2 uv=(glm::dvec2(i%32,i/32)+.5-glm::dvec2(state.Jitter))/32.;
+                auto old=projection*glm::dvec4(uv*2.-1.,1.,1.);
+                auto expected=(glm::dvec2(old)/old.w*.5+.5-uv)*32.;
+                auto delta=glm::length(glm::dvec2(motion[i])*32.-expected);
+                Check(std::isfinite(delta) && motion[i].z==1 && stable[i]==glm::vec4(0) &&
+                      result->Entity[i]==-1 && result->Depth[i]==1,"Sky clear or displacement");
+                peak=std::max(peak,glm::length(expected));
+                error=std::max(error,delta);
+            }
+            Check(error<.01 && (frameIndex!=2 || peak>.5),"Sky displacement exceeded F1 pixel tolerance");
+            std::cout<<"C4 sky "<<frameIndex<<" max_error_px="<<error<<" expected_peak_px="<<peak<<'\n';
+            previous=current;
+        }
+    }
+    if (!spatial && !fx && std::getenv("HAZEL_C4")) {
+        SceneRenderView first, second;
+        auto left=Framebuffer::Create(TargetSpecification()), right=Framebuffer::Create(TargetSpecification());
+        material->Alpha=MaterialAlpha::Mask;
+        auto record=[&](const auto& destination,SceneRenderView& state,unsigned index) {
+            pose(index);
+            Begin(destination,32,32);
+            SceneRenderer::Render(frame,state,destination,[]{},[]{});
+            destination->Unbind();
+            auto world=TemporalPacketCheck::Packet(destination)->World;
+            Check(world && world->Temporal && world->MotionSource,"Missing temporal packet");
+            return world;
+        };
+        auto finish=[&](const auto& destination, const auto& world) {
+            world->MotionSource->Readback=true;
+            world->TemporalSource->Readback=true;
+            auto image=destination->Submit();
+            Check(bool(image),"Temporal control busy");
+            Wait(*destination,image);
+            const auto& pass=*world->Temporal;
+            auto* source=pass.Constants.Options.y==7 ? world->TemporalSource.get() : world->MotionSource.get();
+            const auto* selected=static_cast<const unsigned char*>(source->Buffers[0]->contents());
+            const auto* vectors=static_cast<const unsigned char*>(world->MotionSource->Buffers[0]->contents());
+            uint64_t hash=14695981039346656037ull;
+            auto append=[&](const void* ptr,size_t length) {
+                auto* data=static_cast<const unsigned char*>(ptr);
+                for (size_t i=0;i<length;++i) hash=(hash^data[i])*1099511628211ull;
+            };
+            append(image->Color.data(),32*32*16);
+            std::cout<<"C4 planes "<<pass.Constants.Options.y<<" "<<pass.Constants.Options.x<<" "<<hash;
+            hash=14695981039346656037ull;
+            append(vectors,32*32*16);
+            std::cout<<" "<<hash;
+            for (unsigned plane=0;plane<2;++plane) {
+                hash=14695981039346656037ull;
+                for (unsigned row=0;row<32;++row) {
+                    auto* actual=plane ? static_cast<const void*>(&image->Depth[row*32]) :
+                        static_cast<const void*>(&image->Entity[row*32]);
+                    auto* expected=selected+32*32*16+(plane*32+row)*256;
+                    Check(!std::memcmp(expected,actual,32*4),"Temporal pick planes lost correspondence");
+                    append(actual,32*4);
+                }
+                std::cout<<" "<<hash;
+            }
+            std::cout<<'\n';
+            return pass.Current;
+        };
+        auto challenge=[&](const char* expected) {
+            auto count=backend.Observe()->Snapshot().Submitted;
+            std::string reason;
+            try { TemporalPacketCheck::Prepare(*backend.Device(),left); }
+            catch (const std::invalid_argument& error) { reason=error.what(); }
+            Check(reason==expected,"Temporal probe accepted or failed for another reason");
+            Check(!first.Temporal.Submitted->load() && backend.Observe()->Snapshot().Submitted==count,"Temporal challenge published");
+            left->Cancel();
+            std::cout<<"C4 dry "<<expected<<" rejection="<<reason<<" submitted=0\n";
+        };
+        for (unsigned i=0;i<2;++i) {
+            auto a=record(left,first,i);
+            auto b=record(right,second,3-i);
+            Check(first.Temporal.ResetHistory==!i && second.Temporal.ResetHistory==!i,"Temporal overlap history");
+            finish(right,b);
+            finish(left,a);
+        }
+        auto a=record(left,first,2);
+        auto b=record(right,second,1);
+        a->MotionSource=b->MotionSource;
+        challenge("Temporal producer identity");
+        right->Cancel();
+        a.reset();b.reset();
+        auto restart=record(left,first,0);
+        Check(first.Temporal.ResetHistory,"After failed temporal preparation");
+        finish(left,restart);restart.reset();
+        auto abandoned=record(left,first,1);
+        auto pending=first.Temporal.Submitted;
+        Check(!first.Temporal.ResetHistory,"A not eligible");
+        left->Cancel();abandoned.reset();
+        auto retry=record(left,first,2);
+        Check(!pending->load() && first.Temporal.ResetHistory && !retry->Temporal->Previous,"B became eligible");
+        finish(left,retry);retry.reset();
+        // C4b. Reuse the physical color and signed ID with a newer writer.
+        auto stale=finish(left,record(left,first,3));
+        finish(left,record(left,first,3));
+        auto newer=finish(left,record(left,first,2));
+        auto next=record(left,first,1);
+        Check(next->Temporal->Previous==newer && stale!=newer && stale->Color==newer->Color,"Missing history reuse");
+        next->Temporal->Previous=stale;
+        challenge("Temporal predecessor identity");
+        next.reset();
+        first.TemporalDebug=7;
+        auto debug=record(left,first,0);
+        Check(first.Temporal.ResetHistory,"Stale history recovery");
+        finish(left,debug);debug.reset();
+        first.TemporalDebug=0;
+        next=record(left,first,1);
+        next->Temporal->Constants.Options.y=7;
+        challenge("Temporal pick version");
+        next.reset();
+        finish(left,record(left,first,0));
+        material->Alpha=MaterialAlpha::Opaque;
     }
     auto referenceTarget=Framebuffer::Create(TargetSpecification());SceneRenderView referenceView;
     if (fx) {
@@ -822,7 +1021,7 @@ void MeshLifetime(Hazel::MetalRendererAPI& backend, bool ambientOcclusion=false,
         "examples/RenderingReference/RenderingReference-Direct-PerspectivePBR.hproj"));
     auto assets=CreateRef<ProjectAssets>(project->GetAssetRoot());
     auto mesh=assets->Mesh("Native/Direct_v1/UnitCube.hmesh");Check(bool(mesh.Accepted),mesh.Error);
-    std::weak_ptr<MeshGeometry> generation=assets->RealizeMesh(mesh.Accepted);
+    std::weak_ptr<const MetalSceneSlice> generation;
     auto material=CreateRef<MaterialDefinition>();material->Model=MaterialModel::Unlit;
     auto second=CreateRef<MaterialDefinition>(*material);second->BaseColor={0,0,1,1};
     SceneSubmission frame;frame.Assets=assets;frame.Camera.Orthographic=true;
@@ -839,6 +1038,18 @@ void MeshLifetime(Hazel::MetalRendererAPI& backend, bool ambientOcclusion=false,
     std::array<Ref<const FramebufferReadback>,3> results;
     struct QueueRelease { std::function<void()> Release; ~QueueRelease(){if(Release)Release();} } gate{backend.GateQueueForTesting()};
     for(size_t i=0;i<results.size();++i) {
+        if (i == 1) {
+            auto replacement = CreateRef<MeshAsset>(*mesh.Accepted);
+            ++replacement->Generation;
+            for (auto& vertex : replacement->Geometry.Vertices) vertex.Position.y *= .8f;
+            replacement->Geometry.UpdateBounds();
+            for (auto& item : frame.Meshes) item.Geometry = replacement;
+            if (shadows) frame.ShadowCasters = frame.Meshes;
+            draw.Geometry.reset();
+            mesh.Accepted.reset();
+            assets.reset();
+            frame.Assets=CreateRef<ProjectAssets>(project->GetAssetRoot());
+        }
         frame.LocalLights.resize(32*(i+1));
         for(size_t l=0;l<frame.LocalLights.size();++l){frame.LocalLights[l].Identity=l+1;frame.LocalLights[l].Incident=glm::vec3(float(i+1));}
         material->BaseColor={i==0?1.f:0.f,i==1?1.f:0.f,i==2?1.f:0.f,1};
@@ -847,6 +1058,9 @@ void MeshLifetime(Hazel::MetalRendererAPI& backend, bool ambientOcclusion=false,
         SceneRenderer::Render(frame,view,target,[]{},[]{});
         Check(RenderCommand::GetDrawSubmissionCount()==before+2+(ambientOcclusion?2:0)+(shadows?8:0),"Indexed/prepass draw submissions were counted incorrectly");
         results[i]=Submit(target);Check(bool(results[i]),"Gated mesh submit unexpectedly busy");
+        const auto current = backend.Device()->SceneForTesting().VerticesForTesting(frame.Meshes[0].Geometry.get());
+        if (!i) generation=current;
+        else Check(!generation.expired() && current.lock() != generation.lock(), "Pending geometry was overwritten");
     }
     frame.Meshes.clear();frame.Assets.reset();assets.reset();project.reset();mesh.Accepted.reset();
     Check(!generation.expired(),"Pending mesh generation escaped cache admission accounting");
@@ -859,8 +1073,9 @@ void MeshLifetime(Hazel::MetalRendererAPI& backend, bool ambientOcclusion=false,
         Pixel(*results[i],8,16,{i==0?1.f:0.f,i==1?1.f:0.f,i==2?1.f:0.f,1},-2000000003,.25f);
         Pixel(*results[i],24,16,{0,0,1,1},2000000003,.25f);
     }
-    Check(generation.expired(),"Completed mesh cache owner did not retire");
-    std::cout<<"PASS gated mesh/material/object versions, three pending frames, cache-owner retention and retirement\n";
+    target->Poll();
+    Check(generation.expired(),"Completed mesh page reader did not retire");
+    std::cout<<"PASS gated mesh/material/object versions, three pending frames, page retention and retirement\n";
 }
 }
 int main(int argc, char** argv)
@@ -964,7 +1179,7 @@ int main(int argc, char** argv)
         Check(bool(std::dynamic_pointer_cast<Hazel::MetalFramebuffer>(framebuffer)), "Factory did not return a production Metal framebuffer");
         Hazel::Renderer2D::Init();
         if (spatial) {
-            TemporalLifetime(backend, false, false, false, true);
+            TemporalLifetime(backend, false, bool(std::getenv("HAZEL_C4")), false, !std::getenv("HAZEL_C4"));
             framebuffer.reset();
             Hazel::Renderer2D::Shutdown();
             Hazel::RenderCommand::Shutdown();
@@ -1138,7 +1353,6 @@ int main(int argc, char** argv)
         Reject("integer attachment as color", [&] { framebuffer->ReadColorPixel(1, 0, 0); });
         Reject("negative readback coordinate", [&] { framebuffer->ReadPixel(1, -1, 0); });
         Reject("out-of-range readback coordinate", [&] { framebuffer->ReadDepthPixel(32, 0); });
-        Reject("GL renderer ID", [&] { framebuffer->GetColorAttachmentRendererID(); });
         Reject("output encoding", [&] { framebuffer->EncodeOutput(); });
         Reject("compositing", [&] { framebuffer->CompositeWorldTo({}, 1); });
         Reject("outline", [&] { framebuffer->DrawEntityOutlineTo({}, 1, 1, glm::vec4(1)); });

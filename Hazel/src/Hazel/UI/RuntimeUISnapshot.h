@@ -105,9 +105,7 @@ struct RuntimeUIDiagnostics
     uint32_t VisibleElements=0, SubmittedElements=0, DrawCalls=0, UploadGroups=0;
     uint32_t ClipTransitions=0,PrimitiveTransitions=0,FontTransitions=0;
     std::array<uint32_t,6> FlushReasons{}; // Renderer2D::FlushReason order
-    uint64_t PaintSubmission=0,GPUSubmission=0,PreparedRebuilds=0,PreparedReuses=0,PreparedBytes=0;
-    double LastGPUMilliseconds=0;
-    bool GPUAvailable=false;
+    uint64_t PreparedRebuilds=0,PreparedReuses=0,PreparedBytes=0;
     uint64_t Scope=0, NavigationMisses=0;
     uint64_t ScrollPublications=0,ScrollRoutes=0,ScrollReveals=0,ScrollCapture=0;
     double LastScrollMilliseconds=0;

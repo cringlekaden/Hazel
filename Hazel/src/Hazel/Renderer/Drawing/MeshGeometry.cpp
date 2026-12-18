@@ -55,15 +55,15 @@ Ref<MeshGeometry> PosedMeshBuffers::Resolve(const SubmittedMesh& draw, bool moti
 {
     const auto previous = motion ? draw.PreviousPose : nullptr;
     if (draw.Identity != m_Actor || draw.Geometry != m_Source || draw.Posed != m_Current)
-        return CreateRef<MeshGeometry>(*draw.Posed,previous.get(),true);
+        return CreateRef<MeshGeometry>(draw.GeometryForDraw(),motion ? draw.PriorGeometry() : nullptr,true);
     if (!previous)
     {
-        if (!m_Raster) m_Raster = CreateRef<MeshGeometry>(*m_Current,nullptr,true);
+        if (!m_Raster) m_Raster = CreateRef<MeshGeometry>(draw.GeometryForDraw(),nullptr,true);
         return m_Raster;
     }
     if (!m_Motion || previous != m_Previous)
     {
-        m_Motion = CreateRef<MeshGeometry>(*m_Current,previous.get(),true);
+        m_Motion = CreateRef<MeshGeometry>(draw.GeometryForDraw(),draw.PriorGeometry(),true);
         m_Previous = previous;
     }
     return m_Motion;

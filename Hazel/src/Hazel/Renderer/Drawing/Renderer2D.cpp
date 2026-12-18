@@ -33,7 +33,7 @@ namespace Hazel {
         static constexpr uint32_t MaxLineVertices = 40000 * 4;
 		static constexpr uint32_t MaxTextureSlots = 32;
 		uint32_t TextureSlotLimit = 0;
-        bool Ordered=false,Picking=true,HasPassiveRuns=false;
+        bool Ordered=false,Picking=true;
         bool SceneActive=false;
         glm::vec4 ClipRect{-1};
         struct Run {int Kind;uint32_t First,Count;Ref<Texture2D> Font;bool Picking=true;};
@@ -42,21 +42,13 @@ namespace Hazel {
         std::vector<Ref<const FontPage>> LinePages; // one pass-local preparation, never CPU-owned
 
 
-		Ref<VertexArray> QuadVertexArray;
-		Ref<VertexBuffer> QuadVertexBuffer;
 		Ref<Shader> QuadShader;
 		Ref<Texture2D> WhiteTexture;
 
-		Ref<VertexArray> CircleVertexArray;
-		Ref<VertexBuffer> CircleVertexBuffer;
 		Ref<Shader> CircleShader;
 
-		Ref<VertexArray> LineVertexArray;
-		Ref<VertexBuffer> LineVertexBuffer;
 		Ref<Shader> LineShader;
 
-		Ref<VertexArray> TextVertexArray;
-		Ref<VertexBuffer> TextVertexBuffer;
 		Ref<Shader> TextShader;
 
 		uint32_t QuadIndexCount = 0;
@@ -85,7 +77,6 @@ namespace Hazel {
 		uint32_t TextureSlotIndex = 1; // 0 = white texture
 
 		Ref<Texture2D> FontAtlasTexture;
-        uint32_t FontSamplerUnit=0;
 
 		glm::vec4 QuadVertexPositions[4];
 
@@ -96,7 +87,6 @@ namespace Hazel {
 			glm::mat4 ViewProjection;
 		};
 		CameraData CameraBuffer;
-		Ref<UniformBuffer> CameraUniformBuffer;
 	};
 
 	static Scope<Renderer2DData> s_Data;
@@ -116,88 +106,6 @@ namespace Hazel {
             s_Data->TextVertexBufferBase = CreateScope<TextVertex[]>(Renderer2DData::MaxVertices);
             s_Data->TextureSlotLimit = RenderCommand::GetSettings().TextureSlots;
             HZ_CORE_INFO("Renderer2D texture slots: {}", s_Data->TextureSlotLimit);
-            if (RendererAPI::GetAPI() == RendererAPI::API::OpenGL)
-            {
-                s_Data->QuadVertexArray = VertexArray::Create();
-
-                s_Data->QuadVertexBuffer = VertexBuffer::Create(s_Data->MaxVertices * sizeof(QuadVertex));
-                s_Data->QuadVertexBuffer->SetLayout({
-                    { ShaderDataType::Float3, "a_Position"     },
-                    { ShaderDataType::Float4, "a_Color"        },
-                    { ShaderDataType::Float2, "a_TexCoord"     },
-                    { ShaderDataType::Float,  "a_TexIndex"     },
-                    { ShaderDataType::Float,  "a_TilingFactor" },
-                    { ShaderDataType::Int, "a_EntityID" },
-                    { ShaderDataType::Float4, "a_ClipRect" }
-                });
-                s_Data->QuadVertexArray->AddVertexBuffer(s_Data->QuadVertexBuffer);
-
-
-
-                auto quadIndices = CreateScope<uint32_t[]>(s_Data->MaxLineIndices);
-
-                uint32_t offset = 0;
-                for (uint32_t i = 0; i < s_Data->MaxLineIndices; i += 6)
-                {
-                    for (size_t j = 0; j < Renderer2DQuadIndices.size(); ++j)
-                        quadIndices[i + j] = offset + Renderer2DQuadIndices[j];
-
-                    offset += 4;
-                }
-
-                Ref<IndexBuffer> quadIB = IndexBuffer::Create(quadIndices.get(), s_Data->MaxLineIndices);
-                s_Data->QuadVertexArray->SetIndexBuffer(quadIB);
-                quadIndices.reset();
-
-                // Circles
-                s_Data->CircleVertexArray = VertexArray::Create();
-
-                s_Data->CircleVertexBuffer = VertexBuffer::Create(s_Data->MaxVertices * sizeof(CircleVertex));
-                s_Data->CircleVertexBuffer->SetLayout({
-                    { ShaderDataType::Float3, "a_WorldPosition" },
-                    { ShaderDataType::Float3, "a_LocalPosition" },
-                    { ShaderDataType::Float4, "a_Color"         },
-                    { ShaderDataType::Float,  "a_Thickness"     },
-                    { ShaderDataType::Float,  "a_Fade"          },
-                    { ShaderDataType::Int, "a_EntityID" },
-                    { ShaderDataType::Float4, "a_ClipRect" }
-                });
-                s_Data->CircleVertexArray->AddVertexBuffer(s_Data->CircleVertexBuffer);
-                s_Data->CircleVertexArray->SetIndexBuffer(quadIB); // Use quad IB
-
-
-                // Lines
-                s_Data->LineVertexArray = VertexArray::Create();
-
-                s_Data->LineVertexBuffer = VertexBuffer::Create(s_Data->MaxLineVertices * sizeof(LineVertex));
-                s_Data->LineVertexBuffer->SetLayout({
-                    { ShaderDataType::Float3, "a_Position" },
-                    { ShaderDataType::Float4, "a_Color"    },
-                    { ShaderDataType::Float4, "a_Shape" },
-                    { ShaderDataType::Float4, "a_Extent" },
-                    { ShaderDataType::Int, "a_EntityID" },
-                    { ShaderDataType::Float4, "a_ClipRect" }
-                });
-                s_Data->LineVertexArray->AddVertexBuffer(s_Data->LineVertexBuffer);
-                s_Data->LineVertexArray->SetIndexBuffer(quadIB);
-
-
-                // Text
-                s_Data->TextVertexArray = VertexArray::Create();
-
-                s_Data->TextVertexBuffer = VertexBuffer::Create(s_Data->MaxVertices * sizeof(TextVertex));
-                s_Data->TextVertexBuffer->SetLayout({
-                    { ShaderDataType::Float3, "a_Position"     },
-                    { ShaderDataType::Float4, "a_Color"        },
-                    { ShaderDataType::Float2, "a_TexCoord"     },
-                    { ShaderDataType::Int, "a_EntityID" },
-                    { ShaderDataType::Float4, "a_ClipRect" }
-                });
-                s_Data->TextVertexArray->AddVertexBuffer(s_Data->TextVertexBuffer);
-                s_Data->TextVertexArray->SetIndexBuffer(quadIB);
-
-
-            }
             s_Data->WhiteTexture = Texture2D::Create(TextureSpecification());
             uint32_t whiteTextureData = 0xffffffff;
             s_Data->WhiteTexture->SetData(&whiteTextureData, sizeof(uint32_t));
@@ -215,10 +123,7 @@ namespace Hazel {
             s_Data->QuadVertexPositions[2] = {  0.5f,  0.5f, 0.0f, 1.0f };
             s_Data->QuadVertexPositions[3] = { -0.5f,  0.5f, 0.0f, 1.0f };
 
-            if (RendererAPI::GetAPI() == RendererAPI::API::OpenGL)
-                s_Data->CameraUniformBuffer = UniformBuffer::Create(sizeof(Renderer2DData::CameraData), 0);
 #ifdef HZ_PLATFORM_MACOS
-            else
                 s_Data->TextureVersions[0] = std::static_pointer_cast<MetalTexture2D>(s_Data->WhiteTexture)->Snapshot();
 #endif
             Font::GetDefault(); // reserve the context-owned fallback before any custom admission
@@ -255,14 +160,7 @@ namespace Hazel {
             return;
         }
 #endif
-
-        s_Data->Ordered = false;
-        s_Data->ClipRect = glm::vec4(-1);
-        s_Data->CameraBuffer.ViewProjection = matrix;
-        s_Data->CameraUniformBuffer->Bind();
-        s_Data->CameraUniformBuffer->SetData(&s_Data->CameraBuffer,
-                                             sizeof(Renderer2DData::CameraData));
-        StartBatch();
+        throw std::logic_error("2D renderer unavailable");
     }
     void Renderer2D::BeginScene(const OrthographicCamera& camera)
     {
@@ -281,20 +179,9 @@ namespace Hazel {
 
     void Renderer2D::BeginOrderedScene(const Camera &camera, const glm::mat4 &transform)
     {
-#ifdef HZ_PLATFORM_MACOS
-        if (RendererAPI::GetAPI() == RendererAPI::API::Metal)
-        {
-            if (s_Data && s_Data->SceneActive) EndScene();
-            BeginScene(camera, transform);
-            s_Data->Ordered = true;
-            return;
-        }
-#endif
-
-        // Drain the previous pass before updating its camera or raster state.
-        EndScene();
+        if (s_Data && s_Data->SceneActive) EndScene();
         BeginScene(camera, transform);
-        s_Data->Ordered = true;s_Data->Picking=true;
+        s_Data->Ordered = true;
     }
     void Renderer2D::SetPickingEnabled(bool enabled){
 if(!s_Data->Ordered)throw std::logic_error("Picking run state requires ordered submission");s_Data->Picking=enabled;}
@@ -324,20 +211,7 @@ if(!s_Data->Ordered)throw std::logic_error("Picking run state requires ordered s
             return;
         }
 #endif
-
-        HZ_PROFILE_FUNCTION();
-        Flush(FlushReason::End);
-        StartBatch();
-        if (s_Data->FontSamplerUnit)
-        {
-            s_Data->TextShader->Bind();
-            s_Data->TextShader->SetInt("u_FontAtlas", 0);
-            s_Data->FontSamplerUnit = 0;
-        }
-        s_Data->Ordered = false;
-        s_Data->ClipRect = glm::vec4(-1);
-        s_Data->FontAtlasTexture.reset();
-        s_Data->LineLayout.reset();s_Data->LinePages.clear();
+        throw std::logic_error("2D renderer unavailable");
     }
     void Renderer2D::CancelScene()
     {
@@ -365,7 +239,6 @@ if(!s_Data->Ordered)throw std::logic_error("Picking run state requires ordered s
         if (!s_Data->Ordered)
             return;
         const int type = int(kind);
-        s_Data->HasPassiveRuns|=!s_Data->Picking;
         auto &runs = s_Data->Runs;
         if (!runs.empty())
         {
@@ -414,7 +287,7 @@ if(!s_Data->Ordered)throw std::logic_error("Picking run state requires ordered s
                 for (const auto& run : s_Data->Runs) append(run);
             else
             {
-                // Match the established nonordered OpenGL primitive grouping.
+                // Match the established nonordered primitive grouping.
                 append({int(Primitive::Quad),0,s_Data->QuadIndexCount,{},true});
                 append({int(Primitive::Circle),0,s_Data->CircleIndexCount,{},true});
                 append({int(Primitive::Line),0,s_Data->LineIndexCount,{},true});
@@ -429,82 +302,6 @@ if(!s_Data->Ordered)throw std::logic_error("Picking run state requires ordered s
             return;
         }
 #endif
-        struct PickingScope {bool Active;glm::bvec4 Saved{true};explicit PickingScope(bool active):Active(active){if(Active)Saved=RenderCommand::GetRasterState().PickingMask;}~PickingScope(){if(Active)RenderCommand::SetPickingMask(Saved);}} picking(s_Data->HasPassiveRuns);
-        auto upload = [](auto &buffer, auto &base, auto end) {
-            uint32_t bytes = uint32_t(reinterpret_cast<uint8_t *>(end) -
-                                      reinterpret_cast<uint8_t *>(base.get()));
-            if (bytes)
-            {
-                buffer->SetData(base.get(), bytes);
-                s_Data->Stats.UploadedBytes += bytes;
-            }
-        };
-        upload(s_Data->QuadVertexBuffer, s_Data->QuadVertexBufferBase, s_Data->QuadVertexBufferPtr);
-        upload(s_Data->CircleVertexBuffer, s_Data->CircleVertexBufferBase,
-               s_Data->CircleVertexBufferPtr);
-        upload(s_Data->LineVertexBuffer, s_Data->LineVertexBufferBase, s_Data->LineVertexBufferPtr);
-        upload(s_Data->TextVertexBuffer, s_Data->TextVertexBufferBase, s_Data->TextVertexBufferPtr);
-        // Every active sampler-array element must reference a complete texture,
-        // including branches unused by this batch on strict core drivers.
-        for (uint32_t i = 0; s_Data->QuadIndexCount && i < s_Data->TextureSlotLimit; ++i)
-            (i < s_Data->TextureSlotIndex ? s_Data->TextureSlots[i] : s_Data->WhiteTexture)->Bind(i);
-        // Geometry is now complete: use an actually free sampler for text when
-        // possible, preserving every configured quad slot. A full chunk shares
-        // unit zero and restores white before a subsequent quad run.
-        // SPIR-V does not guarantee named uniform lookup. Its declared sampler
-        // binding stays immutable; use the same shared-unit fallback as full chunks.
-        const bool movableSampler =
-            s_Data->TextShader->GetProgramLoadingPath() != Shader::ProgramLoadingPath::SPIRV;
-        const uint32_t fontUnit = movableSampler && s_Data->QuadIndexCount &&
-                                          s_Data->TextureSlotIndex < s_Data->TextureSlotLimit
-                                      ? s_Data->TextureSlotIndex
-                                      : 0;
-        if (s_Data->TextIndexCount && s_Data->FontSamplerUnit != fontUnit)
-        {
-            s_Data->TextShader->Bind();
-            s_Data->TextShader->SetInt("u_FontAtlas", fontUnit);
-            s_Data->FontSamplerUnit = fontUnit;
-        }
-        Ref<Texture2D> unitZero = s_Data->QuadIndexCount ? s_Data->WhiteTexture : Ref<Texture2D>{},
-                       boundFont;
-        for (const auto &run : s_Data->Runs)
-        {
-            if(picking.Active)RenderCommand::SetPickingMask(run.Picking?picking.Saved:glm::bvec4(false));
-            RenderCommand::SetTextCompositing(Primitive(run.Kind) == Primitive::Text);
-            switch (Primitive(run.Kind))
-            {
-            case Primitive::Quad:
-                if (unitZero != s_Data->WhiteTexture)
-                {
-                    s_Data->WhiteTexture->Bind(0);
-                    unitZero = s_Data->WhiteTexture;
-                }
-                s_Data->QuadShader->Bind();
-                RenderCommand::DrawIndexed(s_Data->QuadVertexArray, run.Count, run.First);
-                break;
-            case Primitive::Text:
-                if ((fontUnit ? boundFont : unitZero) != run.Font)
-                {
-                    run.Font->Bind(fontUnit);
-                    if (fontUnit)
-                        boundFont = run.Font;
-                    else
-                        unitZero = run.Font;
-                }
-                s_Data->TextShader->Bind();
-                RenderCommand::DrawIndexed(s_Data->TextVertexArray, run.Count, run.First);
-                break;
-            case Primitive::Circle:
-                s_Data->CircleShader->Bind();
-                RenderCommand::DrawIndexed(s_Data->CircleVertexArray, run.Count, run.First);
-                break;
-            case Primitive::Line:
-                s_Data->LineShader->Bind();
-                RenderCommand::DrawIndexed(s_Data->LineVertexArray, run.Count, run.First);
-                break;
-            }
-            ++s_Data->Stats.DrawCalls;
-        }
     }
 
     void Renderer2D::StartBatch()
@@ -529,92 +326,19 @@ if(!s_Data->Ordered)throw std::logic_error("Picking run state requires ordered s
 #endif
         }
         s_Data->TextureSlotIndex = 1;
-        s_Data->Runs.clear();s_Data->HasPassiveRuns=false;
+        s_Data->Runs.clear();
 	}
 
 	void Renderer2D::Flush(FlushReason reason)
 	{
         if (!s_Data) throw std::logic_error("Renderer2D is not initialized");
-        if (RendererAPI::GetAPI() == RendererAPI::API::Metal)
-        {
-            if (!(s_Data->QuadIndexCount || s_Data->CircleIndexCount || s_Data->LineIndexCount || s_Data->TextIndexCount)) return;
-            const auto start = std::chrono::steady_clock::now();
-            try { FlushOrdered(); }
-            catch (...) { StartBatch(); throw; } // reject the chunk atomically, keep the scene usable
-            ++s_Data->Stats.Flushes[size_t(reason)];
-            s_Data->Stats.SubmitMilliseconds += std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();
-            StartBatch(); // an explicit flush consumes the run exactly once
-            return;
-        }
-        if(!(s_Data->QuadIndexCount||s_Data->CircleIndexCount||s_Data->TextIndexCount||s_Data->LineIndexCount))return;
-        const auto start=std::chrono::steady_clock::now();
-        struct TextCompositingScope {
-            bool Active;
-            explicit TextCompositingScope(bool active):Active(active){if(Active)RenderCommand::BeginTextCompositing();}
-            void Finish(){if(Active){RenderCommand::EndTextCompositing();Active=false;}}
-            ~TextCompositingScope(){Finish();}
-        } textScope(s_Data->TextIndexCount!=0);
-        if(s_Data->QuadIndexCount||s_Data->CircleIndexCount||s_Data->TextIndexCount||s_Data->LineIndexCount)++s_Data->Stats.Flushes[size_t(reason)];
-        if(s_Data->Ordered){
-            FlushOrdered();textScope.Finish();s_Data->Stats.SubmitMilliseconds+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();return;
-        }
-		if (s_Data->QuadIndexCount)
-		{
-			uint32_t dataSize = (uint32_t)((uint8_t*)s_Data->QuadVertexBufferPtr - (uint8_t*)s_Data->QuadVertexBufferBase.get());
-			s_Data->QuadVertexBuffer->SetData(s_Data->QuadVertexBufferBase.get(), dataSize);
-            s_Data->Stats.UploadedBytes+=dataSize;
-
-            // The shader declares the full configured sampler array. Strict
-            // drivers validate even its dynamically unused elements.
-			for (uint32_t i = 0; i < s_Data->TextureSlotLimit; i++)
-                (i < s_Data->TextureSlotIndex ? s_Data->TextureSlots[i] : s_Data->WhiteTexture)->Bind(i);
-
-			s_Data->QuadShader->Bind();
-			RenderCommand::DrawIndexed(s_Data->QuadVertexArray, s_Data->QuadIndexCount);
-			s_Data->Stats.DrawCalls++;
-		}
-
-		if (s_Data->CircleIndexCount)
-		{
-			uint32_t dataSize = (uint32_t)((uint8_t*)s_Data->CircleVertexBufferPtr - (uint8_t*)s_Data->CircleVertexBufferBase.get());
-			s_Data->CircleVertexBuffer->SetData(s_Data->CircleVertexBufferBase.get(), dataSize);
-            s_Data->Stats.UploadedBytes+=dataSize;
-
-			s_Data->CircleShader->Bind();
-			RenderCommand::DrawIndexed(s_Data->CircleVertexArray, s_Data->CircleIndexCount);
-			s_Data->Stats.DrawCalls++;
-		}
-
-		if (s_Data->LineIndexCount)
-		{
-			uint32_t dataSize = (uint32_t)((uint8_t*)s_Data->LineVertexBufferPtr - (uint8_t*)s_Data->LineVertexBufferBase.get());
-			s_Data->LineVertexBuffer->SetData(s_Data->LineVertexBufferBase.get(), dataSize);
-            s_Data->Stats.UploadedBytes+=dataSize;
-
-			s_Data->LineShader->Bind();
-			RenderCommand::DrawIndexed(s_Data->LineVertexArray, s_Data->LineIndexCount);
-			s_Data->Stats.DrawCalls++;
-		}
-
-		if (s_Data->TextIndexCount)
-		{
-			uint32_t dataSize = (uint32_t)((uint8_t*)s_Data->TextVertexBufferPtr - (uint8_t*)s_Data->TextVertexBufferBase.get());
-			s_Data->TextVertexBuffer->SetData(s_Data->TextVertexBufferBase.get(), dataSize);
-            s_Data->Stats.UploadedBytes+=dataSize;
-
-			s_Data->FontAtlasTexture->Bind(0);
-
-			s_Data->TextShader->Bind();
-            if(s_Data->FontSamplerUnit!=0) {
-                s_Data->TextShader->SetInt("u_FontAtlas",0);
-                s_Data->FontSamplerUnit=0;
-            }
-            RenderCommand::SetTextCompositing(true);
-			RenderCommand::DrawIndexed(s_Data->TextVertexArray, s_Data->TextIndexCount);
-			s_Data->Stats.DrawCalls++;
-		}
-        textScope.Finish();
-        s_Data->Stats.SubmitMilliseconds+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();
+        if (!(s_Data->QuadIndexCount || s_Data->CircleIndexCount || s_Data->LineIndexCount || s_Data->TextIndexCount)) return;
+        const auto start = std::chrono::steady_clock::now();
+        try { FlushOrdered(); }
+        catch (...) { StartBatch(); throw; } // reject the chunk atomically, keep the scene usable
+        ++s_Data->Stats.Flushes[size_t(reason)];
+        s_Data->Stats.SubmitMilliseconds += std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();
+        StartBatch(); // an explicit flush consumes the run exactly once
 	}
 
 	void Renderer2D::NextBatch(FlushReason reason)

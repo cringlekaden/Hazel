@@ -1,38 +1,6 @@
-ImGuiID m_BrowserCaptureHook = 0;
-std::filesystem::path m_BrowserGLCapture;
-
-// Uses the same copied project and window dimensions for matched Metal stills.
-// The OpenGL run replays finalized native draw data into an owned framebuffer.
 bool BrowserCapture(const std::string& name)
 {
-    const auto record = FileSystem::GetEnvironmentPath("HAZEL_EDITOR_RECORD");
-    if (record.empty())
-        return true;
-    if (MetalEditorTest())
-        return SpriteCapture(name);
-    const auto file = record / (name + ".ppm");
-    if (!std::filesystem::exists(file))
-    {
-        std::filesystem::create_directories(record);
-        if (!m_BrowserCaptureHook)
-        {
-            ImGuiContextHook hook;
-            hook.Type = ImGuiContextHookType_RenderPost;
-            hook.UserData = this;
-            hook.Callback = [](ImGuiContext*, ImGuiContextHook* installed) {
-                auto& runner = *static_cast<EditorWorkflowSmoke*>(installed->UserData);
-                if (!runner.m_BrowserGLCapture.empty())
-                {
-                    runner.CaptureEditorOpenGLFrame(runner.m_BrowserGLCapture);
-                    runner.m_BrowserGLCapture.clear();
-                }
-            };
-            m_BrowserCaptureHook = ImGui::AddContextHook(ImGui::GetCurrentContext(), &hook);
-        }
-        m_BrowserGLCapture = file;
-        return false;
-    }
-    return true;
+    return FileSystem::GetEnvironmentPath("HAZEL_EDITOR_RECORD").empty() || SpriteCapture(name);
 }
 
 void BrowserLayout(ImGuiWindow* window, ImVec2 position, ImVec2 size)

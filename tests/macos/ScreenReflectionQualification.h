@@ -4,7 +4,6 @@
 #include "Hazel/Core/FileDocument.h"
 #include "Hazel/Renderer/RenderCommand.h"
 #include "Hazel/Scene/SceneSerializer.h"
-#include <glad/glad.h>
 #include <cmath>
 #include <iostream>
 #include <iomanip>
@@ -33,23 +32,16 @@ inline void ScreenReflectionQualification(const std::filesystem::path& output,
     FramebufferSpecification spec;
     spec.Width=640; spec.Height=360;
     spec.Attachments={FramebufferTextureFormat::RGBA32F,FramebufferTextureFormat::RED_INTEGER,
-        metal?FramebufferTextureFormat::DEPTH32F:FramebufferTextureFormat::Depth};
+        FramebufferTextureFormat::DEPTH32F};
     auto target=Framebuffer::Create(spec);
-    auto draw=[&](const SceneSubmission& frame, GLuint query=0) {
+    auto draw=[&](const SceneSubmission& frame) {
         target->Bind();
-        if (metal)
-            target->Clear({0,0,0,1});
-        else {
-            RenderCommand::SetClearColor({0,0,0,1});
-            RenderCommand::Clear();
-        }
+        target->Clear({0,0,0,1});
         target->ClearAttachment(1,-1);
-        if (query) glBeginQuery(GL_TIME_ELAPSED,query);
         SceneRenderer::Render(frame,view,target,[]{},[]{});
-        if (query) glEndQuery(GL_TIME_ELAPSED);
     };
-    auto render=[&](const SceneSubmission& frame, GLuint query=0) {
-        draw(frame,query);
+    auto render=[&](const SceneSubmission& frame) {
+        draw(frame);
         auto result=capture(target);
         if (!result || !result->Completed || !result->Error.empty())
             throw std::runtime_error("Incomplete SSR readback");
@@ -73,16 +65,6 @@ inline void ScreenReflectionQualification(const std::filesystem::path& output,
         return SceneRenderer::Collect(*scene,camera({x,3.35f,9.3f},{.38f*x,1.18f,-.6f},false),extent);
     };
     if (!FileSystem::GetEnvironmentPath("HAZEL_SSR_BENCHMARK").empty()) {
-        struct TimingQuery {
-            GLuint ID=0;
-            ~TimingQuery() { if (ID) glDeleteQueries(1,&ID); }
-        } query;
-        if (!metal) {
-            GLint bits=0;
-            glGetQueryiv(GL_TIME_ELAPSED,GL_QUERY_COUNTER_BITS,&bits);
-            if (!bits) throw std::runtime_error("OpenGL has no GPU elapsed query");
-            glGenQueries(1,&query.ID);
-        }
         for (const auto& extent : {glm::uvec2(1280,720),glm::uvec2(1920,1080),glm::uvec2(2560,1440)}) {
             target->Resize(extent.x,extent.y);
             auto frame=gallery(0,extent);
@@ -92,13 +74,12 @@ inline void ScreenReflectionQualification(const std::filesystem::path& output,
                     const unsigned enabled=(i+unsigned(sample+4))%2;
                     frame.Presentation.ScreenReflections.Enabled=enabled!=0;
                     std::swap(view,states[enabled]);
-                    const auto result=render(frame,query.ID);
+                    const auto result=render(frame);
                     std::swap(view,states[enabled]);
-                    GLuint64 ns=0;
-                    if (query.ID) glGetQueryObjectui64v(query.ID,GL_QUERY_RESULT,&ns);
+                    constexpr uint64_t ns=0;
+
                     if (sample>=0) {
-                        if (query.ID && (!ns || glGetError()!=GL_NO_ERROR))
-                            throw std::runtime_error("OpenGL SSR GPU timing failed");
+
                         std::cout << "SSR_TIMING " << extent.x << ' ' << extent.y << ' ' << enabled
                                   << ' ' << sample << ' ' << result->Serial << ' ' << ns << '\n';
                     }

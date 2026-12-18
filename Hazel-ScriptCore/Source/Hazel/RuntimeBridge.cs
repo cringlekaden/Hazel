@@ -88,8 +88,10 @@ internal static unsafe class RuntimeBridge
         var context = AssemblyLoadContext.GetLoadContext(typeof(Entity).Assembly);
         string name = Text(call->Name);
         var game = context.Assemblies.Single(a => a.GetName().Name == name);
-        if (game == typeof(Entity).Assembly || game.GetReferencedAssemblies().Any(a => a.Name == "mscorlib"))
-            throw new InvalidOperationException("Rebuild scripts for .NET 10 with matching ScriptCore");
+        if (game == typeof(Entity).Assembly)
+            throw new InvalidOperationException("The game module points to ScriptCore. Select the game DLL.");
+        if (game.GetReferencedAssemblies().Any(a => a.Name == "mscorlib"))
+            throw new InvalidOperationException($"{name} references legacy mscorlib. Rebuild for .NET 10 with matching ScriptCore.");
         // Bind the complete project closure while its candidate still owns the
         // search directory. Lazy JIT resolution must not mix two builds on disk.
         var pending = new Queue<Assembly>();
@@ -234,10 +236,20 @@ internal static unsafe class RuntimeBridge
         }
         catch (Exception error)
         {
+            // Construct registered the object so OnCreate could resolve itself.
+            // Failed initialization owes no user OnDestroy, but must release Live.
+            if (op == Operation.Create) Live.Remove(call->Id);
             try
             {
                 var cause = error is TargetInvocationException { InnerException: {} inner } ? inner : error;
-                if (call->Emit != null) Emit(call, cause.GetType().FullName, cause.Message.Replace("\0", "\\0"), "error");
+                var message = cause.Message;
+                if (op is Operation.Construct or Operation.Create)
+                {
+                    if (message.Length > 1024) message = message[..1024];
+                    if (cause.StackTrace is string stack)
+                        message += "\n" + stack[..Math.Min(stack.Length, 2048)];
+                }
+                if (call->Emit != null) Emit(call, cause.GetType().FullName, message.Replace("\0", "\\0"), "error");
             }
             catch { /* A hostile Message getter cannot cross an unmanaged boundary. */ }
             return 0;

@@ -117,7 +117,7 @@ static class PackageAudit
             .SequenceEqual(candidate.GetPublicKeyToken() ?? Array.Empty<byte>())
         && (framework ? candidate.Version >= requested.Version : candidate.Version == requested.Version);
 
-    static void Validate(ManagedAssembly owner, ManagedAssembly core)
+    static void Validate(ManagedAssembly owner, ManagedAssembly core, bool exactInventory)
     {
         if (owner.TargetFramework()?.StartsWith(".NETFramework,", StringComparison.Ordinal) == true)
             throw new InvalidOperationException($"Rebuild the .NET Framework assembly {owner.FilePath} for .NET 10 before packaging.");
@@ -131,6 +131,8 @@ static class PackageAudit
                 if (target != core)
                 {
                     var sibling = Path.Combine(Path.GetDirectoryName(owner.FilePath)!, dependency.Name + ".dll");
+                    if (exactInventory && (target.FilePath != sibling || Path.GetFileName(sibling) != dependency.Name + ".dll"))
+                        throw new InvalidOperationException($"Expected the selected dependency beside its assembly at {sibling}, got {target.FilePath}");
                     if (!File.Exists(sibling))
                         throw new InvalidOperationException($"Dependency is absent beside its project assembly: {dependency.FullName} (referenced by {owner.FilePath})");
                     if (!Compatible(dependency, AssemblyName.GetAssemblyName(sibling), false))
@@ -151,6 +153,30 @@ static class PackageAudit
             }
         }
         Console.WriteLine("Validated managed assembly: " + owner.Identity.Name);
+    }
+
+    // The legacy audit validates every supplied assembly independently. A
+    // reviewed game may carry only the module and its actual PE references.
+    static void RequireReachable(ManagedAssembly? module, ManagedAssembly core)
+    {
+        var reached = new HashSet<ManagedAssembly> { core };
+        var pending = new Stack<ManagedAssembly>();
+        if (module != null)
+            pending.Push(module);
+        while (pending.TryPop(out var current))
+        {
+            if (!reached.Add(current))
+                continue;
+            foreach (var handle in current.Metadata.AssemblyReferences)
+            {
+                var reference = current.Metadata.GetAssemblyReference(handle);
+                if (Project.TryGetValue(current.Metadata.GetString(reference.Name), out var target))
+                    pending.Push(target);
+            }
+        }
+        foreach (var assembly in Project.Values)
+            if (!reached.Contains(assembly))
+                throw new InvalidOperationException("Remove the unreferenced project assembly from the export: " + assembly.FilePath);
     }
 
     static (ManagedAssembly Owner, string Name)? ResolveName(ManagedAssembly owner, TypeReferenceHandle handle)
@@ -241,18 +267,28 @@ static class PackageAudit
                 Console.WriteLine("HAZEL_SCRIPTCORE_CONTRACT=1");
                 return 0;
             }
-            if (args.Length != 5)
-                throw new ArgumentException("PackageAudit Core.dll Project.dll-or-- AssemblyInventory.txt FrameworkRoot Coral.Managed.dll");
+            bool exactInventory = args.Length == 6 && args[5] == "--require-reachable";
+            if (args.Length != 5 && !exactInventory)
+                throw new ArgumentException("PackageAudit Core.dll Project.dll-or-- AssemblyInventory.txt FrameworkRoot Coral.Managed.dll [--require-reachable]");
             ReadRuntime(args[3]);
             var coral = AssemblyName.GetAssemblyName(args[4]);
             Runtime.Add(coral.Name!, coral);
             var core = Register(args[0]);
             CoreContract(core);
+            var selected = new HashSet<ManagedAssembly> { core };
             foreach (var path in File.ReadLines(args[2]))
-                Register(path);
+            {
+                var assembly = Register(path);
+                if (exactInventory && !selected.Add(assembly))
+                    throw new InvalidOperationException("Duplicate managed assembly in the export: " + path);
+            }
             var module = args[1] == "-" ? null : Register(args[1]);
+            if (exactInventory && module != null && (module == core || module.FilePath != Path.GetFullPath(args[1])))
+                throw new InvalidOperationException("Conflicting project module in the export: " + args[1]);
             foreach (var assembly in Project.Values)
-                Validate(assembly, core);
+                Validate(assembly, core, exactInventory);
+            if (exactInventory)
+                RequireReachable(module, core);
             if (module != null)
             {
                 foreach (var handle in module.Metadata.TypeDefinitions)

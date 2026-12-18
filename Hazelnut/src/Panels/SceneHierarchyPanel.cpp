@@ -1,5 +1,6 @@
 #include "Hazel/Animation/SkeletalGraph.h"
 #include "UI/MaterialPreview.h"
+#include "Hazel/Assets/MaterialDocument.h"
 #include "UI/CameraExposureUI.h"
 #include "UI/TextEmphasisUI.h"
 #include "Authoring/StructuralCommand.h"
@@ -53,6 +54,7 @@ void SceneHierarchyPanel::SetContext(const Ref<Scene> &context)
     m_GroupSelection.clear();
     m_GroupOffset = {};
     m_SelectionContext = {};
+    m_SlotCopy={};
     m_HierarchyError.clear();m_Matches.clear();m_Reveal.clear();m_DeleteWanted=false;m_DeleteScene=m_DeleteEntity=0;m_DragHover=0;m_DragHoverSince=0;
     m_Pickers.clear();m_AssetPickers.clear();m_UIStatePickers={};m_UIFontInitialized=false;
     m_PrefabChoices.clear();
@@ -85,6 +87,14 @@ bool SceneHierarchyPanel::AddLocalLight(bool spot) {
     if(!AddEntity(spot?"Spot Light":"Point Light"))return false;
     auto entity=GetSelectedEntity();
     if(spot)entity.AddComponent<SpotLightComponent>();else entity.AddComponent<PointLightComponent>();
+    return true;
+}
+bool SceneHierarchyPanel::AddRectLight()
+{
+    if (!m_Context || !CanEdit(true)) return false;
+    if (!m_Structuring) return Structural("Create rectangle light", [&] { return AddRectLight(); });
+    if (!AddEntity("Rectangle Light")) return false;
+    GetSelectedEntity().AddComponent<RectLightComponent>();
     return true;
 }
 bool SceneHierarchyPanel::AddUI(int kind) {
@@ -586,7 +596,8 @@ void SceneHierarchyPanel::DrawUIComponent(const std::string &name,Entity entity,
         !std::is_same_v<T, CircleRendererComponent> && !std::is_same_v<T, CameraComponent> &&
         !std::is_same_v<T, MeshRendererComponent> &&
         !std::is_same_v<T, DirectionalLightComponent> && !std::is_same_v<T, PointLightComponent> && !std::is_same_v<T, SpotLightComponent> &&
-        !std::is_same_v<T, ReflectionProbeComponent> && !entity.HasComponent<UIRectComponent>() &&
+        !std::is_same_v<T, RectLightComponent> && !std::is_same_v<T, ReflectionProbeComponent> &&
+        !entity.HasComponent<UIRectComponent>() &&
         !entity.HasComponent<UICanvasComponent>())
     {
         DrawComponent<T>(name,entity,sections,restore,ui,report);return;
@@ -668,6 +679,7 @@ void SceneHierarchyPanel::DrawComponents(Entity entity)
         DisplayAddComponentEntry<DirectionalLightComponent>("Directional Light");
         DisplayAddComponentEntry<PointLightComponent>("Point Light");
         DisplayAddComponentEntry<SpotLightComponent>("Spot Light");
+        DisplayAddComponentEntry<RectLightComponent>("Rectangle Light");
         DisplayAddComponentEntry<ReflectionProbeComponent>("Reflection Probe");
         DisplayAddComponentEntry<Rigidbody2DComponent>("Rigidbody 2D");
         DisplayAddComponentEntry<BoxCollider2DComponent>("Box Collider 2D");
@@ -784,9 +796,10 @@ void SceneHierarchyPanel::DrawComponents(Entity entity)
                 ImGui::SameLine();
                 ImGui::BeginGroup();
                 ImGui::TextWrapped("%s", display.empty() ? "No material" : display.c_str());
-                ImGui::TextDisabled("%s", value.empty() ? "Inherited" : "Entity Override");
+                ImGui::TextWrapped("%s", value.empty() ? "Inherited from mesh" : "Slot override on this entity");
                 ImGui::EndGroup();
-                PropertyUI::Help(effective.generic_u8string().c_str());
+                ImGui::TextWrapped("%s",effective.generic_u8string().c_str());
+                ImGui::TextWrapped("Editing this material changes every slot using it.");
                 PropertyUI::Validation(accepted.Error.c_str());
                 ImGui::BeginDisabled(effective.empty());
                 if (PropertyUI::PrimaryButton("Edit Material") && OpenAsset)
@@ -795,6 +808,46 @@ void SceneHierarchyPanel::DrawComponents(Entity entity)
                 if (ImGui::Button("Reveal in Assets") && RevealAsset)
                     RevealAsset(assets->Root() / effective);
                 ImGui::EndDisabled();
+                ImGui::BeginDisabled(!accepted.Accepted || !accepted.Error.empty() || !CanEdit() ||
+                                     (Availability && !Availability(EditorAction::EditAsset)));
+                if (ImGui::Button("Copy for this slot...")) {
+                    m_SlotCopy={effective,c.Mesh,assets->Epoch(),m_Context->GetAuthoringLifetime(entity.GetUUID()),
+                                "Materials/MaterialCopy.hmat",{}};
+                    ImGui::OpenPopup("Copy material to slot");
+                }
+                ImGui::EndDisabled();
+                if (ImGui::BeginPopup("Copy material to slot")) {
+                    auto& copy=m_SlotCopy;
+                    ImGui::PushTextWrapPos(ImGui::GetFontSize()*22);
+                    ImGui::TextWrapped("Copy the saved material for %s / %s. Undo restores the assignment and keeps the new asset.",
+                                       entity.GetName().c_str(),slot.Name.c_str());
+                    PropertyUI::Text("destination","Project .hmat",copy.Destination);
+                    PropertyUI::Validation(copy.Error.c_str());
+                    if (ImGui::Button("Copy and assign")) {
+                        try {
+                            if (!CanEdit() || (Availability && !Availability(EditorAction::EditAsset)) ||
+                                !accepted.Accepted || !accepted.Error.empty() || copy.Epoch!=assets->Epoch() ||
+                                copy.Mesh!=c.Mesh || copy.Source!=effective ||
+                                copy.Lifetime!=m_Context->GetAuthoringLifetime(entity.GetUUID()))
+                                throw std::runtime_error("Selection or assets changed. Close this form and try again.");
+                            MaterialDocument saved(assets);
+                            saved.Open(effective);
+                            if (!(saved.Draft()==*accepted.Accepted))
+                                throw std::runtime_error("The saved material changed. Refresh before copying.");
+                            auto material=saved.Draft();
+                            material.Name+=" copy";
+                            const auto target=std::filesystem::u8path(copy.Destination);
+                            MaterialDocument(assets).Create(target,material);
+                            // DrawUIComponent commits this draft through the existing slot history.
+                            c.Materials[slot.ID]=target;
+                            ImGui::CloseCurrentPopup();
+                        } catch (const std::exception& error) { copy.Error=error.what(); }
+                    }
+                    ImGui::SameLine();
+                    if (ImGui::Button("Cancel")) ImGui::CloseCurrentPopup();
+                    ImGui::PopTextWrapPos();
+                    ImGui::EndPopup();
+                }
                 if (!value.empty() && ImGui::SmallButton("Restore inheritance"))
                     c.Materials.erase(slot.ID);
                 if (AssetPicker("material", "Replace", value, ".hmat", assets,
@@ -1329,6 +1382,16 @@ void SceneHierarchyPanel::DrawComponents(Entity entity)
                 PropertyUI::DragFloat("flare-strength", "Flare strength", optics.FlareStrength, .01f, 0, 1);
                 if (optics.FlareStrength > 0 && ImGui::TreeNode("Flare shape"))
                 {
+                    int style = int(optics.Style);
+                    if (PropertyUI::Combo("flare-style", "Response", style, "Classic\0Soft reflections\0Aperture\0"))
+                        optics.Style = FlareStyle(style);
+                    if (ImGui::SmallButton("Reset flare")) {
+                        optics.FlareStrength = optics.Starburst = optics.AnamorphicStreak = optics.HaloStrength = 0;
+                        optics.GhostCount = 3;
+                        optics.GhostSpacing = .42f;
+                        optics.HaloRadius = .24f;
+                        optics.Style = FlareStyle::Classic;
+                    }
                     int ghosts = int(optics.GhostCount);
                     if (PropertyUI::DragInt("flare-ghosts", "Ghosts", ghosts, 1, 0, 4))
                         optics.GhostCount = unsigned(ghosts);
@@ -1386,14 +1449,29 @@ void SceneHierarchyPanel::DrawComponents(Entity entity)
                 ImGui::Text("EV100 %.2f", lens.EV100());
                 if (camera.GetProjectionType() == SceneCamera::ProjectionType::Perspective)
                     changed |= bool(PropertyUI::Checkbox("lens-projection", "Frame using lens", lens.LensProjection));
+                int sensor = 0, focal = 0;
+                if (PropertyUI::Combo("film", "Sensor preset", sensor,
+                    "Custom\000Full frame · 36 × 24 mm\000APS-C · 23.5 × 15.6 mm\000Four Thirds · 17.3 × 13 mm\000") && sensor) {
+                    const glm::vec2 sizes[] = {{36,24},{23.5f,15.6f},{17.3f,13}};
+                    lens.SensorWidthMM = sizes[sensor-1].x;
+                    lens.SensorHeightMM = sizes[sensor-1].y;
+                    changed = true;
+                }
+                if (PropertyUI::Combo("glass", "Prime lens", focal,
+                    "Custom\00018 mm\00024 mm\00035 mm\00050 mm\00085 mm\000135 mm\000") && focal) {
+                    const float lengths[] = {18,24,35,50,85,135};
+                    lens.FocalLengthMM = lengths[focal-1];
+                    changed = true;
+                }
+                ImGui::TextWrapped("Frame using lens crops the sensor to your output gate. Longer lenses narrow the view.");
                 changed |= bool(PropertyUI::DragFloat("focal-length", "Focal length (mm)", lens.FocalLengthMM, .2f, 1, 2000));
                 changed |= bool(PropertyUI::DragFloat("sensor-width", "Sensor width (mm)", lens.SensorWidthMM, .1f, 1, 200));
                 changed |= bool(PropertyUI::DragFloat("sensor-height", "Sensor height (mm)", lens.SensorHeightMM, .1f, 1, 200));
                 ImGui::TreePop();
             }
-            if (defocus.Enabled && camera.GetProjectionType() == SceneCamera::ProjectionType::Perspective)
+            if ((defocus.Enabled || lens.LensProjection) && camera.GetProjectionType() == SceneCamera::ProjectionType::Perspective)
                 changed |= bool(PropertyUI::DragFloat("focus-distance",
-                    defocus.TrackedSubject ? "Fallback focus (world units)" : "Focus distance (world units)",
+                    defocus.TrackedSubject ? "Fallback focus (m)" : "Focus distance (m)",
                     lens.FocusDistance, .05f, lens.FocalLengthMM / 1000.f + .001f, 100000));
             if (changed) camera.SetPhysicalCamera(lens);
             if (ImGui::TreeNode("Color grade")) {
@@ -1712,6 +1790,9 @@ void SceneHierarchyPanel::DrawComponents(Entity entity)
     DrawUIComponent<DirectionalLightComponent>(
         "Directional Light", entity, m_Sections, m_RestoreSections, [&](auto &light) {
             PropertyUI::Checkbox("enabled", "Enabled", light.Enabled);
+            const auto& day=m_Context->Presentation().Daylight;
+            if (day.Linked && day.Sun==uint64_t(entity.GetUUID()))
+                ImGui::TextWrapped("Linked sun. Scene Settings supplies orientation and strength. These values return in Independent mode.");
             glm::vec4 color(light.Color, 1);
             if (PropertyUI::Color("light-color", "Color", &color.x, {}, false))
                 light.Color = glm::vec3(color);
@@ -1757,6 +1838,35 @@ void SceneHierarchyPanel::DrawComponents(Entity entity)
             ImGui::TreePop();
         }
     });
+    DrawUIComponent<RectLightComponent>("Rectangle Light", entity, m_Sections, m_RestoreSections, [&](auto &light) {
+        PropertyUI::Checkbox("enabled", "Enabled", light.Enabled);
+        glm::vec4 color(light.Color, 1);
+        if (PropertyUI::Color("light-color", "Color", &color.x, {}, false)) light.Color = glm::vec3(color);
+        PropertyUI::DragFloat("width", "Width", light.Width, .02f, .001f, 10000.f);
+        PropertyUI::DragFloat("height", "Height", light.Height, .02f, .001f, 10000.f);
+        try {
+            auto shape = light;
+            shape.Intensity = 0; // Keep dimensions editable when the current power is too high.
+            auto panel = ResolveRectLight(shape, m_Context->GetWorldTransform(entity));
+            char size[64];
+            std::snprintf(size, sizeof(size), "%.4g × %.4g", glm::length(panel.X), glm::length(panel.Y));
+            PropertyUI::ReadOnly("world-size", "World size", size);
+            int mode = light.NormalizePower ? 1 : 0;
+            if (PropertyUI::Combo("mode", "Hold constant", mode, "Radiance\0Power\0"))
+                light.SetPowerMode(mode == 1, panel.Area);
+        } catch (const std::runtime_error &error) {
+            ImGui::TextWrapped("%s", error.what());
+        }
+        PropertyUI::DragFloat("intensity", light.NormalizePower ? "Power" : "Radiance",
+                              light.Intensity, .05f, 0, light.NormalizePower ? 1.e12f : 1000.f);
+        PropertyUI::Help(light.NormalizePower ? "A larger panel spreads the same light across more area."
+                                             : "A larger panel gives off more light at the same surface brightness.");
+        PropertyUI::Checkbox("cast-shadows", "Cast shadows", light.CastShadows);
+        ImGui::TextWrapped("%s", light.CastShadows
+            ? "Ray-off uses a hard center shadow. Light can leak beyond 64 units or 80° from the center axis."
+            : "Ray-off is unshadowed. Light passes through walls.");
+        ImGui::TextWrapped("Reference samples the panel. Local -Z emits. Press R to resize from any edge.");
+    });
     bool requestProbeBake = false;
     DrawUIComponent<ReflectionProbeComponent>(
         "Reflection Probe", entity, m_Sections, m_RestoreSections, [&](auto &probe) {
@@ -1793,7 +1903,24 @@ void SceneHierarchyPanel::DrawComponents(Entity entity)
                 const auto environment = assets->Environment(probe.Environment);
                 PropertyUI::Validation(environment.Error.c_str());
                 if (environment.Accepted)
+                {
                     ImGui::Text("%u px specular faces", environment.Accepted->Specular.Side);
+                    const auto& stamp = environment.Accepted->Daylight;
+                    const auto& live = m_Context->PublishedDaylight();
+                    if (m_Context->Presentation().Daylight.Linked)
+                    {
+                        if (!stamp)
+                            ImGui::TextWrapped("Static probe. No linked daylight recorded.");
+                        else if (!live.Sky || !m_Context->DaylightProblem().empty())
+                            ImGui::TextWrapped("Waiting for a valid sun to compare with this bake.");
+                        else if (!stamp->Matches(live.Sky->Producer, live.Sun.ToSun, live.Haze))
+                            ImGui::TextWrapped("Stale daylight. Pause at the desired time and bake this probe again.");
+                        else
+                            ImGui::TextDisabled("Sun and haze match the bake.");
+                    }
+                    else if (stamp)
+                        ImGui::TextWrapped("This static probe was baked with linked daylight.");
+                }
             }
         });
     if (requestProbeBake)

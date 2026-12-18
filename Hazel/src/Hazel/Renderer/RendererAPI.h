@@ -5,6 +5,7 @@
 #include "Hazel/Renderer/RendererPolicy.h"
 
 #include <glm/glm.hpp>
+#include <chrono>
 #include <memory>
 
 namespace Hazel {
@@ -33,17 +34,25 @@ struct RasterState
     glm::bvec4 PickingMask{true}, ColorMask{true};
 };
 
+    struct RayRequest;
+    struct RayBatch;
     class RendererAPI
     {
     public:
         enum class API
         {
             None = 0,
-            OpenGL = 1,
             Metal = 2
         };
 
         virtual ~RendererAPI() = default;
+        // Device-thread ownership. The editor keeps its last image while a still owns transport.
+        bool ViewportSuspended() const { return !m_Still.expired(); }
+        virtual uint64_t StillHeadroom() const { return 0; }
+    private:
+        friend class StillJob;
+        std::weak_ptr<void> m_Still;
+    public:
         
         virtual void Init(const RendererSettings& settings = {}) = 0;
         virtual void Shutdown() {}
@@ -55,17 +64,18 @@ struct RasterState
         virtual void SetPickingMask(glm::bvec4 mask) = 0;
         virtual RasterState GetRasterState() const = 0;
         virtual void SetRasterState(const RasterState& state) = 0;
-        // Submission-local text coverage scope. Backends preserve target-0 blend
-        // state, enable source-over alpha only for text, then restore it exactly.
-        virtual void BeginTextCompositing() = 0;
-        virtual void SetTextCompositing(bool text) = 0;
-        virtual void EndTextCompositing() = 0;
         virtual void SetViewport(uint32_t x, uint32_t y, uint32_t width, uint32_t height) = 0;
         virtual void SetClearColor(const glm::vec4& color) = 0;
         virtual void Clear() = 0;
         virtual void DrawIndexed(const Ref<VertexArray>& vertexArray, std::uint32_t indexCount = 0, std::uint32_t firstIndex = 0) = 0;
-        virtual void DrawLines(const Ref<VertexArray>& vertexArray, std::uint32_t vertexCount, std::uint32_t firstVertex = 0) = 0;
-        virtual void SetLineWidth(float width) = 0;
+        // Device thread. A full submission ring returns null. Poll before
+        // consuming an inspection. Dropping the hot set never cancels readers.
+        virtual Ref<const RayBatch> InspectRays(const RayRequest&) = 0;
+        virtual bool PreparePathTracing() = 0;
+        virtual void PollRays() = 0;
+        // Device thread only. A wake is a hint to poll, never permission to read.
+        virtual bool WaitForQueueProgress(std::chrono::steady_clock::time_point) { return false; }
+        virtual void ReleaseAcceleration() = 0;
         virtual std::uint32_t GetMaxTextureSlots() const = 0;
 
         static BackendAvailability GetBackendAvailability();

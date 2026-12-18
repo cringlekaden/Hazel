@@ -63,9 +63,9 @@ static int SkeletalFixedMetalChecks(const std::filesystem::path& output, const s
         };
         const auto& a = strip(frame);
         const auto& b = strip(control);
-        Check(a.World == b.World && a.Posed->Vertices.size() == b.Posed->Vertices.size(), "Fixed pose lost mesh topology");
-        for (size_t i = 0; i < a.Posed->Vertices.size(); ++i)
-            worst = std::max(worst, double(glm::distance(a.Posed->Vertices[i].Position,b.Posed->Vertices[i].Position)));
+        Check(a.World == b.World && a.GeometryForDraw().Vertices.size() == b.GeometryForDraw().Vertices.size(), "Fixed pose lost mesh topology");
+        for (size_t i = 0; i < a.GeometryForDraw().Vertices.size(); ++i)
+            worst = std::max(worst, double(glm::distance(a.GeometryForDraw().Vertices[i].Position,b.GeometryForDraw().Vertices[i].Position)));
         Check(worst < .0001, "Completed fixed pose differs from independently sampled presentation time");
         Check(std::any_of(frame.ShadowCasters.begin(),frame.ShadowCasters.end(),[&](const auto& caster){
             return caster.Identity == a.Identity && caster.Posed == a.Posed;

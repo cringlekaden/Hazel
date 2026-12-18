@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: a3c7022ee8061d45
+  Name: Pane
+  Import: Reference/Optics_v2/Pane/Import.himport
+  Slots:
+    - ID: 8fdf84fcba274fe8
+      Name: Surface 1
+      Material: Reference/Optics_v2/Pane/materials/378c4ed28f18a56a.hmat

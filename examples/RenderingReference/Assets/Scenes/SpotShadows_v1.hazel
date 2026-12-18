@@ -3,11 +3,11 @@ Scene: Spotlight shadows
 Presentation:
   Mode: SceneReferred
   Exposure: 0
-  Background: [0.008, 0.008, 0.012, 1]
+  Background: [0.00800000038, 0.00800000038, 0.0120000001, 1]
   Environment:
     Asset: Reference/IBL_v1/Constant.henv
     Yaw: 0
-    Gain: 0.16
+    Gain: 0.159999996
     Lighting: true
     Background: false
 Entities:
@@ -19,13 +19,13 @@ Entities:
       Tag: Perspective camera
     TransformComponent:
       Translation: [0, -3, 6]
-      Rotation: [0.4636476090008061, 0, 0]
+      Rotation: [0.463647604, 0, 0]
       Scale: [1, 1, 1]
     CameraComponent:
       Camera:
         ProjectionType: 0
-        PerspectiveFOV: 0.69
-        PerspectiveNear: 0.1
+        PerspectiveFOV: 0.689999998
+        PerspectiveNear: 0.100000001
         PerspectiveFar: 30
         OrthographicSize: 10
         OrthographicNear: -1
@@ -39,16 +39,16 @@ Entities:
     TagComponent:
       Tag: Amber spotlight
     TransformComponent:
-      Translation: [-2.15, 1.1, 3.4]
-      Rotation: [-0.26691990179120717, -0.5638693587807003, 0]
-      Scale: [1, 1, 1]
+      Translation: [-3.96733999, -0.395611972, 2.17376947]
+      Rotation: [0.133114636, -1.08620012, 0.0202845633]
+      Scale: [0.999999702, 0.999983966, 0.999999583]
     SpotLightComponent:
-      Color: [1, 0.48, 0.18]
+      Color: [1, 0.479999989, 0.180000007]
       Intensity: 45
       Enabled: true
-      Range: 7
-      InnerCone: 0.38
-      OuterCone: 0.65
+      Range: 4.80000019
+      InnerCone: 0.379999995
+      OuterCone: 0.649999976
       CastShadows: true
       ShadowResolution: 512
   - Entity: 3
@@ -58,16 +58,16 @@ Entities:
     TagComponent:
       Tag: Blue spotlight
     TransformComponent:
-      Translation: [2.5, -0.8, 3.3]
-      Rotation: [0.19088185032128066, 0.6483319890872608, 0]
-      Scale: [1, 1, 1]
+      Translation: [5.86823416, -1.23258376, 3.55551434]
+      Rotation: [0.436797142, 0.986760557, 0.117312901]
+      Scale: [0.999999702, 0.999999523, 0.999999642]
     SpotLightComponent:
-      Color: [0.22, 0.57, 1]
+      Color: [0.219999999, 0.569999993, 1]
       Intensity: 45
       Enabled: true
-      Range: 7
-      InnerCone: 0.38
-      OuterCone: 0.65
+      Range: 10.8999996
+      InnerCone: 0.280299872
+      OuterCone: 0.433190703
       CastShadows: true
       ShadowResolution: 1024
   - Entity: 10
@@ -77,13 +77,14 @@ Entities:
     TagComponent:
       Tag: Receiver
     TransformComponent:
-      Translation: [0, 0, -0.08]
+      Translation: [0, 0, -0.0799999982]
       Rotation: [0, 0, 0]
-      Scale: [10, 8, 0.16]
+      Scale: [10, 8, 0.159999996]
     MeshRendererComponent:
       Version: 1
       Mesh: Native/Direct_v1/UnitCube.hmesh
-      Materials: []
+      Materials:
+        []
   - Entity: 11
     Relationship:
       Parent: 0
@@ -91,13 +92,14 @@ Entities:
     TagComponent:
       Tag: Contact block
     TransformComponent:
-      Translation: [-0.45, 0.25, 0.5]
+      Translation: [-0.449999988, 0.25, 0.5]
       Rotation: [0, 0, 0.25]
-      Scale: [1.05, 0.72, 1]
+      Scale: [1.04999995, 0.720000029, 1]
     MeshRendererComponent:
       Version: 1
       Mesh: Native/Direct_v1/UnitCube.hmesh
-      Materials: []
+      Materials:
+        []
   - Entity: 12
     Relationship:
       Parent: 0
@@ -105,13 +107,14 @@ Entities:
     TagComponent:
       Tag: Mirrored block
     TransformComponent:
-      Translation: [1.13, 0.12, 0.36]
-      Rotation: [0, 0, -0.38]
-      Scale: [-0.5, 0.85, 0.72]
+      Translation: [1.13, 0.119999997, 0.360000014]
+      Rotation: [0, 0, -0.379999995]
+      Scale: [-0.5, 0.850000024, 0.720000029]
     MeshRendererComponent:
       Version: 1
       Mesh: Native/Direct_v1/UnitCube.hmesh
-      Materials: []
+      Materials:
+        []
   - Entity: 13
     Relationship:
       Parent: 0
@@ -119,9 +122,9 @@ Entities:
     TagComponent:
       Tag: Floating texture cutout
     TransformComponent:
-      Translation: [0.35, 1.25, 1.0]
-      Rotation: [0, 0, 0.12]
-      Scale: [0.93, 1.14, 0.09]
+      Translation: [0.349999994, 1.25, 1]
+      Rotation: [0, 0, 0.119999997]
+      Scale: [0.930000007, 1.13999999, 0.0900000036]
     MeshRendererComponent:
       Version: 1
       Mesh: Native/Direct_v1/UnitCube.hmesh

@@ -6,6 +6,7 @@
 	{
         /// <summary>True for a non-repeat gameplay key press delivered for this script update.</summary>
         public static bool WasKeyPressed(KeyCode key) => InternalCalls.Input_WasKeyPressed(key);
+        public static bool CapturePointer(bool capture) => InternalCalls.Input_CapturePointer(capture);
         public static bool GameplayEnabled => InternalCalls.Input_IsGameplayEnabled();
         public static bool TryGetPrimaryCameraPlanarBasis(out Vector3 forward, out Vector3 right) =>
             InternalCalls.Input_GetPrimaryCameraPlanarBasis(out forward, out right);

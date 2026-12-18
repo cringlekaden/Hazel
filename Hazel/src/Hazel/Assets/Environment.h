@@ -3,6 +3,7 @@
 #include "Hazel/Core/Base.h"
 #include <glm/glm.hpp>
 #include <vector>
+#include <optional>
 namespace Hazel
 {
 // Normalized source boundary: linear Rec.709/D65 RGB, top-down equirectangular
@@ -38,12 +39,26 @@ struct EnvironmentProfile
     static EnvironmentProfile Production() { return {}; }
     static EnvironmentProfile High() { auto p=Production();p.Background=512;p.Samples=16384;return p; }
 };
+// Optional provenance of a static scene capture. Describes only incident
+// daylight, independent of scene-local handles, time controls and camera pose.
+struct CapturedDaylight
+{
+    std::string Model;
+    glm::vec3 ToSun{};
+    float Haze = 0;
+    bool operator==(const CapturedDaylight& b) const
+    {
+        return Model == b.Model && ToSun == b.ToSun && Haze == b.Haze;
+    }
+    bool Matches(const std::string& model, glm::vec3 direction, float haze) const;
+};
 struct EnvironmentDefinition
 {
     std::string Name = "Image environment", Notice;
     std::filesystem::path Image;
     EnvironmentProfile Profile;
     bool SceneCapture = false;
+    std::optional<CapturedDaylight> Daylight;
     void Validate() const;
     bool operator==(const EnvironmentDefinition &other) const;
 };
@@ -89,7 +104,8 @@ struct PreparedEnvironment
     LightingImage Background, Irradiance, Specular, BRDF;
     std::vector<std::filesystem::path> Dependencies;
     uint64_t Generation = 0;
-    bool SceneCapture = false;
+    bool SceneCapture = false, GeneratedSky = false;
+    std::optional<CapturedDaylight> Daylight;
     double Seconds = 0;
     uint64_t PeakBytes = 0;
 };

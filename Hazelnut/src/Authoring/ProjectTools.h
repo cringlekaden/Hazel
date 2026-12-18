@@ -1,6 +1,7 @@
 #pragma once
 #include "Hazel/Utils/Toolchain.h"
 #include "ConsoleModel.h"
+#include "BuildSettings.h"
 #include "HazelSDK.h"
 #include <atomic>
 #include <future>
@@ -30,6 +31,8 @@ struct ToolRequest
     bool AutomaticSDK = false;
     SetupOperation Setup = SetupOperation::None;
     std::string PackageName{};
+    ReviewAction Review = ReviewAction::None;
+    std::filesystem::path StagedModule{};
 };
 struct ToolOwner
 {
@@ -49,6 +52,7 @@ struct ToolReport
     ToolRecovery Recovery = ToolRecovery::Retry;
     bool PrerequisitesReady = false;
     std::string Stage;
+    std::shared_ptr<const BuildReview> Review;
 };
 // Owner polls immutable reports. Workers capture only request/data, never editor closures.
 class ProjectTools

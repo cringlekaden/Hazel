@@ -51,7 +51,7 @@ namespace Hazel {
         RendererBackend ProjectBackend = DefaultRendererBackend;
         RendererBackend RequestedBackend = DefaultRendererBackend;
         bool BackendCLIOverride = false;
-        RendererAPI::API GraphicsAPI = RendererAPI::API::OpenGL;
+        RendererAPI::API GraphicsAPI = RendererAPI::API::None;
         RendererInitialization RendererMode = RendererInitialization::Drawing;
 	};
 
@@ -63,6 +63,9 @@ namespace Hazel {
         // Maintainer qualification: 60 real frames, renderer submissions and an
         // accepted ordinary close request. This never dismisses document guards.
         void RunForSmokeTest();
+        // Smoke only. An empty result means the requested view is ready.
+        void SetSmokeReadiness(std::function<std::string()> check) { m_SmokeReadiness = std::move(check); }
+        bool IsClosing() const { return !m_Running; }
 		virtual ~Application();
 
 		void OnEvent(Event& e);
@@ -105,6 +108,7 @@ namespace Hazel {
 		ImGuiLayer* m_ImGuiLayer = nullptr;
 		bool m_Running = true;
         bool m_ShuttingDown = false;
+        std::function<std::string()> m_SmokeReadiness;
         std::function<void()> m_CloseRequest, m_BackgroundTick;
 		bool m_Minimized = false;
         bool m_RenderingUI=false;

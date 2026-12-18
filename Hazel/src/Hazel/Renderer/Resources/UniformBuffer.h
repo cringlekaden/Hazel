@@ -1,4 +1,4 @@
-// Adapted from TheCherno/Hazel 1feb705: local headers/ownership and OpenGL 4.2 compatibility.
+// Adapted from TheCherno/Hazel 1feb705: local headers/ownership.
 #pragma once
 
 #include "Hazel/Core/Core.h"

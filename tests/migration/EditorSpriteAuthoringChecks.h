@@ -26,8 +26,6 @@ void OnDetach() override
     {
         if (m_WorkflowPointer.Hook)
             ImGui::RemoveContextHook(context, m_WorkflowPointer.Hook);
-        if (m_BrowserCaptureHook)
-            ImGui::RemoveContextHook(context, m_BrowserCaptureHook);
     }
 }
 

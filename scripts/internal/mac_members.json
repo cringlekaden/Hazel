@@ -1,0 +1,542 @@
+{
+  "editor": {
+    "Hazelnut/Resources/Icons/ContentBrowser/DirectoryIcon.png": [
+      420,
+      "2b619a77bb4be9a29d9dccf698cf1e83e286260b842c1acd9749d10d97d4894a"
+    ],
+    "Hazelnut/Resources/Icons/ContentBrowser/FileIcon.png": [
+      420,
+      "437d34b0ab6dbd77a704d0fe7eda9592b079a74f647eb339815dafe190cc06d7"
+    ],
+    "Hazelnut/Resources/Icons/Lucide-LICENSE.txt": [
+      420,
+      "b50aac7c4340a2386792b3615a224e3dd672fbefbfda044cee3163c2a92f40b7"
+    ],
+    "Hazelnut/Resources/Icons/Lucide.png": [
+      420,
+      "86d01e95324cce6321933ea905ca4a67ca72e591d6c5f22773da0c36ab3c6593"
+    ],
+    "Hazelnut/Resources/Icons/PauseButton.png": [
+      420,
+      "1da9d1e5de8a8f46fd118d7d77c5ef215e01dc6286a5de3f40a296fa40215929"
+    ],
+    "Hazelnut/Resources/Icons/PlayButton.png": [
+      420,
+      "b60aa295d54a68ab0ba0b19a7d7ecd58d1ebd6e044478ee5118a7004e1d6b865"
+    ],
+    "Hazelnut/Resources/Icons/SimulateButton.png": [
+      420,
+      "17629e6d81e9e0086a27eaf076c3621739159e7d4e6d1d84c83461c5c552d8cf"
+    ],
+    "Hazelnut/Resources/Icons/StepButton.png": [
+      420,
+      "05a7b9995e0cd7eeacf36b55050ddf8d11f9d8d03222bec6d2057f0373ad613f"
+    ],
+    "Hazelnut/Resources/Icons/StopButton.png": [
+      420,
+      "89676fa2ad553be6a3e5786e8a700f62e0b9a0656b3a8ebcd8bb5529db95b125"
+    ],
+    "Hazelnut/Resources/imgui.ini": [
+      420,
+      "6c61314d4d5a95b73e080e36c12df9cdb84f0b20cda0fbae2b172a7588435e63"
+    ]
+  },
+  "fixed": {
+    "Hazel/Resources/shaders/XeGTAO/LICENSE": [
+      420,
+      "1f3bfd6b628535f0f0e779e70c260cfdc1bb45bc8644d7108e65f83e24a05cba"
+    ],
+    "Hazel/vendor/filewatch/FileWatch.h": [
+      420,
+      "9c315c9a712ac72c0ca7cab75304282991459a9916b55c990a7a34c153c1c445"
+    ],
+    "Hazel/vendor/mikktspace/mikktspace.h": [
+      420,
+      "17fc433894f24c73753d548086cc4d8c5c0379f4a6edfb98b5da243e4f0bc3d0"
+    ],
+    "Hazelnut/vendor/imgui-node-editor/LICENSE": [
+      420,
+      "2d176cd30f8dc07a5b8e922fb0de308ffea7b8f2d7ff5a5f2ee99b562ed05b0c"
+    ],
+    "LICENSE": [
+      420,
+      "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+    ],
+    "build/dependencies/coral/LICENSE": [
+      420,
+      "717fe6d810775d8cabeabca7fa4acdae5156961a582002ffa002339e1121afe8"
+    ]
+  },
+  "notices": {
+    "Hazel/vendor/Box2D/LICENSE": [
+      420,
+      "9b77e0763d3e1f5bb34aa54be173dd34377a29baf3cc4111fb48cf758b21efd8"
+    ],
+    "Hazel/vendor/GLFW/LICENSE.md": [
+      420,
+      "149704059b5d0bf551637e50042dd4de9c2cae921021f6636298911e3a5f9462"
+    ],
+    "Hazel/vendor/ImGuizmo/LICENSE": [
+      420,
+      "b957968be18bbc4fde7705cfcbda10bea1a71614e62361ace0473bb97dd0b700"
+    ],
+    "Hazel/vendor/JoltPhysics/LICENSE": [
+      420,
+      "800abe35d64ad9defd636ff1ee8c961e06f0ebca3ef8d10083e8aa0e8ef86ac3"
+    ],
+    "Hazel/vendor/SheenBidi/LICENSE": [
+      493,
+      "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    ],
+    "Hazel/vendor/basis_universal/LICENSE": [
+      420,
+      "065fcf48d6af21c0b75e23be5ed5753aee75c892e1c2cf178fa6736305614a5c"
+    ],
+    "Hazel/vendor/basis_universal/zstd/LICENSE": [
+      420,
+      "7055266497633c9025b777c78eb7235af13922117480ed5c674677adc381c9d8"
+    ],
+    "Hazel/vendor/entt/LICENSE.txt": [
+      420,
+      "8d33f47e845a40a5e6f825f7fcf2d93ee2dbed7dbb161a1a264780888b5b737e"
+    ],
+    "Hazel/vendor/glm/copying.txt": [
+      420,
+      "62d2d642c7d054d4fb4c9b42faad617d6c88fcd91e317f8035aa9f277cc159c3"
+    ],
+    "Hazel/vendor/harfbuzz/COPYING": [
+      420,
+      "ba8f810f2455c2f08e2d56bb49b72f37fcf68f1f4fade38977cfd7372050ad64"
+    ],
+    "Hazel/vendor/harfbuzz/src/ms-use/COPYING": [
+      420,
+      "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
+    ],
+    "Hazel/vendor/harfbuzz/test/COPYING": [
+      420,
+      "9b35b8485f69cd298fccbb3c40a827dc06cf1185553bef827903497d2944a8d7"
+    ],
+    "Hazel/vendor/harfbuzz/test/shape/data/aots/COPYING": [
+      420,
+      "f55f74bf740db07bb032a90aa74af4307adea3d489c1ccba12453cf0c0a764cb"
+    ],
+    "Hazel/vendor/harfbuzz/test/shape/data/text-rendering-tests/COPYING": [
+      420,
+      "d24039e4d22c9bc72096f6174374539d92a3d6e1163938546ec59179fe095e6f"
+    ],
+    "Hazel/vendor/imgui/LICENSE.txt": [
+      420,
+      "438f0d4dd95acd6723a8f2996ec365245de154ff52a390aa644624aa95aabf2c"
+    ],
+    "Hazel/vendor/imgui/examples/libs/glfw/COPYING.txt": [
+      420,
+      "da2fb2c802537710cdebe8881b55356d07b88a6dbd7e4b912ac3091f8e6b5f6a"
+    ],
+    "Hazel/vendor/libunibreak/LICENCE": [
+      420,
+      "0c57e2ec42ece17791a75d2f9b2f8e0663181be008667a507f765b3ef22522db"
+    ],
+    "Hazel/vendor/libwebp/COPYING": [
+      420,
+      "5aec868f669e384a22372a4e8a1a6cd7d44c64cd451f960ca69cc170d1e13acf"
+    ],
+    "Hazel/vendor/libwebp/PATENTS": [
+      420,
+      "cc3273e0694ea5896145e0677699b53471b03ea43021ddc50e7923fbb9f5023c"
+    ],
+    "Hazel/vendor/meshoptimizer/LICENSE.md": [
+      420,
+      "e4a26033e3551fb2722888949fbb41e77aee628e8e8f04dcffeee301aa7e5634"
+    ],
+    "Hazel/vendor/metal-cpp/LICENSE.txt": [
+      420,
+      "f4e92c7fe2aa066e294c0da9d08683dc9fb741ee6e6debbfad99a0c96e07c1f2"
+    ],
+    "Hazel/vendor/mikktspace/NOTICE.txt": [
+      420,
+      "c9a98410d164213e1bc9ec7d7a722ab880fa3d38bb137586a9e4bf2669f0dfe0"
+    ],
+    "Hazel/vendor/miniaudio/LICENSE": [
+      420,
+      "457f1b500e0adf6bc059edddfa78a2f62012e7c3bb43476c20e0bd23b25ba0eb"
+    ],
+    "Hazel/vendor/msdf-atlas-gen/LICENSE.txt": [
+      420,
+      "c43aee928a97b9e9d8aadba89ff6301632c30fa7c3ce5a9eaeb1ebf0d6d185aa"
+    ],
+    "Hazel/vendor/msdf-atlas-gen/msdfgen/LICENSE.txt": [
+      420,
+      "c54bcd4827a7bda680394ead779aa3c442d07177e462da67d3d3807630764c64"
+    ],
+    "Hazel/vendor/msdf-atlas-gen/msdfgen/freetype/LICENSE.TXT": [
+      420,
+      "c85e842b7ff04d95dab7d68e812773de0f8b67940e5449d35b42c66eb0f619fe"
+    ],
+    "Hazel/vendor/msdf-atlas-gen/msdfgen/freetype/subprojects/dlg/LICENSE": [
+      420,
+      "c9bff75738922193e67fa726fa225535870d2aa1059f91452c411736284ad566"
+    ],
+    "Hazel/vendor/ozz-animation/LICENSE.md": [
+      420,
+      "3ddd93e9888fe70b9d61675ceb1c4278a579dc67171678f015de114efe815852"
+    ],
+    "Hazel/vendor/spdlog/LICENSE": [
+      420,
+      "d678c20826e1392578508e1c78649a1e3c31bda05ef4388d967dbd654461b140"
+    ],
+    "Hazel/vendor/tinygltf3/LICENSE": [
+      420,
+      "2ae461f8c8b78ed77c14e9c3b7e353ba277e44cb3dbfb5a6d380f76f2ae081a2"
+    ],
+    "Hazel/vendor/tinygltf3/LICENSE-Boost-1.0.txt": [
+      420,
+      "c9bff75738922193e67fa726fa225535870d2aa1059f91452c411736284ad566"
+    ],
+    "Hazel/vendor/tinygltf3/NOTICE.md": [
+      420,
+      "f57e18e472a39db0bebf325f0b7cc7137b343a2008a731721949a7bd4eb088ad"
+    ],
+    "Hazel/vendor/yaml-cpp/LICENSE": [
+      420,
+      "aa6fcc27be034e41e21dd832f9175bfe694a48491d9e14ff0fa278e19ad14f1b"
+    ],
+    "Hazel/vendor/yaml-cpp/test/gtest-1.10.0/LICENSE": [
+      420,
+      "9702de7e4117a8e2b20dafab11ffda58c198aede066406496bef670d40a22138"
+    ],
+    "Hazel/vendor/yaml-cpp/test/gtest-1.10.0/googlemock/LICENSE": [
+      420,
+      "9702de7e4117a8e2b20dafab11ffda58c198aede066406496bef670d40a22138"
+    ],
+    "Hazel/vendor/yaml-cpp/test/gtest-1.10.0/googlemock/scripts/generator/LICENSE": [
+      420,
+      "5e0df8c845c742e76f2f64d2d9ce1b7e74a2422fddbc577ae6a56319083de0bf"
+    ],
+    "Hazel/vendor/yaml-cpp/test/gtest-1.10.0/googletest/LICENSE": [
+      420,
+      "9702de7e4117a8e2b20dafab11ffda58c198aede066406496bef670d40a22138"
+    ],
+    "build/dependencies/install/Release-macos-arm64/licenses/glslang/LICENSE.txt": [
+      420,
+      "adb783e734e906d1f46db5df29991dbde84bdb0ceab502ac2febb44fe3c2b5f4"
+    ],
+    "build/dependencies/install/Release-macos-arm64/licenses/shaderc/LICENSE": [
+      420,
+      "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+    ],
+    "build/dependencies/install/Release-macos-arm64/licenses/spirv-cross/LICENSE": [
+      420,
+      "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    ],
+    "build/dependencies/install/Release-macos-arm64/licenses/spirv-headers/LICENSE": [
+      420,
+      "9b243f6f0bf44e295ff411a0f7b7642d1d0dff7cdc42507e9f7206f439e51b5a"
+    ],
+    "build/dependencies/install/Release-macos-arm64/licenses/spirv-tools/LICENSE": [
+      420,
+      "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    ],
+    "scripts/dependencies/licenses/typography/LICENSE-Unicode.txt": [
+      420,
+      "e7a93b009565cfce55919a381437ac4db883e9da2126fa28b91d12732bc53d96"
+    ],
+    "scripts/dependencies/licenses/typography/NOTICE.md": [
+      420,
+      "fc304a2e19e89b13e4b6d2faf50aee63b765976d940936f5a8debcffb2bdab0d"
+    ]
+  },
+  "resources": {
+    "Hazel/Resources/BRDF/AnisotropicGGX-v1.bin": [
+      420,
+      "707864b1f1a2168d5716e4b268cbf8c5d5c99cc6767c6e0bd54f29e99d7ae17f"
+    ],
+    "Hazel/Resources/BRDF/CharlieSheen-v1.bin": [
+      420,
+      "fe9e41d3f4e81ee4e7ec48ce35d95fbe27d63be52ae42301603b2ade259d5d3e"
+    ],
+    "Hazel/Resources/BRDF/GGX-MS_v2.hlight": [
+      420,
+      "73ad8ad87467a1d3d52cd3e99fca20c70905cef595ebb6824f3887835dec4fc5"
+    ],
+    "Hazel/Resources/BRDF/GGX-MS_v2.json": [
+      420,
+      "e70c5b3493a55a6bd24bce68f5336b53dfa28565b37a7b24dbedf83a81fd6d8d"
+    ],
+    "Hazel/Resources/BRDF/GGX-correlated-AB.hlight": [
+      420,
+      "e992f5f8905d6d607e391bcfba71ac8e08abc83530322cf48988a1b254de0242"
+    ],
+    "Hazel/Resources/Brand/hero.png": [
+      420,
+      "4f1777a826d847f52cb69f7d77c7709f53c23c728707d579b694710be1d5a6fe"
+    ],
+    "Hazel/Resources/Brand/icon.png": [
+      420,
+      "cef7e5b627633b09538fbd49915bc016c5332953e4c20a0c704dee4ab06f84e2"
+    ],
+    "Hazel/Resources/Brand/mark.png": [
+      420,
+      "393b22e82eab1c306a45ebd5ce45794cceb12b8747c4d849ea2b905d98acf740"
+    ],
+    "Hazel/Resources/Brand/wordmark.png": [
+      420,
+      "b502505e98bb2b9dd27007d8bb3fdb4243b9287cc92d0a0983055a7fc41bb5ab"
+    ],
+    "Hazel/Resources/UI/Default.hstyle": [
+      420,
+      "a51ac68eb18f7f57b91bc2462b71e35bccdf9c6e22b11235d0668bc097f74f4a"
+    ],
+    "Hazel/Resources/Version.txt": [
+      420,
+      "d2f84bfdfbafe40cfda7061cfc5310567abad991215dff76d020dffabf90d962"
+    ],
+    "Hazel/Resources/fonts/opensans/LICENSE.txt": [
+      420,
+      "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    ],
+    "Hazel/Resources/fonts/opensans/OpenSans-Bold.ttf": [
+      420,
+      "f7916a37377e38527d4306303cfe89b653b49b0a6b0b05c6b7593f7ab0248da8"
+    ],
+    "Hazel/Resources/fonts/opensans/OpenSans-BoldItalic.ttf": [
+      420,
+      "b08b454c8e47e7ba3cbb59c0e6a8344174363c034d581fe12cb3c6fc3942b6d3"
+    ],
+    "Hazel/Resources/fonts/opensans/OpenSans-ExtraBold.ttf": [
+      420,
+      "4b2dc1f55b7b457c181d8ab3c2d34225f6eefac0b018d6e9abdd775a0eb29db6"
+    ],
+    "Hazel/Resources/fonts/opensans/OpenSans-ExtraBoldItalic.ttf": [
+      420,
+      "44356028d1a5a617da6804c3f7e3bc4595b38556da9f6c6bb171f6d53eb23a48"
+    ],
+    "Hazel/Resources/fonts/opensans/OpenSans-Italic.ttf": [
+      420,
+      "df8cd21a27b100aeb75454d0c4cb04bbf5d1cc54676cc35718189bf07b774000"
+    ],
+    "Hazel/Resources/fonts/opensans/OpenSans-Light.ttf": [
+      420,
+      "80d5513e21af52eeac6e5893ad47c3f7d74b2464987ad669d28690d45eeafa23"
+    ],
+    "Hazel/Resources/fonts/opensans/OpenSans-LightItalic.ttf": [
+      420,
+      "6554c38667bbc301ff5cbf6b724aea6815b8219b1a8086181377d4e54a6dc666"
+    ],
+    "Hazel/Resources/fonts/opensans/OpenSans-Regular.ttf": [
+      420,
+      "037236ed4bf58a85f67074c165d308260fd6be01c86d7df4e79ea16eb273f8c5"
+    ],
+    "Hazel/Resources/fonts/opensans/OpenSans-SemiBold.ttf": [
+      420,
+      "5e8d9e1a89083cd1b0849993fe2f3acc9aa33b7f439f7e8616872f6897f30684"
+    ],
+    "Hazel/Resources/fonts/opensans/OpenSans-SemiBoldItalic.ttf": [
+      420,
+      "c740413a1c59286e42a49467844a990819ba37f78ef687d21581e941708055d5"
+    ]
+  },
+  "runtime": "4cc3ddf0728bd3fe7c8e26cdd3d54dd55a2eb8a718206e939573dc39e6e4ae0e",
+  "sdk": "4335afbe3117412a6d5e2d5931c230429f377d2101a8ac775b173712ff88be7e",
+  "starter": {
+    "examples/Starters/Starter2D/Assets/Scenes/Start.hazel": [
+      420,
+      "b006c39bc935452eb86714daed3203b17078fdb40ed48233968dcdcc3cc104b4",
+      "initial 2D scene",
+      "HazelProject create --name \"Starter 2D\" --identifier Starter2D",
+      true,
+      "Hazel LICENSE (Apache-2.0), retain attribution, owner rights review pending"
+    ],
+    "examples/Starters/Starter2D/Assets/Scripts/HazelScripts.csproj": [
+      420,
+      "7bd2f54c6bd14d54401cf779e9cccc44c9e9b281022119ccfe34dbb08d3e8323",
+      "offline script build recipe",
+      "HazelProject create --name \"Starter 2D\" --identifier Starter2D",
+      true,
+      "Hazel LICENSE (Apache-2.0), retain attribution, owner rights review pending"
+    ],
+    "examples/Starters/Starter2D/Assets/Scripts/Source/Example.cs": [
+      420,
+      "a7b3abb2d0eb309607bc04bbc953cd19bb567ffed8089f4582624146764612ef",
+      "editable example behaviour",
+      "HazelProject create --name \"Starter 2D\" --identifier Starter2D",
+      true,
+      "Hazel LICENSE (Apache-2.0), retain attribution, owner rights review pending"
+    ],
+    "examples/Starters/Starter2D/Starter2D.hproj": [
+      420,
+      "0512f5858e0fa3f0cce7d66ea818d85b550c791365bdf5413ece48cf0c5e26f3",
+      "project and scene defaults",
+      "HazelProject create --name \"Starter 2D\" --identifier Starter2D",
+      true,
+      "Hazel LICENSE (Apache-2.0), retain attribution, owner rights review pending"
+    ]
+  },
+  "templates": {
+    "Hazel/Resources/Templates/Entity.cs": [
+      420,
+      "a1b3e85b695969dd202d10db326e5bb90e7fbb1c707cdd468b47372a96d38238"
+    ],
+    "Hazel/Resources/Templates/HazelScripts.csproj": [
+      420,
+      "3a54e1540b2b9fa080bf180161680d5e966b057e6fce620bccef877a07d6c07d"
+    ],
+    "Hazel/Resources/Templates/Native/Direct_v1/Import.himport": [
+      420,
+      "481ddad7d922a15490807b62165bb36d6dafd59d85ed50370a1864a75ba379a8"
+    ],
+    "Hazel/Resources/Templates/Native/Direct_v1/NOTICE.txt": [
+      420,
+      "1564100a2a8bb63a07362f11c2fb0d279b729f8feadcca7850082213085db4c8"
+    ],
+    "Hazel/Resources/Templates/Native/Direct_v1/Source.generated": [
+      420,
+      "e7d60ef899a51ae89a41d70bf1020e2faace2d028572b6898e8f9eb12d56e48e"
+    ],
+    "Hazel/Resources/Templates/Native/Direct_v1/Surface.hmat": [
+      420,
+      "284dc6817b8d8f4c258d45a062c9b5cd491d0a9e23c27a87db19efec652fedcc"
+    ],
+    "Hazel/Resources/Templates/Native/Direct_v1/UnitCube.hmesh": [
+      420,
+      "269c99eefb87b56ad7d8483870f4a3e9c0dd777404cf637c068111b39ceb8bfb"
+    ],
+    "Hazel/Resources/Templates/Native/Direct_v1/UnitCube.hprefab": [
+      420,
+      "d612e0c2d02e5f0d65f67a94b91c8d0850242fddbd1a70662309df9a9058bbb8"
+    ],
+    "Hazel/Resources/Templates/Native/Direct_v1/generations/0000000000000002/UnitCube.hgeom": [
+      420,
+      "a16ef6f76711821386609af35a492bf1b680af802063786c9b8dd6f28b05a613"
+    ],
+    "Hazel/Resources/Templates/Native/Environment_v1/NOTICE.txt": [
+      420,
+      "4aa8cd4b63eb8518dc5cbb3b04e9b9a613ede8d324b0d44f7448f6950882572e"
+    ],
+    "Hazel/Resources/Templates/Native/Environment_v1/Neutral.hdr": [
+      420,
+      "786a14c2253e19138fe693305216ea3b7e7040a3ee08b83cee250ac258323de7"
+    ],
+    "Hazel/Resources/Templates/Native/Environment_v1/Neutral.henv": [
+      420,
+      "07019a9de6fa298304d945b9215d975c030720e24cd745a09970b4094e1cefca"
+    ],
+    "Hazel/Resources/Templates/Native/Environment_v1/Neutral.henv.accepted": [
+      420,
+      "c917f0193c6e38050ce8ead21e282f9db35156556d5d047d557703ac55a21fc9"
+    ],
+    "Hazel/Resources/Templates/Native/Environment_v1/Neutral.henv.prepared/7224e6db93c21a8b/Background.hlight": [
+      420,
+      "de83b7343a96b0959bf416927d0f5e42007dcc2799be4a5a04945909968e974b"
+    ],
+    "Hazel/Resources/Templates/Native/Environment_v1/Neutral.henv.prepared/7224e6db93c21a8b/Irradiance.hlight": [
+      420,
+      "c12638764d8561d44671bee44de4adf6142c291aa2c972bc459c525bb8b43ae7"
+    ],
+    "Hazel/Resources/Templates/Native/Environment_v1/Neutral.henv.prepared/7224e6db93c21a8b/Specular.hlight": [
+      420,
+      "80bc6849b5b2dc6df8bff55267446f6242abb55e3c78b3022e1603bdd6034123"
+    ],
+    "Hazel/Resources/Templates/Native/Environment_v1/Neutral.henv.prepared/7224e6db93c21a8b/owner": [
+      420,
+      "7fe853365d88cad3732c0756b7437e96a452511a3f4c8459bef57e2cd2026e9c"
+    ],
+    "Hazel/Resources/Templates/Prepared/BRDF/8916c405c4da491ac3abaccd5f4da974be8b228135e47a81ac41ff1856d5ce94/f92d5430e841f1a7.hlight": [
+      420,
+      "e992f5f8905d6d607e391bcfba71ac8e08abc83530322cf48988a1b254de0242"
+    ],
+    "Hazel/Resources/Templates/contract.json": [
+      420,
+      "c8d68f73a48d461eed30781e0adf1cb4e40a4a5bc32ed2d15a3b82894f21ce8f"
+    ]
+  },
+  "yaml": {
+    "build/tools/python/_yaml/__init__.py": [
+      420,
+      "d3801eff9a2cc5a8692476b75c165401fe308ba5d7df6811f03e97ea9eb81840"
+    ],
+    "build/tools/python/pyyaml-6.0.3.dist-info/METADATA": [
+      420,
+      "03c3b415ed38d09faedc49360e930769b40c58f68585e6de00e2e4916a858d34"
+    ],
+    "build/tools/python/pyyaml-6.0.3.dist-info/WHEEL": [
+      420,
+      "bfa2feb5519f909cf70c03199fa0efd25932cd4e8fdaf735bdaeef8843540066"
+    ],
+    "build/tools/python/pyyaml-6.0.3.dist-info/licenses/LICENSE": [
+      420,
+      "8d3928f9dc4490fd635707cb88eb26bd764102a7282954307d3e5167a577e8a4"
+    ],
+    "build/tools/python/pyyaml-6.0.3.dist-info/top_level.txt": [
+      420,
+      "ae98f42153138ac02387fd6f1b709c7fdbf98e9090c00cfa703d48554e597614"
+    ],
+    "build/tools/python/yaml/__init__.py": [
+      420,
+      "b19dfcc333d6a75dfd73073901164507252f271b41d3b5f7d85510033a0547a7"
+    ],
+    "build/tools/python/yaml/composer.py": [
+      420,
+      "fcaa37d16afa783594794a5ab94193dcb720f503c19ce3d59539c8311189f453"
+    ],
+    "build/tools/python/yaml/constructor.py": [
+      420,
+      "90d8247da78b524c10618fd0e857f54f3d97570fe91b5c5513d024ef3faf88b0"
+    ],
+    "build/tools/python/yaml/cyaml.py": [
+      420,
+      "e99ac01bd7c062f7557b614aff0d21997a06ed962ca185306a91bc0a20bbd87d"
+    ],
+    "build/tools/python/yaml/dumper.py": [
+      420,
+      "3cb72d66563064ba7b5e679477046ebf89d8399d940670c8532f3e94a7cb17ea"
+    ],
+    "build/tools/python/yaml/emitter.py": [
+      420,
+      "8e086d694ede170837d5b1b407b45979aff6f40762f422a65eafd08e04290a44"
+    ],
+    "build/tools/python/yaml/error.py": [
+      420,
+      "021f73fada072546c4f63f8cf18a7181244ce4280b09cc15cc980b2d1176171a"
+    ],
+    "build/tools/python/yaml/events.py": [
+      420,
+      "e74fd392c810884e2ea7e94aa3f57e9c1cbeb402319083d0c58e6a0e1282787c"
+    ],
+    "build/tools/python/yaml/loader.py": [
+      420,
+      "5156becc8aa6905482218abf3e04869b835226db4763645fff3438fdbd5f1cdd"
+    ],
+    "build/tools/python/yaml/nodes.py": [
+      420,
+      "80f28d8fca4a09d87677882bde021820d9cf39a3b11a12405226211919cf13ce"
+    ],
+    "build/tools/python/yaml/parser.py": [
+      420,
+      "8a55a9e6fbe0a07146cef3990c8b45a068c3e83e369e1959ad9ca30306b4a09a"
+    ],
+    "build/tools/python/yaml/reader.py": [
+      420,
+      "d1d9b38ab3a20c6e17a38d519ee412ecaf6b918df18c78956ac7c330d4ea08dc"
+    ],
+    "build/tools/python/yaml/representer.py": [
+      420,
+      "22e58ff9c016f6c1ca1274b4802a926bcf78935060e1c813c5a0f021c6d143e6"
+    ],
+    "build/tools/python/yaml/resolver.py": [
+      420,
+      "f4bf9561f9b89961f1503d558385fbae30d12bfed565de9bf76c33abb63620a6"
+    ],
+    "build/tools/python/yaml/scanner.py": [
+      420,
+      "60433788b652690c17710460da5d91e0c753d3318fd85f5e1e42862a71f25906"
+    ],
+    "build/tools/python/yaml/serializer.py": [
+      420,
+      "0a1b85826854d35863e31808f0668abfabdf33606e8f06bd8bb7761401e3edc0"
+    ],
+    "build/tools/python/yaml/tokens.py": [
+      420,
+      "953408cd2570f0c83dc2fe39f7e4e388e41eeb05738aa69196a5f6ffcf6ba79e"
+    ]
+  }
+}

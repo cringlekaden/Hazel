@@ -227,15 +227,7 @@ namespace Hazel {
             m_Data.VSync = enabled;
             return;
         }
-        auto* previous = glfwGetCurrentContext();
-        if (previous != m_Window) glfwMakeContextCurrent(m_Window);
-        if (glfwGetCurrentContext() != m_Window) {
-            if (previous != m_Window) glfwMakeContextCurrent(previous);
-            throw std::runtime_error("Cannot apply swap interval: owning window context unavailable");
-        }
-        glfwSwapInterval(enabled ? 1 : 0);
-        m_Data.VSync = enabled; // Submitted interval; compositor/driver timing is not measured.
-        if (previous != m_Window) glfwMakeContextCurrent(previous);
+        throw std::runtime_error("VSync requires a supported graphics backend");
     }
 
     bool MacOSWindow::IsVSync() const

@@ -13,7 +13,6 @@
 #include "Hazel/Scene/SceneSerializer.h"
 #include <algorithm>
 #include <cmath>
-#include <glad/glad.h>
 #include <iomanip>
 #include <iostream>
 
@@ -280,26 +279,18 @@ inline void ReflectionProbeQualification(const std::filesystem::path &output,
     FramebufferSpecification spec;
     spec.Width = 97; spec.Height = 49;
     spec.Attachments = {FramebufferTextureFormat::RGBA32F, FramebufferTextureFormat::RED_INTEGER,
-        metal ? FramebufferTextureFormat::DEPTH32F : FramebufferTextureFormat::Depth};
+        FramebufferTextureFormat::DEPTH32F};
     auto target = Framebuffer::Create(spec);
     SceneRenderView view;
     view.LocalMetrics = std::make_shared<LocalLightingMetrics>();
-    auto render = [&](SceneSubmission &submission, SurfaceView inspection, GLuint query = 0) {
+    auto render = [&](SceneSubmission &submission, SurfaceView inspection) {
         submission.Debug = inspection;
         submission.LinearLightingInspection = inspection != SurfaceView::Shaded;
         submission.LocalMetrics = view.LocalMetrics;
         target->Bind();
-        if (metal)
-            target->Clear({0, 0, 0, 1});
-        else
-        {
-            RenderCommand::SetClearColor({0, 0, 0, 1});
-            RenderCommand::Clear();
-        }
+        target->Clear({0, 0, 0, 1});
         target->ClearAttachment(1, -1);
-        if (query) glBeginQuery(GL_TIME_ELAPSED, query);
         SceneRenderer::Render(submission, view, target, [] {}, [] {});
-        if (query) glEndQuery(GL_TIME_ELAPSED);
         const auto result = capture(target);
         if (!result || !result->Completed || !result->Error.empty())
             throw std::runtime_error("Incomplete reflection probe capture");
@@ -319,19 +310,6 @@ inline void ReflectionProbeQualification(const std::filesystem::path &output,
                 throw std::runtime_error("Missing prepared 128-pixel probe for the benchmark");
         }
         const unsigned largestCount = benchmark == "global-only" ? 0 : unsigned(timingProbes.size());
-        struct ElapsedQuery
-        {
-            GLuint ID = 0;
-            ~ElapsedQuery() { if (ID) glDeleteQueries(1, &ID); }
-        } query;
-        if (!metal)
-        {
-            GLint bits = 0;
-            glGetQueryiv(GL_TIME_ELAPSED, GL_QUERY_COUNTER_BITS, &bits);
-            if (!bits)
-                throw std::runtime_error("OpenGL driver has no time-elapsed GPU counter");
-            glGenQueries(1, &query.ID);
-        }
         // Alternate enabled states to limit drift from GPU frequency/temperature.
         for (const auto extent : {glm::uvec2(1280, 720), glm::uvec2(1920, 1080), glm::uvec2(2560, 1440)})
         {
@@ -341,16 +319,9 @@ inline void ReflectionProbeQualification(const std::filesystem::path &output,
                 {
                     frame.ReflectionProbes.assign(timingProbes.begin(), timingProbes.begin() + count);
                     *view.LocalMetrics = {};
-                    render(frame, SurfaceView::Shaded, query.ID);
+                    render(frame, SurfaceView::Shaded);
                     double elapsed = view.LocalMetrics->ForwardMilliseconds;
                     bool valid = view.LocalMetrics->Valid;
-                    if (query.ID)
-                    {
-                        GLuint64 nanoseconds = 0;
-                        glGetQueryObjectui64v(query.ID, GL_QUERY_RESULT, &nanoseconds);
-                        elapsed = double(nanoseconds) / 1e6;
-                        valid = glGetError() == GL_NO_ERROR;
-                    }
                     if (sample >= 0 && (!valid || elapsed <= 0))
                         throw std::runtime_error("Native forward timing unavailable at " +
                             std::to_string(extent.x) + "x" + std::to_string(extent.y) + " with " +

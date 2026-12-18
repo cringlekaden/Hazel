@@ -2,7 +2,6 @@
 
 #include "Hazel/Renderer/Resources/VertexArray.h"
 #include "Hazel/Renderer/Renderer.h"
-#include "Platform/OpenGL/OpenGLVertexArray.h"
 
 #ifdef HZ_PLATFORM_MACOS
 #include "Platform/macOS/Metal/MetalBuffer.h"
@@ -24,8 +23,6 @@ namespace Hazel {
                 HZ_CORE_ASSERT(false, "RendererAPI::None is invalid...");
                 return nullptr;
 
-            case RendererAPI::API::OpenGL:
-                return CreateRef<OpenGLVertexArray>();
         }
         HZ_CORE_ASSERT(false, "Unknown RendererAPI...");
         return nullptr;

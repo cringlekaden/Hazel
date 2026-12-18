@@ -1,4 +1,5 @@
 #include "MetalFramebuffer.h"
+#include "Hazel/Renderer/Drawing/Renderer3D.h"
 #include "MetalSpatialScaler.h"
 #include "MetalFXTemporal.h"
 #include "Hazel/Renderer/Scene/PresentationResolution.h"
@@ -19,7 +20,6 @@
 namespace Hazel {
 namespace {
 void Check(bool value, const char* message) { if (!value) throw std::logic_error(message); }
-[[noreturn]] void Unsupported() { throw std::logic_error("Operation unavailable on the Metal Renderer2D framebuffer profile"); }
 }
 void MetalFramebuffer::Validate(const FramebufferSpecification& specification)
 {
@@ -28,6 +28,10 @@ void MetalFramebuffer::Validate(const FramebufferSpecification& specification)
         attachments.size() == 2 && attachments[0].TextureFormat == FramebufferTextureFormat::RGBA32F &&
         attachments[1].TextureFormat == FramebufferTextureFormat::RGBA32F;
     const bool depthOnly=attachments.size()==1 && attachments[0].TextureFormat==FramebufferTextureFormat::DEPTH32F;
+    const bool ambient = attachments.size() == 3 &&
+        attachments[0].TextureFormat == FramebufferTextureFormat::RGB10A2Unorm &&
+        attachments[1].TextureFormat == FramebufferTextureFormat::None &&
+        attachments[2].TextureFormat == FramebufferTextureFormat::DEPTH32F;
     const bool coverageRaster = attachments.size() == 3 &&
         attachments[0].TextureFormat == FramebufferTextureFormat::None &&
         attachments[1].TextureFormat == FramebufferTextureFormat::RED_INTEGER &&
@@ -37,11 +41,11 @@ void MetalFramebuffer::Validate(const FramebufferSpecification& specification)
         attachments[4].TextureFormat==FramebufferTextureFormat::RGBA16F &&
         attachments[5].TextureFormat==FramebufferTextureFormat::RGBA32F;
     Check(specification.Width && specification.Height && specification.Width <= 4096 && specification.Height <= 4096 && uint64_t(specification.Width) * specification.Height <= (depthOnly?16777216u:8388608u) &&
-        specification.Samples == 1 && !specification.SwapChainTarget && (coverageRaster || defocusLayers || (attachments.size() == 1 && (attachments[0].TextureFormat == FramebufferTextureFormat::RGBA8 || attachments[0].TextureFormat == FramebufferTextureFormat::RGBA32F || attachments[0].TextureFormat == FramebufferTextureFormat::RGBA16F || attachments[0].TextureFormat == FramebufferTextureFormat::DEPTH32F)) || ((attachments.size() == 3 || reflectionSurface) &&
+        specification.Samples == 1 && !specification.SwapChainTarget && (ambient || coverageRaster || defocusLayers || (attachments.size() == 1 && (attachments[0].TextureFormat == FramebufferTextureFormat::RGBA8 || attachments[0].TextureFormat == FramebufferTextureFormat::RGBA32F || attachments[0].TextureFormat == FramebufferTextureFormat::RGBA16F || attachments[0].TextureFormat == FramebufferTextureFormat::DEPTH32F)) || ((attachments.size() == 3 || reflectionSurface) &&
         attachments[0].TextureFormat == FramebufferTextureFormat::RGBA32F &&
         attachments[1].TextureFormat == FramebufferTextureFormat::RED_INTEGER &&
         attachments[2].TextureFormat == FramebufferTextureFormat::DEPTH32F)),
-        "Metal framebuffer requires 1..4096 extent / at most 8M color or 16M depth-only pixels, one sample, ordered RGBA32F/R32Sint/Depth32F, optional reflection surface data, depth-only preparation, two RGBA32F defocus layers, RGBA16F bloom or RGBA8 output and no swapchain target");
+        "Metal framebuffer requires 1..4096 extent / at most 8M color or 16M depth-only pixels, one sample, ordered RGBA32F/R32Sint/Depth32F, optional reflection surface data, depth-only or RGB10A2/Depth32F preparation, two RGBA32F defocus layers, RGBA16F bloom or RGBA8 output and no swapchain target");
 }
 MetalFramebuffer::MetalFramebuffer(std::shared_ptr<MetalDevice> device, const FramebufferSpecification& specification)
     : m_Device(std::move(device)), m_Specification(specification)
@@ -64,6 +68,7 @@ std::shared_ptr<const MetalFramebufferAttachments> MetalFramebuffer::Allocate(ui
     const MTL::PixelFormat formats[] = {MTL::PixelFormatRGBA32Float, MTL::PixelFormatR32Sint, MTL::PixelFormatDepth32Float,
         MTL::PixelFormatRGBA16Float, MTL::PixelFormatRGBA16Float, MTL::PixelFormatRGBA32Float};
     const bool depthOnly=m_Specification.Attachments.Attachments.size()==1 && m_Specification.Attachments.Attachments[0].TextureFormat==FramebufferTextureFormat::DEPTH32F;
+    const bool ambient = m_Specification.Attachments.Attachments[0].TextureFormat == FramebufferTextureFormat::RGB10A2Unorm;
     const bool singleFloat = m_Specification.Attachments.Attachments.size() == 1 &&
         m_Specification.Attachments.Attachments[0].TextureFormat == FramebufferTextureFormat::RGBA32F;
     const bool defocusLayers = m_Specification.Attachments.Attachments.size() == 2;
@@ -73,6 +78,7 @@ std::shared_ptr<const MetalFramebufferAttachments> MetalFramebuffer::Allocate(ui
     else if (m_Specification.Scratch == FramebufferSpecification::CameraScratch::MotionBlur)
         generation->Role = "shutter_scratch";
     else if (temporalHistory) generation->Role = "taa_history";
+    else if (ambient) generation->Role = "ambient_prepass";
     else if (depthOnly) generation->Role = "depth_prepass";
     else if (singleFloat) generation->Role = "float_scratch";
     else if (m_Specification.Attachments.Attachments.size() == 6) generation->Role = "ssr_surface";
@@ -85,10 +91,12 @@ std::shared_ptr<const MetalFramebufferAttachments> MetalFramebuffer::Allocate(ui
     const bool coverageRaster = m_Specification.Attachments.Attachments[0].TextureFormat == FramebufferTextureFormat::None;
     for (size_t i = depthOnly ? 2u : coverageRaster ? 1u : 0u; i < textureCount; ++i)
     {
+        if (ambient && i == 1) continue;
         descriptor->setUsage(MTL::TextureUsageRenderTarget | MTL::TextureUsageShaderRead |
-            ((i == 0 && m_Specification.Attachments.Attachments.size() == 3) || temporalHistory ||
+            ((!ambient && i == 0 && m_Specification.Attachments.Attachments.size() == 3) || temporalHistory ||
              (singleFloat && m_Specification.Scratch != FramebufferSpecification::CameraScratch::Defocus) ? MTL::TextureUsageShaderWrite : 0));
         auto format = layeredHistory ? layeredFormats[i] : formats[i];
+        if (ambient && i == 0) format = MTL::PixelFormatRGB10A2Unorm;
         if (defocusLayers) format = MTL::PixelFormatRGBA32Float;
         if (!depthOnly && !singleFloat && m_Specification.Attachments.Attachments.size() == 1)
             format = m_Specification.Attachments.Attachments[0].TextureFormat == FramebufferTextureFormat::RGBA16F
@@ -118,8 +126,9 @@ void MetalFramebuffer::PrepareAmbientOcclusion(const Ref<Framebuffer>& depth, co
     Check(source && source.get()!=this && source->m_Device==m_Device && source->m_Frame && m_Frame &&
         !Backend().IsFramebufferBound(source->m_Frame) && Backend().IsFramebufferBound(m_Frame) &&
         source->m_Frame->Width==m_Frame->Width && source->m_Frame->Height==m_Frame->Height &&
+        source->m_Attachments->Targets[0] && source->m_Attachments->Targets[0]->pixelFormat()==MTL::PixelFormatRGB10A2Unorm &&
         source->m_Attachments->Targets[2] && m_Attachments->Targets[1],
-        "XeGTAO requires an unbound depth producer and bound equal-size lighting target");
+        "XeGTAO requires an unbound normal/depth producer and bound equal-size lighting target");
     Check(!halfResolution || (debugView <= 1 && m_Frame->Width % 2 == 0 && m_Frame->Height % 2 == 0),
         "Half-resolution XeGTAO requires even extent and shaded or final visibility output");
     const unsigned divisor = halfResolution ? 2 : 1;
@@ -146,6 +155,11 @@ void MetalFramebuffer::PrepareAmbientOcclusion(const Ref<Framebuffer>& depth, co
         pass->CounterOwner = std::make_shared<MetalAOCounters>(*m_Device);
         source->m_AOCounters.push_back(pass->CounterOwner);
     }
+    pass->View=m_Frame;
+    pass->Source=source->m_Frame;
+    pass->Planes=pass->Source->Attachments;
+    pass->SourceDraws=pass->Source->Draws.size();
+    pass->Output=pass->Selected();
     m_Frame->AO=std::move(pass);m_Frame->AOSource=std::move(source->m_Frame);
     // The private depth and compute producers order writes after earlier readers.
     source->m_DepthProducer = true;
@@ -174,6 +188,32 @@ void MetalFramebuffer::UseOpaqueCoverageSpecialization()
     Check(m_Frame && Backend().IsFramebufferBound(m_Frame) && m_Frame->Draws.empty(),
         "Opaque coverage specialization requires an empty bound producer");
     m_Frame->OpaqueCoverageSpecialization = true;
+}
+std::shared_ptr<MetalRenderer2DFrame> MetalRendererAPI::CaptureDirectionalReceiver(
+    const SceneSubmission& receiver, uint32_t width, uint32_t height)
+{
+    // Capture the reviewed raster commands only. Backing is assigned once a
+    // command slot is available, so a skipped drawable needs no extra textures.
+    auto packet = std::make_shared<MetalRenderer2DFrame>();
+    packet->Width = width;
+    packet->Height = height;
+    packet->Readback = false;
+    packet->QueueOrderedProducer = true;
+    packet->RecordedMirrorRoot=receiver.Revision;
+    auto layout = std::make_shared<MetalFramebufferAttachments>();
+    layout->Width = width;
+    layout->Height = height;
+    packet->Attachments = layout;
+    BindFramebuffer(packet);
+    try { Renderer3D::Render(receiver, false, false, true); }
+    catch (...) { UnbindFramebuffer(packet); throw; }
+    UnbindFramebuffer(packet);
+    return packet;
+}
+void MetalFramebuffer::AttachTrial(std::shared_ptr<MetalDirectionalTrial> trial) {
+    Check(m_Frame && !m_Frame->Trial, "No directional target");
+    if (trial && trial->Mirror) m_Frame->RecordedMirrorRoot=trial->Revision;
+    m_Frame->Trial=std::move(trial);
 }
 void MetalFramebuffer::Bind()
 {
@@ -209,15 +249,30 @@ void MetalFramebuffer::Bind()
     frame->Attachments = generation;
     frame->Readback = bool(generation->Targets[0]);
     frame->QueueOrderedProducer=m_TemporalProducer || m_WorldProducer || m_DepthProducer;
+    if (m_TemporalProducer) {
+        frame->TemporalRole=m_TemporalRole;
+        frame->TemporalOwner=std::move(m_TemporalOwner);
+        frame->TemporalPlanes=generation;
+    }
     backend.BindFramebuffer(frame);
     m_Frame = std::move(frame); m_Attachments = std::move(generation); m_SubmittedGeneration = false;
     m_Readback.reset(); // this pass must not expose an older generation as current pixels
 }
 void MetalFramebuffer::Unbind() { Backend().UnbindFramebuffer(m_Frame); }
+void MetalFramebuffer::EndLocalShadowRegion(int light, glm::ivec4 viewport)
+{
+    Check(m_Frame && Backend().IsFramebufferBound(m_Frame) && light, "Missing local shadow region");
+    auto& layout = m_Frame->LocalShadow;
+    if (!layout) layout = std::make_unique<MetalRenderer2DFrame::LocalAtlas>();
+    layout->Regions.at(layout->Count) = {light,viewport,m_Frame->Draws.size()};
+    ++layout->Count;
+}
+
 void MetalFramebuffer::PrepareShadowDepth(const Ref<Framebuffer>& depth, ShadowMapKind kind)
 {
     auto source=std::dynamic_pointer_cast<MetalFramebuffer>(depth);
     Check(bool(m_Frame), "Shadows require a bound lighting view");
+    Check(size_t(kind) < m_Frame->ShadowInputs.size(), "Unknown shadow map kind");
     auto& producer = kind == ShadowMapKind::Directional ? m_Frame->ShadowSource :
         kind == ShadowMapKind::Spot ? m_Frame->SpotShadowSource : m_Frame->PointShadowSource;
     Check(source && source.get()!=this && source->m_Device==m_Device && source->m_Frame &&
@@ -225,7 +280,29 @@ void MetalFramebuffer::PrepareShadowDepth(const Ref<Framebuffer>& depth, ShadowM
         source->m_Specification.Attachments.Attachments.size()==1 && source->m_Attachments->Targets[2] &&
         !source->m_Attachments->Targets[0] && !producer,
         "Shadows require an unbound depth-only producer and bound lighting view");
+    if (kind == ShadowMapKind::Directional) {
+        auto& writer = *source->m_Frame;
+        const int side = int(writer.Width / 2);
+        if (!side || writer.Width != writer.Height || writer.Width % 2)
+            throw std::invalid_argument("Directional atlas extent");
+        size_t end = 0;
+        for (int tile = 0; tile < 4; ++tile) {
+            const glm::ivec4 region((tile % 2) * side, (tile / 2) * side, side, side);
+            while (end < writer.Draws.size() && writer.Draws[end].Raster.Viewport == region) ++end;
+            writer.CascadeEnds[tile] = end;
+        }
+        if (end != writer.Draws.size()) throw std::invalid_argument("Directional cascade order");
+    } else {
+        auto* layout = source->m_Frame->LocalShadow.get();
+        if (!layout || !layout->Count || layout->Regions[layout->Count-1].End != source->m_Frame->Draws.size() ||
+            (kind == ShadowMapKind::Point ? layout->Count != 6 : layout->Count > 4))
+            throw std::invalid_argument("Incomplete local shadow regions");
+        layout->Kind = kind;
+    }
+    source->m_Frame->ShadowView = m_Frame;
     producer = std::move(source->m_Frame);
+    producer->ShadowAtlas = true;
+    m_Frame->ShadowInputs[size_t(kind)] = {producer,producer->Attachments,producer->Draws.size()};
     producer->Attachments->Role = kind == ShadowMapKind::Directional ? "directional_shadow" :
         kind == ShadowMapKind::Spot ? "spot_shadow" : "point_shadow";
     // A private atlas has no direct readback/editor consumers. Each captured
@@ -256,7 +333,10 @@ void MetalFramebuffer::BorrowWorldShadows(const Ref<Framebuffer>& unboundWorld)
     const std::shared_ptr<MetalRenderer2DFrame> sources[]{
         shadows->ShadowSource, shadows->SpotShadowSource, shadows->PointShadowSource};
     for (size_t i=0; i<std::size(sources); ++i)
-        if (sources[i]) m_Frame->BorrowedShadows[i]=sources[i]->Attachments;
+        if (sources[i] && shadows != m_Frame) {
+            m_Frame->ShadowInputs[i] = shadows->ShadowInputs[i];
+            m_Frame->ShadowInputs[i].Borrowed = true;
+        }
 }
 void MetalFramebuffer::BeginTransmission(const Ref<Framebuffer>& snapshot, const Ref<Framebuffer>& lighting)
 {
@@ -278,12 +358,27 @@ void MetalFramebuffer::BeginTransmission(const Ref<Framebuffer>& snapshot, const
     resolve->Attachments=m_Frame->Attachments;
     resolve->Readback=m_Frame->Readback;
     resolve->QueueOrderedProducer=m_Frame->QueueOrderedProducer;
+    resolve->TemporalOwner=std::move(m_Frame->TemporalOwner);
+    resolve->TemporalRole=m_Frame->TemporalRole;
+    resolve->TemporalPlanes=std::move(m_Frame->TemporalPlanes);
     Backend().BindFramebuffer(resolve);
     resolve->OpaqueBeforeTransmission=std::move(m_Frame);
     resolve->OpaqueBeforeTransmission->Readback=false;
     resolve->TransmissionLighting=std::move(surface->m_Frame);
     resolve->TransmissionLighting->Readback=false;
     resolve->TransmissionSnapshot=source->m_Attachments;
+    resolve->OpaqueBeforeTransmission->TransmissionProducer = true;
+    resolve->TransmissionLighting->TransmissionProducer = true;
+    const auto& background = resolve->TransmissionSnapshot->Targets;
+    const auto& planes = resolve->TransmissionLighting->Attachments->Targets;
+    MetalRenderer2DFrame::SurfaceInputs inputs{{
+        {1,background[0].get()}, {2,background[2].get()}, {3,planes[0].get()},
+        {4,planes[3].get()}, {6,planes[5].get()}, {7,planes[2].get()}, {9,planes[1].get()}}};
+    using Transfer = MetalRenderer2DFrame::Transmission;
+    resolve->Optical = std::make_unique<const Transfer>(Transfer{
+        resolve->OpaqueBeforeTransmission,resolve->TransmissionLighting,resolve->Attachments,
+        resolve->TransmissionLighting->Attachments,resolve->TransmissionSnapshot,inputs,
+        resolve->TransmissionLighting->ShadowInputs});
     resolve->TransmissionSnapshot->Role="transmission_snapshot";
     resolve->TransmissionLighting->Attachments->Role="transmission_lighting";
     surface->m_SubmittedGeneration=true;
@@ -318,7 +413,7 @@ Ref<const FramebufferReadback> MetalFramebuffer::Submit()
 {
     Check(!m_TemporalProducer && !m_WorldProducer,"Private scratch must be consumed by its resolve or world composite");
     Check(m_Frame && !Backend().IsFramebufferBound(m_Frame), "Unbind framebuffer after EndScene before submitting");
-    Check(bool(m_Attachments->Targets[0]), "Depth-only preparation targets must be consumed by a lighting view");
+    Check(m_Attachments->Targets[0] && m_Attachments->Targets[0]->pixelFormat()!=MTL::PixelFormatRGB10A2Unorm, "Depth preparation targets must be consumed by a lighting view");
     // Busy leaves this exact CPU packet/generation available for retry or cancellation.
     try
     {
@@ -327,6 +422,15 @@ Ref<const FramebufferReadback> MetalFramebuffer::Submit()
         return result;
     }
     catch (...) { m_Frame.reset(); throw; }
+}
+Ref<const FramebufferReadback> MetalFramebuffer::SubmitDepthForTesting()
+{
+    Check(m_Frame && !m_Attachments->Targets[0] && !m_Attachments->Targets[1] && m_Attachments->Targets[2] &&
+          !Backend().IsFramebufferBound(m_Frame), "Depth control requires an unbound depth-only target");
+    m_Frame->Readback = true;
+    auto result = m_Device->SubmitRenderer2DFrame(m_Frame);
+    if (result) { m_Frame.reset(); m_SubmittedGeneration = true; }
+    return result;
 }
 Ref<const FramebufferReadback> MetalFramebuffer::SubmitForTiming()
 {
@@ -420,6 +524,11 @@ void MetalFramebuffer::ReconstructTemporal(const Ref<Framebuffer>& color, const 
     Check(m_Frame && source.m_Frame && vectors.m_Frame && scaler && submitted &&
         Backend().IsFramebufferBound(m_Frame) && source.m_Frame->Width == vectors.m_Frame->Width &&
         source.m_Frame->Height == vectors.m_Frame->Height, "Incomplete MetalFX temporal producers");
+    const auto center=std::dynamic_pointer_cast<MetalFramebuffer>(stable);
+    if (!source.m_Frame->TemporalInput(MetalTemporalRole::Radiance,submitted) ||
+        !vectors.m_Frame->TemporalInput(MetalTemporalRole::Jittered,submitted) ||
+        !center || !center->m_Frame || !center->m_Frame->TemporalInput(MetalTemporalRole::Center,submitted))
+        throw std::invalid_argument("MetalFX temporal producer identity");
     if (!m_Device->m_SpatialShader)
         m_Device->m_SpatialShader = std::make_shared<MetalShader>(m_Device, "SpatialComposition", 32);
     m_Frame->SpatialShader = m_Device->m_SpatialShader;
@@ -437,6 +546,7 @@ void MetalFramebuffer::ReconstructTemporal(const Ref<Framebuffer>& color, const 
     input->FXReset = !valid;
     input->FXSubmitted = submitted;
     input->FXPredecessor = previous;
+    m_Frame->Scaling = std::make_unique<const MetalRenderer2DFrame::Scale>(*m_Frame);
     source.m_SubmittedGeneration = vectors.m_SubmittedGeneration = true;
 }
 void MetalFramebuffer::PrepareReconstruction()
@@ -484,12 +594,13 @@ void MetalFramebuffer::ReconstructTo(const Ref<Framebuffer>& destination)
     target->m_Frame->SpatialShader = m_Device->m_SpatialShader;
     target->m_Frame->SpatialSource = std::move(m_Frame);
     target->m_Frame->SpatialSource->Readback = false;
+    target->m_Frame->Scaling = std::make_unique<const MetalRenderer2DFrame::Scale>(*target->m_Frame);
     m_SubmittedGeneration = true;
 }
-void MetalFramebuffer::EncodeOutput(const Ref<Framebuffer>& destination)
+void MetalFramebuffer::EncodeOutput(const Ref<Framebuffer>& destination, bool editorPicking)
 {
     Check(!m_TemporalProducer && !m_WorldProducer,"Private scratch cannot be presented directly");
-    Check(m_Specification.Attachments.Attachments.size()==3,"Display encoding requires a color/depth/ID scene target");
+    Check(m_Specification.Attachments.Attachments.size()==3 && m_Attachments->Targets[1],"Display encoding requires a color/depth/ID scene target");
     if (destination) {
         if (!NeedsOutputComposition()) PrepareReconstruction();
         Poll();
@@ -506,11 +617,15 @@ void MetalFramebuffer::EncodeOutput(const Ref<Framebuffer>& destination)
         target->m_Frame->DisplaySource = std::move(m_Frame);
         target->m_Frame->Readback = false;
         auto& source = target->m_Frame->DisplaySource;
-        source->Result = std::make_shared<FramebufferReadback>();
-        source->Result->Width = source->Width; source->Result->Height = source->Height;
-        source->EditorPicking = true;
-        source->CompletedEntity.resize(size_t(source->Width) * source->Height);
-        m_EditorPendingReadbacks.push_back(source->Result);
+        source->Readback = editorPicking;
+        if (editorPicking) {
+            source->Result = std::make_shared<FramebufferReadback>();
+            source->Result->Width = source->Width; source->Result->Height = source->Height;
+            source->EditorPicking = true;
+            if (m_FocusDepth) source->CompletedDepth.resize(size_t(source->Width) * source->Height);
+            source->CompletedEntity.resize(size_t(source->Width) * source->Height);
+            m_EditorPendingReadbacks.push_back(source->Result);
+        }
         m_Device->m_EditorFrames.push_back(target->m_Frame);
         target->m_Frame.reset(); target->m_SubmittedGeneration = true;
         m_SubmittedGeneration = true;
@@ -524,6 +639,10 @@ void MetalFramebuffer::EncodeOutput(const Ref<Framebuffer>& destination)
     m_Frame->OutputShader = m_Device->m_OutputShader;
     m_Frame->Readback = false;
     m_Frame->Presentation = PresentationResolution().Output;
+    using Inputs=MetalRenderer2DFrame::PlayerInputs;
+    const auto& fx=m_Frame->SpatialScaler;
+    m_Frame->Player=std::make_unique<const Inputs>(Inputs{m_Frame->Presentation,m_Frame->Attachments.get(),
+        fx.get(),fx ? fx->Output() : m_Frame->Attachments->Targets[0].get()});
     m_Device->m_PresentFrame = std::move(m_Frame);
     m_SubmittedGeneration = true;
 }
@@ -539,6 +658,11 @@ void MetalFramebuffer::DrawEntityOutlineTo(const Ref<Framebuffer>& destination, 
 EditorTexture MetalFramebuffer::GetEditorTexture() const {
     Check(m_Specification.Attachments.Attachments.size() == 1 && m_Specification.Attachments.Attachments[0].TextureFormat==FramebufferTextureFormat::RGBA8, "Only encoded editor output is an ImGui image");
     return {reinterpret_cast<uintptr_t>(m_Attachments->Targets[0].get()), m_Attachments};
+}
+float MetalFramebuffer::ReadFocusDepth(int x, int y)
+{
+    if (ReadEditorEntity(x,y) == -1 || m_EditorReadback->Depth.empty()) return 1.f;
+    return m_EditorReadback->Depth[size_t(y) * m_EditorReadback->Width + uint32_t(x)];
 }
 int MetalFramebuffer::ReadEditorEntity(int x, int y) {
     Poll();
@@ -560,6 +684,12 @@ void MetalFramebuffer::DispatchColorTo(const Ref<Framebuffer>& destination, cons
     target->m_Frame->Compute = std::move(compute);
     target->m_Frame->ComputeParameters = parameters;
     m_SubmittedGeneration = true;
+}
+void MetalFramebuffer::TrackPath(const std::shared_ptr<std::atomic<uint32_t>>& progress,uint32_t samples)
+{
+    m_Frame->Path=std::make_shared<MetalRenderer2DFrame::PathTicket>();
+    m_Frame->Path->Progress=progress;
+    m_Frame->Path->Samples=samples;
 }
 void MetalFramebuffer::SetWorldProducer()
 {
@@ -587,6 +717,8 @@ void MetalFramebuffer::ResolveReflectionsTo(const Ref<Framebuffer>& destination,
         "SSR requires a private unbound surface producer and a bound empty HDR destination");
     target->m_Frame->PresentationShader=std::static_pointer_cast<MetalShader>(Backend().LoadShader("ScreenReflections", 32, parameters.Options.w == 4));
     target->m_Frame->Reflections=parameters;
+    if (m_Frame->Trial && m_Frame->Trial->Mirror)
+        m_Frame->Trial->Resolve=target->m_Frame;
     if (planar) {
         auto capture=std::dynamic_pointer_cast<MetalFramebuffer>(planar);
         Check(capture && capture.get()!=this && capture!=target && capture->m_Device==m_Device &&
@@ -608,6 +740,7 @@ void MetalFramebuffer::AttachSpatialReflectionCenter(const Ref<Framebuffer>& cen
     Check(m_Frame && Backend().IsFramebufferBound(m_Frame) && m_Frame->Reflections &&
         m_Frame->Reflections->Options.w && !m_Frame->MotionSource && submitted &&
         producer && producer->m_Device == m_Device && producer->m_TemporalProducer && producer->m_Frame &&
+        producer->m_Frame->TemporalInput(MetalTemporalRole::Center,submitted) &&
         !Backend().IsFramebufferBound(producer->m_Frame) && producer->m_Frame->Width == m_Frame->Width &&
         producer->m_Frame->Height == m_Frame->Height,
         "Spatial reflection integration needs an unbound center metadata producer");
@@ -648,6 +781,7 @@ void MetalFramebuffer::CompositeWorldTo(const Ref<Framebuffer>& destination, flo
         guide->QueueOrderedProducer = true;
         guide->SpatialSource = m_Frame;
         guide->SpatialShader = m_Device->m_SpatialShader;
+        guide->Scaling = std::make_unique<const MetalRenderer2DFrame::Scale>(*guide);
         target->m_Frame->OpticalGuide = std::move(guide);
     } else m_OpticalGuide.reset();
     if (color) {
@@ -663,8 +797,6 @@ void MetalFramebuffer::CompositeWorldTo(const Ref<Framebuffer>& destination, flo
             pass.Dirt = static_cast<const MetalTexture2D&>(*optics->DirtTexture).Snapshot();
         if (optics->Flare) {
             Check(bloom && !bloom->Levels.empty(), "Lens flare requires an HDR highlight source");
-            const auto& highlights = bloom->Levels[std::min<size_t>(2, bloom->Levels.size() - 1)].Down;
-            pass.HighlightSource = static_cast<const MetalFramebuffer&>(*highlights).m_Attachments;
             pass.Flare = static_cast<const MetalFramebuffer&>(*optics->Flare).m_Attachments;
             pass.Shader = std::static_pointer_cast<MetalShader>(Backend().LoadShader("LensFlare"));
             pass.Timing = optics->Timing;
@@ -676,12 +808,16 @@ void MetalFramebuffer::CompositeWorldTo(const Ref<Framebuffer>& destination, flo
         if (shutter->Valid) {
             if (!m_Frame->MotionSource) {
                 auto& vectors = static_cast<MetalFramebuffer&>(*shutter->Vectors);
-                Check(vectors.m_Frame && !Backend().IsFramebufferBound(vectors.m_Frame),
+                Check(vectors.m_Frame && vectors.m_Frame->TemporalInput(MetalTemporalRole::Shutter,shutter->Submitted) &&
+                    !Backend().IsFramebufferBound(vectors.m_Frame),
                     "Shutter requires an unbound vector producer");
                 m_Frame->MotionSource = std::move(vectors.m_Frame);
                 m_Frame->MotionSource->Readback = false;
                 vectors.m_SubmittedGeneration = true;
             }
+            if (!shutter->Vectors || m_Frame->MotionSource->Attachments!=
+                static_cast<const MetalFramebuffer&>(*shutter->Vectors).m_Attachments)
+                throw std::invalid_argument("Camera vector producer");
             MetalShutter pass;
             pass.TileMax = static_cast<const MetalFramebuffer&>(*shutter->TileMax).m_Attachments;
             pass.NeighborMax = static_cast<const MetalFramebuffer&>(*shutter->NeighborMax).m_Attachments;
@@ -709,6 +845,7 @@ void MetalFramebuffer::CompositeWorldTo(const Ref<Framebuffer>& destination, flo
         auto pass = std::make_shared<MetalExposureMeter>();
         pass->Histogram = static_cast<const MetalFramebuffer&>(*meter->Histogram).m_Attachments;
         pass->Previous = static_cast<const MetalFramebuffer&>(*meter->Previous).m_Attachments;
+        pass->Predecessor = meter->Predecessor;
         pass->Current = static_cast<const MetalFramebuffer&>(*meter->Current).m_Attachments;
         pass->Parameters = meter->Parameters;
         pass->Submitted = meter->Submitted;
@@ -721,12 +858,25 @@ void MetalFramebuffer::CompositeWorldTo(const Ref<Framebuffer>& destination, flo
         packet.BloomIntensity = bloom->Intensity;
         packet.BloomMetrics = bloom->Timing;
         const auto guide = packet.OpticalGuide ? packet.OpticalGuide->Attachments : m_Frame->Attachments;
+        const auto levels = bloom->Levels.size();
+        Check(levels>0,"Empty bloom pyramid");
+        auto plan = std::make_unique<MetalBloomProgram>();
+        plan->View = &packet;
+        plan->Guide = packet.OpticalGuide ? packet.OpticalGuide.get() : m_Frame.get();
+        plan->Intensity = bloom->Intensity;
+        plan->Required = bloom->BuildBloom ? 2*levels-1 : levels;
+        plan->Steps.reserve(plan->Required);
+        plan->Highlight = std::min<size_t>(2,levels-1);
+        const auto& first = bloom->Levels.front();
+        const auto& last = bloom->BuildBloom && levels>1 ? first.Up : bloom->Levels.back().Down;
+        plan->Terminal = static_cast<const MetalFramebuffer&>(*last).m_Attachments->Targets[0].get();
         auto source = guide;
         auto append = [&](const Ref<Framebuffer>& output,
                           const std::shared_ptr<const MetalFramebufferAttachments>& fine, float mode) {
             const auto& targetAttachments = static_cast<const MetalFramebuffer&>(*output).m_Attachments;
-            packet.BloomPasses.push_back({source, fine, targetAttachments,
-                bloom->FilterParameters(mode, source->Width, source->Height), {}});
+            plan->Steps.push_back({source, fine, targetAttachments,
+                bloom->FilterParameters(mode, source->Width, source->Height),
+                source->Targets[0].get(), fine->Targets[0].get(), targetAttachments->Targets[0].get()});
             source = targetAttachments;
         };
         for (const auto& level : bloom->Levels)
@@ -736,11 +886,29 @@ void MetalFramebuffer::CompositeWorldTo(const Ref<Framebuffer>& destination, flo
                 const auto& fine = bloom->Levels[i - 1];
                 append(fine.Up, static_cast<const MetalFramebuffer&>(*fine.Down).m_Attachments, 2.f);
             }
+        if (packet.Lens && packet.Lens->Flare) {
+            auto& lens = *packet.Lens;
+            lens.HighlightSource = plan->Steps.at(plan->Highlight).Output;
+            plan->Flare = lens.Flare->Targets[0].get();
+            if (lens.Parameters.Shape.w < 0.f) {
+                const NS::UInteger columns = (lens.HighlightSource->Width + 3) / 4;
+                const NS::UInteger rows = (lens.HighlightSource->Height + 3) / 4;
+                plan->Instances = columns * rows * 4;
+            }
+        }
+        packet.Glare = std::move(plan);
     }
     m_Frame->Readback = false;
     target->m_Frame->Exposure = exposure;
     target->m_Frame->World = std::move(m_Frame);
+    auto& presentation = *target->m_Frame;
+    using Inputs=MetalRenderer2DFrame::WorldInputs;
+    presentation.Composition=std::make_unique<const Inputs>(Inputs{
+        presentation.World.get(),presentation.OpticalGuide.get(),presentation.World->Attachments.get(),
+        presentation.Attachments.get(),presentation.Lens ? presentation.Lens->Dirt.get() : nullptr,
+        presentation.ColorLUT.get(),presentation.Lens && presentation.Lens->Presentation.Sensor.z!=0.f});
+    if (presentation.ExposureMeter || presentation.Shutter || presentation.Defocus)
+        presentation.CameraProgram = std::make_unique<const MetalCameraProgram>(presentation);
     m_SubmittedGeneration = true;
 }
-uint32_t MetalFramebuffer::GetColorAttachmentRendererID(uint32_t) const { Unsupported(); }
 }

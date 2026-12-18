@@ -49,6 +49,10 @@ namespace Hazel {
         Check(explicitLaunch.Explicit &&
                   explicitLaunch.ProjectToOpen(true, "remembered.hproj") == explicitLaunch.Project,
               "Explicit project lost precedence");
+        auto fixed = EditorLaunch::Parse({"editor", "--presentation-viewport", "--no-restore", "--path-trace"});
+        Check(!explicitLaunch.PresentationViewport && fixed.Error.empty() && fixed.PresentationViewport &&
+                  !fixed.Restore && fixed.PathTrace && !fixed.Explicit,
+              "Only an explicit presentation viewport may cover the editor workspace");
         auto invalid = EditorLaunch::Parse({"editor", "--unknown"});
         Check(!invalid.Error.empty() && invalid.ProjectToOpen(true, "remembered.hproj").empty(),
               "Bad argument fell back to remembered project");

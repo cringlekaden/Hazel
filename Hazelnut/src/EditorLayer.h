@@ -1,12 +1,14 @@
 #pragma once
 #include "Authoring/UIInspectorEditing.h"
 #include "Hazel/Renderer/Scene/SceneRenderer.h"
+#include "Hazel/Renderer/Scene/PathTrace.h"
 #include <optional>
 
 #include "Hazel.h"
 #include "Hazel/Events/KeyEvent.h"
 #include "Hazel/Events/MouseEvent.h"
 #include "Panels/SceneHierarchyPanel.h"
+#include "Panels/RenderStudio.h"
 #include "Panels/ContentBrowserPanel.h"
 #include "Authoring/UIRectEditing.h"
 #include "UI/UIBindingEditor.h"
@@ -31,6 +33,9 @@ namespace Hazel {
 	{
         friend class EditorWorkflowSmoke;
         friend class AuthoringPanel;
+        friend class RenderStudio;
+        RenderStudio m_Studio;
+        bool m_CloseAfterStill=false;
 	public:
 		explicit EditorLayer(std::shared_ptr<ConsoleModel> console = {});
 		virtual ~EditorLayer();
@@ -95,6 +100,24 @@ namespace Hazel {
 
 
         SceneRenderView m_RenderView;
+        Scope<SceneRenderView> m_ShotView;
+        SceneCameraView m_LastShot;
+        std::optional<NavigationCamera> m_BeforePilot;
+        uint64_t m_PreviewID = 0;
+        bool m_Thirds = false, m_PickingFocus = false;
+        std::string m_ShotHint;
+        void ExitCamera();
+        void InspectCamera(uint64_t id, bool pilot);
+        bool WriteCamera(uint64_t id, float focus = 0);
+        void CameraMenu();
+        void DrawCameraGate();
+        void PickCameraFocus(glm::vec2 pixel);
+        void DrawPathView(glm::uvec2 pixels);
+        void ReleasePathView();
+        Ref<PathView> m_PathView=CreateRef<PathView>();
+        bool m_PathEnabled=false, m_PathPaused=false, m_PathActive=false;
+        int m_PathResolution=320, m_PathTarget=256, m_PathDepth=4;
+        std::string m_PathError, m_PathStatus;
         Ref<Framebuffer> m_Framebuffer;
         std::string m_ViewportMemoryError;
         Ref<Framebuffer> m_ViewportOutput, m_OutputComposition;
@@ -112,6 +135,7 @@ namespace Hazel {
         Ref<Font> m_Font;
 
 		Entity m_HoveredEntity;
+        uint64_t m_PickingScene = 0, m_PickingEpoch = 0;
 
 
 		NavigationCamera m_NavigationCamera;
@@ -147,6 +171,7 @@ namespace Hazel {
         int m_ViewportPage = 0;
         void ViewportMenu();
         void DrawObjectIcons();
+        bool DrawRectLight();
         void ViewportStatus(ImVec2 at, float width);
         ImVec2 m_ToolbarMin{}, m_ToolbarMax{};
         bool m_ShowPhysicsColliders = false;

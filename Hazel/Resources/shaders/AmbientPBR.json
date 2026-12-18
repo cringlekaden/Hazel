@@ -1,0 +1,43 @@
+{
+  "schema": 1, "name": "AmbientPBR", "abi": 2, "variant": "mesh", "defines": [],
+  "specialization": [], "nativeSpecialization": [],
+  "flags": ["-O3", "-matrix-layout-column-major", "-fp-mode", "precise"],
+  "targets": {
+    "metal": {"profile":"metal4.0","minimum":"27.0","capabilities":["argumentBuffersTier2"],"extensions":[]},
+    "spirv": {"profile":"sm_6_6+spirv_1_5","minimum":"vulkan1.2","capabilities":["Shader"],"extensions":[]}
+  },
+  "stages": [
+    {"stage":"vertex","source":"AmbientVertex.slang","entry":"ambientVS","spirvEntry":"main",
+     "records":["view","objectData"],"tables":[],
+     "inputs":["vec3","vec3","vec4","vec2","vec4","vec2"],"spirvInactive":[2],
+     "outputs":["vec4","vec4","vec3"]},
+    {"spirvExtensions":["SPV_KHR_storage_buffer_storage_class"],"stage":"fragment","source":"AmbientFragment.slang","entry":"ambientFS","spirvEntry":"main",
+     "records":["materials","selection"],"tables":["baseMaps"],
+     "inputs":["vec4","vec4","vec3"],"outputs":["vec4"]}
+  ],
+  "pipeline":{"primitive":"triangles","samples":[1],"depth":"Depth32Float",
+              "colors":[["RGB10A2Unorm"]],
+              "stream":{"stride":72,"offsets":[0,12,24,40,48,64],"metalBuffer":16}},
+  "matrix":{"host":"GLM columns","metal":"float4[4]","spirv":"RowMajor","stride":16},
+  "records":{
+    "view":{"kind":"uniform","access":"read","set":0,"binding":2,"size":128,"alignment":16,
+            "members":[["vp","mat4",0],["eye","vec4",64],["toCamera","vec4",80],["lightDirection","vec4",96],["incident","vec4",112]]},
+    "objectData":{"kind":"uniform","access":"read","set":0,"binding":3,"size":256,"alignment":16,
+            "members":[["model","mat4",0],["normal","mat4",64],["identity","ivec4",128],
+              ["epochEntity","ivec4",144],["instanceGeneration","ivec4",160],["geometryGeneration","ivec4",176],
+              ["topologyFormat","ivec4",192],["streams","ivec4",208],["offsets","ivec4",224],["counts","ivec4",240]]},
+    "selection":{"kind":"uniform","access":"read","set":0,"binding":6,"size":80,"alignment":16,
+            "members":[["indices","ivec4",0],["slotMaterial","ivec4",16],["generationInstance","ivec4",32],
+              ["materialPrevious","ivec4",48],["range","ivec4",64]]},
+    "materials":{"kind":"structured","access":"read","set":0,"binding":4,"size":1152,"alignment":4,
+            "members":[["base","vec4",0],["emissionCutoff","vec4",16],["surface","vec4",32],["options","vec4",48],["dielectric","vec4",64],["coordinates","vec4",80,34,16],
+              ["specular","vec4",624],["anisotropy","vec4",640],["clearcoat","vec4",656],["diffuseTransmission","vec4",672],
+              ["sheen","vec4",688],["iridescence","vec4",704],["opticalUV","vec4",720,4,16],
+              ["transmission","vec4",784],["attenuation","vec4",800],["emission","vec4",816],
+              ["revision","ivec4",832],["roles","ivec4",848,19,16]]}
+  },
+  "tables":{
+    "baseMaps":{"kind":"parameterBlock","access":"read","metalBuffer":0,"size":512,"alignment":8,"set":1,
+                "members":[["images","texture2D",0,32,8],["states","sampler",256,32,8]],"bindings":[0,1]}
+  }
+}

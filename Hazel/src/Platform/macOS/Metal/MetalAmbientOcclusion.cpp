@@ -12,6 +12,7 @@
 #include <cmath>
 #include <algorithm>
 #include <stdexcept>
+#include <utility>
 namespace Hazel {
 namespace {
 void Check(bool ok,const char* message) { if(!ok) throw std::runtime_error(message); }
@@ -43,6 +44,8 @@ MetalAOPipelines::MetalAOPipelines(MetalDevice& device, bool upsample)
         const auto* reflection=States[i]->reflection();
         Check(reflection && reflection->bindings(),"XeGTAO reflection missing");
         unsigned buffers=0,textures=0;
+        const bool horizon = i >= 2 && i <= 5;
+        const unsigned textureCount = (horizon || i == 8) ? 4 : ((i < 2 || i == 7) ? 2 : 3);
         for(size_t j=0;j<reflection->bindings()->count();++j) {
             const auto* binding=reflection->bindings()->object<MTL::Binding>(j);
             if(!binding->isUsed())continue;
@@ -53,13 +56,12 @@ MetalAOPipelines::MetalAOPipelines(MetalDevice& device, bool upsample)
             } else if(binding->type()==MTL::BindingTypeTexture) {
                 const auto* texture=static_cast<const MTL::TextureBinding*>(binding);
                 const auto index=texture->index();
-                const unsigned outputs = i == 8 ? 4 : ((i < 2 || i == 7) ? 2 : 3);
-                Check(index<outputs && texture->textureType()==MTL::TextureType2D && texture->textureDataType()==MTL::DataTypeFloat && texture->arrayLength()==1 &&
-                    texture->access()==(((i == 8 ? index == 3 : index == 1) || (i>=2 && i<=5 && index==2))?MTL::BindingAccessWriteOnly:MTL::BindingAccessReadOnly),"XeGTAO texture ABI differs");
+                Check(index<textureCount && texture->textureType()==MTL::TextureType2D && texture->textureDataType()==MTL::DataTypeFloat && texture->arrayLength()==1 &&
+                    texture->access()==(((i == 8 ? index == 3 : index == 1) || (horizon && index==2))?MTL::BindingAccessWriteOnly:MTL::BindingAccessReadOnly),"XeGTAO texture ABI differs");
                 ++textures;
             } else throw std::runtime_error("Unexpected XeGTAO binding");
         }
-        Check(buffers==1 && textures==(i == 8 ? 4u : ((i < 2 || i == 7) ? 2u : 3u)),"XeGTAO binding count differs");
+        Check(buffers==1 && textures==textureCount,"XeGTAO binding count differs");
         Check(States[i]->maxTotalThreadsPerThreadgroup()>=64,"XeGTAO requires 8x8 threadgroups");
     }
 }
@@ -133,73 +135,187 @@ MetalAOConstants AmbientOcclusionConstants(const SceneCameraView& camera,const A
     c.Quality={slices[settings.Quality],steps[settings.Quality],camera.Orthographic?1u:0u,0};
     return c;
 }
+MTL::Texture* MetalAOPass::Selected() const
+{
+    const auto& r=*Resources;
+    return (DebugView==2 ? r.Raw : DebugView==3 ? r.Edges : DebugView==4 ? r.Depth :
+            r.Upsampled ? r.Upsampled : r.Visibility).get();
+}
+
+void MetalAOPass::Validate(const MetalRenderer2DFrame& frame) const
+{
+    if (View.lock().get()!=&frame || !Source || Source!=frame.AOSource || !Planes ||
+        Source->Attachments!=Planes || Source->Draws.size()!=SourceDraws ||
+        !Source->QueueOrderedProducer || Source->Readback || Source->OpaqueDrawCount ||
+        Source->Width!=frame.Width || Source->Height!=frame.Height ||
+        !Resources || !Output || Output!=Selected() || DebugView>4 || Serial)
+        throw std::invalid_argument("AO packet identity");
+    const auto& r=*Resources;
+    const unsigned scale=r.Upsampled ? 2 : 1;
+    if (!r.Width || !r.Height || r.Width*scale!=frame.Width || r.Height*scale!=frame.Height ||
+        Constants.ExtentRadius.x!=r.Width || Constants.ExtentRadius.y!=r.Height || (r.Upsampled && DebugView>1))
+        throw std::invalid_argument("AO extent");
+    const auto plane=[](MTL::Texture* t, MTL::PixelFormat format, unsigned w, unsigned h, size_t levels=1) {
+        if (!t || t->parentTexture() || t->buffer() || t->heap() || t->textureType()!=MTL::TextureType2D ||
+            t->storageMode()!=MTL::StorageModePrivate || t->pixelFormat()!=format || t->sampleCount()!=1 ||
+            t->width()!=w || t->height()!=h || t->mipmapLevelCount()!=levels)
+            throw std::invalid_argument("AO backing");
+    };
+    plane(Planes->Targets[0].get(),MTL::PixelFormatRGB10A2Unorm,frame.Width,frame.Height);
+    plane(Planes->Targets[2].get(),MTL::PixelFormatDepth32Float,frame.Width,frame.Height);
+    for (auto* t : {r.Raw.get(),r.Visibility.get(),r.Scratch.get()})
+        plane(t,MTL::PixelFormatR16Float,r.Width,r.Height);
+    plane(r.Edges.get(),MTL::PixelFormatRGBA8Unorm,r.Width,r.Height);
+    if (r.Upsampled) plane(r.Upsampled.get(),MTL::PixelFormatR16Float,frame.Width,frame.Height);
+    size_t levels=1;
+    for (unsigned extent=std::max(r.Width,r.Height);extent>1 && levels<5;extent/=2) ++levels;
+    plane(r.Depth.get(),MTL::PixelFormatR32Float,r.Width,r.Height,levels);
+    if (r.DepthMips.size()!=levels) throw std::invalid_argument("AO mip count");
+    for (size_t i=0;i<levels;++i) {
+        auto* t=r.DepthMips[i].get();
+        if (!t || t->parentTexture()!=r.Depth.get() || t->parentRelativeLevel()!=i ||
+            t->parentRelativeSlice() || t->mipmapLevelCount()!=1 || t->sampleCount()!=1 ||
+            t->textureType()!=MTL::TextureType2D || t->pixelFormat()!=MTL::PixelFormatR32Float ||
+            t->width()!=std::max(1u,r.Width>>i) || t->height()!=std::max(1u,r.Height>>i))
+            throw std::invalid_argument("AO mip view");
+    }
+}
+
+MetalAOPass::Program::Program(const MetalAOPass& pass, uint64_t recording)
+    : Owner(&pass), Source(pass.Source.get()), Planes(pass.Planes.get()), Scratch(pass.Resources.get()),
+      Pipelines(Scratch->Pipelines.get()), Output(pass.Output),
+      Depth(Planes->Targets[2].get()), Normal(Planes->Targets[0].get()), DebugView(pass.DebugView),
+      Recording(recording), Constants(pass.Constants), Textures(Scratch->Textures()),
+      Levels(Scratch->DepthMips.size())
+{
+    const auto& r=*Scratch;
+    for (size_t i=0;i<Levels;++i) Mips.at(i)=r.DepthMips[i].get();
+    const auto append=[&](const char* name, unsigned pipeline, std::array<MTL::Texture*,4> slots,
+                          unsigned phase, unsigned timestamp=0, unsigned readLevels=1) {
+        auto& op=Steps.at(Count);
+        op.Index=unsigned(Count);
+        op.Name=name;
+        op.Pipeline=pipeline;
+        op.Phase=phase;
+        op.Timestamp=timestamp;
+        for (unsigned i=0;i<slots.size();++i) {
+            auto* view=slots[i];
+            if (!view) continue;
+            auto* parent=view->parentTexture();
+            op.Slots[i]={view,parent ? parent : view,parent ? uint32_t(view->parentRelativeLevel()) : 0,
+                         i==0 ? readLevels : 1};
+            if (op.Writes(i)) {
+                op.Width=uint32_t(view->width());
+                op.Height=uint32_t(view->height());
+            }
+        }
+        return Count++;
+    };
+
+    const auto phase=Constants.Quality.w;
+    const auto first=append("AO depth",r.Upsampled ? 7 : 0,{Depth,Mips[0]},phase);
+    for (size_t i=1;i<Levels;++i)
+        append("AO mip",1,{Mips[i-1],Mips[i]},phase);
+    const auto slices=Constants.Quality.x;
+    const unsigned kernel=slices==1 ? 2 : slices==2 ? 3 : slices==3 ? 4 : 5;
+    const auto main=append("AO horizon",kernel,{r.Depth.get(),r.Raw.get(),r.Edges.get(),Normal},
+                           phase,2,unsigned(Levels));
+    const auto filters=Count;
+    auto* input=r.Raw.get();
+    if (slices>=3) {
+        append("AO filter",6,{input,r.Visibility.get(),r.Edges.get()},0);
+        input=r.Visibility.get();
+    }
+    append("AO filter",6,{input,r.Scratch.get(),r.Edges.get()},0);
+    Steps[filters].Timestamp=3;
+    // A required final write, even when an intermediate used the same backing.
+    const auto final=append("AO filter",6,{r.Scratch.get(),r.Visibility.get(),r.Edges.get()},1);
+    Producer=DebugView==4 ? first : DebugView>=2 ? main : final;
+    if (r.Upsampled)
+        Producer=append("AO upsample",8,{Depth,r.Depth.get(),r.Visibility.get(),r.Upsampled.get()},phase);
+    const auto& writer=Steps.at(Producer);
+    for (unsigned slot=0;slot<writer.Slots.size();++slot)
+        if (writer.Writes(slot) && writer.Slots[slot].Backing==Output && !writer.Slots[slot].First) return;
+    throw std::invalid_argument("AO export writer");
+}
+
+bool MetalAOPass::Program::Matches(const MetalRenderer2DFrame& frame, uint64_t recording) const
+{
+    if (Recording!=recording || frame.AO.get()!=Owner || Owner->Recording || Owner->Serial ||
+        Owner->View.lock().get()!=&frame || frame.AOSource.get()!=Source || Owner->Source.get()!=Source ||
+        Source->Attachments.get()!=Planes || Owner->Planes.get()!=Planes || Source->Draws.size()!=Owner->SourceDraws ||
+        Owner->Resources.get()!=Scratch || Owner->Output!=Output || Owner->DebugView!=DebugView ||
+        Scratch->Pipelines.get()!=Pipelines || Scratch->Width!=Constants.ExtentRadius.x ||
+        Scratch->Height!=Constants.ExtentRadius.y ||
+        Scratch->Textures()!=Textures || Scratch->DepthMips.size()!=Levels ||
+        Planes->Targets[2].get()!=Depth || Planes->Targets[0].get()!=Normal ||
+        frame.Width!=Output->width() || frame.Height!=Output->height() ||
+        std::memcmp(&Constants,&Owner->Constants,sizeof(Constants))!=0)
+        return false;
+    for (size_t i=0;i<Levels;++i)
+        if (Scratch->DepthMips[i].get()!=Mips[i]) return false;
+    return true;
+}
+
 void MetalDevice::PrepareAmbientOcclusion(const std::shared_ptr<MetalRenderer2DFrame>& frame)
 {
     auto& pass=*frame->AO;auto& r=*pass.Resources;
+    const auto* program=pass.Admitted;
+    if (!program || program!=&*pass.Frozen || !program->Matches(*frame,m_Recording+1))
+        throw std::invalid_argument("AO table program");
     pass.TimestampFrequency=pass.CounterOwner->TimestampFrequency;pass.Counters=pass.CounterOwner->Counters;
-    pass.Trace=m_Trace;pass.Serial=m_Serial+1;
+    pass.Trace=m_Trace;
     if(pass.Counters)pass.Counters->invalidateCounterRange(NS::Range::Make(0,6));
     for (auto* texture : r.Textures()) if (texture) frame->Residency->addAllocation(texture);
     auto table=NS::TransferPtr(MTL4::ArgumentTableDescriptor::alloc()->init());
-    table->setInitializeBindings(true);table->setMaxBufferBindCount(1);table->setMaxTextureBindCount(3);
-    auto add=[&](MTL::Texture* input,MTL::Texture* output,MTL::Texture* edges,bool final) {
-        auto constants=pass.Constants;if(final || (edges==r.Edges.get() && output!=r.Raw.get()))constants.Quality.w=final?1u:0u;
+    table->setInitializeBindings(true);table->setMaxBufferBindCount(1);table->setMaxTextureBindCount(4);
+    pass.NormalBytes=pass.Planes->Targets[0]->allocatedSize();
+    pass.Bound=nullptr;
+    for (const auto& step : *program) {
+        auto constants=program->Constants;
+        constants.Quality.w=step.Phase;
         auto buffer=AcquireRenderer2DBuffer(sizeof(constants),&constants);
         NS::Error* error=nullptr;auto args=NS::TransferPtr(m_Device->newArgumentTable(table.get(),&error));
         Check(bool(args),"Cannot allocate XeGTAO arguments");args->setAddress(buffer->gpuAddress(),0);
-        args->setTexture(input->gpuResourceID(),0);args->setTexture(output->gpuResourceID(),1);
-        if(edges)args->setTexture(edges->gpuResourceID(),2);
-        frame->Residency->addAllocation(buffer.get());frame->Buffers.push_back(std::move(buffer));pass.Arguments.push_back(std::move(args));
-    };
-    add(frame->AOSource->Attachments->Targets[2].get(),r.DepthMips[0].get(),nullptr,false);
-    for(size_t i=1;i<r.DepthMips.size();++i)add(r.DepthMips[i-1].get(),r.DepthMips[i].get(),nullptr,false);
-    add(r.Depth.get(),r.Raw.get(),r.Edges.get(),false);
-    if(pass.Constants.Quality.x>=3) {
-        add(r.Raw.get(),r.Visibility.get(),r.Edges.get(),false);
-        add(r.Visibility.get(),r.Scratch.get(),r.Edges.get(),false);
-    } else add(r.Raw.get(),r.Scratch.get(),r.Edges.get(),false);
-    add(r.Scratch.get(),r.Visibility.get(),r.Edges.get(),true);
-    if (r.Upsampled) {
-        table->setMaxTextureBindCount(4);
-        NS::Error* error = nullptr;
-        auto args = NS::TransferPtr(m_Device->newArgumentTable(table.get(), &error));
-        Check(bool(args), "Cannot allocate XeGTAO upsample arguments");
-        auto buffer = AcquireRenderer2DBuffer(sizeof(pass.Constants), &pass.Constants);
-        args->setAddress(buffer->gpuAddress(), 0);
+        for (unsigned slot=0;slot<step.Slots.size();++slot)
+            if (auto* texture=step.Slots[slot].View) args->setTexture(texture->gpuResourceID(),slot);
         frame->Residency->addAllocation(buffer.get());
         frame->Buffers.push_back(std::move(buffer));
-        args->setTexture(frame->AOSource->Attachments->Targets[2]->gpuResourceID(), 0);
-        args->setTexture(r.Depth->gpuResourceID(), 1);
-        args->setTexture(r.Visibility->gpuResourceID(), 2);
-        args->setTexture(r.Upsampled->gpuResourceID(), 3);
-        pass.Arguments.push_back(std::move(args));
+        pass.Arguments[step.Index]=std::move(args);
     }
+    pass.Bound=program;
 }
 void MetalDevice::EncodeAmbientOcclusion(const std::shared_ptr<MetalRenderer2DFrame>& frame)
 {
     auto& pass=*frame->AO;auto& r=*pass.Resources;
+    const auto* program=std::exchange(pass.Admitted,nullptr);
+    const auto* bound=std::exchange(pass.Bound,nullptr);
+    if (!program || program!=bound || program!=&*pass.Frozen || !program->Matches(*frame,m_Recording)) {
+        m_Commands->endCommandBuffer();
+        throw std::invalid_argument("AO recording program");
+    }
     if(pass.Counters)m_Commands->writeTimestampIntoHeap(pass.Counters.get(),0);
     m_Commands->useResidencySet(frame->AOSource->Residency.get());EncodeRenderer2DFrame(frame->AOSource);
+    if (pass.Planes->DepthRecording!=m_Recording || pass.Planes->DepthWriter.lock()!=pass.Source) {
+        m_Commands->endCommandBuffer();
+        throw std::invalid_argument("AO prepass not stored");
+    }
     auto* compute=m_Commands->computeCommandEncoder();
     if(!compute) {m_Commands->endCommandBuffer();throw std::runtime_error("Cannot encode XeGTAO");}
     compute->barrierAfterQueueStages(MTL::StageAll,MTL::StageDispatch,MTL4::VisibilityOptionDevice);
     if(pass.Counters)compute->writeTimestamp(MTL4::TimestampGranularityPrecise,pass.Counters.get(),1);
-    for(size_t i=0;i<pass.Arguments.size();++i) {
-        if(pass.Counters && (i==r.DepthMips.size() || i==r.DepthMips.size()+1))
-            compute->writeTimestamp(MTL4::TimestampGranularityPrecise,pass.Counters.get(),i==r.DepthMips.size()?2:3);
-        const auto slices=pass.Constants.Quality.x;
-        const size_t preset=slices==1?0:slices==2?1:slices==3?2:3;
-        const bool upsample = r.Upsampled && i + 1 == pass.Arguments.size();
-        const size_t kind = upsample ? 8 : i==0?(r.Upsampled?7:0):i<r.DepthMips.size()?1:i==r.DepthMips.size()?2+preset:6;
-        compute->setComputePipelineState(r.Pipelines->States[kind].get());compute->setArgumentTable(pass.Arguments[i].get());
-        uint32_t width=r.Width, height=r.Height;
-        if (upsample) { width *= 2; height *= 2; }
-        if(i<r.DepthMips.size()){width=uint32_t(r.DepthMips[i]->width());height=uint32_t(r.DepthMips[i]->height());}
-        compute->dispatchThreads({width,height,1},{8,8,1});
+    for (const auto& step : *program) {
+        if (pass.Counters && step.Timestamp)
+            compute->writeTimestamp(MTL4::TimestampGranularityPrecise,pass.Counters.get(),step.Timestamp);
+        compute->setComputePipelineState(r.Pipelines->States[step.Pipeline].get());
+        compute->setArgumentTable(pass.Arguments[step.Index].get());
+        compute->dispatchThreads({step.Width,step.Height,1},{8,8,1});
         compute->barrierAfterEncoderStages(MTL::StageDispatch,MTL::StageDispatch,MTL4::VisibilityOptionDevice);
     }
     if(pass.Counters)compute->writeTimestamp(MTL4::TimestampGranularityPrecise,pass.Counters.get(),4);
     compute->endEncoding();
+    pass.Recording=m_Recording;
+    r.EncodedBy=frame->AO;
 }
 void MetalAOPass::ResolveTimings()
 {
@@ -211,7 +327,7 @@ void MetalAOPass::ResolveTimings()
     MTL4::TimestampHeapEntry entries[6];std::memcpy(entries,values->bytes(),sizeof(entries));
     for(unsigned i=0;i<5;++i)if(!entries[i].timestamp || entries[i+1].timestamp<entries[i].timestamp)return;
     for(unsigned i=0;i<5;++i)Timing->Milliseconds[i]=double(entries[i+1].timestamp-entries[i].timestamp)*1000/double(TimestampFrequency);
-    Timing->WorkingBytes=0;const auto& r=*Resources;
+    Timing->WorkingBytes=NormalBytes;const auto& r=*Resources;
     for (auto* texture : r.Textures()) if (texture) Timing->WorkingBytes += texture->allocatedSize();
     Timing->Valid=true;
     if(Trace)std::printf("XEGTAO_GPU frame=%llu pixels=%ux%u depth_ms=%.6f prefilter_ms=%.6f main_ms=%.6f denoise_ms=%.6f forward_world_ms=%.6f working_bytes=%llu\n",

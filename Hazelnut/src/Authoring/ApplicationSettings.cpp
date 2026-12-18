@@ -144,7 +144,7 @@ void AuthoringPanel::About()
         ImGui::SetCursorScreenPos({at.x,at.y+132});
         ImGui::TextUnformatted("Hazelnut");
         ImGui::SameLine();
-        ImGui::TextDisabled("  /  %s", Renderer::GetAPI() == RendererAPI::API::Metal ? "Metal 4" : "OpenGL");
+        ImGui::TextDisabled("  /  %s", Renderer::GetAPI() == RendererAPI::API::Metal ? "Metal 4" : "Unavailable");
         ImGui::TextDisabled("%s", EditorBrand::BuildLabel().c_str());
         if (ImGui::IsWindowFocused() && ImGui::IsKeyPressed(ImGuiKey_Escape)) m_ShowAbout = false;
     }

@@ -12,7 +12,7 @@
 #include "Hazel/Scene/SceneSerializer.h"
 #include "Hazel/Scene/Prefab.h"
 #include "Hazel/Scripting/ScriptEngine.h"
-#include <glad/glad.h>
+#include "../migration/NativeFramebufferChecks.h"
 #include <GLFW/glfw3.h>
 #include <set>
 #include <algorithm>
@@ -30,18 +30,23 @@ static void Check(bool value,const char* message) {
 }
 static Ref<Framebuffer> CaptureSource;
 static void Capture(const std::filesystem::path& path,unsigned width,unsigned height) {
-    FramebufferSpecification spec;spec.Width=width;spec.Height=height;spec.Attachments={FramebufferTextureFormat::RGBA8};
-    auto output=Framebuffer::Create(spec);CaptureSource->EncodeOutput(output);output->Bind();
-    std::vector<unsigned char> pixels(width*height*3);
-    glReadBuffer(GL_COLOR_ATTACHMENT0);glPixelStorei(GL_PACK_ALIGNMENT,1);
-    glReadPixels(0,0,width,height,GL_RGB,GL_UNSIGNED_BYTE,pixels.data());
+    const auto frame=FinishNativeTestFramebuffer(CaptureSource);
+    Check(frame->Width==width && frame->Height==height,"Tutorial capture size mismatch");
     std::filesystem::create_directories(path.parent_path());
     FileSystem::WriteFileAtomically(path,[&](std::ostream& out) {
         out<<"P6\n"<<width<<' '<<height<<"\n255\n";
-        for(unsigned row=height;row>0;--row)out.write(reinterpret_cast<char*>(pixels.data()+(row-1)*width*3),width*3);
+        for (unsigned row=height; row>0; --row)
+            for (unsigned x=0; x<width; ++x) {
+                const auto color=glm::clamp(glm::vec3(frame->Color[(row-1)*width+x]),0.f,1.f);
+                for (int channel=0;channel<3;++channel) {
+                    const auto c=color[channel];
+                    const auto encoded=c<=.0031308f ? 12.92f*c : 1.055f*std::pow(c,1.f/2.4f)-.055f;
+                    out.put(static_cast<char>(std::lround(encoded*255)));
+                }
+            }
     });
-    glPixelStorei(GL_PACK_ALIGNMENT,4);CaptureSource->Bind();
 }
+
 #include "UIIntegrationChecks.h"
 int main(int argc,char** argv) {
 #ifdef HZ_PLATFORM_WINDOWS
@@ -55,12 +60,20 @@ int main(int argc,char** argv) {
         Check(argc==5,"Usage: ExampleGamesSmoke Platformer.hproj EndlessRunner.hproj captures Tutorial.hproj");Log::Init();
         ApplicationSpecification spec;spec.Name="Example regression";spec.EnableImGui=false;Application app(spec);
         glfwHideWindow(static_cast<GLFWwindow*>(app.GetWindow().GetNativeWindow()));
-        FramebufferSpecification frame;frame.Width=960;frame.Height=720;
-        frame.Attachments={FramebufferTextureFormat::RGBA16F,FramebufferTextureFormat::RED_INTEGER,FramebufferTextureFormat::DEPTH24STENCIL8};
-        auto framebuffer=Framebuffer::Create(frame);CaptureSource=framebuffer;
+        auto framebuffer=MakeNativeTestFramebuffer(960,720);CaptureSource=framebuffer;
         struct CaptureCleanup{~CaptureCleanup(){CaptureSource.reset();}} captureCleanup;
-        framebuffer->Bind();
-        auto tick=[&](RuntimeSession& session,float dt=.016f) { RenderCommand::SetClearColor(session.GetScene()->Presentation().Background);RenderCommand::Clear();session.Update(dt); };
+        auto tick=[&](RuntimeSession& session,float dt=.016f) {
+            framebuffer->Bind();framebuffer->Clear(session.GetScene()->Presentation().Background);
+            session.SetRenderTarget(framebuffer);session.Update(dt);
+            Check(session.GetScene()->RenderError().empty(),session.GetScene()->RenderError().c_str());
+            framebuffer->Unbind();framebuffer->Cancel();
+        };
+        auto tickScene=[&](const Ref<Scene>& scene) {
+            framebuffer->Bind();framebuffer->Clear(scene->Presentation().Background);
+            scene->OnUpdateRuntime(.016f,nullptr,framebuffer);
+            Check(scene->RenderError().empty(),scene->RenderError().c_str());
+            framebuffer->Unbind();framebuffer->Cancel();
+        };
         std::filesystem::create_directories(temporary);
         {
             const auto source=std::filesystem::u8path(argv[1]);const auto copied=temporary/"Platformer";
@@ -83,11 +96,11 @@ int main(int argc,char** argv) {
                 sample.Keys.fill(false);
                 session.SetInput(sample.Point,true);
                 session.RouteUIInput(sample,.016f,true);
-                session.GetScene()->OnUpdateRuntime(.016f);
+                tickScene(session.GetScene());
                 Check(session.GetScene()->FocusUI(named(tag).GetUUID()),tag);
                 sample.Keys[Key::Enter]=true;
                 session.RouteUIInput(sample,.016f,true);
-                session.GetScene()->OnUpdateRuntime(.016f);
+                tickScene(session.GetScene());
                 sample.Keys.fill(false);
                 tick(session);
                 Check(session.GetScene()->GetUIError().empty(),"Platformer UI error");
@@ -188,7 +201,7 @@ int main(int argc,char** argv) {
                 if (i==0) {
                     auto live=session.GetScene();
                     // Startup above exercises the authored renderer. Keep the input
-                    // sequence inexpensive on hosted software GL.
+                    // sequence inexpensive during long gameplay replays.
                     live->Presentation().Shadows.Enabled=false;
                     live->Presentation().OpaqueSamples=1;
                     const auto saves=temporary/"running";
@@ -292,7 +305,7 @@ int main(int argc,char** argv) {
         }
         TutorialIntegrationChecks(std::filesystem::u8path(argv[4]),std::filesystem::u8path(argv[3]),framebuffer);
         PrintLoadedNativeImages();
-        ScriptEngine::Shutdown();framebuffer->Unbind();std::filesystem::remove_all(temporary);
+        ScriptEngine::Shutdown();std::filesystem::remove_all(temporary);
         std::cout<<"PASS: project class isolation, repeated Endless Runner startup and authored scene isolation\n";
     }catch(const std::exception& error) {
         std::cerr<<"FAIL: "<<error.what()<<'\n';std::error_code ignored;std::filesystem::remove_all(temporary,ignored);return 1;

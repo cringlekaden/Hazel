@@ -8,7 +8,7 @@ namespace Hazel
 struct SceneSubmission;
 inline constexpr unsigned MaxSpotShadows = 4;
 
-// std140 binding 1. The local-light indices are one-based; zero is unused.
+// std140 binding 1. One-based slots. Positive selects a spot, negative a rectangle, zero is unused.
 struct alignas(16) SpotShadowData
 {
     std::array<glm::mat4, MaxSpotShadows> VP{}; // Applies to light-relative positions.

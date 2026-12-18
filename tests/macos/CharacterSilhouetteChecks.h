@@ -9,9 +9,6 @@ static int CharacterSilhouetteChecks(const std::filesystem::path &output, const 
     Log::Init();
     auto spec = Specification(output);
     spec.Resources.Root = FileSystem::GetEnvironmentPath("HAZEL_RESOURCES");
-    const bool gl = std::getenv("HAZEL_CHARACTER_OPENGL") != nullptr;
-    if (gl)
-        spec.GraphicsAPI = RendererAPI::API::OpenGL;
     spec.RendererMode = RendererInitialization::Drawing;
     Application app(spec);
     const auto project = Project::LoadCandidate(descriptor);
@@ -28,38 +25,15 @@ static int CharacterSilhouetteChecks(const std::filesystem::path &output, const 
     fs.Width = 960;
     fs.Height = 540;
     fs.Attachments = {FramebufferTextureFormat::RGBA32F, FramebufferTextureFormat::RED_INTEGER,
-                      gl ? FramebufferTextureFormat::Depth : FramebufferTextureFormat::DEPTH32F};
+                      FramebufferTextureFormat::DEPTH32F};
     const auto target = Framebuffer::Create(fs);
     session.SetRenderTarget(target);
     const auto begin = [&](glm::vec4 background) {
         target->Bind();
-        if (gl)
-        {
-            RenderCommand::SetClearColor(background);
-            RenderCommand::Clear();
-        }
-        else
-            target->Clear(background);
+        target->Clear(background);
         target->ClearAttachment(1, -1);
     };
     auto finish = [&]() -> Ref<const FramebufferReadback> {
-        if (gl)
-        {
-            auto image = CreateRef<FramebufferReadback>();
-            const auto pixels = size_t(fs.Width) * fs.Height;
-            image->Color.resize(pixels);
-            image->Entity.resize(pixels);
-            image->Depth.resize(pixels);
-            glReadBuffer(GL_COLOR_ATTACHMENT0);
-            glReadPixels(0, 0, fs.Width, fs.Height, GL_RGBA, GL_FLOAT, image->Color.data());
-            glReadBuffer(GL_COLOR_ATTACHMENT1);
-            glReadPixels(0, 0, fs.Width, fs.Height, GL_RED_INTEGER, GL_INT, image->Entity.data());
-            glReadPixels(0, 0, fs.Width, fs.Height, GL_DEPTH_COMPONENT, GL_FLOAT, image->Depth.data());
-            glReadBuffer(GL_COLOR_ATTACHMENT0);
-            target->Unbind();
-            Check(glGetError() == GL_NO_ERROR, "OpenGL course readback failed");
-            return image;
-        }
         target->Unbind();
         const auto image = target->Submit();
         Check(bool(image), "Course submission was busy");
@@ -144,7 +118,7 @@ static int CharacterSilhouetteChecks(const std::filesystem::path &output, const 
         auto &mesh = bakedFrame.Meshes.front();
         auto baked = CreateRef<MeshAsset>(*mesh.Geometry);
         baked->Generation = UINT64_MAX - uint32_t(mesh.Picking);
-        baked->Geometry = *mesh.Posed;
+        baked->Geometry = mesh.GeometryForDraw();
         mesh.Geometry = baked;
         mesh.Posed.reset();
         size_t covered = 0;
@@ -270,7 +244,7 @@ static int CharacterSilhouetteChecks(const std::filesystem::path &output, const 
                     {
                         auto baked = CreateRef<MeshAsset>(*mesh.Geometry);
                         baked->Generation = UINT64_MAX - uint32_t(mesh.Picking);
-                        baked->Geometry = *mesh.Posed;
+                        baked->Geometry = mesh.GeometryForDraw();
                         mesh.Geometry = baked;
                         mesh.Posed.reset();
                         mesh.PreviousPose.reset();

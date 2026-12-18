@@ -52,7 +52,7 @@ void InstalledSetupWorkflow()
     };
     const auto operate = [&](SetupOperation operation, const char *button) -> const ToolReport *
     {
-        const char *window = operation == SetupOperation::Export ? "Export Game" : "Build Scripts";
+        const char *window = operation == SetupOperation::Export ? "Build Settings" : "Build Scripts";
         if (!m_SetupWaiting)
         {
             if (click(window, button))
@@ -203,34 +203,28 @@ void InstalledSetupWorkflow()
         draft->CreateEntity("Retained unsaved edit");
         m_SetupDraft = SceneSerializer(draft).CaptureAuthoredState();
         openExport("Fern");
-        advance(SetupStep::CancelGuard);
+        advance(SetupStep::Missing);
         return;
     }
     case SetupStep::CancelGuard:
         if (!m_SetupWaiting)
         {
+            if (!ReviewFixtureForExport()) return;
             if (!SpriteCapture("export")) return;
-            m_SetupWaiting = click("Export Game", "Export");
+            m_SetupWaiting = click("Build Settings", "Export");
         }
         else if (a.m_Documents.Pending())
         {
             auto *modal = ImGui::GetTopMostPopupModal();
             if (modal && ActivateWorkflowItem(modal, modal->GetID("Cancel")))
-                advance(SetupStep::Missing);
+                advance(SetupStep::CancelExport);
         }
         return;
     case SetupStep::Missing:
         Check(SceneSerializer(e.m_EditorScene).CaptureAuthoredState() == m_SetupDraft &&
-              a.m_PackageName == "Fern", "Export guard Cancel disturbed draft or inputs");
+              a.m_PackageName == "Fern", "Opening review disturbed draft or inputs");
         if (!m_SetupWaiting)
-        {
-            if (!a.m_Documents.Pending() && click("Export Game", "Export")) m_SetupWaiting = true;
-        }
-        else if (a.m_Documents.Pending())
-        {
-            auto *modal = ImGui::GetTopMostPopupModal();
-            if (modal) ActivateWorkflowItem(modal, modal->GetID("Export Saved Files"));
-        }
+            m_SetupWaiting = click("Build Settings", "Review files");
         else if (const auto *report = a.SetupReport(SetupOperation::Export))
         {
             Check(report->Recovery == ToolRecovery::InstallTools && report->SDK.State == SDKState::Missing &&
@@ -238,11 +232,10 @@ void InstalledSetupWorkflow()
                   a.m_PackageName == "Fern", "Missing tools did not retain saved-export form and scene draft");
             if (a.m_RepairInstructions == SetupOperation::None)
             {
-                click("Export Game", "Install Build Tools");
+                click("Build Settings", "Install Build Tools");
                 return;
             }
             if (!SpriteCapture("install-build-tools")) return;
-            Check(e.SaveScene(), "Could not save the retained edit after missing tooling");
             advance(SetupStep::RequestIncompatible);
         }
         return;
@@ -250,7 +243,7 @@ void InstalledSetupWorkflow()
         if (repair("incompatible")) advance(SetupStep::Incompatible);
         return;
     case SetupStep::Incompatible:
-        if (const auto *report = operate(SetupOperation::Export, "Retry"))
+        if (const auto *report = operate(SetupOperation::Export, "Review files"))
         {
             Check(report->Recovery == ToolRecovery::InstallTools && report->SDK.State == SDKState::Incompatible,
                   "Wrong build identity passed tool selection");
@@ -268,7 +261,7 @@ void InstalledSetupWorkflow()
         }
         return;
     case SetupStep::StaleOverride:
-        if (const auto *report = operate(SetupOperation::Export, "Retry"))
+        if (const auto *report = operate(SetupOperation::Export, "Review files"))
         {
             Check(report->Recovery == ToolRecovery::AutomaticSDK, "A stale explicit SDK was silently ignored");
             advance(SetupStep::Automatic);
@@ -278,7 +271,7 @@ void InstalledSetupWorkflow()
         if (!m_SetupWaiting)
         {
             if (!SpriteCapture("use-automatic")) return;
-            m_SetupWaiting = click("Export Game", "Use Automatic");
+            m_SetupWaiting = click("Build Settings", "Use Automatic");
         }
         if (a.m_Preferences.SDK.empty())
         {
@@ -286,19 +279,26 @@ void InstalledSetupWorkflow()
             Check(EditorPreferences::Load(error).SDK.empty() && error.empty() && !a.m_Draft.ScriptEditor.empty() &&
                   a.m_Preferences.ScriptEditor.empty() && a.m_PackageName == "Fern",
                   "Automatic recovery changed other preferences or the export inputs");
-            advance(SetupStep::CancelExport);
+            advance(SetupStep::CancelGuard);
         }
         return;
     case SetupStep::CancelExport:
         if (!m_SetupWaiting)
         {
             m_SetupOperation = a.m_Report.Operation;
-            m_SetupWaiting = click("Export Game", "Retry");
+            Check(SceneSerializer(e.m_EditorScene).CaptureAuthoredState() == m_SetupDraft,
+                  "Export guard Cancel disturbed the saved-file draft");
+            if (!a.m_Documents.Pending()) m_SetupWaiting = click("Build Settings", "Export");
+        }
+        else if (a.m_Documents.Pending())
+        {
+            auto *modal = ImGui::GetTopMostPopupModal();
+            if (modal) ActivateWorkflowItem(modal, modal->GetID("Export Saved Files"));
         }
         else if (a.m_Tools.CanCancelExport())
         {
             const auto stage = e.m_Console->OperationStage(a.m_Tools.Operation());
-            if (stage == "Checking the installed tools" && click("Export Game", "Cancel Export"))
+            if (stage == "Checking the installed tools" && click("Build Settings", "Cancel Export"))
                 advance(SetupStep::Cancelled);
         }
         return;
@@ -315,12 +315,15 @@ void InstalledSetupWorkflow()
             {
                 std::cout << "PASS: cancelled running export during " << report->Stage
                           << "; package and private stage absent\n";
+                Check(SceneSerializer(e.m_EditorScene).CaptureAuthoredState() == m_SetupDraft && e.SaveScene(),
+                      "Cancelled export disturbed the retained edit");
                 advance(SetupStep::ContentArchive);
             }
         }
         return;
     case SetupStep::ContentArchive:
-        if (const auto *report = operate(SetupOperation::Export, "Retry"))
+        if (!m_SetupWaiting && !ReviewFixtureForExport()) return;
+        if (const auto *report = operate(SetupOperation::Export, "Export"))
         {
             Check(report->Success && report->SDK.Installed && std::filesystem::is_regular_file(report->Request.Artifact) &&
                   !ScriptEngine::IsInitialized(), "Offline content-only export failed");
@@ -338,7 +341,7 @@ void InstalledSetupWorkflow()
         }
         return;
     case SetupStep::Collision:
-        if (const auto *report = operate(SetupOperation::Export, "Retry"))
+        if (const auto *report = operate(SetupOperation::Export, "Export"))
         {
             Check(report->Recovery == ToolRecovery::ChangeDestination &&
                   m_SetupArchiveTime == std::filesystem::last_write_time(m_SetupArchive), "Collision replaced an accepted package");
@@ -400,6 +403,7 @@ void InstalledSetupWorkflow()
         }
         return;
     case SetupStep::ScriptedArchive:
+        if (!m_SetupWaiting && !ReviewFixtureForExport()) return;
         if (const auto *report = operate(SetupOperation::Export, "Export"))
         {
             Check(report->Success && std::filesystem::is_regular_file(report->Request.Artifact) &&

@@ -16,6 +16,9 @@ public:
     const std::filesystem::path& Backup() const { return m_Backup; }
     bool NeedsBackup() const { return m_PreserveOriginal; }
     void PreserveOriginal() { m_PreserveOriginal=true; }
+    static constexpr size_t MaximumBytes = 64 * 1024 * 1024;
+    // Check the final buffer, including format headers, quoting and trailing bytes.
+    static void Admit(size_t bytes, size_t limit = MaximumBytes);
     static std::string Read(const std::filesystem::path& path);
 private:
     std::filesystem::path m_Path, m_Backup;
