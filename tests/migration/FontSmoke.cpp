@@ -1,7 +1,7 @@
 // Real context tests for the actual target MSDF atlas and application-bound cache.
 #include "Hazel.h"
 #include "Hazel/Text/TextLayout.h"
-#include <glad/glad.h>
+#include "NativeFramebufferChecks.h"
 #include <GLFW/glfw3.h>
 #include <algorithm>
 #include <filesystem>
@@ -39,16 +39,18 @@ static void CheckAtlas(const Hazel::Ref<Hazel::Font>& font)
     Check(texture && texture->IsLoaded() && texture->GetWidth()>0 && texture->GetHeight()>0,"Font atlas missing");
     Check(texture->GetSpecification().Format==Hazel::ImageFormat::RGB8 &&
           !texture->GetSpecification().GenerateMips,"MSDF atlas specification changed");
-    texture->Bind();
-    GLint magnification = 0;
-    glGetTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, &magnification);
-    Check(magnification == GL_LINEAR, "Magnified MSDF text requires linear sampling");
-    glPixelStorei(GL_PACK_ALIGNMENT,1);
-    std::vector<unsigned char> bytes(static_cast<std::size_t>(texture->GetWidth())*texture->GetHeight()*3);
-    glGetTexImage(GL_TEXTURE_2D,0,GL_RGB,GL_UNSIGNED_BYTE,bytes.data());
-    const auto extrema=std::minmax_element(bytes.begin(),bytes.end());
-    Check(*extrema.first<64 && *extrema.second>192,"MSDF atlas GPU data lacks signed-distance range");
-    Check(glGetError()==GL_NO_ERROR,"Font atlas OpenGL error");
+    Check(texture->GetSpecification().MagFilter==Hazel::TextureFilter::Linear,
+        "Magnified MSDF text requires linear sampling");
+    auto target=MakeNativeTestFramebuffer(128,128);
+    target->Bind();target->Clear({0,0,0,0});
+    Hazel::Renderer2D::BeginScene(Hazel::Camera(glm::mat4(1)),glm::mat4(1));
+    Hazel::Renderer2D::DrawString(u8"Aé",font,glm::mat4(1),{},71);
+    Hazel::Renderer2D::EndScene();
+    auto image=FinishNativeTestFramebuffer(target);
+    Check(std::count(image->Entity.begin(),image->Entity.end(),71)>20 &&
+          std::count(image->Entity.begin(),image->Entity.end(),-1)>20,
+        "MSDF atlas GPU data did not resolve to signed glyph and background coverage");
+
 }
 #include "FontResourceChecks.h"
 #include "FontFamilyChecks.h"
@@ -69,7 +71,6 @@ int main()
                 specification.Name="Migration Font API";
                 Hazel::Application application(specification);
                 glfwHideWindow(static_cast<GLFWwindow*>(application.GetWindow().GetNativeWindow()));
-                std::cout<<"Renderer: "<<glGetString(GL_RENDERER)<<"; Version: "<<glGetString(GL_VERSION)<<'\n';
                 if(iteration==0){FontResourceChecks(fixture.Directory);FontFamilyChecks(fixture.Directory);}
                 auto font=Hazel::Font::GetDefault();
                 cache=font;

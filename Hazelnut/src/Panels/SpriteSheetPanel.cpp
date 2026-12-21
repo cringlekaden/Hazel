@@ -230,6 +230,7 @@ void SpriteSheetPanel::BeginImport(const std::filesystem::path& folder, bool she
         catch (const std::exception& e) { Fail(e); return; }
     }
     m_ImportCreateSheet = sheetAsset;
+    MaterialPreview::SelectSource(m_Assets,std::filesystem::u8path(source));
     m_ImportSource = source;
     m_ImportDestination =
         (replace.empty() ? (folder / std::filesystem::u8path(source).filename()).lexically_normal() : replace)

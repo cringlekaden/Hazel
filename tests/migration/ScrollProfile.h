@@ -35,16 +35,12 @@ static void ProfileScrolling()
     }
     scene->OnRuntimeStart();
     scene->RefreshUI();
-    auto target = Framebuffer::Create(
-        {640,
-         480,
-         {{FramebufferTextureFormat::RGBA8, FramebufferTextureFormat::RED_INTEGER,
-           FramebufferTextureFormat::Depth}}});
+    auto target = MakeNativeTestFramebuffer(640,480);
     auto draw = [&] {
         target->Bind();
-        RenderCommand::SetClearColor({0, 0, 0, 1});
-        RenderCommand::Clear();
-        scene->OnUpdateRuntime(0);
+        target->Clear({0,0,0,1});
+        scene->OnUpdateRuntime(0,nullptr,target);
+        FinishNativeTestFramebuffer(target);
     };
     float range = scene->GetUIScroll(view.GetUUID()).Range.y;
     // Prepare every label/page once, including the final endpoint, then warm both modes.
@@ -116,7 +112,6 @@ static void ProfileScrolling()
                   << " measure_delta=" << end.Measurements - d.Measurements << "\n";
     }
     Check(scene->GetUIError().empty(), "Static scroll profile rendering failed");
-    target->Unbind();
     scene->OnRuntimeStop();
     std::cout << "PASS: modest static scroll idle/republication CPU and allocation profile; no "
                  "presentation/GPU duration inferred\n";

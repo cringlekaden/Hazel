@@ -1,4 +1,6 @@
+// Modified in this fork from TheCherno/Hazel 1feb705.
 #include "hzpch.h"
+#include "Hazel/Renderer/Scene/PathTrace.h"
 #include "Hazel/Core/FileSystem.h"
 #include "Scene.h"
 #include "AuthoredEntityReferences.h"
@@ -13,6 +15,7 @@
 #include "Hazel/UI/RuntimeUI.h"
 #include "Hazel/UI/RuntimeUIConfig.h"
 #include "RuntimeSession.h"
+#include "RuntimeReadiness.h"
 #include "SceneSerializer.h"
 
 #include "Components.h"
@@ -221,6 +224,7 @@ namespace Hazel {
                 m_AuthoringLifetimes.erase(id);
                 m_AuthoringComponentVersions.erase(id);
                 m_AuthoringStructureVersions.erase(id);
+                ++m_NextAuthoringStructureVersion;
             }
         for (auto id : affected)
             if (decoded->IsEntityValid(id) && !IsEntityValid(id))
@@ -264,6 +268,9 @@ namespace Hazel {
         ResetUI();
         using std::swap;
         swap(m_Presentation, staged.m_Presentation);
+        ResetDaylight();
+        m_Daylight.reset();
+        m_PublishedDaylight={};
         swap(m_Registry, staged.m_Registry);
         swap(m_EntityMap, staged.m_EntityMap);
         swap(m_Relationships, staged.m_Relationships);
@@ -388,6 +395,49 @@ namespace Hazel {
             }
         }
     }
+    namespace {
+    struct RectCounts {
+        unsigned Enabled = 0, Shadows = 0, SpotShadows = 0;
+
+        void Include(const entt::registry &registry)
+        {
+            for (auto h : registry.view<const RectLightComponent>()) {
+                const auto &light = registry.get<RectLightComponent>(h);
+                if (!light.Enabled) continue;
+                ++Enabled;
+                Shadows += light.CastShadows ? 1u : 0u;
+            }
+            for (auto h : registry.view<const SpotLightComponent>()) {
+                const auto &light = registry.get<SpotLightComponent>(h);
+                if (light.Enabled && light.CastShadows) ++SpotShadows;
+            }
+        }
+        void Validate() const { ValidateRectCapacity(Enabled, Shadows, SpotShadows); }
+    };
+    }
+    void Scene::ValidateRectLights(bool prefab) const
+    {
+        auto rects = m_Registry.view<const RectLightComponent>();
+        if (rects.empty()) return;
+        RectCounts counts;
+        counts.Include(m_Registry);
+        counts.Validate();
+        for (auto h : rects) {
+            const auto &light = m_Registry.get<RectLightComponent>(h);
+            Entity e(h, const_cast<Scene *>(this));
+            try {
+                light.Validate();
+                if (!light.Enabled) continue;
+                if (!prefab && !m_Presentation.SceneReferred)
+                    throw std::runtime_error("Enable scene-referred presentation to use rectangle lights");
+                if (e.HasComponent<MeshRendererComponent>() && !e.GetComponent<MeshRendererComponent>().Mesh.empty())
+                    throw std::runtime_error("Move the mesh and rectangle light to separate entities");
+                ResolveRectLight(light, GetWorldTransform(e));
+            } catch (const std::runtime_error &error) {
+                throw ReadinessError(e.GetUUID(), "RectLightComponent", e.GetName() + " - " + error.what());
+            }
+        }
+    }
     Entity Scene::CloneSubtree(Entity source,const TransformComponent* placement,bool preserveIDs,bool retainExternal,bool sibling) {
         if(m_Stopping || !source)throw std::runtime_error("Subtree source unavailable or scene stopping");
         auto* from=source.m_Scene;
@@ -431,6 +481,10 @@ namespace Hazel {
         {
             staged->m_Presentation = m_Presentation;
             RuntimeSession::Validate(staged);
+            RectCounts rects;
+            rects.Include(m_Registry);
+            rects.Include(staged->m_Registry);
+            rects.Validate();
             unsigned localCount = 0;
             auto countLocal = [&](const auto &registry) {
                 for (auto h : registry.template view<const PointLightComponent>())
@@ -519,6 +573,7 @@ namespace Hazel {
         m_SkeletalClocks.erase(id);
         m_EntityMap.erase(entity.GetUUID());
         m_AuthoringStructureVersions.erase(id);
+        ++m_NextAuthoringStructureVersion;
         m_AuthoringLifetimes.erase(id);
         m_AuthoringComponentVersions.erase(id);
 		m_ScriptFields.erase(entity.GetUUID());
@@ -531,6 +586,8 @@ namespace Hazel {
         if(source.Clip.empty())return false;
         if(!m_Assets)throw std::runtime_error("Audio requires project assets");
         auto file=Project::ResolveOwnedAsset(m_Assets->Root(),source.Clip);
+        // Direct scene users and clips first introduced after preparation.
+        // Retain even a failed device so subsequent events never retry it.
         if(!m_Audio)m_Audio=CreateScope<AudioPlayback>();
         m_Audio->SetMasterVolume(m_AudioMasterVolume);
         return m_Audio->Play(entity.GetUUID(),file,source.Gain,source.Loop);
@@ -550,7 +607,16 @@ namespace Hazel {
             for (auto handle : m_Registry.view<ScriptComponent>())
                 if (!m_Registry.get<ScriptComponent>(handle).ClassName.empty())
                     throw std::logic_error("Managed scene scripts require an initialized project script engine");
-		m_IsRunning = true; m_Stopping = false; m_SimulationPaused = false;
+        ResetDaylight();
+        if (m_Presentation.Daylight.Linked && DaylightProblem().empty()) {
+            // Synchronous scene-load work. No GPU allocations, time step or
+            // render publication until the first accepted view.
+            if (!m_Daylight) m_Daylight=std::make_unique<DaylightProvider>();
+            m_Daylight->Evaluate(m_Presentation.Daylight,SolarTime());
+        }
+        InvalidateRenderScene();
+        m_CameraPlayback = {};
+        m_IsRunning = true; m_Stopping = false; m_SimulationPaused = false;
         m_SkeletalInstances.clear();
         m_JointAttachments.clear();
         m_SkeletalClocks.clear();
@@ -573,49 +639,104 @@ namespace Hazel {
 	}
 
 	void Scene::OnRuntimeStop()
-	{
+    {
+        RetireRuntime();
+    }
+
+    Scope<AudioPlayback> Scene::RetireRuntime()
+    {
+        InvalidateRenderScene();
         ResetUI();
         for(auto e:m_Registry.view<TextComponent>()){auto& text=m_Registry.get<TextComponent>(e);text.ResolvedFont.reset();text.ResolvedFaces={};text.FacesOwner.reset();text.FacesEpoch=0;text.LayoutCache.reset();text.FontOwner.reset();text.FontEpoch=0;}
 		m_Stopping = true; CancelPendingLifecycle();
+        m_CameraPlayback = {};
         if (ScriptEngine::GetSceneContext() == this) ScriptEngine::OnRuntimeStop();
 
 		std::vector<Entity> natives; for(auto id:OrderedForCleanup()){auto it=m_EntityMap.find(id);if(it!=m_EntityMap.end() && m_Registry.has<NativeScriptComponent>(it->second))natives.emplace_back(it->second,this);}
         for(auto entity:natives)if(entity)DestroyNativeScript(entity);
         CancelPendingLifecycle(); // Cleanup callbacks may retire gameplay-owned instances.
-        m_Audio.reset();
+        if (m_Audio) m_Audio->StopAll();
         m_IsRunning = false;
         m_SkeletalInstances.clear();
         m_JointAttachments.clear();
         m_SkeletalClocks.clear();
         ClearAnimationMarkers();
         StopPhysics3D();
-		OnPhysics2DStop();
+        OnPhysics2DStop();
         m_Stopping=false;
+        return std::move(m_Audio);
 	}
 
 	void Scene::OnSimulationStart()
 	{
+        m_SkeletalInstances.clear();
+        m_SkeletalClocks.clear();
 		OnPhysics2DStart();
-        StartPhysics3D();
+        try { StartPhysics3D(); }
+        catch (...) { StopPhysics3D(); OnPhysics2DStop(); throw; }
         for(auto e:m_Registry.view<SpriteAnimationComponent>()) m_Registry.get<SpriteAnimationComponent>(e).ResetRuntime();
         PrepareSprites(true);
 	}
 
 	void Scene::OnSimulationStop()
 	{
+        m_SkeletalInstances.clear();
+        m_SkeletalClocks.clear();
         StopPhysics3D();
 		OnPhysics2DStop();
         for(auto e:m_Registry.view<SpriteAnimationComponent>()) m_Registry.get<SpriteAnimationComponent>(e).ResetRuntime();
 	}
 
+    void Scene::SetSolarTime(double hour) { m_Solar.Hour=SolarHour(hour); }
+    void Scene::SetDaylightRate(float rate)
+    {
+        auto d=m_Presentation.Daylight;
+        d.Rate=rate;
+        d.Validate();
+        m_Solar.Rate=rate;
+    }
+    void Scene::SetDaylightHaze(float haze)
+    {
+        auto d=m_Presentation.Daylight;
+        d.Haze=haze;
+        d.Validate();
+        m_Solar.Haze=haze;
+    }
+    void Scene::AdvanceDaylight(double seconds)
+    {
+        if (m_Presentation.Daylight.Linked && !m_Presentation.Daylight.Manual && DaylightPlaying())
+            SetSolarTime(SolarTime()+seconds*DaylightRate()/60.);
+    }
+    std::string Scene::DaylightProblem() const
+    {
+        const auto& d=m_Presentation.Daylight;
+        if (!d.Linked) return {};
+        unsigned enabled=0;
+        bool found=false, active=false;
+        for (auto h:m_Registry.view<const DirectionalLightComponent>()) {
+            const auto& lamp=m_Registry.get<DirectionalLightComponent>(h);
+            enabled+=lamp.Enabled;
+            if (uint64_t(m_Registry.get<IDComponent>(h).ID)==d.Sun) {
+                found=true;
+                active=lamp.Enabled;
+            }
+        }
+        if (enabled>1) return "Several directional lights are enabled. Disable all except the linked sun.";
+        if (!d.Sun || !found) return "Missing sun. Select a directional light in Scene Settings.";
+        if (!active) return "The linked sun is disabled. Enable it or select another light.";
+        return {};
+    }
     void Scene::OnUpdateRuntime(Timestep ts, SceneRenderView *renderView,
                                 const Ref<Framebuffer> &display, const SceneCameraView* inspection, bool reviewInput)
     {
         FlushLifecycle(); // Administrative work commits even while simulation is paused.
 		if (!m_IsPaused || m_StepFrames > 0)
 		{
-			if (m_IsPaused) --m_StepFrames;
-			SynchronizePhysics2D(); // Components added between frames are ready for scripts.
+            if (m_IsPaused) --m_StepFrames;
+            auto& playback = m_CameraPlayback;
+            AdvanceDaylight(ts.GetSeconds());
+            playback.Elapsed = std::min(playback.Duration, playback.Elapsed + ts.GetSeconds());
+            SynchronizePhysics2D(); // Components added between frames are ready for scripts.
 			// Update scripts
 			{
                 struct CallbackPhase {bool &Active;explicit CallbackPhase(bool &value):Active(value){Active=true;}~CallbackPhase(){Active=false;}} callbackPhase(m_UIScriptCallbacks);
@@ -686,26 +807,24 @@ namespace Hazel {
         UpdateJointAttachments();
         CommitUIScreens(); // Requests from script callbacks commit after all callbacks have returned.
         m_UI->Advance(ts.GetSeconds());
+        if (display && RenderCommand::Backend().ViewportSuspended()) return;
         PrepareSprites();
-        auto entity = GetPrimaryCameraEntity();
+        auto entity = GetActiveCameraEntity();
+        if (!entity && renderView) {
+            renderView->Suspend();
+            if (renderView->Paths) renderView->Paths->Suspend();
+        }
         if (entity)
         {
-            auto &camera = entity.GetComponent<CameraComponent>().Camera;
-            auto world = GetWorldTransform(entity);
-            SceneCameraView cameraView{
-                camera.GetProjection() * glm::inverse(world), glm::vec3(world[3]),
-                glm::normalize(glm::vec3(world * glm::vec4(0, 0, 1, 0))),
-                camera.GetProjectionType() == SceneCamera::ProjectionType::Orthographic};
-            cameraView.View=glm::inverse(world);cameraView.Projection=camera.GetProjection();
-            cameraView.Identity = entity.GetUUID();
-            cameraView.Physical = camera.GetPhysicalCamera();
-            const auto& authored = entity.GetComponent<CameraComponent>();
-            cameraView.ExposureOverride = authored.ExposureOverride;
-            cameraView.DepthOfField = authored.DepthOfField;
-            cameraView.MotionBlur = authored.MotionBlur;
-            cameraView.LensEffects = authored.LensEffects;
-            cameraView.ColorGrade = authored.ColorGrade;
-            cameraView.BloomOverride = authored.BloomOverride;
+            const auto gate = display ? display->PresentationResolution().Output :
+                ViewSurface::Full({m_ViewportWidth,m_ViewportHeight});
+            if (!gate.Fits()) return;
+            auto cameraView = EvaluateShot(0, gate);
+            if (renderView && renderView->CameraCutSerial != cameraView.CutSerial) {
+                renderView->Reset();
+                if (renderView->Paths) renderView->Paths->Suspend();
+                renderView->CameraCutSerial = cameraView.CutSerial;
+            }
             if (inspection)
             {
                 auto inspected = *inspection;
@@ -726,6 +845,8 @@ namespace Hazel {
             else
                 DrawView(cameraView, renderView, display, ts);
         }
+        else if (renderView && renderView->Paths)
+            throw std::invalid_argument("Path tracing requires a primary perspective camera.");
         else if(m_Presentation.SceneReferred)
         {
             if(!display)throw std::runtime_error("Scene-referred runtime output requires an explicit host view target");
@@ -733,7 +854,7 @@ namespace Hazel {
             SceneSubmission frame;
             frame.Presentation = m_Presentation;
             frame.FrameSeconds = ts.GetSeconds();
-            frame.SceneIdentity = GetIdentity();
+            frame.SceneIdentity = RenderEpoch();
             frame.Presentation.Validate();
             SceneRenderer::Render(
                 frame, renderView ? *renderView : local, display, [] {}, [this, &display] { RenderUI(display); });
@@ -747,6 +868,7 @@ namespace Hazel {
 		if (!m_IsPaused || m_StepFrames > 0)
 		{
 			if (m_IsPaused) --m_StepFrames;
+            AdvanceDaylight(ts.GetSeconds());
             AdvanceAnimations(ts);
             AdvanceSkeletalAnimations(ts);
 			SynchronizePhysics2D();
@@ -778,6 +900,7 @@ namespace Hazel {
 
 		// Render
         UpdateJointAttachments();
+        if (display && RenderCommand::Backend().ViewportSuspended()) return;
         RenderScene(camera, view, display, ts);
     }
 
@@ -820,7 +943,106 @@ namespace Hazel {
 		return {};
 	}
 
-	void Scene::Step(int frames)
+    Entity Scene::GetActiveCameraEntity()
+    {
+        auto& state = m_CameraPlayback;
+        if (state.Target) {
+            auto target = GetEntityByUUID(state.Target);
+            if (target && target.HasComponent<CameraComponent>()) return target;
+            const auto cut = state.Cut + 1;
+            state = {};
+            state.Cut = cut;
+        }
+        return GetPrimaryCameraEntity();
+    }
+
+    bool Scene::SwitchCamera(UUID id, float seconds)
+    {
+        auto next = GetEntityByUUID(id);
+        if (!m_IsRunning || m_Stopping || !next || !next.HasComponent<CameraComponent>() ||
+            !std::isfinite(seconds) || seconds < 0) return false;
+        auto current = GetActiveCameraEntity();
+        auto& state = m_CameraPlayback;
+        const auto& projection = next.GetComponent<CameraComponent>().Camera.GetProjection();
+        const auto gate = ViewSurface::Full({m_ViewportWidth,m_ViewportHeight});
+        if (seconds > 0 && current && gate.Fits() &&
+            current.GetComponent<CameraComponent>().Camera.GetProjection() == projection) {
+            const auto start = EvaluateShot(0,gate);
+            const auto from = glm::inverse(start.View);
+            if (PhysicsWorld3D::IsRigid(from) && PhysicsWorld3D::IsRigid(GetRenderWorldTransform(next))) {
+                state = {id,start.Identity,state.Cut,seconds,0,from,projection};
+                return true;
+            }
+        }
+        // Explicit cuts include same-camera teleports and incompatible lenses.
+        state = {id,id,state.Cut+1};
+        return true;
+    }
+
+    SceneCameraView Scene::EvaluateShot(uint64_t id, const ViewSurface& output, Framing framing)
+    {
+        if (!output.Fits()) throw std::invalid_argument("Camera needs a visible output rectangle");
+        auto active = GetActiveCameraEntity();
+        auto pose = id ? GetEntityByUUID(id) : active;
+        if (!pose) throw std::invalid_argument("Missing camera or pose marker");
+        auto source = pose.HasComponent<CameraComponent>() ? pose : GetPrimaryCameraEntity();
+        if (!source) throw std::invalid_argument("A pose marker requires a primary camera");
+        const auto& authored = source.GetComponent<CameraComponent>();
+        auto lens = authored.Camera;
+        // A fixed viewport retains its legacy projection. Still export has always
+        // fitted a lens copy to the requested output, even for fixed cameras.
+        if (!authored.FixedAspectRatio || framing == Framing::FitStill)
+            lens.SetViewportSize(output.Extent.x,output.Extent.y);
+        SceneCameraView shot;
+        shot.Output = output;
+        shot.Tick = m_Physics3D ? m_Physics3D->Clock().Ticks : m_StandaloneAnimationClock.Ticks;
+        shot.PresentationAlpha = m_CharacterPresentationAlpha;
+        shot.Identity = shot.PoseID = pose.GetUUID();
+        shot.LensID = source.GetUUID();
+        shot.Projection = lens.GetProjection();
+        shot.Orthographic = lens.GetProjectionType() == SceneCamera::ProjectionType::Orthographic;
+        shot.NearClip = shot.Orthographic ? lens.GetOrthographicNearClip() : lens.GetPerspectiveNearClip();
+        shot.FarClip = shot.Orthographic ? lens.GetOrthographicFarClip() : lens.GetPerspectiveFarClip();
+        shot.Physical = lens.GetPhysicalCamera();
+        shot.ExposureOverride = authored.ExposureOverride;
+        shot.Exposure = authored.ExposureOverride.value_or(Presentation().Exposure);
+        shot.DepthOfField = authored.DepthOfField;
+        shot.MotionBlur = authored.MotionBlur;
+        shot.LensEffects = authored.LensEffects;
+        shot.ColorGrade = authored.ColorGrade;
+        shot.BloomOverride = authored.BloomOverride;
+        auto world = GetRenderWorldTransform(pose);
+        auto& state = m_CameraPlayback;
+        if (active && pose == active && state.Target) {
+            if (state.Elapsed < state.Duration) {
+                if (!PhysicsWorld3D::IsRigid(world) || state.Projection != authored.Camera.GetProjection()) {
+                    state = {shot.PoseID,shot.PoseID,state.Cut+1};
+                } else {
+                    const float t = glm::smoothstep(0.f,state.Duration,state.Elapsed);
+                    const auto rotation = glm::slerp(glm::quat_cast(state.From),glm::quat_cast(world),t);
+                    world = glm::translate(glm::mat4(1),glm::vec3(glm::mix(state.From[3],world[3],t))) *
+                            glm::mat4_cast(rotation);
+                }
+            }
+            shot.Identity = state.History;
+        }
+        shot.CutSerial = state.Cut;
+        shot.SetWorld(world);
+        return shot;
+    }
+
+    SceneCameraView Scene::PreviewShot(uint64_t id, SceneRenderView& view,
+                                       const Ref<Framebuffer>& output, Timestep dt, const NavigationCamera* pilot)
+    {
+        AdvanceSkeletalAnimations(dt);
+        UpdateJointAttachments();
+        auto shot = EvaluateShot(id,output->PresentationResolution().Output);
+        if (pilot) shot.SetWorld(glm::inverse(pilot->GetViewMatrix()));
+        DrawView(shot,&view,output,dt,&m_RenderError);
+        return shot;
+    }
+
+    void Scene::Step(int frames)
 	{
 		if (frames < 0) throw std::invalid_argument("Scene step count cannot be negative");
 		m_StepFrames = frames;
@@ -1003,10 +1225,41 @@ namespace Hazel {
             ? glm::uvec2(display->GetSpecification().Width, display->GetSpecification().Height) : glm::uvec2(0);
         if (view && view->TemporalCoverageEighths == 7 && display)
             rasterExtent = glm::max(glm::uvec2(1), (rasterExtent * 7u + 4u) / 8u);
-        auto frame = SceneRenderer::Collect(*this, camera, rasterExtent, false, bindingErrors);
+        const auto revision = SealRenderScene(bindingErrors, false, camera.DepthOfField.TrackedSubject);
+        if (view && view->Paths) {
+            if (!display || camera.Orthographic || !revision->Presentation.SceneReferred)
+                throw std::invalid_argument("Path tracing requires a scene-referred perspective view.");
+            auto& paths=*view->Paths;
+            const auto exposure=camera.ExposureOverride.value_or(revision->Presentation.Exposure);
+            if (exposure.Mode==ExposureMode::Automatic)
+                throw std::invalid_argument("Use manual exposure for progressive path tracing.");
+            PathSettings settings;
+            settings.Sampler=ProductionLightSampler;
+            settings.View=camera.View;
+            settings.Projection=camera.Projection;
+            settings.Depth=unsigned(paths.Options.Depth);
+            settings.CameraID=camera.Identity;
+            const float scale=std::min(1.f,float(paths.ReferenceEdge)/std::max(rasterExtent.x,rasterExtent.y));
+            settings.Extent=glm::max(glm::uvec2(1),glm::uvec2(glm::round(glm::vec2(rasterExtent)*scale)));
+            display->Cancel();
+            if (paths.Options.Denoised) {
+                settings.Reconstruct(paths.Options,rasterExtent);
+                try { paths.Advance(revision,settings,paths.Paused,0); }
+                catch (const PathDenoiserUnavailable& error) {
+                    HZ_CORE_WARN("{} Switching to reference path tracing.",error.what());
+                    paths.Suspend();
+                    paths.Options.Denoised=false;
+                }
+            } else if (RenderCommand::Backend().PreparePathTracing()) paths.Advance(revision,settings,paths.Paused,paths.ReferenceTarget);
+            paths.Composite(display,camera.Physical.value_or(PhysicalCamera{}).Log2ExposureGain(exposure.CompensationStops));
+            RenderUI(display);
+            return;
+        }
+        auto frame = SceneRenderer::ProjectView(revision, camera, rasterExtent);
         frame.FrameSeconds = ts.GetSeconds();
         TraceCharacterView(frame, rasterExtent);
         if (view) {
+            view->ApplyPreviewSampling(frame.Presentation);
             frame.Debug = view->Debug;
             frame.LocalLightingView = view->LocalLightingView;
             frame.ShadowView = view->ShadowView;
@@ -1016,12 +1269,37 @@ namespace Hazel {
         SceneRenderer::Render(
             frame, view ? *view : local, display,
             [this, camera] { DrawWorld2D(camera.ViewProjection); },
-            [this, &display] { RenderUI(display); DrawPhysics3DHUD(); }, nullptr, this);
+            [this, &display] { RenderUI(display); DrawPhysics3DHUD(); });
     }
-    void Scene::DrawWorld2D(const glm::mat4 &matrix)
+    void Scene::ProjectEditorShot(const Ref<const RenderRevision>& published,
+                                  const SceneCameraView& camera, SceneRenderView& view,
+                                  const Ref<Framebuffer>& target, Timestep elapsed, RuntimeUI& overlay)
+    {
+        if (IsRunning() || IsSimulating() || !target || view.Paths || !published ||
+            published != PublishedRenderScene() || published->SceneIdentity != RenderEpoch())
+            throw std::invalid_argument("A shot needs the current Edit raster revision");
+        const auto layout = target->PresentationResolution();
+        if (view.CameraCutSerial != camera.CutSerial) {
+            view.Reset();
+            view.CameraCutSerial = camera.CutSerial;
+        }
+        auto frame = SceneRenderer::ProjectView(published, camera, layout.Scene.Allocation);
+        frame.FrameSeconds = elapsed.GetSeconds();
+        // Resolve only the preview's layout. No interaction or script authority.
+        overlay.ResolveSurface({glm::vec2(ViewportSize()),glm::vec2(layout.Output.Extent)},true);
+        SceneRenderer::Render(frame,view,target,
+            [this,&camera] { DrawWorld2D(camera.ViewProjection,false); },
+            [&] { if (!target->NeedsOutputComposition()) overlay.Draw(); });
+        // A deferred daylight upload can render the previous complete revision.
+        // Never label that result with a newer scene or its pick ownership.
+        if (view.DaylightRevision && view.DaylightRevision != published)
+            throw std::runtime_error("Waiting for the selected shot's daylight");
+    }
+
+    void Scene::DrawWorld2D(const glm::mat4 &matrix, bool debug)
     {
         Renderer2D::BeginScene(matrix);
-        DrawPhysics3D();
+        if (debug) DrawPhysics3D();
 
         // Draw sprites
 		{
@@ -1221,18 +1499,28 @@ namespace Hazel {
         return entity.GetComponent<SpriteRendererComponent>().Resolved.Data.get();
     }
 
-    void Scene::ValidateMeshes() const {
+    void Scene::ValidateMeshes(bool includeRendering, ImportedAssetAuditStats* stats) const {
         const auto meshes = m_Registry.view<const MeshRendererComponent>();
-        if (meshes.empty()) return;
+        if (meshes.empty()) {
+            if (includeRendering) ValidateRendering();
+            return;
+        }
         if (!m_Assets) throw std::runtime_error("Mesh assets require a project asset root");
-        // Binding validates each override. Share manifest and geometry checks only within this load.
-        ImportedAssetAudit audit(m_Assets->Root());
+        // Share accepted definitions only across these two synchronous passes.
+        // Each admission, including a retry, starts a fresh dependency audit.
+        ImportedAssetAudit audit(m_Assets->Root(), stats);
         for (auto handle : meshes)
             audit.Binding(m_Registry.get<MeshRendererComponent>(handle));
+        if (includeRendering) ValidateRendering(&audit);
     }
     void Scene::ValidateRendering() const
     {
+        ValidateRendering(nullptr);
+    }
+    void Scene::ValidateRendering(ImportedAssetAudit* audit) const
+    {
         m_Presentation.Validate();
+        ValidateRectLights();
         if(!m_Presentation.Environment.Asset.empty()) {
             if(!m_Assets)throw std::runtime_error("Environment requires project-owned prepared assets");
             AuditEnvironment(m_Assets->Root(),m_Presentation.Environment.Asset);
@@ -1288,15 +1576,18 @@ namespace Hazel {
             if (binding.Mesh.empty())
                 continue;
             SubmittedMesh transform;transform.SetWorld(GetWorldTransform(Entity(h,const_cast<Scene*>(this))));
-            auto mesh = ReadMeshAsset(m_Assets->Root(), binding.Mesh);
-            for (auto &slot : mesh.Definition.Slots)
-            {
-                auto override = binding.Materials.find(slot.ID);
-                auto material = ReadMaterial(Project::ResolveOwnedAsset(
-                    m_Assets->Root(),
-                    override == binding.Materials.end() ? slot.Material : override->second));
-                SceneRenderer::ValidateMaterial(material,m_Presentation);
-            }
+            auto validateSlots = [&](const MeshDefinition& mesh) {
+                for (const auto& slot : mesh.Slots) {
+                    const auto override = binding.Materials.find(slot.ID);
+                    const auto& path = override == binding.Materials.end() ? slot.Material : override->second;
+                    if (audit)
+                        SceneRenderer::ValidateMaterial(audit->Material(path), m_Presentation);
+                    else
+                        SceneRenderer::ValidateMaterial(ReadMaterial(Project::ResolveOwnedAsset(m_Assets->Root(), path)), m_Presentation);
+                }
+            };
+            if (audit) validateSlots(audit->VisitMesh(binding.Mesh));
+            else validateSlots(ReadMeshAsset(m_Assets->Root(), binding.Mesh).Definition);
         }
     }
     template <>
@@ -1305,6 +1596,7 @@ namespace Hazel {
     }
     template<> void Scene::OnComponentAdded<PointLightComponent>(Entity,PointLightComponent&) {}
     template<> void Scene::OnComponentAdded<SpotLightComponent>(Entity,SpotLightComponent&) {}
+    template<> void Scene::OnComponentAdded<RectLightComponent>(Entity,RectLightComponent&) {}
     template<> void Scene::OnComponentAdded<ReflectionProbeComponent>(Entity,ReflectionProbeComponent&) {}
     template<> void Scene::OnComponentAdded<JointAttachmentComponent>(Entity,JointAttachmentComponent&) {}
     template<> void Scene::OnComponentAdded<MeshRendererComponent>(Entity,MeshRendererComponent&) {}

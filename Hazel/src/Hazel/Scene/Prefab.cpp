@@ -89,6 +89,7 @@ std::string Prefab::Serialize(const std::filesystem::path &root, const Ref<Scene
     auto text = std::string("PrefabVersion: 3\nPrefabRoot: ") +
                 std::to_string(uint64_t(rootEntity.GetUUID())) + "\n" +
                 SceneSerializer(staged, root).SerializeText();
+    FileDocument::Admit(text.size());
     DocumentSchema::Scene(YAML::Load(text), true);
     return text;
 }

@@ -5,12 +5,8 @@
 #include <imgui.h>
 
 namespace Hazel {
-inline void DrawCameraExposure(CameraExposure& exposure, bool showMode = true)
+inline void DrawCameraMetering(CameraExposure& exposure)
 {
-    int mode = int(exposure.Mode);
-    if (showMode && PropertyUI::Combo("exposure-mode", "Exposure mode", mode, "Manual physical\0Automatic\0"))
-        exposure.Mode = ExposureMode(mode);
-    PropertyUI::SliderFloat("compensation", "Compensation (EV)", exposure.CompensationStops, -16, 16);
     if (exposure.Mode != ExposureMode::Automatic) return;
     PropertyUI::Checkbox("exposure-lock", "Lock adaptation", exposure.Locked);
     if (!ImGui::TreeNode("Advanced metering")) return;
@@ -30,5 +26,13 @@ inline void DrawCameraExposure(CameraExposure& exposure, bool showMode = true)
     PropertyUI::SliderFloat("brighten-rate", "Dark transition rate (1/s)", exposure.BrighteningRate, .01f, 30);
     PropertyUI::SliderFloat("darken-rate", "Bright transition rate (1/s)", exposure.DarkeningRate, .01f, 30);
     ImGui::TreePop();
+}
+inline void DrawCameraExposure(CameraExposure& exposure, bool showMode = true)
+{
+    int mode = int(exposure.Mode);
+    if (showMode && PropertyUI::Combo("exposure-mode", "Exposure mode", mode, "Manual physical\0Automatic\0"))
+        exposure.Mode = ExposureMode(mode);
+    PropertyUI::SliderFloat("compensation", "Compensation (EV)", exposure.CompensationStops, -16, 16);
+    DrawCameraMetering(exposure);
 }
 }

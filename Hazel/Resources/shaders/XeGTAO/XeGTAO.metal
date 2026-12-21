@@ -89,7 +89,8 @@ kernel void aoMip(constant AOConstants& c [[buffer(0)]],
 }
 inline void gtaoMain(constant AOConstants& c,
     texture2d<float> depth, texture2d<float, access::write> output,
-    texture2d<float, access::write> outputEdges, uint2 p, uint sliceCount, uint stepCount)
+    texture2d<float, access::write> outputEdges, texture2d<float, access::read> normals,
+    uint2 p, uint sliceCount, uint stepCount)
 {
     uint2 size(depth.get_width(),depth.get_height());
     if (any(p >= size)) return;
@@ -101,19 +102,33 @@ inline void gtaoMain(constant AOConstants& c,
     float4 e=edges(z,l,r,t,b);
     outputEdges.write(e,p);
     float2 uv=(float2(p)+.5f)/float2(size), texel=1/float2(size);
-    float3 center=viewPosition(uv,z,c);
-    float3 L=normalize(viewPosition(uv+float2(-1,0)*texel,l,c)-center);
-    float3 R=normalize(viewPosition(uv+float2(1,0)*texel,r,c)-center);
-    float3 T=normalize(viewPosition(uv+float2(0,1)*texel,t,c)-center);
-    float3 B=normalize(viewPosition(uv+float2(0,-1)*texel,b,c)-center);
-    float4 accepted=saturate(float4(e.x*e.z,e.z*e.y,e.y*e.w,e.w*e.x)+.01f);
-    float3 normal=accepted.x*cross(L,T)+accepted.y*cross(T,R)+accepted.z*cross(R,B)+accepted.w*cross(B,L);
-    normal=dot(normal,normal)>1e-12f?normalize(normal):float3(0,0,-1);
-    center=viewPosition(uv,z*.99999f,c);
+    // aoDepthHalf selects the lower-left full-resolution texel of each 2x2.
+    // Keep mip addressing on the AO grid, reconstruct rays at that texel's centre.
+    const bool halfRate = normals.get_width() != size.x;
+    const uint2 q = halfRate ? 2*p : p;
+    const float2 surfaceUV = halfRate ? uv - .25f*texel : uv;
+    const float4 encoded = normals.read(q);
+    // Hazel rows increase upwards. Rotate a direction into +Z-forward AO space.
+    float3 normal = (c.worldToView * float4(encoded.xyz * 2.f - 1.f, 0.f)).xyz;
+    float3 center=viewPosition(surfaceUV,z*.99999f,c);
     float3 view=c.quality.z?float3(0,0,-1):normalize(-center);
+    if (encoded.w > .5f && dot(normal,view) > 0.f) {
+        normal = normalize(normal);
+    } else {
+        // Interpolants can cancel or face away at a silhouette. Only there
+        // recover the hemisphere from depth, without flipping a smooth normal.
+        const float3 center = viewPosition(surfaceUV,z,c);
+        float3 L=normalize(viewPosition(surfaceUV+float2(-1,0)*texel,l,c)-center);
+        float3 R=normalize(viewPosition(surfaceUV+float2(1,0)*texel,r,c)-center);
+        float3 T=normalize(viewPosition(surfaceUV+float2(0,1)*texel,t,c)-center);
+        float3 B=normalize(viewPosition(surfaceUV+float2(0,-1)*texel,b,c)-center);
+        float4 accepted=saturate(float4(e.x*e.z,e.z*e.y,e.y*e.w,e.w*e.x)+.01f);
+        normal=accepted.x*cross(L,T)+accepted.y*cross(T,R)+accepted.z*cross(R,B)+accepted.w*cross(B,L);
+        normal=dot(normal,normal)>1e-12f?normalize(normal):float3(0,0,-1);
+    }
     const float radius=c.extentRadius.z*1.457f;
     const float invFalloff=1.f/(radius*c.extentRadius.w);
-    const float2 rayXY=uv*c.positionScaleBias.xy+c.positionScaleBias.zw;
+    const float2 rayXY=surfaceUV*c.positionScaleBias.xy+c.positionScaleBias.zw;
     const float pixelSize=length(viewPosition(uv+float2(texel.x,0),z,c)-viewPosition(uv,z,c));
     float screenRadius=radius/max(pixelSize,1e-8f);
     float visibility=saturate((10-screenRadius)/100)*.5f;
@@ -188,8 +203,9 @@ inline void gtaoMain(constant AOConstants& c,
 #define AO_MAIN_KERNEL(name, slices, steps) \
     kernel void name(constant AOConstants& c [[buffer(0)]], \
         texture2d<float> depth [[texture(0)]], texture2d<float, access::write> output [[texture(1)]], \
-        texture2d<float, access::write> outputEdges [[texture(2)]], uint2 p [[thread_position_in_grid]]) \
-    { gtaoMain(c,depth,output,outputEdges,p,slices,steps); }
+        texture2d<float, access::write> outputEdges [[texture(2)]], texture2d<float, access::read> normals [[texture(3)]], \
+        uint2 p [[thread_position_in_grid]]) \
+    { gtaoMain(c,depth,output,outputEdges,normals,p,slices,steps); }
 AO_MAIN_KERNEL(aoMainLow,1,2)
 AO_MAIN_KERNEL(aoMainMedium,2,2)
 AO_MAIN_KERNEL(aoMainHigh,3,3)

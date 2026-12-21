@@ -1,15 +1,48 @@
 #include "UIEditCommand.h"
 #include "Hazel/Assets/ProjectAssets.h"
 #include "Hazel/Project/Project.h"
+#include "Hazel/Scripting/ScriptEngine.h"
 #include "Hazel/Utils/UTF8.h"
 #include <cmath>
 #include <cstring>
 #include <stdexcept>
 namespace Hazel
 {
+bool ScriptEditValue::operator==(const ScriptEditValue& other) const
+{
+    if (ClassName != other.ClassName || Fields.size() != other.Fields.size())
+        return false;
+    for (const auto& [name, value] : Fields)
+    {
+        auto it = other.Fields.find(name);
+        if (it == other.Fields.end()) return false;
+        const auto& rhs = it->second;
+        using Data = std::array<uint8_t, 16>;
+        if (value.Field.Name != rhs.Field.Name || value.Field.Type != rhs.Field.Type ||
+            value.AssetReference != rhs.AssetReference || value.AssetID != rhs.AssetID ||
+            value.GetValue<Data>() != rhs.GetValue<Data>())
+            return false;
+    }
+    return true;
+}
+bool ScriptEditValue::ClearStoredEntityReference(const std::string& name)
+{
+    auto found = Fields.find(name);
+    if (found == Fields.end() || found->second.Field.Type != ScriptFieldType::Entity)
+        return false;
+    found->second.SetValue<uint64_t>(0);
+    return true;
+}
+bool ScriptEditValue::ChangeClass(const std::string& name, bool confirmed)
+{
+    if (name == ClassName || (!Fields.empty() && !confirmed)) return false;
+    ClassName = name;
+    Fields.clear();
+    return true;
+}
 namespace
 {
-const std::array<std::type_index, 26> UIHistoryComponents = {
+const std::array<std::type_index, 30> UIHistoryComponents = {
     typeid(UICanvasComponent),     typeid(UIRectComponent),          typeid(UILayoutComponent),
     typeid(UITextStyleComponent),  typeid(UINineSliceComponent),     typeid(UIButtonComponent),
     typeid(TextComponent),         typeid(SpriteRendererComponent),  typeid(UIRadioGroupComponent),
@@ -18,7 +51,22 @@ const std::array<std::type_index, 26> UIHistoryComponents = {
     typeid(UITooltipComponent),    typeid(UITextEntryComponent),     typeid(UIAppearanceComponent),
     typeid(TransformComponent),    typeid(CircleRendererComponent),  typeid(CameraComponent),
     typeid(MeshRendererComponent), typeid(DirectionalLightComponent),
-    typeid(PointLightComponent), typeid(SpotLightComponent), typeid(ReflectionProbeComponent)};
+    typeid(PointLightComponent), typeid(SpotLightComponent), typeid(ReflectionProbeComponent),
+    typeid(RectLightComponent), typeid(ScriptComponent), typeid(CharacterControllerComponent),
+    typeid(StaticCollider3DComponent)};
+// Additional scopes do not invalidate unrelated history when their components
+// are added or retired. The standard scope retains its existing guard set.
+bool Guards(UIEditValues::Scope scope, size_t index)
+{
+    switch (scope)
+    {
+    case UIEditValues::Scope::Script: return index == 27;
+    case UIEditValues::Scope::Controller: return index == 28;
+    case UIEditValues::Scope::ColliderFilter: return index == 29;
+    case UIEditValues::Scope::Standard: return index < 27;
+    }
+    return false;
+}
 void Strip(SpriteSource &source)
 {
     if (auto t = std::get_if<TextureSpriteSource>(&source))
@@ -67,6 +115,18 @@ template <class A, class B, class C, class F> void Fields(A &a, B &b, C &c, F f)
         throw std::runtime_error("UI component set changed; cancel/retry the edit");               \
     if (a.member)
 #define FIELD(member, field) f(a.member->field, b.member->field, c.member->field)
+    if (a.Target != b.Target || a.Target != c.Target)
+        throw std::runtime_error("Inspector scope changed during the edit");
+    COMPONENT(Script) { f(*a.Script, *b.Script, *c.Script); }
+    COMPONENT(Controller)
+    {
+        FIELD(Controller, FollowWithPrimaryCamera);
+        FIELD(Controller, OrbitFollowCamera);
+        FIELD(Controller, ShowDiagnostics);
+        FIELD(Controller, Mask);
+        FIELD(Controller, Category);
+    }
+    COMPONENT(ColliderFilter) { FIELD(ColliderFilter, Mask); FIELD(ColliderFilter, Category); }
     COMPONENT(Transform) {FIELD(Transform,Translation);FIELD(Transform,Rotation);FIELD(Transform,Scale);}
     COMPONENT(Light)
     {
@@ -76,6 +136,10 @@ template <class A, class B, class C, class F> void Fields(A &a, B &b, C &c, F f)
     }
     COMPONENT(Point) {FIELD(Point,Color);FIELD(Point,Intensity);FIELD(Point,Enabled);FIELD(Point,Range);FIELD(Point,CastShadows);FIELD(Point,ShadowResolution);}
     COMPONENT(Spot) {FIELD(Spot,Color);FIELD(Spot,Intensity);FIELD(Spot,Enabled);FIELD(Spot,Range);FIELD(Spot,InnerCone);FIELD(Spot,OuterCone);FIELD(Spot,CastShadows);FIELD(Spot,ShadowResolution);}
+    COMPONENT(Panel) {
+        FIELD(Panel, Color); FIELD(Panel, Intensity); FIELD(Panel, Enabled);
+        FIELD(Panel, Width); FIELD(Panel, Height); FIELD(Panel, NormalizePower); FIELD(Panel, CastShadows);
+    }
     COMPONENT(Probe)
     {
         FIELD(Probe, Environment); FIELD(Probe, Enabled); FIELD(Probe, InfluenceHalfSize);
@@ -204,6 +268,14 @@ size_t Storage(const std::string &v)
 {
     return v.capacity() + 1;
 }
+size_t Storage(const ScriptEditValue &value)
+{
+    size_t n = Storage(value.ClassName) + value.Fields.bucket_count() * sizeof(void*);
+    for (const auto& [name, field] : value.Fields)
+        n += sizeof(ScriptFieldMap::value_type) + 4 * sizeof(void*) + Storage(name) +
+             Storage(field.Field.Name) + Storage(field.AssetReference);
+    return n;
+}
 size_t Storage(const std::filesystem::path &v)
 {
     return (v.native().capacity() + 1) * sizeof(std::filesystem::path::value_type);
@@ -259,6 +331,7 @@ void Validate(Scene &scene, const UIEditValues &v, const UIEditValues &old)
         v.Light->Validate();
     if(v.Point)v.Point->Validate();
     if(v.Spot)v.Spot->Validate();
+    if(v.Panel)v.Panel->Validate();
     if(v.Probe)v.Probe->Validate();
     if(v.Mesh){v.Mesh->Validate();if(!v.Mesh->Mesh.empty()&&(!old.Mesh||!(*v.Mesh==*old.Mesh))){if(!scene.GetAssets())throw std::runtime_error("Open a project before assigning mesh assets");AuditMeshBinding(scene.GetAssets()->Root(),*v.Mesh);}}
     if(v.Transform){Finite(v.Transform->Translation);Finite(v.Transform->Rotation);Finite(v.Transform->Scale);}
@@ -389,6 +462,25 @@ void Write(Entity e, const UIEditValues &old, UIEditValues &next)
     {                                                                                              \
         auto &c = e.GetComponent<type>();
 #define FIELD(member, field) change(c.field, old.member->field, next.member->field)
+    COMPONENT(Script, ScriptComponent)
+        if (!Equal(*old.Script, *next.Script))
+        {
+            auto& fields = ScriptEngine::GetScriptFieldMap(e);
+            c.ClassName.swap(next.Script->ClassName);
+            fields.swap(next.Script->Fields);
+        }
+    }
+    COMPONENT(Controller, CharacterControllerComponent)
+        FIELD(Controller, FollowWithPrimaryCamera);
+        FIELD(Controller, OrbitFollowCamera);
+        FIELD(Controller, ShowDiagnostics);
+        FIELD(Controller, Mask);
+        FIELD(Controller, Category);
+    }
+    COMPONENT(ColliderFilter, StaticCollider3DComponent)
+        FIELD(ColliderFilter, Mask);
+        FIELD(ColliderFilter, Category);
+    }
     COMPONENT(Transform, TransformComponent) FIELD(Transform,Translation);FIELD(Transform,Rotation);FIELD(Transform,Scale);}
 COMPONENT(Light, DirectionalLightComponent) FIELD(Light, Color);
 FIELD(Light, Intensity);
@@ -396,6 +488,10 @@ FIELD(Light, Enabled);
 }
     COMPONENT(Point,PointLightComponent) FIELD(Point,Color);FIELD(Point,Intensity);FIELD(Point,Enabled);FIELD(Point,Range);FIELD(Point,CastShadows);FIELD(Point,ShadowResolution);}
     COMPONENT(Spot,SpotLightComponent) FIELD(Spot,Color);FIELD(Spot,Intensity);FIELD(Spot,Enabled);FIELD(Spot,Range);FIELD(Spot,InnerCone);FIELD(Spot,OuterCone);FIELD(Spot,CastShadows);FIELD(Spot,ShadowResolution);}
+    COMPONENT(Panel, RectLightComponent)
+        FIELD(Panel, Color); FIELD(Panel, Intensity); FIELD(Panel, Enabled);
+        FIELD(Panel, Width); FIELD(Panel, Height); FIELD(Panel, NormalizePower); FIELD(Panel, CastShadows);
+    }
     COMPONENT(Probe, ReflectionProbeComponent)
         FIELD(Probe, Environment); FIELD(Probe, Enabled); FIELD(Probe, InfluenceHalfSize);
         FIELD(Probe, ProjectionOffset); FIELD(Probe, ProjectionHalfSize); FIELD(Probe, BlendDistance); FIELD(Probe, BakeResolution);
@@ -527,9 +623,30 @@ UIEditValues Merge(const UIEditValues &start, const UIEditValues &end, const UIE
     return next;
 }
 } // namespace
-UIEditValues UIEditValues::Capture(Entity e)
+UIEditValues UIEditValues::Capture(Entity e, Scope scope)
 {
     UIEditValues v;
+    v.Target = scope;
+    switch (scope)
+    {
+    case Scope::Script:
+        if (e.HasComponent<ScriptComponent>())
+            v.Script = ScriptEditValue{e.GetComponent<ScriptComponent>().ClassName,
+                                       ScriptEngine::GetScriptFieldMap(e)};
+        return v;
+    case Scope::Controller:
+        if (e.HasComponent<CharacterControllerComponent>())
+            v.Controller = e.GetComponent<CharacterControllerComponent>();
+        return v;
+    case Scope::ColliderFilter:
+        if (e.HasComponent<StaticCollider3DComponent>())
+        {
+            const auto& c = e.GetComponent<StaticCollider3DComponent>();
+            v.ColliderFilter = ColliderFilterEditValue{c.Category, c.Mask};
+        }
+        return v;
+    case Scope::Standard: break;
+    }
 #define CAPTURE(type, member)                                                                      \
     if (e.HasComponent<type>())                                                                    \
     v.Set(e.GetComponent<type>())
@@ -539,6 +656,7 @@ UIEditValues UIEditValues::Capture(Entity e)
     CAPTURE(DirectionalLightComponent, Light);
     CAPTURE(PointLightComponent, Point);
     CAPTURE(SpotLightComponent, Spot);
+    CAPTURE(RectLightComponent, Panel);
     CAPTURE(ReflectionProbeComponent, Probe);
     CAPTURE(CameraComponent,Camera);
     CAPTURE(UICanvasComponent, Canvas);
@@ -598,7 +716,9 @@ UIEditCommand::UIEditCommand(Scene &scene, uint64_t entity, std::string name, UI
     m_Before.StripResources();
     m_After.StripResources();
     auto e = scene.GetEntityByUUID(entity);
-    for(size_t i=0;i<UIHistoryComponents.size();++i)m_ComponentVersions[i]=scene.GetAuthoringComponentVersion(entity,UIHistoryComponents[i]);
+    for (size_t i = 0; i < UIHistoryComponents.size(); ++i)
+        if (Guards(m_Before.Target, i))
+            m_ComponentVersions[i] = scene.GetAuthoringComponentVersion(entity, UIHistoryComponents[i]);
     while (e)
     {
         if (m_Guards.size() >= Scene::MaxDepth)
@@ -624,7 +744,7 @@ Entity UIEditCommand::Target(Scene &scene, bool cancelling) const
         return e;
     const auto& types=UIHistoryComponents;
     for (size_t i = 0; i < types.size(); ++i)
-        if (scene.GetAuthoringComponentVersion(m_Entity, types[i]) != m_ComponentVersions[i])
+        if (Guards(m_Before.Target, i) && scene.GetAuthoringComponentVersion(m_Entity, types[i]) != m_ComponentVersions[i])
             throw std::runtime_error(
                 "UI component was removed/replaced; clear obsolete history and retry");
     for (auto [id, version] : m_Guards)
@@ -652,7 +772,7 @@ void UIEditCommand::Reconcile(const std::vector<HistoryRestore>& mappings) noexc
 }
 void UIEditCommand::Check(Scene &scene) const
 {
-    auto current = UIEditValues::Capture(Target(scene));
+    auto current = UIEditValues::Capture(Target(scene), m_Before.Target);
     // Commit/previews may coexist with unrelated native field changes.
     (void)Merge(m_Before, m_After, current, true);
 }
@@ -665,6 +785,13 @@ void UIEditCommand::Publish(Scene &scene, const UIEditValues &current, UIEditVal
                             bool cancelling) const
 {
     auto e = Target(scene, cancelling);
+    if (current.Target != UIEditValues::Scope::Standard)
+    {
+        // Script data and 3D filtering do not change hierarchy, layout or
+        // resources. Only the checked fields are swapped, after allocation.
+        Write(e, current, next);
+        return;
+    }
     auto preserveGenerated = [](const SpriteSource &live, const SpriteSource &a, const SpriteSource &b) {
         if (!Equal(a, b) && Generated(live))
             throw std::invalid_argument("Generated native images cannot enter history; assign a file asset natively first");
@@ -730,7 +857,7 @@ bool UIEditCommand::Preview(Scene &scene, const UIEditValues &sampleBefore, UIEd
         proposed.StripResources();
         if(proposed.Text)proposed.Text->Spans=Text::NormalizeSpans(proposed.Text->Text,proposed.Text->Spans);
         Check(scene);
-        auto current = UIEditValues::Capture(Target(scene));
+        auto current = UIEditValues::Capture(Target(scene), m_Before.Target);
         // Preserve fields changed elsewhere since the last sample, unless this
         // sample explicitly edits that same field (then reject rather than overwrite).
         auto next = Merge(sampleBefore, proposed, current, false);
@@ -764,12 +891,12 @@ bool UIEditCommand::Preview(Scene &scene, const UIEditValues &sampleBefore, UIEd
 }
 void UIEditCommand::Apply(Scene &scene, bool undo)
 {
-    auto current = UIEditValues::Capture(Target(scene));
+    auto current = UIEditValues::Capture(Target(scene), m_Before.Target);
     Publish(scene, current, Merge(m_Before, m_After, current, undo));
 }
 void UIEditCommand::Cancel(Scene &scene)
 {
-    auto current = UIEditValues::Capture(Target(scene, true)), before = m_Before, after = m_After,
+    auto current = UIEditValues::Capture(Target(scene, true), m_Before.Target), before = m_Before, after = m_After,
          subset = current;
     // Restore only unchanged-lifetime components. Native retirement/replacement
     // takes precedence; unrelated fields and newly authored components survive.
@@ -781,6 +908,9 @@ void UIEditCommand::Cancel(Scene &scene)
         after.member.reset();                                                                      \
         subset.member.reset();                                                                     \
     }
+    KEEP(Script, ScriptComponent, 27);
+    KEEP(Controller, CharacterControllerComponent, 28);
+    KEEP(ColliderFilter, StaticCollider3DComponent, 29);
     KEEP(Transform,TransformComponent,18);
     KEEP(Circle,CircleRendererComponent,19);
     KEEP(Camera,CameraComponent,20);
@@ -789,6 +919,7 @@ void UIEditCommand::Cancel(Scene &scene)
     KEEP(Point, PointLightComponent, 23);
     KEEP(Spot, SpotLightComponent, 24);
     KEEP(Probe, ReflectionProbeComponent, 25);
+    KEEP(Panel, RectLightComponent, 26);
     KEEP(Canvas, UICanvasComponent, 0);
     KEEP(Rect, UIRectComponent, 1);
     KEEP(Flow, UILayoutComponent, 2);
@@ -812,6 +943,9 @@ void UIEditCommand::Cancel(Scene &scene)
 #define RESTORE(member)                                                                            \
     if (restored.member)                                                                           \
     next.member = std::move(restored.member)
+    RESTORE(Script);
+    RESTORE(Controller);
+    RESTORE(ColliderFilter);
     RESTORE(Transform);
     RESTORE(Circle);
     RESTORE(Camera);
@@ -820,6 +954,7 @@ void UIEditCommand::Cancel(Scene &scene)
     RESTORE(Point);
     RESTORE(Spot);
     RESTORE(Probe);
+    RESTORE(Panel);
     RESTORE(Canvas);
     RESTORE(Rect);
     RESTORE(Flow);

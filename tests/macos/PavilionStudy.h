@@ -16,7 +16,6 @@
 #include <chrono>
 #include <cmath>
 #include <fstream>
-#include <glad/glad.h>
 #include <iomanip>
 #include <numeric>
 #include <sstream>
@@ -102,7 +101,7 @@ inline void PavilionStudy(const std::filesystem::path& output, const Hazel::Ref<
         spec.Height = spec.Width * 9 / 16;
     }
     spec.Attachments = {FramebufferTextureFormat::RGBA32F, FramebufferTextureFormat::RED_INTEGER,
-        metal ? FramebufferTextureFormat::DEPTH32F : FramebufferTextureFormat::Depth};
+        FramebufferTextureFormat::DEPTH32F};
     const auto target = Framebuffer::Create(spec);
     scene->OnRuntimeStart();
     struct StopScene {
@@ -164,18 +163,12 @@ inline void PavilionStudy(const std::filesystem::path& output, const Hazel::Ref<
     if (spatial && !metal)
         throw std::runtime_error("Spatial reconstruction study requires Metal");
     double submissionMilliseconds = 0;
-    auto draw = [&](SceneRenderView& view, GLuint query = 0, float dt = 1.f / 30) {
+    auto draw = [&](SceneRenderView& view, float dt = 1.f / 30) {
         const auto start = std::chrono::steady_clock::now();
         target->Bind();
-        if (metal) target->Clear(scene->Presentation().Background);
-        else {
-            RenderCommand::SetClearColor(scene->Presentation().Background);
-            RenderCommand::Clear();
-        }
+        target->Clear(scene->Presentation().Background);
         target->ClearAttachment(1, -1);
-        if (query) glBeginQuery(GL_TIME_ELAPSED, query);
         scene->OnUpdateRuntime(dt, &view, target);
-        if (query) glEndQuery(GL_TIME_ELAPSED);
         submissionMilliseconds = std::chrono::duration<double,std::milli>(
             std::chrono::steady_clock::now() - start).count();
         if (!scene->RenderError().empty())
@@ -229,7 +222,7 @@ inline void PavilionStudy(const std::filesystem::path& output, const Hazel::Ref<
         auto average = CreateRef<FramebufferReadback>();
         average->Color.resize(size_t(spec.Width) * spec.Height, glm::vec4(0));
         for (unsigned n = 0; n < samples; ++n) {
-            const auto image = draw(view, 0, n == 0 ? 1.f / 30 : 0.f);
+            const auto image = draw(view, n == 0 ? 1.f / 30 : 0.f);
             if (view.Temporal.Phase != n + 1)
                 throw std::runtime_error("Supersampling repeated a jitter phase");
             for (size_t pixel = 0; pixel < average->Color.size(); ++pixel)
@@ -252,8 +245,8 @@ inline void PavilionStudy(const std::filesystem::path& output, const Hazel::Ref<
             auto collect = [&](double time, float dt) {
                 track.Apply(camera, baseline, time);
                 SceneRenderView sampled;
-                draw(sampled, 0, dt);
-                return sampled.Temporal.Previous;
+                draw(sampled, dt);
+                return SceneRenderer::ProjectView(scene->PublishedRenderScene(), sampled.Temporal.Previous.Camera, {spec.Width, spec.Height});
             };
             for (const auto& site : sites)
                 CapturePavilionSilhouette(output, site, spec, target, collect, capture);
@@ -276,7 +269,7 @@ inline void PavilionStudy(const std::filesystem::path& output, const Hazel::Ref<
             if (reference) {
                 track.Apply(camera,baseline,site.Time);
                 draw(view);
-                fixed = view.Temporal.Previous;
+                fixed = SceneRenderer::ProjectView(scene->PublishedRenderScene(), view.Temporal.Previous.Camera, {spec.Width, spec.Height});
                 if (fixed.Meshes.empty()) throw std::runtime_error("Reference has no submitted geometry");
                 fixed.Presentation.TemporalAA = false;
                 // Off-centre references use the authored optical axis and fixed AO noise.
@@ -490,7 +483,7 @@ inline void PavilionStudy(const std::filesystem::path& output, const Hazel::Ref<
         }
         for (unsigned n = 0; n <= unsigned(track.Duration() * 20) + 8; ++n) {
             track.Apply(camera, baseline, n / 20.);
-            const auto image = draw(view, 0, .05f);
+            const auto image = draw(view, .05f);
             if (n > 0 && view.Temporal.Phase == 1) {
                 ++resets;
                 std::cout << "PAVILION_HISTORY_RESET time=" << n / 20. << '\n';
@@ -569,13 +562,9 @@ inline void PavilionStudy(const std::filesystem::path& output, const Hazel::Ref<
         transform.Rotation = original.Rotation + glm::vec3(0, shot.Yaw * eased, 0);
     };
     if (selection == "benchmark") {
-        struct Query {
-            GLuint ID = 0;
-            ~Query() { if (ID) glDeleteQueries(1, &ID); }
-        } query;
-        if (!metal) glGenQueries(1, &query.ID);
+
         std::ofstream csv(output / "passes.csv");
-        csv << "shot,sample,serial,draws,gl_elapsed_ms,local_cull_ms,forward_ms,csm_ms,spot_ms,point_ms,"
+        csv << "shot,sample,serial,draws,local_cull_ms,forward_ms,csm_ms,spot_ms,point_ms,"
                "ao_ms,taa_resolve_ms,bloom_ms,exposure_ms,dof_ms,shutter_ms,lens_ms,cpu_submit_ms\n";
         const bool benchmarkTrack = !FileSystem::GetEnvironmentPath("HAZEL_PAVILION_BENCHMARK_TRACK").empty();
         std::optional<RuntimeCameraTour> track;
@@ -621,15 +610,14 @@ inline void PavilionStudy(const std::filesystem::path& output, const Hazel::Ref<
                 if (track) track->Apply(entity, baseline, starts[id] + (int(n) - 6) / 30.);
                 else place(entity, original, tour[id - 1], float(n) / 95);
                 const auto before = RenderCommand::GetDrawSubmissionCount();
-                const auto image = draw(view, query.ID);
+                const auto image = draw(view);
                 const auto draws = RenderCommand::GetDrawSubmissionCount() - before;
-                GLuint64 ns = 0;
-                if (query.ID) glGetQueryObjectui64v(query.ID, GL_QUERY_RESULT, &ns);
+
                 if (n < 6) continue;
                 const auto& local = *view.LocalMetrics;
                 auto total = [](const auto& array) { return std::accumulate(array.begin(), array.end(), 0.0); };
                 const auto& ao = view.AmbientTiming->Milliseconds;
-                csv << id << ',' << n - 6 << ',' << image->Serial << ',' << draws << ',' << double(ns) / 1e6
+                csv << id << ',' << n - 6 << ',' << image->Serial << ',' << draws
                     << ',' << local.CullMilliseconds << ',' << local.ForwardMilliseconds << ',' << local.ShadowMilliseconds
                     << ',' << local.SpotShadowMilliseconds << ',' << local.PointShadowMilliseconds
                     << ',' << (view.AmbientTiming->Valid ? ao[0] + ao[1] + ao[2] + ao[3] : 0)

@@ -18,7 +18,7 @@ static void UIStyleSessionChecks(const Ref<Project> &project)
         Check(live->GetEntityByUUID(500).GetComponent<UIAppearanceComponent>().Overrides == 0,
               "Managed reset did not remove presence");
         auto value = live->GetUITextEntry(500);
-        live->OnUpdateRuntime(0);
+        RunNativeSceneTick(live, 0);
         Check(owner->GetFieldValue<bool>("Changed") && live->GetUIStyle(500).Variant == "Control" &&
                   live->GetUITextEntry(500) == value,
               "Managed style assignment changed text/runtime control state");

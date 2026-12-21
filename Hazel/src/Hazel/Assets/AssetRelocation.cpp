@@ -1,4 +1,5 @@
 #include "hzpch.h"
+#include "Hazel/Core/FileDocument.h"
 #include "AssetRelocation.h"
 #include "AssetData.h"
 #include "Hazel/Animation/SkeletalGraph.h"
@@ -258,6 +259,20 @@ void RelocateAsset(const fs::path& assetRoot, const fs::path& from, const fs::pa
         else if (auto bytes = RelocateDocumentReferences(it->path(), from, to, relative, root))
             changed.emplace(relative, std::move(*bytes));
     }
+    // Spliced references bypass the codecs. Check before deriving accepted hashes
+    // or creating any journal entry. WriteImportText checks the changed manifests.
+    for (const auto& [path, bytes] : changed)
+    {
+        const auto ext = path.extension();
+        size_t limit = FileDocument::MaximumBytes;
+        if (ext == ".hmat" || ext == ".hstyle" || ext == ".hfont" || ext == ".henv") limit = 65536;
+        else if (ext == ".hskgraph") limit = 1024 * 1024;
+        else if (ext == ".hmesh") limit = 4 * 1024 * 1024;
+        try { FileDocument::Admit(bytes.size(), limit); }
+        catch (const std::runtime_error& error) {
+            throw std::runtime_error(path.generic_u8string() + ": " + error.what());
+        }
+    }
     for (const auto& path : manifests)
         if (auto bytes = RelocateImportReferences(root, path, from, to, changed))
             changed.emplace(path, std::move(*bytes));
@@ -275,6 +290,7 @@ void RelocateAsset(const fs::path& assetRoot, const fs::path& from, const fs::pa
             if (auto bytes = RelocateDocumentReferences(sibling, from, to, {}, root))
             {
                 Descriptor(root, sibling);
+                FileDocument::Admit(bytes->size(), 8 * 1024 * 1024);
                 changed.emplace(sibling, std::move(*bytes));
             }
         }

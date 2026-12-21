@@ -1,5 +1,6 @@
 #include "hzpch.h"
 #include <set>
+#include <map>
 #include "Geometry.h"
 #include <cmath>
 #include <cstring>
@@ -19,21 +20,43 @@ bool Near(float x, float y)
 {
     return std::abs(x - y) <= .0001f;
 }
-MeshBounds Bounds(const GeometryData &d, const MeshPrimitive &p)
+MeshBounds Bounds(const GeometryData &d, const MeshPrimitive &p, bool *validTriangles = nullptr)
 {
-    Require(p.IndexCount && p.FirstIndex <= d.Indices.size() &&
+    Require(p.IndexCount && (!validTriangles || p.IndexCount % 3 == 0) &&
+                p.FirstIndex <= d.Indices.size() &&
                 p.IndexCount <= d.Indices.size() - p.FirstIndex,
             "Primitive index range is invalid");
     MeshBounds b;
     b.Min = glm::vec3(std::numeric_limits<float>::max());
     b.Max = -b.Min;
-    for (size_t i = p.FirstIndex; i < size_t(p.FirstIndex) + p.IndexCount; ++i)
-    {
+    auto include = [&](size_t i) {
         auto index = d.Indices[i];
         Require(index < d.Vertices.size(), "Geometry vertex index is invalid");
         auto v = d.Vertices[index].Position;
         b.Min = glm::min(b.Min, v);
         b.Max = glm::max(b.Max, v);
+        return v;
+    };
+    const size_t end = size_t(p.FirstIndex) + p.IndexCount;
+    if (validTriangles)
+    {
+        // Validate has checked triangle alignment. Keep the original error
+        // priority by checking every index and the bounds before reporting area.
+        bool valid = true;
+        for (size_t i = p.FirstIndex; i < end; i += 3)
+        {
+            const auto v0 = include(i);
+            const auto v1 = include(i + 1);
+            const auto v2 = include(i + 2);
+            const auto cross = glm::cross(v1 - v0, v2 - v0);
+            valid &= glm::dot(cross, cross) > 1e-20f;
+        }
+        *validTriangles = valid;
+    }
+    else
+    {
+        for (size_t i = p.FirstIndex; i < end; ++i)
+            include(i);
     }
     return b;
 }
@@ -166,7 +189,8 @@ void GeometryData::Validate() const
                     !(p.Attributes & ~(MeshUV0 | MeshColor0 | MeshUV1 | MeshTangentUV1)) &&
                     (!(p.Attributes & MeshTangentUV1) || (p.Attributes & MeshUV1)),
                 "Invalid geometry primitive/slot contract");
-        auto actual = ::Hazel::Bounds(*this, p);
+        bool validTriangles;
+        auto actual = ::Hazel::Bounds(*this, p, &validTriangles);
         Require(actual == p.Bounds, "Geometry primitive bounds disagree with vertices");
         next += p.IndexCount;
         if (!i)
@@ -176,13 +200,7 @@ void GeometryData::Validate() const
             total.Min = glm::min(total.Min, actual.Min);
             total.Max = glm::max(total.Max, actual.Max);
         }
-        for (size_t j = p.FirstIndex; j < next; j += 3)
-        {
-            auto a = Vertices[Indices[j]].Position, b = Vertices[Indices[j + 1]].Position,
-                 c = Vertices[Indices[j + 2]].Position;
-            auto cross = glm::cross(b - a, c - a);
-            Require(glm::dot(cross, cross) > 1e-20f, "Degenerate geometry triangle is unsupported");
-        }
+        Require(validTriangles, "Degenerate geometry triangle is unsupported");
     }
     Require(next == Indices.size() && total == Bounds, "Geometry coverage/bounds are invalid");
 }
@@ -272,15 +290,31 @@ GeometryData DecodeGeometry(std::string_view bytes)
     r.At = 104;
     d.Bounds.Min = r.Vec<3>();
     d.Bounds.Max = r.Vec<3>();
+    // Counts, stride, section boundaries and checksum are verified above.
+    // Decode the fixed-width little-endian fields without a range branch per
+    // component. Never overlay the file with a potentially padded MeshVertex.
     d.Vertices.resize(vc);
     for (auto &v : d.Vertices)
     {
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+        float fields[18];
+        const size_t bytesPerVertex = version >= 2 ? 72 : 64;
+        std::memcpy(fields, bytes.data() + r.At, bytesPerVertex);
+        r.At += bytesPerVertex;
+        v.Position = {fields[0], fields[1], fields[2]};
+        v.Normal = {fields[3], fields[4], fields[5]};
+        v.Tangent = {fields[6], fields[7], fields[8], fields[9]};
+        v.UV = {fields[10], fields[11]};
+        v.Color = {fields[12], fields[13], fields[14], fields[15]};
+        if (version >= 2) v.UV1 = {fields[16], fields[17]};
+#else
         v.Position = r.Vec<3>();
         v.Normal = r.Vec<3>();
         v.Tangent = r.Vec<4>();
         v.UV = r.Vec<2>();
         v.Color = r.Vec<4>();
         if (version >= 2) v.UV1 = r.Vec<2>();
+#endif
         if (version == 3)
         {
             for (int i = 0; i < 4; ++i)
@@ -289,8 +323,13 @@ GeometryData DecodeGeometry(std::string_view bytes)
         }
     }
     d.Indices.resize(ic);
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+    std::memcpy(d.Indices.data(), bytes.data() + r.At, ic * sizeof(uint32_t));
+    r.At += ic * sizeof(uint32_t);
+#else
     for (auto &i : d.Indices)
         i = r.U32();
+#endif
     d.Primitives.resize(pc);
     for (auto &p : d.Primitives)
     {
@@ -324,14 +363,80 @@ void GeometryData::LoadSkeletalPayload()
     Clips = DecodeSkeletalLibrary(SkeletalBytes);
     Skeleton = Clips.front().Animation;
 }
-GeometryData DeformGeometry(const GeometryData &source, const std::vector<glm::mat4> &pose)
+static std::vector<glm::mat4> SkinPalette(const SkeletalAnimation& rig, const std::vector<glm::mat4>& pose)
 {
-    Require(source.Skeleton && pose.size() == source.Skeleton->Info().Tracks,
-        "Geometry and skeletal pose are incompatible");
+    Require(pose.size() == rig.Info().Tracks, "Geometry and skeletal pose are incompatible");
     std::vector<glm::mat4> palette;
-    for (const auto &joint : source.Skeleton->Info().Joints)
-        palette.push_back(pose[joint.Track] * joint.InverseBind);
+    palette.reserve(rig.Info().Joints.size());
+    for (const auto& joint : rig.Info().Joints)
+    {
+        const auto matrix = pose.at(joint.Track) * joint.InverseBind;
+        for (int c=0;c<4;++c) for (int r=0;r<4;++r)
+            Require(std::isfinite(matrix[c][r]), "Nonfinite skin palette");
+        palette.push_back(matrix);
+    }
+    return palette;
+}
 
+SkinEnvelope::SkinEnvelope(const GeometryData& source) : Source(&source), Rig(source.Skeleton)
+{
+    source.Validate();
+    Require(bool(Rig), "Skin bounds require a rig");
+    for (const auto& part : source.Primitives)
+    {
+        std::map<unsigned,MeshBounds> boxes;
+        for (unsigned k=0;k<part.IndexCount;++k)
+        {
+            const auto& v=source.Vertices[source.Indices[part.FirstIndex+k]];
+            double sum=0;
+            for (int i=0;i<4;++i) if (v.Weights[i]>0)
+            {
+                auto& box=boxes.try_emplace(v.Joints[i], MeshBounds{v.Position,v.Position}).first->second;
+                box.Min=glm::min(box.Min,v.Position);
+                box.Max=glm::max(box.Max,v.Position);
+                sum+=v.Weights[i];
+            }
+            WeightError=std::max(WeightError,float(std::abs(sum-1.)));
+        }
+        Sections.emplace_back(boxes.begin(),boxes.end());
+    }
+}
+
+SkinPose::SkinPose(std::shared_ptr<const SkinEnvelope> envelope, const std::vector<glm::mat4>& model)
+    : Envelope(std::move(envelope)), Palette(SkinPalette(*Envelope->Rig,model))
+{
+    Bounds={glm::vec3(INFINITY),glm::vec3(-INFINITY)};
+    Sections.reserve(Envelope->Sections.size());
+    // Positive influences place each vertex inside the union's convex hull.
+    // Allow for the actual weight sum and cancellation in the affine transform.
+    for (const auto& section : Envelope->Sections)
+    {
+        MeshBounds box{glm::vec3(INFINITY),glm::vec3(-INFINITY)};
+        glm::vec3 scale(0);
+        for (const auto& [id,b] : section)
+        {
+            const auto& m=Palette.at(id);
+            const auto mid=(b.Max+b.Min)*.5f, radius=(b.Max-b.Min)*.5f;
+            glm::vec3 center=m*glm::vec4(mid,1);
+            const glm::mat3 absolute(glm::abs(glm::vec3(m[0])),glm::abs(glm::vec3(m[1])),glm::abs(glm::vec3(m[2])));
+            const auto extent=absolute*radius;
+            scale=glm::max(scale,absolute*(glm::abs(mid)+radius)+glm::abs(glm::vec3(m[3])));
+            box.Min=glm::min(box.Min,center-extent);
+            box.Max=glm::max(box.Max,center+extent);
+        }
+        const auto pad=(Envelope->WeightError+32*std::numeric_limits<float>::epsilon())*(scale+glm::vec3(1));
+        box.Min-=pad;
+        box.Max+=pad;
+        for (int k=0;k<3;++k)
+            Require(std::isfinite(box.Min[k]) && std::isfinite(box.Max[k]), "Nonfinite skin bounds");
+        Sections.push_back(box);
+        Bounds.Min=glm::min(Bounds.Min,box.Min);
+        Bounds.Max=glm::max(Bounds.Max,box.Max);
+    }
+}
+
+static GeometryData ApplySkin(const GeometryData& source,const std::vector<glm::mat4>& palette)
+{
     GeometryData posed;
     posed.Mesh = source.Mesh;
     posed.Vertices = source.Vertices;
@@ -365,6 +470,19 @@ GeometryData DeformGeometry(const GeometryData &source, const std::vector<glm::m
     posed.UpdateBounds();
     return posed;
 }
+GeometryData DeformGeometry(const GeometryData& source,const std::vector<glm::mat4>& model)
+{
+    Require(bool(source.Skeleton), "Missing skin rig");
+    return ApplySkin(source,SkinPalette(*source.Skeleton,model));
+}
+
+std::shared_ptr<const GeometryData> SkinPose::CPU(const GeometryData& source) const
+{
+    Require(&source==Envelope->Source && source.Skeleton==Envelope->Rig,"Stale skin topology");
+    std::call_once(m_Once,[&]{ m_CPU=std::make_shared<GeometryData>(ApplySkin(source,Palette)); });
+    return m_CPU;
+}
+
 GeometryData ReadGeometry(const std::filesystem::path &file)
 {
     return DecodeGeometry(ReadAssetBytes(file, GeometryByteLimit));

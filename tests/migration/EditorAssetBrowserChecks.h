@@ -64,7 +64,7 @@ void AssetBrowserWorkflow()
             std::cout<<"Mixed library "<<(m_PerfFrame==75?"stationary":"scroll")<<" p50/p95 ms "
                      <<m_PerfSamples[29]<<"/"<<m_PerfSamples[56]<<" retained preview payload "
                      <<MaterialPreview::ResidentImageBytes()<<'\n';
-            Check(MaterialPreview::ResidentImageBytes()<=48u*160*160*4,"Preview payload limit exceeded");
+            Check(MaterialPreview::ResidentImageBytes()<=MaterialPreview::PayloadBudget,"Preview payload limit exceeded");
         }
         if (m_PerfFrame==150) browser.Restore(".","",0,80);
         m_PerfPrevious=now;

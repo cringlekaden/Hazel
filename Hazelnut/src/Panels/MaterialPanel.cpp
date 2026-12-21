@@ -80,6 +80,7 @@ void MaterialPanel::BeginCreate(const std::filesystem::path &folder, bool duplic
 {
     if (!CanEdit())
         return;
+    m_Duplicate=duplicate;
     m_CreateValues = duplicate && m_Document ? m_Document->Draft() : MaterialDefinition{};
     if (duplicate)
         m_CreateValues.Name += " copy";
@@ -162,7 +163,7 @@ void MaterialPanel::Properties()
                     m_Assets, m_Pickers[i]);
 
         auto &preview = m_Previews[i];
-        if (preview.Source != texture.Image)
+        if (preview.Source != texture.Image || preview.Epoch != m_Assets->Epoch())
             preview = {};
         if (slot == MaterialTexture::Normal && (!texture.Image.empty() || showInactive))
             PropertyUI::DragFloat("normal", "Normal scale", value.NormalScale, .01f, -16, 16);
@@ -216,7 +217,7 @@ void MaterialPanel::Properties()
                         preview = {texture.Image, Texture2D::Create(
                             Project::ResolveOwnedAsset(m_Assets->Root(), texture.Image)
                                 .generic_u8string(),
-                            TextureSpecification::ImGuiFile())};
+                            TextureSpecification::ImGuiFile()), m_Assets->Epoch()};
                     const auto &image = preview.Image;
                     if (const auto* storage = image->GetCookedStorage(); storage && ImGui::TreeNode("Texture diagnostics"))
                     {
@@ -328,6 +329,12 @@ void MaterialPanel::Properties()
     }
     try
     {
+        if (ImGui::IsKeyPressed(ImGuiKey_Escape,false) && m_Focused) {
+            if (m_Document->Active() && activity.Item && ImGui::GetActiveID()==activity.Item)
+                ImGui::ClearActiveID();
+            m_Document->Finish(true);
+            return;
+        }
         if (activity.Changed)
         {
             m_Document->Preview(std::move(value));
@@ -337,8 +344,6 @@ void MaterialPanel::Properties()
             (activity.Committed || (!ImGui::IsAnyItemActive() &&
                                     !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId))))
             m_Document->Finish();
-        if (ImGui::IsKeyPressed(ImGuiKey_Escape))
-            m_Document->Finish(true);
     }
     catch (const std::exception &e)
     {
@@ -355,6 +360,8 @@ void MaterialPanel::Render(bool editable)
     if (ImGui::BeginPopupModal("Create material", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
     {
         ImGui::BeginDisabled(!editable);
+        if (m_Duplicate)
+            ImGui::TextWrapped("Duplicate the current draft, including unsaved changes. Textures stay shared. No slot changes.");
         PropertyUI::Text("destination", "Project .hmat", m_Destination);
         PropertyUI::Text("name", "Name", m_CreateValues.Name);
         PropertyUI::Help("Metallic and roughness maps require scene-referred presentation.");
@@ -404,15 +411,16 @@ void MaterialPanel::Render(bool editable)
         ImGui::TextColored(PropertyUI::Emerald,"Shared material");
         ImGui::SameLine();
         ImGui::TextDisabled("%s", Dirty() ? "Unsaved changes" : "Saved");
-        PropertyUI::Help(Name().c_str());
-        ImGui::TextWrapped("%s",m_Document->Draft().Name.c_str());
+        ImGui::TextWrapped("%s",Name().c_str());
+        ImGui::TextWrapped("Save updates every user. For one object, choose Make local copy in Mesh Renderer.");
         ImGui::BeginDisabled(!editable || (GuardPending && GuardPending()));
         if (PropertyUI::PrimaryButton("Save"))
             Save();
-        ImGui::SameLine();
+        PropertyUI::WrapButton("Duplicate...");
         if (ImGui::Button("Duplicate..."))
             BeginCreate(m_Document->Reference().parent_path(), true);
-        ImGui::SameLine();
+        PropertyUI::Help("Duplicate the current draft without assigning a slot.");
+        PropertyUI::WrapButton("Revert");
         if (ImGui::Button("Revert") && ReplaceDocument)
         {
             auto path = m_Document->File().Path();

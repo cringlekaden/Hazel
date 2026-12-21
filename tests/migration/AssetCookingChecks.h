@@ -12,12 +12,21 @@ inline void AssetCookingChecks()
     Check(AssetHash(std::string(1000000, 'a')) ==
               "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0",
           "SHA256 multiblock vector");
+    Check(AssetSHA256(nullptr,0)==AssetSHA256("",0),"SHA256 empty input");
+    bool invalidDigest=false;
+    try { (void)AssetSHA256(nullptr,1); }
+    catch (const std::runtime_error&) { invalidDigest=true; }
+    Check(invalidDigest,"SHA256 null payload accepted");
     GeometryData data;
     data.Mesh = 17;
     data.Vertices.resize(3);
     data.Vertices[1].Position = {1, 0, 0};
     data.Vertices[2].Position = {0, 1, 0};
-    data.Indices = {0, 1, 2};
+    data.Vertices[1].Normal = {0, 1, 0};
+    data.Vertices[1].Tangent = {0, 0, -1, -1};
+    data.Vertices[1].Color = {.13f, .25f, .77f, .83f};
+    data.Vertices[1].UV = {-.25f, 2.f};
+    data.Indices = {2, 0, 1};
     data.Primitives.push_back({42, 0, 3, 0, {}});
     data.UpdateBounds();
     auto bytes = EncodeGeometry(data);
@@ -94,9 +103,21 @@ inline void AssetCookingChecks()
     corrupt = bytes;
     corrupt[16] = 0;
     rejects([&] { DecodeGeometry(corrupt); });
-    data.Indices[2] = 1;
+    // Exercise semantic validation behind a *valid* file checksum, including
+    // an unaligned input and the last word of the fixed-width index block.
+    const std::string unaligned = "x" + expanded;
+    Check(EncodeGeometry(DecodeGeometry(std::string_view(unaligned).substr(1))) == expanded,
+          "Geometry decode depended on address alignment");
+    for (unsigned index : {0u, 3u}) {
+        auto invalid = bytes;
+        invalid[128 + 3 * 64 + 2 * 4] = char(index);
+        auto digest = AssetSHA256(invalid.data() + 128, invalid.size() - 128);
+        std::copy(digest.begin(), digest.end(), invalid.begin() + 72);
+        rejects([&] { DecodeGeometry(invalid); });
+    }
+    data.Indices[2] = 0;
     rejects([&] { EncodeGeometry(data); });
-    data.Indices[2] = 2;
+    data.Indices[2] = 1;
     data.Vertices[0].Normal.x = 1;
     rejects([&] { EncodeGeometry(data); });
     MaterialDefinition material;

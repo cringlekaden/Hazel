@@ -9,7 +9,7 @@
 #include <algorithm>
 
 namespace Hazel {
-CA::MetalLayer* AttachMetalLayer(GLFWwindow* window, MTL::Device* device) {
+std::shared_ptr<CA::MetalLayer> AttachMetalLayer(GLFWwindow* window, MTL::Device* device) {
     @autoreleasepool {
         if (![NSThread isMainThread]) throw std::logic_error("Metal surfaces require the main thread");
         NSWindow* native=glfwGetCocoaWindow(window);
@@ -23,10 +23,19 @@ CA::MetalLayer* AttachMetalLayer(GLFWwindow* window, MTL::Device* device) {
         layer.wantsExtendedDynamicRangeContent=NO;
         CGColorSpaceRef color=CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
         layer.colorspace=color; CGColorSpaceRelease(color);
+        // QuartzCore changes this set on drawable retirement threads.
+        // Keep its allocations resident without publishing the mutable set
+        // to queue validation. Each submission declares its own texture.
+        if (!layer.residencySet) throw std::runtime_error("CAMetalLayer residency set unavailable");
+        [layer.residencySet requestResidency];
+        std::shared_ptr<CA::MetalLayer> owner(
+            reinterpret_cast<CA::MetalLayer*>((__bridge_retained void*)layer), [](CA::MetalLayer* raw) {
+                CAMetalLayer* held=(__bridge_transfer CAMetalLayer*)(void*)raw;
+                [held.residencySet endResidency];
+            });
         native.contentView.wantsLayer=YES;
         native.contentView.layer=layer;
-        // Transfer exactly one retain to MetalContext's C++ SharedPtr.
-        return reinterpret_cast<CA::MetalLayer*>((__bridge_retained void*)layer);
+        return owner;
     }
 }
 void DetachMetalLayer(GLFWwindow* window, CA::MetalLayer* layer) {

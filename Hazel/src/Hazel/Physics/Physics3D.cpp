@@ -1,5 +1,6 @@
 #include "hzpch.h"
-#include "Physics3D.h"
+#include "BodyAdmission.h"
+#include <spdlog/fmt/fmt.h>
 
 #include <Jolt/Jolt.h>
 #include <Jolt/Core/Factory.h>
@@ -638,9 +639,14 @@ namespace Hazel {
         return float(std::clamp(m_Remainder / Interval, 0., 1.));
     }
 
-    PhysicsWorld3D::PhysicsWorld3D()
+    static void EnsureRegistration()
     {
         static Registration registration;
+    }
+
+    PhysicsWorld3D::PhysicsWorld3D()
+    {
+        EnsureRegistration();
         m_Impl = std::make_unique<Impl>();
         m_Impl->System.Init(MaxBodies, 0, MaxBodies, 1024, m_Impl->BroadLayers, m_Impl->Pairs, m_Impl->Pairs);
         m_Impl->Contacts.Trajectories = &m_Impl->Trajectories;
@@ -677,11 +683,10 @@ namespace Hazel {
         return true;
     }
 
-    std::string PhysicsWorld3D::AddBody(UUID id, const StaticCollider3DComponent& collider, const glm::mat4& world)
+    static std::string PrepareBodyShape(const StaticCollider3DComponent& collider, const glm::mat4& world,
+                                        JPH::ShapeRefC& shape, std::vector<PhysicsWorld3D::Line>* lines)
     {
-        if (!uint64_t(id) || m_Impl->Statics.count(id) || m_Impl->Probes.count(id))
-            return "Invalid or duplicate collider identity";
-        if (!IsRigid(world))
+        if (!PhysicsWorld3D::IsRigid(world))
             return "Static collider requires a rigid transform. Author box dimensions or hull points instead of scale.";
         if (unsigned(collider.Layer) > unsigned(CollisionLayer3D::Sensor))
             return "Unknown collision layer";
@@ -702,11 +707,10 @@ namespace Hazel {
             return "Dynamic mass must be positive, damping nonnegative and gravity finite";
         if (moving && !ValidTrack(collider.Translation, glm::vec3(world[3])))
             return "Kinematic track endpoints must be within 8192 m of origin and travel at most 3.2 m per tick";
-        JPH::ShapeRefC shape;
-        std::vector<Line> lines;
+        EnsureRegistration();
         auto addLine = [&](glm::vec3 a, glm::vec3 b) {
-            if (collider.ShowShape)
-                lines.push_back({glm::vec3(world * glm::vec4(a, 1)), glm::vec3(world * glm::vec4(b, 1))});
+            if (lines && collider.ShowShape)
+                lines->push_back({glm::vec3(world * glm::vec4(a, 1)), glm::vec3(world * glm::vec4(b, 1))});
         };
         if (collider.Primitive != Primitive3D::Box)
         {
@@ -717,7 +721,7 @@ namespace Hazel {
             if (!std::isfinite(half) || (capsule && half <= 0)) return "Capsule half-cylinder height must be positive";
             if (capsule) shape = new JPH::CapsuleShape(half, collider.Radius);
             else shape = new JPH::SphereShape(collider.Radius);
-            if (collider.ShowShape)
+            if (lines && collider.ShowShape)
                 for (unsigned plane = 0; plane < 3; ++plane)
                     for (int i = 0; i < 32; ++i)
                     {
@@ -764,12 +768,12 @@ namespace Hazel {
                 points.push_back(ToJolt(point));
             }
             auto cooked = JPH::ConvexHullShapeSettings(points, 0.0f).Create();
-            if (cooked.HasError()) return cooked.GetError().c_str();
+            if (cooked.HasError()) return std::string("Hull: ") + cooked.GetError().c_str() + ". Use four or more non-coplanar points.";
             shape = cooked.Get();
             const auto& hull = static_cast<const JPH::ConvexHullShape&>(*shape);
             if (hull.GetNumFaces() < 4 || !std::isfinite(hull.GetVolume()) || hull.GetVolume() <= 0)
                 return "Convex hull requires non-coplanar points";
-            if (collider.ShowShape)
+            if (lines && collider.ShowShape)
                 for (JPH::uint face = 0; face < hull.GetNumFaces(); ++face)
                 {
                     std::array<JPH::uint, StaticCollider3DComponent::MaxHullPoints> indices{};
@@ -782,6 +786,28 @@ namespace Hazel {
                 }
         }
 
+        if (dynamic && shape->GetInnerRadius() < ContactTravel)
+            return fmt::format("Dynamic inner radius {:.5g} m is below {:.2f} m. Increase the shape dimensions or use a static collider.",
+                               shape->GetInnerRadius(), ContactTravel);
+        return {};
+    }
+
+    std::string AssessBody(const StaticCollider3DComponent& collider, const glm::mat4& world)
+    {
+        JPH::ShapeRefC shape;
+        return PrepareBodyShape(collider, world, shape, nullptr);
+    }
+
+    std::string PhysicsWorld3D::AddBody(UUID id, const StaticCollider3DComponent& collider, const glm::mat4& world)
+    {
+        if (!uint64_t(id) || m_Impl->Statics.count(id) || m_Impl->Probes.count(id))
+            return "Invalid or duplicate collider identity";
+        JPH::ShapeRefC shape;
+        std::vector<Line> lines;
+        auto error = PrepareBodyShape(collider, world, shape, &lines);
+        if (!error.empty()) return error;
+        const bool dynamic = collider.Motion == BodyMotion3D::Dynamic;
+        const bool moving = collider.Motion == BodyMotion3D::Kinematic || collider.Translation.TravelTicks != 0;
         const auto rot = glm::normalize(glm::quat_cast(glm::mat3(world)));
         JPH::BodyCreationSettings settings(shape, WorldPoint(glm::vec3(world[3])), {rot.x, rot.y, rot.z, rot.w},
                                            dynamic ? JPH::EMotionType::Dynamic : moving ? JPH::EMotionType::Kinematic : JPH::EMotionType::Static, JPH::ObjectLayer(collider.Layer));
@@ -791,8 +817,6 @@ namespace Hazel {
         settings.mRestitution = collider.Restitution;
         if (dynamic)
         {
-            if (shape->GetInnerRadius() < ContactTravel)
-                return "Alpha dynamic solids require an inner radius of at least 0.05 m";
             settings.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
             settings.mMassPropertiesOverride.mMass = collider.Mass;
             settings.mLinearDamping = collider.LinearDamping;

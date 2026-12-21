@@ -1,8 +1,123 @@
 // Included inside EditorWorkflowSmoke: exercise the actual document/save/runtime owner.
+void InspectorSafetyChecks()
+{
+    auto& editor = m_Editor;
+    auto& owner = *editor.m_Authoring;
+    editor.NewScene();
+    owner.m_ActiveDocument = EditorDocument::Scene;
+    auto scene = editor.m_EditorScene;
+    auto& history = owner.m_SceneHistory;
+    scene->OnViewportResize(640,480);
+    auto camera = scene->CreateEntity("Pilot no-op");
+    auto& lens = camera.AddComponent<CameraComponent>();
+    lens.Primary = false;
+    lens.Camera.SetPerspective(glm::radians(45.f), .1f, 100.f);
+    camera.GetComponent<TransformComponent>().Translation.z = 4.25f;
+    const auto cameraID = camera.GetUUID();
+    auto& panel = editor.m_SceneHierarchyPanel;
+    panel.SetSelectedEntity(camera);
+    const auto path = m_Directory / "AuthoringProject/Assets/Scenes/inspector-safety.hazel";
+    editor.m_EditorScenePath = path;
+    Check(editor.SaveScene(), "Save Pilot fixture");
+    const auto baseline = owner.SceneText(), original = Read(path);
+    const auto navigation = editor.m_NavigationCamera.GetViewMatrix();
+    editor.InspectCamera(cameraID, true);
+    Check(editor.m_BeforePilot && editor.WriteCamera(cameraID), "Unmoved Pilot Apply");
+    editor.ExitCamera();
+    Check(!history.Operations() && !history.Dirty(owner.SceneText()) && owner.SceneText() == baseline &&
+          editor.SaveScene() && Read(path) == original, "Pilot no-op changed bytes, signed zeros or history");
+    editor.InspectCamera(cameraID, true);
+    editor.m_NavigationCamera.Fly({0,0}, {1,0,0}, .00001f, 1);
+    Check(editor.WriteCamera(cameraID), "Small Pilot motion failed");
+    editor.ExitCamera();
+    const auto moved = owner.SceneText();
+    Check(editor.m_NavigationCamera.GetViewMatrix() == navigation &&
+          moved != baseline && history.Operations() == 1 && history.UndoName() == "Align camera" &&
+          history.Undo(*scene) && owner.SceneText() == baseline &&
+          history.Redo(*scene) && owner.SceneText() == moved &&
+          history.Undo(*scene) && !history.Dirty(owner.SceneText()), "Small Pilot motion lost Undo or Redo");
+    editor.InspectCamera(cameraID, true);
+    editor.m_NavigationCamera.Orbit({4,2});
+    editor.ExitCamera();
+    Check(history.CanRedo() && owner.SceneText() == baseline, "Discarded Pilot changed the draft");
+    auto restored = scene->GetEntityByUUID(cameraID);
+    restored.GetComponent<TransformComponent>().Rotation = {.1f,-.2f,.3f};
+    const auto rolled = owner.SceneText();
+    editor.InspectCamera(cameraID, true);
+    Check(editor.m_BeforePilot && editor.WriteCamera(cameraID) && owner.SceneText() == rolled &&
+          history.CanRedo(), "Unchanged rolled Pilot lost its exact rotation or redo branch");
+    editor.ExitCamera();
+    std::cout << "PASS Pilot no-op, exact save, small move, Undo/Redo and discard\n";
+
+    auto actor = scene->CreateEntity("Stored overrides");
+    const auto actorID = actor.GetUUID();
+    actor.AddComponent<CharacterControllerComponent>();
+    actor.AddComponent<ScriptComponent>().ClassName = "Unavailable.Inspector";
+    auto& fields = ScriptEngine::GetScriptFieldMap(actor);
+    fields["Target"].Field = {ScriptFieldType::Entity, "Target"};
+    fields["Target"].SetValue<uint64_t>(cameraID);
+    fields["Speed"].Field = {ScriptFieldType::Float, "Speed"};
+    fields["Speed"].SetValue<float>(4.5f);
+    fields["Zero"].Field = {ScriptFieldType::Int, "Zero"};
+    fields["Null"].Field = {ScriptFieldType::Entity, "Null"};
+    auto floor = scene->CreateEntity("Floor");
+    floor.AddComponent<StaticCollider3DComponent>();
+    panel.SetSelectedEntity(actor);
+    history.Clear();
+    const auto initial = owner.SceneText();
+    Check(editor.SaveScene() && !history.Dirty(initial), "Save typed Script field fixture");
+    UIInspectorEditing inspector;
+    using Scope = UIEditValues::Scope;
+    auto edit = [&](Entity target, const UIEditValues& before, UIEditValues proposed) {
+        return inspector.Edit(*scene, &history, target.GetUUID(), "Inspector", before,
+                              std::move(proposed), {}, 0);
+    };
+    const auto script = UIEditValues::Capture(actor, Scope::Script);
+    for (const auto* target : {"Regression.Player", ""})
+    {
+        auto proposed = script;
+        Check(!proposed.Script->ChangeClass(target, false) && proposed.Same(script) &&
+              edit(actor, script, proposed) && owner.SceneText() == initial && !history.CanUndo(),
+              "Cancelled class change wrote authored values or history");
+        Check(proposed.Script->ChangeClass(target, true) && edit(actor, script, proposed) &&
+              history.Operations() == 1 && actor.GetComponent<ScriptComponent>().ClassName == target &&
+              fields.empty(), "Class and typed overrides were not one edit");
+        Check(history.Undo(*scene) && owner.SceneText() == initial && history.Redo(*scene) &&
+              fields.empty() && history.Undo(*scene) && !history.Dirty(owner.SceneText()) &&
+              script.Same(UIEditValues::Capture(actor, Scope::Script)), "Class Undo/Redo lost field data");
+    }
+    auto cleared = script;
+    Check(cleared.Script->ClearStoredEntityReference("Target") && edit(actor, script, cleared) &&
+          fields.at("Target").GetValue<uint64_t>() == 0 && history.Undo(*scene) &&
+          script.Same(UIEditValues::Capture(actor, Scope::Script)), "Missing class recovery lost fields");
+    auto controller = UIEditValues::Capture(actor, Scope::Controller);
+    auto follow = controller;
+    follow.Controller->FollowWithPrimaryCamera = true;
+    Check(edit(actor, controller, follow), "Controller follow did not apply");
+    auto mask = follow;
+    mask.Controller->Mask = 0x80000001u;
+    auto filter = UIEditValues::Capture(floor, Scope::ColliderFilter), changed = filter;
+    changed.ColliderFilter->Mask = 1;
+    Check(edit(actor, follow, mask) && edit(floor, filter, changed) && history.Operations() == 3 &&
+          floor.GetComponent<StaticCollider3DComponent>().Mask == 1 &&
+          actor.GetComponent<CharacterControllerComponent>().Mask == 0x80000001u &&
+          history.Undo(*scene) && history.Undo(*scene) &&
+          follow.Same(UIEditValues::Capture(actor, Scope::Controller)) &&
+          history.Undo(*scene) && owner.SceneText() == initial, "Collision filter Undo lost follow or prior mask");
+    Check(editor.SaveScene() && editor.OpenScene(path), "Save and reopen unavailable script");
+    auto reopened = editor.m_EditorScene->GetEntityByUUID(actorID);
+    Check(reopened && UIEditValues::Capture(reopened, Scope::Script).Same(script) &&
+          ScriptEngine::GetScriptFieldMap(reopened).at("Target").GetValue<uint64_t>() == uint64_t(cameraID) &&
+          !ScriptEngine::GetScriptFieldMap(reopened).count("Absent"),
+          "Reopen changed absent, explicit zero, null, numeric or UUID override");
+    std::cout << "PASS Script class and None, Cancel, exact field map Undo/Redo, save/reopen, controller and collider masks\n";
+}
+
 void HistoryWorkflowChecks()
 {
     auto &e=m_Editor;auto &a=*e.m_Authoring;
     const auto original=e.m_EditorScenePath;
+    InspectorSafetyChecks();
     e.NewScene();auto scene=e.m_EditorScene;scene->OnViewportResize(640,480);auto &panel=e.m_SceneHierarchyPanel;
     Check(panel.AddUI(0),"History owner canvas creation failed");auto canvas=panel.GetSelectedEntity();
     Check(panel.AddUI(4), "Measured menu stack preset failed"); auto menu=panel.GetSelectedEntity();

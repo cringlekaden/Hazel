@@ -1,0 +1,33 @@
+PrefabVersion: 3
+PrefabRoot: 9673138091374006898
+SceneVersion: 3
+Scene: Imported model
+Presentation:
+  Mode: DisplayReferred
+  Background: [0.0100228256, 0.0100228256, 0.0100228256, 1]
+Entities:
+  - Entity: 9673138091374006898
+    Relationship:
+      Parent: 0
+      Order: 0
+    TagComponent:
+      Tag: Imported model
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+  - Entity: 4959647599156774182
+    Relationship:
+      Parent: 9673138091374006898
+      Order: 0
+    TagComponent:
+      Tag: Node 1
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Reference/Ring_v1/meshes/3fc83490dd436277.hmesh
+      Materials:
+        []

@@ -105,6 +105,7 @@ class DocumentHistory
     {
         return m_Document;
     }
+    uint64_t Revision() const;
     size_t Operations() const
     {
         return m_Entries.size();
@@ -129,7 +130,6 @@ class DocumentHistory
     };
     void Reconcile(DocumentCommand &command) noexcept;
     void Check(Scene &scene) const;
-    uint64_t Revision() const;
     std::deque<Entry> m_Entries;
     Scope<DocumentCommand> m_Transaction;
     uint64_t m_Document = 0, m_Base = 1, m_Next = 1, m_Save = 1;

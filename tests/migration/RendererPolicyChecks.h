@@ -5,90 +5,65 @@
 #include "Hazel/Core/Resources.h"
 #include "Hazel/Core/UUID.h"
 #include "Hazel/Project/RendererRequestsSerializer.h"
+
 namespace Hazel {
     static void RendererPolicyChecks() {
         BackendAvailability available;
         available.Metal = true;
         BackendAvailability unavailable;
         unavailable.MetalReason = "Test platform lacks Metal 4";
-        for (const auto& support : {available, unavailable}) {
-            Check(RendererPolicy::SelectBackend(RendererBackend::Automatic, {}, support) ==
-                      (support.Metal ? RendererBackend::Metal : RendererBackend::OpenGL),
-                  "Automatic did not honor platform/device availability");
-            Check(RendererPolicy::SelectBackend(RendererBackend::Metal, RendererBackend::OpenGL, support) == RendererBackend::OpenGL,
-                  "CLI OpenGL did not override project Metal request");
-            Check(RendererPolicy::SelectBackend(RendererBackend::OpenGL, RendererBackend::Automatic, support) ==
-                      (support.Metal ? RendererBackend::Metal : RendererBackend::OpenGL),
-                  "CLI Automatic did not override project OpenGL");
+        for (const auto request : {RendererBackend::Automatic, RendererBackend::Metal}) {
+            Check(RendererPolicy::SelectBackend(request, {}, available) == RendererBackend::Metal,
+                  "Native renderer selection failed");
+            Check(RendererPolicy::SelectBackend(request, {}, unavailable) == RendererBackend::Unavailable,
+                  "Unsupported request selected a renderer");
+            Check(RendererPolicy::SelectBackend(RendererBackend::OpenGL, request, available) ==
+                      RendererBackend::Unavailable,
+                  "Standalone selection remapped a retired project request");
         }
-        Check(RendererPolicy::SelectBackend(RendererBackend::OpenGL, RendererBackend::Metal, available) == RendererBackend::Metal,
-              "CLI Metal did not override project OpenGL");
-        bool unsupported = false;
-        try { RendererPolicy::SelectBackend(RendererBackend::Metal, {}, unavailable); }
-        catch (const std::exception& e) { unsupported = std::string(e.what()).find("--opengl") != std::string::npos; }
-        Check(unsupported, "Unsupported explicit Metal request silently fell back or lacked a remedy");
+        Check(RendererPolicy::BackendFailure(RendererBackend::Metal, unavailable).find(unavailable.MetalReason) !=
+                  std::string::npos, "Explicit native request lost its availability reason");
+        Check(RendererPolicy::ParseBackendOption("--metal") == RendererBackend::Metal &&
+                  RendererPolicy::ParseBackendOption("--automatic") == RendererBackend::Automatic,
+              "Native CLI options did not parse");
+        const auto rejects = [](auto&& action) {
+            try { action(); }
+            catch (const std::exception&) { return true; }
+            return false;
+        };
+        Check(rejects([] { RendererPolicy::ParseBackendOption("--opengl"); }) &&
+                  rejects([] { EditorRendererLaunch::Read({"Hazelnut", "--opengl"}); }) &&
+                  rejects([] { EditorRendererLaunch::Read({"Hazelnut", "--metal", "--automatic"}); }) &&
+                  rejects([] { EditorRendererLaunch::Read({"Hazelnut", "--renderer=metal"}); }) &&
+                  rejects([] { EditorRendererLaunch::Read({"Hazelnut", "--project"}); }),
+              "Retired or malformed CLI requests were accepted");
+
         RendererCapabilities caps;
+        caps.Metal = true;
         caps.MaxTextureSlots = 16;
-        const auto selected = RendererPolicy::Resolve(
-            RendererPolicy::Settings({}, DebugOutputRequest::Enabled), caps);
+        const auto selected = RendererPolicy::Resolve(RendererPolicy::Settings({}), caps);
         Check(selected.Requested.TextureSlots == 32 && selected.Effective.TextureSlots == 16 &&
-                  selected.Requested.PreferShaderBinaries &&
-                  !selected.Effective.PreferShaderBinaries &&
-                  selected.Requested.EnableDebugOutput && !selected.Effective.EnableDebugOutput &&
-                  !selected.TextureReason.empty() && !selected.ShaderReason.empty() &&
-                  !selected.DebugReason.empty(),
-              "4.1/HD4000 policy lost requests, fallback or limitation reasons");
+                  !selected.TextureReason.empty(), "Batch policy lost its device limit");
         RuntimeRendererRequests small;
-        small.Backend = RendererBackend::OpenGL;
         small.TextureSlots = 2;
-        small.VSync = false;
-        small.ShaderLoading = ShaderLoadingRequest::GLSLCompatibility;
-        Check(!RendererPolicy::RestartReason(small, selected, caps, RendererBackend::OpenGL).empty(),
+        Check(!RendererPolicy::RestartReason(small, selected, caps, RendererBackend::Automatic).empty(),
               "Different batch policy did not require restart");
-        auto same = small;
-        same.TextureSlots = 16;
-        Check(RendererPolicy::RestartReason(same, selected, caps, RendererBackend::OpenGL).empty(),
-              "Equivalent effective GPU policies required unnecessary recreation");
-        caps.MaxTextureSlots = 32;
-        caps.ShaderBinaries = true;
-        caps.DebugOutput = true;
-        const auto binary = RendererPolicy::Resolve(RendererPolicy::Settings({}), caps);
-        Check(binary.Effective.PreferShaderBinaries &&
-                  !RendererPolicy::RestartReason(same, binary, caps, RendererBackend::OpenGL).empty(),
-              "Forced compatibility did not distinguish loaded binary policy");
+        small.TextureSlots = 16;
+        small.Backend = RendererBackend::Metal;
+        Check(RendererPolicy::RestartReason(small, selected, caps, RendererBackend::Automatic).empty(),
+              "Equivalent native policies required unnecessary recreation");
         for (auto slots : {0u, 1u, 33u, UINT32_MAX}) {
             auto bad = small;
             bad.TextureSlots = slots;
-            bool rejected = false;
-            try {
-                RendererPolicy::Settings(bad);
-            } catch (const std::exception &) {
-                rejected = true;
-            }
-            Check(rejected, "Invalid portable batch request accepted");
+            Check(rejects([&] { RendererPolicy::Settings(bad); }), "Invalid batch request accepted");
         }
-        auto bad = small;
-        bad.ShaderLoading = ShaderLoadingRequest(99);
-        bool rejected = false;
-        try {
-            RendererPolicy::Settings(bad);
-        } catch (const std::exception &) {
-            rejected = true;
-        }
-        Check(rejected, "Unknown renderer path accepted");
         caps.MaxTextureSlots = 1;
-        rejected = false;
-        try {
-            RendererPolicy::Resolve({}, caps);
-        } catch (const std::exception &) {
-            rejected = true;
-        }
-        Check(rejected, "Unusable capability record produced a textured effective path");
+        Check(rejects([&] { RendererPolicy::Resolve({}, caps); }),
+              "Unusable capability record produced a textured effective path");
 
         const auto prior = Resources::Get();
         const auto active = Project::GetActive();
-        const auto root =
-            std::filesystem::temp_directory_path() /
+        const auto root = std::filesystem::temp_directory_path() /
             std::filesystem::u8path("hazel renderer-é-" + std::to_string(uint64_t(UUID())));
         Resources::Configure({root, root, root / "data"});
         struct Cleanup {
@@ -102,103 +77,94 @@ namespace Hazel {
         } cleanup{root, prior};
         std::filesystem::create_directories(root / "Assets");
         auto project = CreateRef<Project>();
-        auto &config = project->GetConfig();
-        config.Name = "Renderer requests";
+        auto& config = project->GetConfig();
+        config.Name = "Policy Probe";
         config.ScriptProject = "PolicyProbe";
         config.AssetDirectory = "Assets";
         config.StartScene = "Start.hazel";
         config.ScriptModulePath = "Policy.dll";
-        config.Rendering = small;
         const auto path = root / "Policy.hproj";
-        const auto text = ProjectSerializer(project).SerializeText();
-        FileSystem::WriteNewFile(path, text);
-        auto loaded = Project::LoadCandidate(path);
-        Check(loaded && loaded->GetRendererRequests().Backend == RendererBackend::OpenGL && loaded->GetRendererRequests().TextureSlots == 2 &&
-                  !loaded->GetRendererRequests().VSync &&
-                  loaded->GetRendererRequests().ShaderLoading ==
-                      ShaderLoadingRequest::GLSLCompatibility &&
-                  Project::GetActive() == active && text.find("Vendor") == std::string::npos &&
-                  text.find("Effective") == std::string::npos,
-              "Portable requests did not round-trip independently of active project/device "
-              "observations");
-        auto legacy = YAML::Load(text);
-        legacy["Project"].remove("Rendering");
-        YAML::Emitter old;
-        old << legacy;
-        FileSystem::WriteNewFile(root / "Legacy.hproj", old.c_str());
-        const auto legacyProject = Project::LoadCandidate(root / "Legacy.hproj");
-        Check(legacyProject && legacyProject->GetRendererRequests().Backend == RendererBackend::Automatic && !legacyProject->GetConfig().Rendering &&
-                  legacyProject->GetRendererRequests().TextureSlots == 32 &&
-                  ProjectSerializer(legacyProject).SerializeText().find("Rendering") ==
-                      std::string::npos,
-              "Reading/saving an unstamped rendering policy invented portable settings");
-        for (const auto &broken :
-             {"{Version: 1, Backend: Vulkan}", "{Version: 2}", "{Version: 1, HDR: true}", "{Version: 1, TextureSlots: 1}",
-              "{Version: 1, TextureSlots: -1}", "{Version: 1, ShaderLoading: Vulkan}"}) {
-            auto future = YAML::Load(text);
-            future["Project"]["Rendering"] = YAML::Load(broken);
-            YAML::Emitter out;
-            out << future;
+        config.Rendering = RendererRequestsSerializer::Read(YAML::Load(
+            "{Version: 1, Backend: OpenGL, ShaderLoading: GLSLCompatibility, VSync: false, TextureSlots: 2}"));
+        const auto original = ProjectSerializer(project).SerializeText();
+        FileSystem::WriteNewFile(path, original);
+        DocumentLoadReport report;
+        auto loaded = Project::LoadCandidate(path, &report);
+        Check(loaded && RendererPolicy::RequiresMigration(loaded->GetRendererRequests()) &&
+                  loaded->GetRendererRequests().TextureSlots == 2 && !loaded->GetRendererRequests().VSync &&
+                  !report.Problems.empty() && FileDocument::Read(path) == original,
+              "Version 1 read lost policy or changed source");
+        Check(ProjectSerializer(loaded).SerializeText() == original,
+              "Ordinary save serialization discarded the unresolved Version 1 request");
+        const auto preview = EditorRendererLaunch::Read({"Hazelnut", "--project", path.generic_u8string()});
+        Check(preview.Project == path && preview.LegacyPreview && preview.Backend == RendererBackend::OpenGL &&
+                  preview.Settings.TextureSlots == 32 && FileDocument::Read(path) == original,
+              "Editor legacy preview applied retired settings or wrote the source");
+        const auto compatible = RendererRequestsSerializer::Read(YAML::Load("{Version: 1, TextureSlots: 4}"));
+        const auto shaderOnly = RendererRequestsSerializer::Read(YAML::Load(
+            "{Version: 1, Backend: Metal, ShaderLoading: GLSLCompatibility}"));
+        Check(!RendererPolicy::RequiresMigration(compatible) && RendererPolicy::Settings(compatible).TextureSlots == 4 &&
+                  RendererPolicy::RequiresMigration(shaderOnly) &&
+                  rejects([&] { RendererPolicy::Settings(shaderOnly); }),
+              "Version 1 compatibility policy lost native slots or ignored a retired shader path");
+
+        auto migrated = RuntimeRendererRequests{};
+        migrated.VSync = loaded->GetRendererRequests().VSync;
+        loaded->GetConfig().Rendering = migrated;
+        const auto text = ProjectSerializer(loaded).SerializeText();
+        FileDocument descriptor;
+        descriptor.Open(path, true);
+        descriptor.Save(text, root / "recovery" / "rendering-v1");
+        const auto converted = Project::LoadCandidate(path);
+        Check(converted && converted->GetRendererRequests().Version == 2 &&
+                  converted->GetRendererRequests().Backend == RendererBackend::Automatic &&
+                  !converted->GetRendererRequests().VSync &&
+                  FileDocument::Read(descriptor.Backup()) == original &&
+                  text.find("TextureSlots") == std::string::npos && text.find("ShaderLoading") == std::string::npos,
+              "Version 2 migration lost VSync, backup bytes or wrote obsolete settings");
+
+        config.Rendering.reset();
+        const auto unstamped = root / "Unstamped.hproj";
+        FileSystem::WriteNewFile(unstamped, ProjectSerializer(project).SerializeText());
+        const auto defaults = Project::LoadCandidate(unstamped);
+        Check(defaults && !defaults->GetConfig().Rendering &&
+                  defaults->GetRendererRequests().Backend == RendererBackend::Automatic,
+              "Unstamped rendering did not use native Automatic");
+        for (const auto* broken : {"{Version: 1, Backend: Vulkan}", "{Version: 1, TextureSlots: -1}",
+                                   "{Version: 1, ShaderLoading: Vulkan}", "{Version: 2}", "{Version: 3}",
+                                   "{Version: 2, Backend: OpenGL, VSync: true}",
+                                   "{Version: 2, Backend: Metal, VSync: false, TextureSlots: 4}"}) {
+            auto bad = YAML::Load(text);
+            bad["Project"]["Rendering"] = YAML::Load(broken);
             const auto file = root / "Rejected.hproj";
-            FileSystem::WriteFileAtomically(file, [&](auto &stream) { stream << out.c_str(); });
-            const auto original = FileDocument::Read(file);
-            DocumentLoadReport report;
+            const auto bytes = YAML::Dump(bad);
+            FileSystem::WriteFileAtomically(file, [&](auto& stream) { stream << bytes; });
             Check(!Project::LoadCandidate(file, &report) && !report.Error.empty() &&
-                      FileDocument::Read(file) == original && Project::GetActive() == active,
-                  "Unsupported/malformed rendering schema changed source or active project");
+                      FileDocument::Read(file) == bytes && Project::GetActive() == active,
+                  "Malformed rendering settings changed source or the active project");
         }
+
         std::string diagnostic;
         auto prefs = EditorPreferences::Load(diagnostic);
         prefs.VSync = true;
-        prefs.DebugOutput = DebugOutputRequest::Disabled;
         prefs.Save();
         EditorState state(true, "fixture");
-        state.Session.LastProject = (root / "Legacy.hproj").generic_u8string();
+        state.Session.LastProject = path.generic_u8string();
         state.SaveSession();
         const auto prefBytes = FileDocument::Read(EditorPreferences::Location());
         const auto sessionBytes = FileDocument::Read(Resources::Get().UserData / "session.yaml");
-        const auto explicitPolicy =
-            EditorRendererLaunch::Read({"Hazelnut", "--project", path.generic_u8string()});
-        Check(explicitPolicy.Project == path && explicitPolicy.Backend == RendererBackend::OpenGL && explicitPolicy.Settings.TextureSlots == 2 &&
-                  !explicitPolicy.Settings.PreferShaderBinaries &&
-                  !explicitPolicy.Settings.EnableDebugOutput && explicitPolicy.VSync,
-              "Editor prelaunch ignored explicit project or duplicated runtime/editor VSync scope");
-        const auto explicitGL = EditorRendererLaunch::Read({"Hazelnut", "--opengl", "--project", path.generic_u8string()});
-        Check(explicitGL.Project == path, "Backend selector prevented project prelaunch parsing");
-        auto backendChange = small;
-        backendChange.Backend = RendererBackend::Metal;
-        Check(!RendererPolicy::RestartReason(backendChange, selected, caps, RendererBackend::OpenGL).empty(),
-              "Backend request change did not require restart");
-        const auto legacyRequests = RendererRequestsSerializer::Read(YAML::Load("{Version: 1, TextureSlots: 4}"));
-        Check(legacyRequests.Backend == RendererBackend::Automatic && legacyRequests.TextureSlots == 4,
-              "Legacy Rendering block lost defaults");
-        const auto nutella = RendererPolicy::Settings(loaded->GetRendererRequests());
-        Check(nutella.TextureSlots == explicitPolicy.Settings.TextureSlots &&
-                  nutella.PreferShaderBinaries == explicitPolicy.Settings.PreferShaderBinaries,
-              "Editor and Nutella policy selection disagree");
         const auto remembered = EditorRendererLaunch::Read({"Hazelnut"});
-        Check(remembered.Settings.TextureSlots == 32 && remembered.Project == root / "Legacy.hproj",
-              "Renderer restore did not follow Stage D startup selection");
-        const auto missing = EditorRendererLaunch::Read(
-            {"Hazelnut", "--project", (root / "Missing.hproj").generic_u8string()});
+        const auto explicitPolicy = EditorRendererLaunch::Read({"Hazelnut", "--metal", unstamped.generic_u8string()});
+        const auto missing = EditorRendererLaunch::Read({"Hazelnut", "--project", (root / "Missing.hproj").generic_u8string()});
         const auto noRestore = EditorRendererLaunch::Read({"Hazelnut", "--no-restore"});
-        Check(missing.Project.empty() && noRestore.Project.empty() &&
-                  missing.Settings.TextureSlots == 32,
-              "Failed explicit/no-restore renderer selection silently used remembered requests");
+        Check(!remembered.LegacyPreview && remembered.Project == path && remembered.VSync &&
+                  explicitPolicy.Project == unstamped && explicitPolicy.BackendOverride == RendererBackend::Metal &&
+                  missing.Project.empty() && noRestore.Project.empty(),
+              "Editor prelaunch lost project precedence or editor VSync");
         Check(FileDocument::Read(EditorPreferences::Location()) == prefBytes &&
                   FileDocument::Read(Resources::Get().UserData / "session.yaml") == sessionBytes &&
-                  Project::GetActive() == active,
-              "Read-only prelaunch altered preferences, session or project");
-        FileSystem::WriteFileAtomically(EditorPreferences::Location(), [](auto &out) {
-            out << "Version: 1\nDebugOutput: Unrecognized\n";
-        });
-        const auto invalid = FileDocument::Read(EditorPreferences::Location());
-        const auto recovered = EditorPreferences::Load(diagnostic);
-        Check(recovered.Invalid && !diagnostic.empty() &&
-                  recovered.DebugOutput == DebugOutputRequest::Automatic &&
-                  FileDocument::Read(EditorPreferences::Location()) == invalid,
-              "Unknown graphics preferences erased original data");
-        std::cout << "PASS: renderer requests/resolution/reasons, project scope/round-trip/future "
-                     "preservation, editor preferences and shared prelaunch precedence/agreement\n";
+                  FileDocument::Read(path) == text && Project::GetActive() == active,
+              "Editor prelaunch changed accepted files");
+        std::cout << "PASS: native renderer policy, retired rendering migration and backup, strict schema and read-only prelaunch\n";
     }
 } // namespace Hazel

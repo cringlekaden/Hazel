@@ -1,3 +1,4 @@
+// Modified in this fork from TheCherno/Hazel 1feb705.
 // Target Project API with release-safe active-project checks.
 #pragma once
 

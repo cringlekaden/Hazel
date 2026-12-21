@@ -17,13 +17,23 @@ public:
         ~Scope(){Current=std::move(Previous);}
     };
     static void Report(const std::string& operation,size_t done=0,size_t total=0){if(Current)Current(operation,done,total);}
-    template<class F> static auto CPU(const std::string& operation,F compute) {
+    // Independent owner work can overlap the worker. It stays on this thread,
+    // also in synchronous mode, and must not touch inputs used by compute.
+    template<class F> static auto CPU(const std::string& operation, F compute,
+                                      const std::function<void()>& ownerWork = {}) {
         Report(operation);
-        if(!Current)return compute();
+        if (!Current) {
+            if (ownerWork) ownerWork();
+            return compute();
+        }
         auto task=std::async(std::launch::async,std::move(compute));
         // Always join before propagating cancellation/errors; parser memory never
         // outlives its document operation. Rendering can continue while waiting.
-        try {while(task.wait_for(std::chrono::milliseconds(8))!=std::future_status::ready)Report(operation);}
+        try {
+            if (ownerWork) ownerWork();
+            while (task.wait_for(std::chrono::milliseconds(8)) != std::future_status::ready)
+                Report(operation);
+        }
         catch(...){task.wait();throw;}
         return task.get();
     }

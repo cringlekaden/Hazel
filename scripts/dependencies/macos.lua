@@ -15,7 +15,7 @@ project "MetalShaderTools"
     externalincludedirs { ShaderToolsIncludes, root .. "/Hazel/vendor/metal-cpp" }
     buildoptions { "-fblocks" }
     links { "spirv-cross-msl" }
-    externalincludedirs { root .. "/Hazel/vendor/spdlog/include", root .. "/Hazel/vendor/glm", root .. "/Hazel/vendor/imgui", root .. "/Hazel/vendor/GLFW/include", root .. "/Hazel/vendor/Glad/include" }
+    externalincludedirs { root .. "/Hazel/vendor/spdlog/include", root .. "/Hazel/vendor/glm", root .. "/Hazel/vendor/imgui", root .. "/Hazel/vendor/GLFW/include" }
     libdirs { ShaderToolsRoot .. "/lib" }
     links { "Hazel" }
     links (ShaderToolsLinks)
@@ -62,7 +62,7 @@ if _OPTIONS["migration-tests"] then
         files { root .. "/tests/macos/MetalM1Smoke.cpp", root .. "/tests/macos/MetalM1Environment.mm" }
         links { "ApplicationServices.framework" }
         includedirs { root .. "/Hazel/src" }
-        externalincludedirs { root .. "/Hazel/vendor/metal-cpp", root .. "/Hazel/vendor/entt/include", root .. "/Hazel/vendor/yaml-cpp/include", root .. "/Hazel/vendor/spdlog/include", root .. "/Hazel/vendor/glm", root .. "/Hazel/vendor/imgui", root .. "/Hazel/vendor/GLFW/include", root .. "/Hazel/vendor/Glad/include" }
+        externalincludedirs { root .. "/Hazel/vendor/metal-cpp", root .. "/Hazel/vendor/entt/include", root .. "/Hazel/vendor/yaml-cpp/include", root .. "/Hazel/vendor/spdlog/include", root .. "/Hazel/vendor/glm", root .. "/Hazel/vendor/imgui", root .. "/Hazel/vendor/GLFW/include" }
         libdirs { ShaderToolsRoot .. "/lib" }
         links { "Hazel" }
         links (ShaderToolsLinks)
@@ -86,7 +86,7 @@ if _OPTIONS["migration-tests"] then
         externalincludedirs { ShaderToolsIncludes, root .. "/Hazel/vendor/metal-cpp" }
         buildoptions { "-fblocks" }
         links { "spirv-cross-msl" }
-        externalincludedirs { root .. "/Hazel/vendor/spdlog/include", root .. "/Hazel/vendor/glm", root .. "/Hazel/vendor/imgui", root .. "/Hazel/vendor/GLFW/include", root .. "/Hazel/vendor/Glad/include" }
+        externalincludedirs { root .. "/Hazel/vendor/spdlog/include", root .. "/Hazel/vendor/glm", root .. "/Hazel/vendor/imgui", root .. "/Hazel/vendor/GLFW/include" }
         libdirs { ShaderToolsRoot .. "/lib" }
         links { "Hazel" }
         links (ShaderToolsLinks)
@@ -110,7 +110,7 @@ if _OPTIONS["migration-tests"] then
         externalincludedirs { ShaderToolsIncludes, root .. "/Hazel/vendor/metal-cpp" }
         buildoptions { "-fblocks" }
         links { "spirv-cross-msl" }
-        externalincludedirs { root .. "/Hazel/vendor/spdlog/include", root .. "/Hazel/vendor/glm", root .. "/Hazel/vendor/imgui", root .. "/Hazel/vendor/GLFW/include", root .. "/Hazel/vendor/Glad/include" }
+        externalincludedirs { root .. "/Hazel/vendor/spdlog/include", root .. "/Hazel/vendor/glm", root .. "/Hazel/vendor/imgui", root .. "/Hazel/vendor/GLFW/include" }
         libdirs { ShaderToolsRoot .. "/lib" }
         links { "Hazel" }
         links (ShaderToolsLinks)
@@ -134,7 +134,7 @@ if _OPTIONS["migration-tests"] then
         externalincludedirs { root .. "/Hazel/vendor/yaml-cpp/include", ShaderToolsIncludes, root .. "/Hazel/vendor/metal-cpp" }
         buildoptions { "-fblocks" }
         links { "spirv-cross-msl" }
-        externalincludedirs { root .. "/Hazel/vendor/entt/include", root .. "/Hazel/vendor/yaml-cpp/include", root .. "/Hazel/vendor/spdlog/include", root .. "/Hazel/vendor/glm", root .. "/Hazel/vendor/imgui", root .. "/Hazel/vendor/GLFW/include", root .. "/Hazel/vendor/Glad/include" }
+        externalincludedirs { root .. "/Hazel/vendor/entt/include", root .. "/Hazel/vendor/yaml-cpp/include", root .. "/Hazel/vendor/spdlog/include", root .. "/Hazel/vendor/glm", root .. "/Hazel/vendor/imgui", root .. "/Hazel/vendor/GLFW/include" }
         libdirs { ShaderToolsRoot .. "/lib" }
         links { "Hazel" }
         links (ShaderToolsLinks)
@@ -152,7 +152,7 @@ project "Hazel"
     -- native target setting so every Objective-C++ bridge has explicit ARC.
     xcodebuildsettings { ["GCC_PREFIX_HEADER"] = root .. "/Hazel/src/hzpch.h", ["CLANG_ENABLE_OBJC_ARC"] = "YES" }
     removefiles { root .. "/Hazel/src/Platform/GLFW/GLFWStartup.cpp", root .. "/Hazel/src/Platform/Windows/**", root .. "/Hazel/src/Platform/Linux/**" }
-    defines { "HZ_PLATFORM_MACOS", "GL_SILENCE_DEPRECATION" }
+    defines { "HZ_PLATFORM_MACOS" }
     externalincludedirs { root .. "/Hazel/vendor/metal-cpp" }
     buildoptions { "-fblocks" } -- Metal-cpp completion/presentation callbacks
     filter "files:**.mm"
@@ -164,7 +164,18 @@ project "Nutella"
     dependson { "MetalShaderTools" }
 local consumers = { "Nutella", "Hazelnut", "SpriteAssetAudit", "HazelProject", "MetalShaderTools" }
 if _OPTIONS["migration-tests"] then
-    for _, test in ipairs(tests) do if test.name ~= "ImportDependencySmoke" then table.insert(consumers, "Migration" .. test.name) end end
+    for _, test in ipairs(tests) do
+        if test.name ~= "ImportDependencySmoke" then table.insert(consumers, "Migration" .. test.name) end
+        if test.graphics then
+            project ("Migration" .. test.name)
+                dependson { "MetalShaderTools" }
+        end
+    end
+    project "MigrationSceneGPUSmoke"
+        externalincludedirs { root .. "/Hazel/vendor/metal-cpp" }
+        buildoptions { "-fblocks" }
+    project "MigrationExampleGamesSmoke"
+        dependson { "MetalShaderTools" }
     table.insert(consumers, "MigrationExampleGamesSmoke")
     table.insert(consumers, "MetalM1Smoke")
     table.insert(consumers, "MetalM2ASmoke")
@@ -174,9 +185,9 @@ end
 for _, name in ipairs(consumers) do
     project (name)
         links { "spirv-cross-msl" }
-        links { "ImGui", "GLFW", "Glad", "ImGuizmo", "yaml-cpp", "Box2D", "msdf-atlas-gen", "msdfgen", "freetype", "HarfBuzz", "UniBreak", "SheenBidi" }
-        links { "Metal.framework", "MetalFX.framework", "QuartzCore.framework", "Foundation.framework", "Cocoa.framework", "IOKit.framework", "CoreFoundation.framework", "OpenGL.framework", "CoreAudio.framework", "AudioToolbox.framework" }
-        defines { "HZ_PLATFORM_MACOS", "GL_SILENCE_DEPRECATION" }
+        links { "ImGui", "GLFW", "ImGuizmo", "yaml-cpp", "Box2D", "msdf-atlas-gen", "msdfgen", "freetype", "HarfBuzz", "UniBreak", "SheenBidi" }
+        links { "Metal.framework", "MetalFX.framework", "QuartzCore.framework", "Foundation.framework", "Cocoa.framework", "IOKit.framework", "CoreFoundation.framework", "CoreAudio.framework", "AudioToolbox.framework" }
+        defines { "HZ_PLATFORM_MACOS" }
         libdirs { ShaderToolsRoot .. "/lib" }
         links { "z" }
         if name == "Hazelnut" or name == "Nutella" or name == "HazelProject" or name == "SpriteAssetAudit" then
@@ -191,4 +202,20 @@ if _OPTIONS["migration-tests"] then
         local required = { "Hazelnut", "Nutella", "SpriteAssetAudit", "MigrationManagedFixture", "MigrationExampleGamesSmoke", "MacOSSDKIntegration", "MacOSPlatformServices", "MetalM1Smoke", "MetalM2ASmoke", "MetalShaderSmoke", "MetalRenderer2DQuadSmoke" }
         for _, test in ipairs(tests) do table.insert(required, "Migration" .. test.name) end
         dependson (required)
+end
+
+-- Keep UUID-addressable private symbols. Omit the linker debug map even
+-- when the executable ships outside an app (the two standalone tools).
+for _, product in ipairs({"HazelProject", "SpriteAssetAudit", "Hazelnut", "Nutella"}) do
+    project (product)
+        filter "configurations:Release"
+            xcodebuildsettings {
+                ["DEBUG_INFORMATION_FORMAT"] = "dwarf-with-dsym",
+                ["DEPLOYMENT_POSTPROCESSING"] = "YES",
+                ["STRIP_INSTALLED_PRODUCT"] = "YES",
+                ["STRIP_STYLE"] = "debugging",
+                ["INSTALL_OWNER"] = "$(USER)",
+                ["INSTALL_GROUP"] = "$(GROUP)"
+            }
+        filter {}
 end

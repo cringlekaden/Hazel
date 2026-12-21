@@ -39,14 +39,12 @@ const char *SDKSelection::Status() const
 }
 const char *HazelSDK::SetupInstructions()
 {
-    return "Select the Hazel source checkout folder containing premake5.lua and scripts/hazel.py, "
-           "not bin/Hazelnut or the application Resources folder. Clone cringlekaden/Hazel with "
-           "--recurse-submodules and use a revision compatible with this editor. Install the "
-           "documented prerequisites and canonical dependency setup first, then run python3 scripts/hazel.py build --config Debug "
-           "(or Release for a Release editor) to prepare ScriptCore, native HazelProject, PackageAudit and pinned Premake. "
-           "Build Scripts and Export check the required tools when started. Source-checkout export also needs "
-           "the native build prerequisites. For packaged Hazelnut, install the matching HazelAuthoringTools "
-           "component beside the application. Editing, native import and prepared Play need neither.";
+    return "For packaged Hazelnut, place the HazelAuthoringTools folder from the same Release build "
+           "beside Hazelnut.app. Build Scripts and Export Game require Python 3.9 or newer. "
+           "For a source build, select the matching checkout containing premake5.lua and scripts/hazel.py. "
+           "Install the documented prerequisites and run python3 scripts/hazel.py setup --config Release "
+           "from the checkout root. Use Debug for a Debug editor. Export requires Release products. "
+           "Editing, native import and Play with prepared assets and scripts can run without the tools folder.";
 }
 SDKSelection HazelSDK::Validate(const std::filesystem::path &root, const std::string &source, const std::string &configuration)
 {
@@ -142,7 +140,7 @@ SDKSelection HazelSDK::Validate(const std::filesystem::path &root, const std::st
             if (!File(file))
             {
                 result.Diagnostic = "Compatible SDK needs " + selected + " preparation; missing " + file.generic_u8string() +
-                    ". Run scripts/hazel.py build --config " + selected + ".";
+                    ". Run python3 scripts/hazel.py build --config " + selected + ".";
                 return result;
             }
         result.State = SDKState::Ready;

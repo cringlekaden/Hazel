@@ -46,7 +46,6 @@ namespace Hazel {
                 parsed.ShowColliders = data["ShowColliders"].as<bool>();
             if (data["RestoreSession"])
                 parsed.RestoreSession = data["RestoreSession"].as<bool>();
-            if (data["DebugOutput"])parsed.DebugOutput=RendererPolicy::ParseDebug(data["DebugOutput"].as<std::string>());
             if (data["CustomCaption"])parsed.CustomCaption=data["CustomCaption"].as<bool>();
             if (data["VSync"])
                 parsed.VSync = data["VSync"].as<bool>();
@@ -70,7 +69,6 @@ namespace Hazel {
         if (!std::isfinite(UIScale) || UIScale < .8f || UIScale > 2 || ConsoleCapture < 0 ||
             ConsoleCapture > 5 || RecentProjects.size() > 12)
             throw std::runtime_error("Invalid preference values");
-        RendererPolicy::DebugName(DebugOutput); // Validate before creating/writing anything.
         for (const auto *value : {&Python, &SDK, &ScriptEditor})
             if (value->size() > 32768 || value->find('\0') != std::string::npos)
                 throw std::runtime_error("Invalid tool path in preferences");
@@ -86,7 +84,7 @@ namespace Hazel {
         out << YAML::EndSeq << YAML::Key << "RestoreSession" << YAML::Value << RestoreSession
             << YAML::Key << "VSync" << YAML::Value << VSync
             << YAML::Key << "CustomCaption" << YAML::Value << CustomCaption
-            << YAML::Key << "DebugOutput" << YAML::Value << RendererPolicy::DebugName(DebugOutput) << YAML::EndMap;
+            << YAML::EndMap;
         if (!out.good())
             throw std::runtime_error(out.GetLastError());
         std::filesystem::create_directories(Location().parent_path());
@@ -100,6 +98,7 @@ namespace Hazel {
         if (Invalid && !replaceInvalid)
             throw std::runtime_error("Malformed/future preferences retained; explicit Apply and "
                                      "Save preserves an original backup first");
+        FileDocument::Admit(out.size());
         const std::string text = out.c_str();
         if (ObservedExists) {
             FileDocument file;

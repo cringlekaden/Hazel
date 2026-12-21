@@ -1,7 +1,122 @@
 #include "Authoring/StructuralCommand.h"
-static void EditorStructuralChecks()
+#include "Authoring/LightEditing.h"
+static void EditorLightChecks()
 {
     using namespace Hazel;
+    auto scene = CreateRef<Scene>();
+    DocumentHistory history;
+    history.Bind(scene->GetIdentity());
+    SceneHierarchyPanel panel(scene);
+    panel.BindHistory(&history);
+    Check(panel.AddDirectionalLight(), "Directional creation failed");
+    const auto key = panel.GetSelectedEntity().GetUUID();
+    Check(panel.AddDirectionalLight() && panel.GetSelectedEntity().GetUUID() == key &&
+          history.Operations() == 1 && history.Undo(*scene) && !scene->GetEntityByUUID(key) &&
+          history.Redo(*scene) && scene->GetEntityByUUID(key).HasComponent<DirectionalLightComponent>(),
+          "Directional creation or incumbent selection changed history");
+    Check(panel.AddLocalLight(true), "Spot creation failed");
+    auto spot = panel.GetSelectedEntity();
+    const auto id = spot.GetUUID();
+    const auto old = spot.GetComponent<SpotLightComponent>();
+    auto count = history.Operations();
+    UIInspectorEditing grip;
+    auto move = [&](float angle) {
+        auto before = UIEditValues::Capture(spot), after = before;
+        LightEditing::Cone(*after.Spot, true, angle);
+        PropertyUI::EditActivity activity;
+        activity.Changed = true;
+        activity.Item = 42;
+        Check(grip.Edit(*scene, &history, id, "Outer", before, after, activity, 42),
+              "Spot grip rejected a constrained angle");
+    };
+    for (int cancel = 0; cancel < 3; ++cancel) {
+        move(.12f);
+        grip.Poll(*scene, &history, cancel == 2 ? uint64_t(key) : uint64_t(id), true, cancel != 0, cancel == 1, 42);
+        const auto& restored = spot.GetComponent<SpotLightComponent>();
+        Check(!history.Active() && history.Operations() == count && restored.InnerCone == old.InnerCone &&
+              restored.OuterCone == old.OuterCone, "Light grip leaked a cancelled half angle");
+    }
+    auto arc = [](float angle) { return glm::vec2(42.f * std::sin(angle), 18.f * std::cos(angle)); };
+    const auto target = glm::radians(8.f);
+    move(.24f);
+    move(LightEditing::DragAngle(.24f, arc(target) - arc(.24f), arc));
+    grip.Poll(*scene, &history, id, true, true, false, 0);
+    auto typed = old;
+    LightEditing::Cone(typed, true, target);
+    const auto& changed = spot.GetComponent<SpotLightComponent>();
+    Check(history.Operations() == count + 1 && std::abs(changed.InnerCone - typed.InnerCone) < .00001f &&
+          std::abs(changed.OuterCone - typed.OuterCone) < .00001f &&
+          history.Undo(*scene) && changed.InnerCone == old.InnerCone && changed.OuterCone == old.OuterCone &&
+          history.Redo(*scene) && std::abs(changed.OuterCone - target) < .00001f,
+          "Typed and dragged spot half angles or undo boundaries diverged");
+    LightEditing::Cone(typed, true, -1);
+    LightEditing::Cone(typed, false, 2);
+    LightEditing::Range(typed, 0);
+    typed.Validate();
+    Check(typed.Range == .01f && typed.OuterCone == glm::radians(.1f) &&
+          typed.InnerCone == typed.OuterCone - .0011f, "Invalid angle or range clamp");
+    typed.OuterCone = .001f;
+    typed.InnerCone = 0;
+    typed.Validate();
+    LightEditing::Cone(typed, false, glm::radians(20.f));
+    typed.Validate();
+    Check(typed.InnerCone == 0 && typed.OuterCone == .001f, "Minimum imported cone changed on inner reset");
+    std::cout << "PASS: directional creation, light grip constraints, cancellation, one-step undo/redo\n";
+}
+static void EditorStructuralChecks()
+{
+    EditorLightChecks();
+    using namespace Hazel;
+    for (bool prefab : {false,true}) {
+        auto doc = CreateRef<Scene>();
+        auto root = doc->CreateEntity("Root");
+        auto make = [&](uint64_t id) {
+            auto camera = doc->CreateEntityWithUUID(id,"Twin");
+            doc->Reparent(camera,root,TransformPolicy::KeepLocal);
+            return camera;
+        };
+        make(320).AddComponent<CameraComponent>();
+        make(120).AddComponent<CameraComponent>();
+        make(70);
+        DocumentHistory history;
+        history.Bind(doc->GetIdentity());
+        SceneHierarchyPanel panel(doc);
+        panel.PrefabDocument = prefab;
+        panel.BindHistory(&history);
+        auto state = [&] { return SceneSerializer(doc).CaptureAuthoredState(); };
+        auto count = [&] { return SceneHierarchyPanel::PrimaryIDs(*doc).size(); };
+        auto selected = [&] { return uint64_t(panel.GetSelectedEntity().GetUUID()); };
+        auto conflict = state();
+        panel.SetSelectedEntity(doc->GetEntityByUUID(70));
+        Check(count()==2 && state()==conflict && panel.AddAuthoredComponent<CameraComponent>(70)
+            && count()==2, "Add or selection changed incumbent roles");
+        history.MarkSaved(state());
+        Check(!panel.Structural("Rejected transfer",[&] {
+            auto stage = panel.AuthoringScene();
+            stage->GetEntityByUUID(320).GetComponent<CameraComponent>().Primary = false;
+            throw std::runtime_error("Injected rejection after first peer");
+            return true;
+        }) && !history.Dirty(state()) && selected()==70 && history.Operations()==1,
+            "Rejected transfer leaked a staged role or selection");
+        Check(panel.SetCameraRole(70,true) && selected()==70 && count()==1 &&
+            history.Operations()==2 && doc->GetPrimaryCameraEntity().GetUUID()==70, "Role transfer failed");
+        Check(history.Undo(*doc) && count()==2 && !history.Dirty(state()) &&
+            history.Redo(*doc) && count()==1,"Role transfer did not round trip the conflict");
+        auto reopened = CreateRef<Scene>();
+        Check(SceneSerializer(reopened).DeserializeText(SceneSerializer(doc).SerializeAuthoredSnapshot({},false),
+            false,ResourceLoading::MetadataOnly) && reopened->GetPrimaryCameraEntity().GetUUID()==70,
+            "Wrong primary after reload");
+        for (int start=0; start<2; ++start)
+            Check(Scene::Copy(reopened)->GetPrimaryCameraEntity().GetUUID()==70,"Clone changed primary");
+        Check(panel.DuplicateSelected() && count()==1 && doc->GetPrimaryCameraEntity().GetUUID()==70,
+            "Duplicate stole primary");
+        Check(panel.SetCameraRole(70,false) && !count() && history.Undo(*doc) && count()==1,
+            "Clear primary did not round trip");
+        panel.SetSelectedEntity(doc->GetEntityByUUID(70));
+        Check(panel.DeleteSelected() && !count() && history.Undo(*doc) && count()==1,
+            "Deletion promoted a camera or undo lost its role");
+    }
+    std::cout << "PASS: camera role transfer, prefab panel, conflict, rollback, undo, clone and reload\n";
     auto world = CreateRef<Scene>();
     auto canvas = world->CreateEntity("Canvas");
     canvas.AddComponent<UICanvasComponent>();

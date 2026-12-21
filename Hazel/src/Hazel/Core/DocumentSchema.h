@@ -3,7 +3,7 @@
 #include <initializer_list>
 #include <string>
 
-namespace Hazel { struct ColorGradeSettings; struct DepthOfFieldSettings; struct LensEffectsSettings; struct MotionBlurSettings; struct PhysicalCamera; }
+namespace Hazel { struct RectLight; struct ColorGradeSettings; struct DepthOfFieldSettings; struct LensEffectsSettings; struct MotionBlurSettings; struct PhysicalCamera; }
 
 namespace Hazel::DocumentSchema
 {
@@ -14,6 +14,7 @@ void Keys(const YAML::Node& node, std::initializer_list<const char*> allowed,
           const std::string& location);
 bool Scene(const YAML::Node& root, bool prefabDocument = false); // true: known legacy/default encoding
 bool Project(const YAML::Node& root);
+RectLight ReadRectLight(const YAML::Node& node);
 PhysicalCamera ReadPhysicalLens(const YAML::Node& node);
 DepthOfFieldSettings ReadDepthOfField(const YAML::Node& node);
 MotionBlurSettings ReadMotionBlur(const YAML::Node& node);

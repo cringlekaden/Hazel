@@ -57,8 +57,8 @@ project "Hazel"
 -- expose no third-party types. HarfBuzz uses its OT funcs, not hb-ft or system HB.
 local consumers = { "Nutella", "Hazelnut", "SpriteAssetAudit", "HazelProject" }
 if _OPTIONS["migration-tests"] then
-    for _, name in ipairs { "GameUIIntegrationSmoke", "RendererSmoke", "CoreSmoke", "RendererFeaturesSmoke",
-        "SceneFoundationSmoke", "FontSmoke", "Renderer2DSmoke", "ProjectPhysicsSmoke", "CoralSmoke", "SceneSmoke",
+    for _, name in ipairs { "GameUIIntegrationSmoke", "CoreSmoke",
+        "SceneFoundationSmoke", "FontSmoke", "ProjectPhysicsSmoke", "CoralSmoke", "SceneSmoke",
         "SceneGPUSmoke", "EditorSmoke", "RuntimeSessionSmoke", "ExampleGamesSmoke", "SpriteSmoke", "TypographySmoke" } do
         table.insert(consumers, "Migration" .. name)
     end

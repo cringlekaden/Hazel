@@ -1,0 +1,26 @@
+#version 460
+#extension GL_EXT_nonuniform_qualifier : require
+layout(local_size_x = 4) in;
+layout(std430, binding=1) buffer Work { uvec4 rows[4]; };
+#ifdef CONSUME
+layout(std430, binding=2) readonly buffer Payload { uint value; } payload[2];
+layout(std430, binding=3) writeonly buffer Output { uvec4 results[4]; };
+void main() {
+    uint i = gl_LocalInvocationIndex;
+    uvec4 row = rows[i];
+    results[i] = row.x != 0 ? uvec4(row.xyz, payload[nonuniformEXT(row.w)].value) : uvec4(0);
+}
+#else
+layout(std430, binding=0) readonly buffer Input { uvec4 bindings[4]; uvec4 materials[2]; };
+void main() {
+    uint i = gl_LocalInvocationIndex;
+    uvec4 b = bindings[i];
+    uvec4 row = uvec4(0);
+    if (b.y < 2) {
+        uvec4 m = materials[b.y];
+        if (b.z == m.x && m.y < 2)
+            row = uvec4(b.x, b.w, m.z, m.y);
+    }
+    rows[i] = row;
+}
+#endif

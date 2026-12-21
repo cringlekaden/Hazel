@@ -1,5 +1,6 @@
 #pragma once
 #include "Hazel/Assets/ImportedAsset.h"
+#include "Hazel/Renderer/Scene/RenderRevision.h"
 #include "Hazel/Scripting/ScriptEngine.h"
 #include "Hazel/Core/Resources.h"
 #ifdef HZ_PLATFORM_MACOS
@@ -98,17 +99,26 @@ static void AnimationFoundationChecks(const std::filesystem::path& directory, bo
     SkeletalGraphPlayback a(shared), b(shared);
     Check(!a.SetFloat("Route", 2) && !a.SetBool("Start", true) && !a.SetFloat("Pace", NAN),
           "Setter accepted incorrect type or nonfinite value");
+    using Decision = SkeletalGraphPlayback::RuleObservation;
+    Check(a.InspectRule(0).State==Decision::Unknown,"Unevaluated transition reported a decision");
     a.SetTrigger("Start");
     a.Advance(dt);
     Check(a.ParameterValue("Start") == 1 && !a.Inspect().Transitioning, "Unselected trigger was lost");
+    Check(a.InspectRule(0).State==Decision::Rejected && a.InspectRule(0).Condition==0 &&
+          a.InspectRule(1).State==Decision::Rejected && a.ParameterValue("Start")==1 &&
+          b.InspectRule(0).State==Decision::Unknown,"Reading a failed condition consumed or leaked a trigger");
     a.SetBool("Armed", true);
     a.SetInteger("Route", 2);
     a.Advance(dt);
     Check(a.Inspect().Destination == 2 && a.ParameterValue("Start") == 0 && b.Inspect().SourceTime == 0,
           "Priority, trigger consumption or isolation failed");
+    Check(a.InspectRule(0).State==Decision::Chosen && a.InspectRule(1).State==Decision::Preempted &&
+          a.InspectRule(1).Winner==a.Inspect().TransitionID && a.ParameterValue("Start")==0,
+          "Rule observation disagreed with priority winner or consumed trigger");
     a.SetInteger("Route", 1);
     a.Advance(dt);
-    Check(a.Inspect().Destination == 2, "Fade was interrupted");
+    Check(a.Inspect().Destination == 2 && a.InspectRule(0).State==Decision::Unknown,
+          "Fade was interrupted or falsely reported another rule evaluation");
     a.Reset();
     Check(!a.Inspect().Transitioning && a.ParameterValue("Route") == 0, "Reset retained transient state");
 
@@ -353,8 +363,11 @@ static void AnimationFoundationChecks(const std::filesystem::path& directory, bo
     blend.Transitions.push_back(exit);
     SkeletalGraphPlayback terminal(compile(blend));
     terminal.Advance(shared->Clips[1]->Info().Duration / blend.States[1].Rate + 1e-6);
+    Check(terminal.InspectRule(0).State==Decision::Exit, "Waiting for exit was not observed");
     Check(terminal.Inspect().Active == 1 && terminal.Advance(dt), "Loop boundary did not latch exit time");
+    Check(terminal.InspectRule(0).State==Decision::Chosen, "Instant transition selection not observed");
     terminal.Advance(30);
+    Check(terminal.InspectRule(0).State==Decision::Inactive, "Inactive source reported a test result");
     Check(terminal.Inspect().Active == 0 && terminal.Inspect().SourceTime == shared->Clips[0]->Info().Duration,
           "Terminal failed to hold endpoint");
 
@@ -766,6 +779,22 @@ static void DirectionalCourseChecks(const std::filesystem::path& directory, bool
                 const auto palette = world * glm::inverse(socket.GetComponent<TransformComponent>().GetTransform()) * inverseBind;
                 const auto rigWorld = scene->GetRenderWorldTransform(ra);
                 auto posed = scene->PosedGeometry(ra,mesh->Geometry);
+                if (!frame) {
+                    // The headless course normally disables presentation. Seal
+                    // its lit meshes at the same settled pose as the oracle.
+                    scene->Presentation().SceneReferred = true;
+                    const auto revision = scene->SealRenderScene();
+                    scene->Presentation().SceneReferred = false;
+                    bool rigPublished = false, propPublished = false;
+                    for (const auto &record : revision->Instances) {
+                        const auto &draw = record->Draw;
+                        if (draw.Identity == 123)
+                            rigPublished = &draw.GeometryForDraw() == posed.get() && draw.World == rigWorld;
+                        if (draw.Identity == 9902)
+                            propPublished = draw.World == scene->GetRenderWorldTransform(scene->GetEntityByUUID(9902));
+                    }
+                    Check(rigPublished && propPublished, "Revision lost completed rig or attached baton");
+                }
                 for (auto i : probes)
                 {
                     const auto predicted = palette * glm::vec4(mesh->Geometry.Vertices[i].Position,1);

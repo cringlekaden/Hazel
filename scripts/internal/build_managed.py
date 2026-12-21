@@ -19,6 +19,9 @@ def build(configuration, target):
     output = hazel.binaries(configuration) / target
     artifacts = hazel.ROOT / 'bin-int' / output.parent.name / target
     references = []
+    if configuration == 'Release' and hazel.SYSTEM == 'macos' and target in ('Hazel-ScriptCore', 'Coral.Managed', 'PackageAudit'):
+        # CodeView records otherwise retain the producer's absolute PDB path.
+        references.extend(['-p:PathMap='+str(hazel.ROOT)+'=Hazel', '-p:DebugType=portable', '-p:Deterministic=true'])
     if target == 'MigrationManagedFixture':
         references.append('-p:HazelScriptCore=' + str(output.parent / 'Hazel-ScriptCore/Hazel-ScriptCore.dll'))
     env = dotnet.environment(sdk, hazel.ROOT / 'build')

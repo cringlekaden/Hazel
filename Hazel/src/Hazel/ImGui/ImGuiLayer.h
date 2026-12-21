@@ -1,3 +1,4 @@
+// Modified in this independent fork of TheCherno/Hazel.
 #pragma once
 
 #include "Hazel/Core/Layer.h"
@@ -41,6 +42,6 @@ namespace Hazel {
         std::string m_IniOriginal, m_InstanceToken;
         bool m_IniExisted = false;
         std::unique_ptr<FileLease> m_SettingsLease;
-        bool m_GLFWInitialized = false, m_OpenGLInitialized = false;
+        bool m_GLFWInitialized = false;
     };
 }

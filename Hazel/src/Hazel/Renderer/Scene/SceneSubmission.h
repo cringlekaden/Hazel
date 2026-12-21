@@ -7,6 +7,8 @@
 #include "Hazel/Renderer/Cameras/CameraShutter.h"
 #include "Hazel/Scene/SceneDefaults.h"
 #include "SpotShadows.h"
+#include "Lighting.h"
+#include "ViewResolution.h"
 #include "PointShadows.h"
 #include "ReflectionProbe.h"
 #include <array>
@@ -16,6 +18,16 @@
 namespace Hazel
 {
 class ProjectAssets;
+struct RenderRevision;
+template<class T> struct RenderHandle
+{
+    uint64_t Epoch = 0;
+    uint32_t Slot = 0;
+    uint64_t Generation = 0;
+    bool operator==(const RenderHandle &b) const {
+        return Epoch == b.Epoch && Slot == b.Slot && Generation == b.Generation;
+    }
+};
 class PosedMeshBuffers;
 struct ReflectionProbeResources;
 using ViewReflectionProbes = std::array<Ref<ReflectionProbeResources>, MaxReflectionProbes>;
@@ -56,26 +68,62 @@ struct SceneCameraView
     LensEffectsSettings LensEffects{};
     ColorGradeSettings ColorGrade{};
     std::optional<bool> BloomOverride{};
+    // Immutable sample for a scene camera or marker. Identity is the continuity key.
+    uint64_t PoseID = 0, LensID = 0, Tick = 0, CutSerial = 0;
+    float PresentationAlpha = 1, NearClip = 0, FarClip = 0;
+    ViewSurface Output{};
+    CameraExposure Exposure{};
+    void SetWorld(const glm::mat4& world)
+    {
+        View = glm::inverse(world);
+        ViewProjection = Projection * View;
+        Position = world[3];
+        ToCamera = glm::normalize(glm::vec3(world[2]));
+    }
 };
-struct SubmittedMesh
+struct AcceptedRecord
+{
+    uint32_t Slot = 0;
+    uint64_t Generation = 0, Content = 0;
+};
+struct RenderMesh
 {
     Ref<const MeshAsset> Geometry;
-    Ref<const GeometryData> Posed, PreviousPose;
-    Ref<PosedMeshBuffers> PosedBuffers;
+    Ref<const SkinPose> Posed;
+    RenderHandle<RenderMesh> Instance;
+    uint64_t Appearance = 0;
     uint64_t PoseDiscontinuity = 0;
-    const GeometryData &GeometryForDraw() const { return Posed ? *Posed : Geometry->Geometry; }
+    const GeometryData &GeometryForDraw() const { return Posed ? *Posed->CPU(Geometry->Geometry) : Geometry->Geometry; }
+    const MeshBounds& BoundsForDraw() const { return Posed ? Posed->Bounds : Geometry->Geometry.Bounds; }
     std::vector<Ref<const MaterialDefinition>> Materials;
     glm::mat4 World{1}, Normal{1};
     int Handedness = 1;
     void SetWorld(const glm::mat4 &world);
     int Picking = -1;
     uint64_t Identity = 0; // Stable entity UUID; zero rejects object history.
+    bool RectPanel = false; // First section is the single rectangular emitter.
+    uint64_t InstanceContent = 0;
+    AcceptedRecord Topology;
+    std::vector<AcceptedRecord> Bindings; // canonical primitive order, after overrides
+};
+struct SubmittedMesh : RenderMesh
+{
+    Ref<const SkinPose> PreviousPose;
+    const GeometryData* PriorGeometry() const { return PreviousPose ? PreviousPose->CPU(Geometry->Geometry).get() : nullptr; }
+    Ref<PosedMeshBuffers> PosedBuffers;
     glm::mat4 PreviousWorld{1};
     bool PreviousValid = false;
+};
+struct SubmittedRectLight : RectEmitter
+{
+    RenderHandle<RenderMesh> Handle; // Exact emitting instance, including lifetime.
+    uint64_t Identity = 0;
+    bool CastShadows = false;
 };
 struct SubmittedDirectional
 {
     glm::vec3 ToLight{}, Incident{};
+    RenderHandle<SubmittedDirectional> Handle{};
 };
 struct LocalLightingMetrics
 {
@@ -98,6 +146,7 @@ struct SubmittedLocalLight
     bool CastShadows = false;
     unsigned ShadowResolution = 512;
     glm::vec3 ShadowUp{0}; // Authored local +Y keeps the filter aligned as the light rotates.
+    RenderHandle<SubmittedLocalLight> Handle{};
 };
 struct SubmittedReflectionProbe
 {
@@ -105,9 +154,10 @@ struct SubmittedReflectionProbe
     glm::vec3 Position{0}, InfluenceHalfSize{0}, ProjectionOffset{0}, ProjectionHalfSize{0};
     float BlendDistance = 0;
     Ref<const PreparedEnvironment> Environment;
+    RenderHandle<SubmittedReflectionProbe> Handle{};
     bool operator==(const SubmittedReflectionProbe &other) const
     {
-        return Identity == other.Identity && Position == other.Position &&
+        return Handle == other.Handle && Identity == other.Identity && Position == other.Position &&
             InfluenceHalfSize == other.InfluenceHalfSize && ProjectionOffset == other.ProjectionOffset &&
             ProjectionHalfSize == other.ProjectionHalfSize && BlendDistance == other.BlendDistance &&
             Environment == other.Environment;
@@ -116,6 +166,7 @@ struct SubmittedReflectionProbe
 // Accepted semantic CPU inputs, independent of the forward backend and importers.
 struct SceneSubmission
 {
+    Ref<const RenderRevision> Revision;
     SceneCameraView Camera;
     uint64_t SceneIdentity = 0;
     float FrameSeconds = 0;
@@ -126,6 +177,7 @@ struct SceneSubmission
     std::optional<glm::vec2> ReconstructionMotionJitterUV;
     unsigned TemporalPhase = 0; // Zero preserves fixed AO noise; 1..64 temporal sequence.
     ScenePresentation Presentation;
+    const SceneEnvironment& EnvironmentInstance() const;
     unsigned AmbientOcclusionView = 0; // 0 shaded, 1 visibility, 2 raw, 3 edges, 4 view depth.
     unsigned LocalLightTileSize = 16; // Qualification compares 16/32-pixel tiles.
     bool ForceLocalLightCulling = false; // Qualification of the small-light crossover.
@@ -143,9 +195,9 @@ struct SceneSubmission
     DirectionalShadowData Shadows;
     SpotShadowData SpotShadows;
     PointShadowData PointShadows;
-    std::array<glm::uvec2, 3> ShadowAtlasOrigins{}; // OpenGL directional, spot and point regions.
     std::optional<SubmittedDirectional> Light;
     std::vector<SubmittedLocalLight> LocalLights;
+    std::vector<SubmittedRectLight> RectLights;
     double LightCollectionMilliseconds=0;
     std::shared_ptr<LocalLightingMetrics> LocalMetrics;
     Ref<const PreparedEnvironment> Environment;

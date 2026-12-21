@@ -1,9 +1,9 @@
+// Modified in this independent fork of TheCherno/Hazel.
 #include "hzpch.h"
 
 #include "Hazel/Renderer/Resources/Buffer.h"
 #include "Hazel/Renderer/Renderer.h"
 #include "Hazel/Core/Log.h"
-#include "Platform/OpenGL/OpenGLBuffer.h"
 
 #ifdef HZ_PLATFORM_MACOS
 #include "Platform/macOS/Metal/MetalBuffer.h"
@@ -25,8 +25,6 @@ namespace Hazel {
                 HZ_CORE_ASSERT(false, "RendererAPI::None is invalid...");
                 return nullptr;
 
-            case RendererAPI::API::OpenGL:
-                return CreateRef<OpenGLVertexBuffer>(size);
         }
         HZ_CORE_ASSERT(false, "Unknown RendererAPI...");
         return nullptr;
@@ -46,8 +44,6 @@ namespace Hazel {
                 HZ_CORE_ASSERT(false, "RendererAPI::None is currently not supported!");
                 return nullptr;
 
-            case RendererAPI::API::OpenGL:
-                return CreateRef<OpenGLVertexBuffer>(vertices, size);
         }
         HZ_CORE_ASSERT(false, "Unknown RendererAPI!");
         return nullptr;
@@ -67,8 +63,6 @@ namespace Hazel {
                 HZ_CORE_ASSERT(false, "RendererAPI::None is currently not supported!");
                 return nullptr;
 
-            case RendererAPI::API::OpenGL:
-                return CreateRef<OpenGLIndexBuffer>(indices, count);
         }
         HZ_CORE_ASSERT(false, "Unknown RendererAPI!");
         return nullptr;

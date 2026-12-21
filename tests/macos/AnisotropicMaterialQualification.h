@@ -130,23 +130,16 @@ inline void Run(const std::filesystem::path& output,
     draw.Picking = 37;
     frame.Meshes = {draw};
 
-    const bool metal = RendererAPI::GetAPI()==RendererAPI::API::Metal;
     FramebufferSpecification size;
     size.Width = 63;
     size.Height = 61;
     size.Attachments = {FramebufferTextureFormat::RGBA32F, FramebufferTextureFormat::RED_INTEGER,
-        metal ? FramebufferTextureFormat::DEPTH32F : FramebufferTextureFormat::Depth};
+        FramebufferTextureFormat::DEPTH32F};
     auto target = Framebuffer::Create(size);
     SceneRenderView view;
     auto render = [&] {
         target->Bind();
-        if (metal)
-            target->Clear(glm::vec4(0));
-        else
-        {
-            RenderCommand::SetClearColor(glm::vec4(0));
-            RenderCommand::Clear();
-        }
+        target->Clear(glm::vec4(0));
         target->ClearAttachment(1,-1);
         SceneRenderer::Render(frame,view,target,[]{},[]{});
         const auto image = capture(target);

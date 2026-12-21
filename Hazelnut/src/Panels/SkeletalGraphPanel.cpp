@@ -1,4 +1,8 @@
+#include "UI/PreviewPass.h"
 #include "SkeletalGraphPanel.h"
+#include "GraphUI.h"
+#include "FootContactUI.h"
+#include "UI/PropertyUI.h"
 #include "Hazel/Assets/ProjectAssets.h"
 #include "Hazel/Scene/Entity.h"
 #include "Hazel/Core/FileSystem.h"
@@ -98,6 +102,7 @@ void SkeletalGraphPanel::Open(const Ref<ProjectAssets> &assets, const std::files
     }
     Close();
     m_Draft = std::move(graph);
+    m_SavedDigest = m_Draft.SourceDigest;
     m_Tool = m_Draft.Parameters.empty() ? Tool::Clips : Tool::Inputs;
     m_SelectedState = m_Draft.States.empty() ? std::string{} : m_Draft.States[m_Draft.Entry].ID;
     const auto speed = std::find_if(m_Draft.Parameters.begin(), m_Draft.Parameters.end(), [](const auto& p){ return p.ID == "Speed"; });
@@ -115,7 +120,7 @@ void SkeletalGraphPanel::Create(const Ref<ProjectAssets> &assets, const std::fil
 {
     AssetPath(path, ".hskgraph");
     if (mesh.Geometry.Clips.empty())
-        throw std::runtime_error("Select a character with an accepted skeletal rig to create the locomotion graph");
+        throw std::runtime_error("Select the skinned Mesh Renderer with animation clips. Expand the prefab to find it.");
     SkeletalGraph graph;
     graph.ID = "graph-" + std::to_string(uint64_t(UUID()));
     graph.States.clear();
@@ -126,6 +131,18 @@ void SkeletalGraphPanel::Create(const Ref<ProjectAssets> &assets, const std::fil
 }
 void SkeletalGraphPanel::Close()
 {
+    CancelRule();
+    m_RuleViews.clear();
+    m_SelectedSample.clear();
+    m_ShowClips=m_ShowParameters=true;
+    m_SourceFilter.Clear();
+    m_BlendPair = m_ClipPair = {};
+    m_AskBlend = false;
+    m_BlendLocation.reset();
+    m_BlendReview = {};
+    m_BlendProblem.clear();
+    CancelFootMapping();
+    m_RevealNode = m_AddNode = false;
     m_Reference.clear();
     m_Assets.reset();
     m_Preview.reset();
@@ -160,9 +177,17 @@ void SkeletalGraphPanel::Close()
     m_InspectNode.clear();
     m_StateMachine = false;
     m_PoseCanvas.reset();
+    m_PoseViews.clear();
+    m_CanvasScope.clear();
     m_ParameterFilter.Clear();
     m_Tool = m_Draft.Parameters.empty() ? Tool::Clips : Tool::Inputs;
     m_OverrideActor = m_PinnedActor = 0;
+    m_OwnerScene = m_OwnerActor = m_SavedContent = 0;
+    m_OwnerHandle = 0;
+    m_OwnerBinding.clear();
+    m_OwnerMesh.clear();
+    m_Source = EvaluationSource::None;
+    m_Paused = m_Runtime = false;
     m_AttemptedRevision.reset();
     m_AttemptedRig.reset();
     m_NewInput = false;
@@ -181,13 +206,19 @@ void SkeletalGraphPanel::Close()
     m_Baseline = {};
     m_Revision = m_SavedRevision = m_NextRevision = m_ContentRevision = 0;
     m_LayoutEdit = false;
-    m_Moving = false;
+    m_Moving = m_WaitForRelease = false;
     m_DragSample = -1;
     m_BlendDragChanged = m_EditingBlend = false;
     m_Canvas.reset();
     m_Clipboard = {};
-    m_ParallelInputs.clear();
-    m_ParallelEdges.clear();
+    m_ArrowSource.clear();
+    m_ContextState.clear();
+    m_HoveredTransition = -1;
+    m_FromPort.reset();
+    m_Details = false;
+    m_SourceFilter.Clear();
+    m_Sources = true;
+    m_ShortRail = false;
     m_CanvasIDs.clear();
     m_UsedCanvasIDs.clear();
     m_InspectorFocus = 0;
@@ -197,7 +228,6 @@ void SkeletalGraphPanel::Close()
     m_Playing = false;
     m_SelectedState.clear();
     m_SelectedEdge.clear();
-    m_NewDestination = 0;
     m_PlaybackRate = m_Zoom = 1;
     m_Orbit = {.464f,.22f};
     m_PreviewSeconds = 0;
@@ -227,6 +257,7 @@ void SkeletalGraphPanel::Compile(const MeshAsset &mesh)
 }
 void SkeletalGraphPanel::Save(const Ref<const MeshAsset> &mesh)
 {
+    if (HasRuleDraft()) throw std::runtime_error("Create or cancel the pending transition before saving.");
     FinishEdit();
     if (m_MarkersDirty && !m_Dirty && !m_LayoutDirty)
     {
@@ -242,6 +273,8 @@ void SkeletalGraphPanel::Save(const Ref<const MeshAsset> &mesh)
         throw std::runtime_error("Another editor created the graph layout. Reopen before saving.");
     if (m_MarkersDirty) SaveMarkers();
     m_File.Save(WriteSkeletalGraph(m_Draft), Resources::Get().UserData / "recovery");
+    m_SavedDigest = AssetSHA256(m_File.Original().data(), m_File.Original().size());
+    m_SavedContent = m_ContentRevision;
     m_Preview = std::move(preview);
     m_PreviewSeconds = 0;
     m_PreviewClock = {};
@@ -266,11 +299,12 @@ void SkeletalGraphPanel::Save(const Ref<const MeshAsset> &mesh)
     }
     m_Dirty = false;
     m_SavedRevision = m_Revision;
+    m_Baseline.LayoutDirty = false;
     m_Assets->Refresh();
 }
 SkeletalGraphPanel::Revision SkeletalGraphPanel::Snapshot() const
 {
-    return {m_Draft, m_StatePositions, m_SelectedState, m_SelectedEdge, m_Revision,m_ContentRevision};
+    return {m_Draft, m_StatePositions, m_SelectedState, m_SelectedEdge, m_SelectedSample, m_Revision,m_ContentRevision,m_LayoutDirty};
 }
 unsigned SkeletalGraphPanel::StateIndex() const
 {
@@ -286,9 +320,38 @@ int SkeletalGraphPanel::EdgeIndex() const
     return it == edges.end() ? -1 : int(it-edges.begin());
 }
 
+void SkeletalGraphPanel::CancelGesture()
+{
+    m_ArrowSource.clear();
+    CancelRuleGesture();
+    if (!m_EditPending && !PointerGesture()) return;
+    // Node positions and blend samples are live until release. A cancelled
+    // gesture never consumes redo or gets to replay the still-held button.
+    if (ImGui::GetCurrentContext()) {
+        if (m_EditWidget && m_EditWidget==ImGui::GetActiveID()) ImGui::ClearActiveID();
+        m_WaitForRelease=ImGui::IsMouseDown(ImGuiMouseButton_Left);
+    }
+    m_Draft=m_Baseline.Graph;
+    m_StatePositions=m_Baseline.Positions;
+    m_SelectedState=m_Baseline.State;
+    m_SelectedEdge=m_Baseline.Edge;
+    m_LayoutDirty=m_Baseline.LayoutDirty;
+    m_Dirty=m_Revision!=m_SavedRevision;
+    m_LayoutEdit=m_Moving=m_BlendDragChanged=m_EditPending=false;
+    m_DragSample=-1;
+    m_EditWidget=0;
+    m_Placed.clear();
+    m_PosePlaced.clear();
+    m_InspectorFocus=0;
+    RefreshTransitionLanes();
+}
 void SkeletalGraphPanel::FinishEdit()
 {
     if (!m_EditPending) return;
+    if (m_LayoutEdit && m_Baseline.Positions==m_StatePositions) {
+        CancelGesture();
+        return;
+    }
     m_Undo.push_back(std::move(m_Baseline));
     if (m_Undo.size() > 64) m_Undo.erase(m_Undo.begin());
     m_Redo.clear();
@@ -298,26 +361,32 @@ void SkeletalGraphPanel::FinishEdit()
     RefreshTransitionLanes();
     m_Baseline = Snapshot();
     m_EditPending = false;
+    m_EditWidget = 0;
 }
 bool SkeletalGraphPanel::UndoRedo(bool redo)
 {
+    if (HasRuleDraft()) return false;
     FinishEdit();
     auto &from = redo ? m_Redo : m_Undo;
     auto &to = redo ? m_Undo : m_Redo;
     if (from.empty()) return false;
+    CancelFootMapping();
     to.push_back(Snapshot());
     auto revision = std::move(from.back());
     m_Draft = std::move(revision.Graph);
     m_StatePositions = std::move(revision.Positions);
     m_SelectedState = std::move(revision.State);
     m_SelectedEdge = std::move(revision.Edge);
+    m_SelectedSample = std::move(revision.Sample);
     m_Placed.clear();
     m_InspectorFocus = 0;
     m_Revision = revision.Number;
     m_ContentRevision = revision.Content;
     m_PosePlaced.clear();
-    m_InspectNode.clear();
+    if (!m_EditingBlend) m_InspectNode.clear();
+    m_RevealNode = false;
     m_LayoutDirty = m_Revision != m_SavedRevision;
+    NormalizeScope();
     RefreshTransitionLanes();
     m_Baseline = Snapshot();
     from.pop_back();
@@ -354,17 +423,67 @@ void SkeletalGraphPanel::ReplayPreview(int tick, const SkeletalGraphPlayback& so
     m_PreviewSeconds = tick * PhysicsClock3D::Interval;
     m_View.Reset();
 }
+Entity SkeletalGraphPanel::InspectActor(Scene* scene, Entity selected)
+{
+    const auto identity = scene ? scene->GetIdentity() : 0;
+    const bool runtime = scene && (scene->IsRunning() || scene->IsSimulating());
+    // Keep the pin across Edit and its Play copy, never across unrelated scenes.
+    if (m_OwnerScene && identity != m_OwnerScene && m_Runtime == runtime) m_PinnedActor = 0;
+    if (scene && m_PinnedActor) selected = scene->GetEntityByUUID(m_PinnedActor);
+    if (!scene || !selected.BelongsTo(scene) || !selected || !scene->IsEntityValid(selected.GetUUID()) ||
+        !selected.HasComponent<MeshRendererComponent>()) selected = {};
+    const auto* binding = selected ? &selected.GetComponent<MeshRendererComponent>() : nullptr;
+    const auto actor = selected ? uint64_t(selected.GetUUID()) : 0;
+    if (m_OwnerScene != identity || m_Runtime != runtime || m_OwnerActor != actor ||
+        (binding && (m_OwnerHandle != uint32_t(selected) || m_OwnerBinding != binding->SkeletalGraph ||
+                     m_OwnerMesh != binding->Mesh)))
+    {
+        m_OwnerScene = identity;
+        m_Runtime = runtime;
+        m_OwnerActor = actor;
+        m_OwnerHandle = selected ? uint32_t(selected) : 0;
+        if (binding) { m_OwnerBinding = binding->SkeletalGraph; m_OwnerMesh = binding->Mesh; }
+        m_OverrideActor = 0;
+        m_Preview.reset();
+        m_PreviewRig.reset();
+        m_AttemptedRevision.reset();
+        m_Playing = m_Paused = false;
+        m_PreviewSeconds = 0;
+        m_Source = EvaluationSource::None;
+        if (!m_ValidationDetail.empty()) { m_Error.clear(); m_ValidationDetail.clear(); }
+    }
+    return selected;
+}
+
+SkeletalGraphPlayback* SkeletalGraphPanel::CurrentPreview() const
+{
+    if (m_Runtime || !m_Visible || m_ClipPreview || !m_Assets || !m_AttemptedRig ||
+        m_RootLabelMesh != m_AttemptedRig || m_PreviewRig != m_AttemptedRig->Geometry.Skeleton ||
+        m_AttemptedEpoch != m_Assets->Epoch() || m_AttemptedRevision != m_ContentRevision ||
+        !m_ValidationDetail.empty() || (m_EditPending && !m_LayoutEdit) || m_BlendDragChanged) return nullptr;
+    return m_Preview.get();
+}
+
+SkeletalGraphPlayback* SkeletalGraphPanel::ObservedPlay(Scene& scene, UUID actor, const MeshAsset& mesh) const
+{
+    if (scene.GetAssets() != m_Assets || m_ContentRevision != m_SavedContent ||
+        (m_EditPending && !m_LayoutEdit) || m_BlendDragChanged) return nullptr;
+    auto* graph = scene.ObservedAnimationGraph(actor, mesh.Geometry, m_Reference);
+    return graph && graph->Graph().Definition.SourceDigest == m_SavedDigest ? graph : nullptr;
+}
+
 void SkeletalGraphPanel::Tick(double timestep)
 {
-    if (!m_Playing || !m_Visible || m_Tool != Tool::Preview) return;
+    if (!m_Playing || !m_Visible || m_Runtime) return;
     timestep *= m_PlaybackRate;
     if (m_ClipPreview)
     {
+        if (!m_Details || m_Tool != Tool::Preview) return;
         const double before = m_ClipPreview->Time();
         m_ClipPreview->Advance(timestep);
         if (m_ClipPreview->Time() < before) m_View.Reset();
     }
-    else if (m_Preview)
+    else if (CurrentPreview())
     {
         const bool fixed = m_Preview->NeedsFixedPose() || m_Preview->ExtractsRootMotion();
         const auto ticks = fixed ? m_PreviewClock.Advance(timestep, false) : 1u;
@@ -508,28 +627,19 @@ void SkeletalGraphPanel::DrawCharacter(const Ref<const MeshAsset> &mesh, Scene* 
         });
     const auto* binding = rig ? &Entity(*rig).GetComponent<MeshRendererComponent>() : nullptr;
     const bool sameOverrides = binding ? binding->Materials == m_RenderedOverrides : m_RenderedOverrides.empty();
-    if (!sameOverrides || !sameAttachments || m_RenderedMesh != mesh || m_RenderedEpoch != m_Assets->Epoch() ||
+    if (!m_Output->GetEditorTexture().Handle || !sameOverrides || !sameAttachments || m_RenderedMesh != mesh || m_RenderedEpoch != m_Assets->Epoch() ||
         m_RenderedCamera != frame.Camera.ViewProjection || m_RenderedPose != pose)
     {
         HZ_PROFILE_SCOPE("Skeletal preview render");
-        submitted.Posed = CreateRef<GeometryData>(DeformGeometry(mesh->Geometry, pose));
+        submitted.Posed = CreateRef<SkinPose>(CreateRef<SkinEnvelope>(mesh->Geometry),pose);
         ResolvePreviewMaterials(submitted,*m_Assets,binding);
         frame.Meshes.push_back(std::move(submitted));
         frame.Meshes.insert(frame.Meshes.end(),attachments.begin(),attachments.end());
-        m_Target->Bind();
-        try
-        {
+        RenderPreview(m_Target,m_Output,[&] {
             m_Target->ClearEditor(frame.Presentation.Background);
             m_Target->ClearAttachment(1, -1);
             SceneRenderer::Render(frame, m_View, m_Target, [] {}, [] {});
-        }
-        catch (...)
-        {
-            m_Target->Unbind();
-            throw;
-        }
-        m_Target->Unbind();
-        m_Target->EncodeOutput(m_Output);
+        });
         m_RenderedMesh = mesh;
         m_RenderedEpoch = m_Assets->Epoch();
         m_RenderedCamera = frame.Camera.ViewProjection;
@@ -652,7 +762,7 @@ bool SkeletalGraphPanel::RemoveState()
         const auto next = std::find_if(m_Draft.States.begin(),m_Draft.States.end(),[&](const auto& state) {
             return state.ID != id && (!m_Draft.Poses || m_Draft.Poses->States.count(state.ID));
         });
-        m_Draft.Entry = unsigned(next-m_Draft.States.begin());
+        m_Draft.Entry = next==m_Draft.States.end() ? 0 : unsigned(next-m_Draft.States.begin());
         if (m_Draft.Entry > index) --m_Draft.Entry;
     }
     else if (m_Draft.Entry > index) --m_Draft.Entry;
@@ -663,22 +773,7 @@ bool SkeletalGraphPanel::RemoveState()
     m_SelectedEdge.clear();
     return true;
 }
-void SkeletalGraphPanel::AddTransition(unsigned from, unsigned to)
-{
-    if (from >= m_Draft.States.size() || to >= m_Draft.States.size() || from == to ||
-        (m_Draft.Poses && (!m_Draft.Poses->States.count(m_Draft.States[from].ID) ||
-                           !m_Draft.Poses->States.count(m_Draft.States[to].ID)))) return;
-    unsigned priority = 0;
-    for (const auto &existing : m_Draft.Transitions)
-        if (existing.From == from) priority = std::max(priority, existing.Priority + 1);
-    m_Draft.Transitions.push_back({from, to, priority, true, 1.f, .2});
-    auto& edge = m_Draft.Transitions.back();
-    edge.ID = "edge-" + std::to_string(uint64_t(UUID()));
-    if (std::any_of(m_Draft.Parameters.begin(), m_Draft.Parameters.end(), [](const auto& p){
-        return p.ID == "Speed" && p.Type == GraphParameterType::Float;
-    })) edge.Conditions.push_back({"Speed", GraphComparison::AtLeast, 1});
-    m_SelectedEdge = edge.ID;
-}
+#include "SkeletalRules.inl"
 void SkeletalGraphPanel::RefreshCharacter(const Ref<const MeshAsset>& mesh)
 {
     const bool meshChanged = m_RootLabelMesh != mesh;
@@ -713,7 +808,8 @@ void SkeletalGraphPanel::RefreshCharacter(const Ref<const MeshAsset>& mesh)
             m_Error = std::string("Cannot refresh animation preview: ") + error.what();
         }
     }
-    if (!meshChanged) return;
+    // Imported labels and the skeleton must describe the same accepted generation.
+    CancelFootMapping();
     m_RootLabelMesh = mesh;
     m_RootLabels.clear();
     if (!mesh || mesh->Definition.Import.empty()) return;
@@ -806,38 +902,146 @@ void SkeletalGraphPanel::DrawTrajectory(const Ref<const SkeletalAnimation>& clip
     ImGui::Dummy({width, height});
 }
 
-bool SkeletalGraphPanel::DrawFootInspector(const Ref<const MeshAsset>& mesh)
+// Follow the final pose backwards. A wire to an orphaned hand IK is not a path to the output.
+static bool InFinalPoseChain(const PoseSubgraph& root, const std::string& id)
 {
-    if (!m_Draft.Feet || !mesh || !mesh->Geometry.Skeleton) return false;
-    auto& cfg=*m_Draft.Feet;
-    const auto keys=mesh->Geometry.Skeleton->NodeKeys();
-    bool changed=false;
-    const std::array<const char*,7> labels{"Pelvis","Left hip","Left knee","Left ankle","Right hip","Right knee","Right ankle"};
-    const std::array<const char*,7> mixamo{"Hips","LeftUpLeg","LeftLeg","LeftFoot","RightUpLeg","RightLeg","RightFoot"};
-    std::array<std::string*,7> fields{&cfg.Pelvis,&cfg.Legs[0].Joints[0],&cfg.Legs[0].Joints[1],
-        &cfg.Legs[0].Joints[2],&cfg.Legs[1].Joints[0],&cfg.Legs[1].Joints[1],&cfg.Legs[1].Joints[2]};
-    if (ImGui::Button("Map humanoid joints"))
+    auto node = std::find_if(root.Nodes.begin(), root.Nodes.end(), [](const auto& n) { return n.Op == PoseOp::Output; });
+    for (size_t step = 0; step < root.Nodes.size() && node != root.Nodes.end(); ++step)
     {
-        for (size_t i=0;i<fields.size();++i)
-            for (const auto& [key,label] : m_RootLabels)
-                if (label==mixamo[i] || label==std::string("mixamorig:")+mixamo[i])
-                {
-                    *fields[i]=key;
-                    changed=true;
-                    break;
-                }
+        if (node->ID == id) return true;
+        if (node->Op != PoseOp::Output && !IsPostContact(node->Op)) break;
+        const auto wire = std::find_if(root.Wires.begin(), root.Wires.end(), [&](const auto& w) {
+            return w.Destination == node->ID && w.Port == "Pose";
+        });
+        if (wire == root.Wires.end()) break;
+        node = std::find_if(root.Nodes.begin(), root.Nodes.end(), [&](const auto& n) { return n.ID == wire->Source; });
     }
-    for (size_t i=0;i<fields.size();++i)
+    return false;
+}
+
+void SkeletalGraphPanel::CancelFootMapping()
+{
+    m_Mapping.reset();
+    m_MappingMesh.reset();
+}
+
+void SkeletalGraphPanel::BeginFootMapping(const Ref<const MeshAsset>& mesh)
+{
+    if (!mesh || !mesh->Geometry.Skeleton || !m_Draft.Feet) return;
+    const auto& skeleton = *mesh->Geometry.Skeleton;
+    std::vector<FootMapping::Joint> joints;
+    for (auto key : skeleton.NodeKeys())
+        joints.push_back({std::string(key), RootLabel(std::string(key)), skeleton.ParentTrack(unsigned(joints.size()))});
+    m_Mapping = FootMapping::Propose(std::move(joints), *m_Draft.Feet);
+    m_MappingMesh = mesh;
+    m_MappingEpoch = m_Assets->Epoch();
+}
+
+bool SkeletalGraphPanel::ApplyFootMapping(const Ref<const MeshAsset>& mesh)
+{
+    if (!m_Mapping || !mesh || mesh != m_MappingMesh || m_MappingEpoch != m_Assets->Epoch() ||
+        !m_Draft.Feet || FootMapping::Read(*m_Draft.Feet) != m_Mapping->Initial ||
+        !m_Mapping->Error().empty())
+        return false;
+    auto next = *m_Draft.Feet;
+    m_Mapping->Write(next);
+    for (const auto& leg : next.Legs)
+        if (!mesh->Geometry.Skeleton->ResolveReachChain(leg)) return false;
+    const bool changed = m_Mapping->Choice != m_Mapping->Initial;
+    if (changed) m_Draft.Feet = std::move(next);
+    CancelFootMapping();
+    return changed;
+}
+
+bool SkeletalGraphPanel::DrawFootInspector(const Ref<const MeshAsset>& mesh, PoseNode& node)
+{
+    if (!m_Draft.Feet || !mesh || !mesh->Geometry.Skeleton)
     {
-        if (!ImGui::BeginCombo(labels[i],fields[i]->empty() ? "Choose joint" : RootLabel(*fields[i]).c_str())) continue;
-        for (auto key : keys)
+        ImGui::TextWrapped("Select the skinned Mesh Renderer to review the joints.");
+        return false;
+    }
+    auto& cfg = *m_Draft.Feet;
+    if (m_Mapping)
+    {
+        auto& map = *m_Mapping;
+        const auto issue = map.Error();
+        const int named = int(std::count(map.Matches.begin(), map.Matches.end(), 1u));
+        ImGui::TextWrapped("%d of 7 unique names · %s", named, issue.empty() ? "Chains valid" : "Review joints");
+        if (!issue.empty()) ImGui::TextWrapped("%s", issue.c_str());
+        ImGui::BeginDisabled(!issue.empty());
+        const bool apply = ImGui::Button("Apply mapping");
+        ImGui::EndDisabled();
+        PropertyUI::WrapButton("Cancel");
+        if (ImGui::Button("Cancel")) { CancelFootMapping(); return false; }
+        if (apply) return ApplyFootMapping(mesh);
+        for (size_t i = 0; i < 7; ++i)
         {
-            const std::string id(key);
-            if (ImGui::Selectable(RootLabel(id).c_str(),*fields[i]==id)) { *fields[i]=id; changed=true; }
+            ImGui::PushID(int(i));
+            ImGui::TextWrapped("%s · %s", FootMapping::Labels[i], map.Status(i));
+            auto label = RootLabel(map.Choice[i]);
+            if (!map.Choice[i].empty() && label != map.Choice[i]) label += " · " + map.Choice[i];
+            ImGui::SetNextItemWidth(-1.f);
+            if (ImGui::BeginCombo("##mapping", label.c_str()))
+            {
+                for (const auto& joint : map.Joints)
+                {
+                    const auto text = joint.Label == joint.Key ? joint.Key : joint.Label + " · " + joint.Key;
+                    ImGui::PushID(joint.Key.c_str());
+                    if (ImGui::Selectable(text.c_str(), map.Choice[i] == joint.Key))
+                    {
+                        map.Choice[i] = joint.Key;
+                        map.Manual[i] = true;
+                    }
+                    ImGui::PopID();
+                }
+                ImGui::EndCombo();
+            }
+            if (map.Choice[i] != map.Initial[i] && !map.Initial[i].empty())
+                ImGui::TextWrapped("Replaces %s · %s", RootLabel(map.Initial[i]).c_str(), map.Initial[i].c_str());
+            ImGui::PopID();
         }
-        ImGui::EndCombo();
+        return false;
     }
-    ImGui::Checkbox("Show foot contacts in scene",&m_ShowFeet);
+
+    bool changed = false;
+    const auto fields = FootMapping::Read(cfg);
+    if (ImGui::Button("Map humanoid joints")) BeginFootMapping(mesh);
+    if (ImGui::CollapsingHeader("Current joints"))
+        for (size_t i = 0; i < 7; ++i)
+            ImGui::TextWrapped("%s · %s", FootMapping::Labels[i], RootLabel(fields[i]).c_str());
+    const auto& root = m_Draft.Poses->Root;
+    const auto wire = std::find_if(root.Wires.begin(), root.Wires.end(), [&](const auto& w) {
+        return w.Destination == node.ID && w.Port == "Weight";
+    });
+    if (wire == root.Wires.end())
+    {
+        auto it = node.Defaults.find("Weight");
+        double weight = it == node.Defaults.end() ? PoseInputs(PoseOp::Feet).at(1).Default : it->second;
+        if (ImGui::InputDouble("Weight", &weight, 0, 0, "%.17g") && std::isfinite(weight))
+        {
+            node.Defaults["Weight"] = weight;
+            changed = true;
+        }
+        ImGui::TextWrapped("Node weight · %.3g effective", std::clamp(weight, 0., 1.));
+        if (it != node.Defaults.end() && ImGui::SmallButton("Reset weight"))
+        {
+            node.Defaults.erase("Weight");
+            changed = true;
+        }
+    }
+    else
+    {
+        auto driver = std::find_if(root.Nodes.begin(), root.Nodes.end(), [&](const auto& n) { return n.ID == wire->Source; });
+        if (driver != root.Nodes.end())
+        {
+            ImGui::TextWrapped("Weight from %s", PoseLabel(root, *driver).c_str());
+            if (driver->Op == PoseOp::Input && ImGui::SmallButton("Show input"))
+            {
+                m_ParameterFilter.Clear();
+                m_Tool = Tool::Inputs;
+            }
+        }
+    }
     if (ImGui::TreeNode("Contact settings"))
     {
         changed |= ImGui::DragFloat3("Left foot probe",&cfg.ProbeOffsets[0].x,.001f,-.5f,.5f,"%.3f");
@@ -934,6 +1138,13 @@ bool SkeletalGraphPanel::DrawReachInspector(const Ref<const MeshAsset>& mesh, Sc
                         { node.TargetEntity = id; changed = true; }
             ImGui::EndCombo();
         }
+        if (node.TargetEntity) {
+            if (scene && !scene->IsEntityValid(node.TargetEntity))
+                ImGui::TextWrapped("Target #%llu is missing. Restore it or choose an entity or Position.",
+                                   static_cast<unsigned long long>(node.TargetEntity));
+            ImGui::TextWrapped("All rigs using this graph share target #%llu. Duplicates and prefab instances keep this target. Use a separate graph for a different target.",
+                               static_cast<unsigned long long>(node.TargetEntity));
+        }
     }
     if (!node.TargetEntity)
     {
@@ -976,8 +1187,9 @@ void SkeletalGraphPanel::DrawSceneRig(Scene& scene, Entity rig, const glm::mat4&
     if (scene.IsRunning())
     {
         const auto mesh = scene.GetAssets()->Mesh(rig.GetComponent<MeshRendererComponent>().Mesh).Accepted;
-        auto* live = mesh ? scene.AnimationGraph(rig,mesh->Geometry) : nullptr;
-        if (live && (m_Tool==Tool::Rig || m_InspectReachNode)) DrawReachOverlay(live->InspectReach(),viewProjection*scene.GetRenderWorldTransform(rig),origin,size);
+        auto* live = mesh ? ObservedPlay(scene, rig.GetUUID(), *mesh) : nullptr;
+        if (!live) return;
+        if (m_Tool==Tool::Rig || m_InspectReachNode) DrawReachOverlay(live->InspectReach(),viewProjection*scene.GetRenderWorldTransform(rig),origin,size);
     }
     auto* draw = ImGui::GetWindowDrawList();
     draw->PushClipRect({origin.x,origin.y},{origin.x+size.x,origin.y+size.y},true);
@@ -992,17 +1204,7 @@ void SkeletalGraphPanel::DrawSceneRig(Scene& scene, Entity rig, const glm::mat4&
                 const auto screen=[&](glm::vec4 v){return ImVec2(origin.x+(.5f+.5f*v.x/v.w)*size.x,origin.y+(.5f-.5f*v.y/v.w)*size.y);};
                 draw->AddLine(screen(p),screen(q),color,2);
             };
-            for (const auto& foot : *feet)
-            {
-                if (!foot.Sampled) continue;
-                const auto color=foot.Planted ? IM_COL32(103,224,153,230) : IM_COL32(243,180,92,220);
-                line(foot.QueryStart,foot.QueryEnd,color);
-                if (foot.Influence<=0) continue;
-                line(foot.Target,foot.Target+foot.Normal*.18f,color);
-                line(foot.Solved[0],foot.Solved[1],color);
-                line(foot.Solved[1],foot.Solved[2],color);
-                line(foot.Solved[0],foot.Solved[0]-glm::vec3(0,pelvis,0),IM_COL32_WHITE);
-            }
+            DrawFootOverlay(*feet, pelvis, line);
         }
     for (auto id : scene.GetChildrenView(rig.GetUUID()))
     {
@@ -1221,13 +1423,14 @@ static glm::vec2 NextSamplePosition(const std::vector<DirectionalSample>& points
     return {float(std::cos(angle)),float(std::sin(angle))};
 }
 
+
 static bool DrawBlendInspector(SkeletalGraph& graph, SkeletalGraphState& state, std::string& selectedSample, bool editing)
 {
     bool changed = false;
     const char* label = state.Directional ? "Directional 2D" : state.Blend ? state.Blend->Parameter.c_str() : "Single clip";
     if (!editing && ImGui::BeginCombo("Blend input", label))
     {
-        if (ImGui::Selectable("Single clip", !state.HasBlend()))
+        if (ImGui::Selectable("Single clip", !state.HasBlend()) && state.HasBlend())
         {
             state.Blend.reset();
             state.Directional.reset();
@@ -1248,7 +1451,8 @@ static bool DrawBlendInspector(SkeletalGraph& graph, SkeletalGraphState& state, 
         for (const auto& p : graph.Parameters)
         {
             if (p.Type != GraphParameterType::Float) continue;
-            if (ImGui::Selectable(p.ID.c_str(), state.Blend && state.Blend->Parameter == p.ID))
+            if (ImGui::Selectable(p.ID.c_str(), state.Blend && state.Blend->Parameter == p.ID) &&
+                (!state.Blend || state.Blend->Parameter!=p.ID))
             {
                 state.Directional.reset();
                 if (!state.Blend) state.Blend.emplace();
@@ -1318,35 +1522,6 @@ static bool DrawBlendInspector(SkeletalGraph& graph, SkeletalGraphState& state, 
         }
         return changed;
     }
-    if (!state.Blend) return changed;
-    auto& blend = *state.Blend;
-    changed |= ImGui::InputDouble("Primary clip position", &blend.Position);
-    for (size_t i = 0; i < blend.Points.size(); ++i)
-    {
-        auto& point = blend.Points[i];
-        ImGui::PushID(int(i));
-        ImGui::TextUnformatted(stateName(point.ClipState));
-        changed |= ImGui::InputDouble("Position", &point.Position);
-        const bool remove = ImGui::SmallButton("Remove sample");
-        ImGui::PopID();
-        if (remove)
-        {
-            blend.Points.erase(blend.Points.begin() + i);
-            changed = true;
-            break;
-        }
-    }
-    if (blend.Points.size() < 16 && ImGui::BeginCombo("Add sample", "Select clip state"))
-    {
-        for (const auto& source : graph.States)
-            if (!source.HasBlend() && ImGui::Selectable(source.Name.c_str()))
-            {
-                const double previous = blend.Points.empty() ? blend.Position : blend.Points.back().Position;
-                blend.Points.push_back({previous + 1, source.ID});
-                changed = true;
-            }
-        ImGui::EndCombo();
-    }
     return changed;
 }
 
@@ -1355,10 +1530,36 @@ bool SkeletalGraphPanel::PlaceBlendSample(const std::string& clip,const std::str
 {
     const auto owner = StateIndex();
     auto& states = m_Draft.States;
+    if (owner>=states.size() || !m_RootLabelMesh || !m_RootLabelMesh->Geometry.Skeleton) return false;
     const auto& selected = states[owner];
     if (!selected.HasBlend()) return false;
+    try
+    {
+        SkeletalClipLibrary external;
+        if (!library.empty()) external=m_Assets->SkeletalClips(library);
+        const auto* c=BlendAuthoring::Find(library.empty() ? m_RootLabelMesh->Geometry.Clips : external,clip);
+        if (!c || c->Animation->RigFingerprint()!=m_RootLabelMesh->Geometry.Skeleton->RigFingerprint())
+        {
+            m_Error="Choose an available clip for this rig.";
+            return false;
+        }
+    }
+    catch (const std::exception& e) { m_Error=e.what(); return false; }
+    if (selected.Blend && hit<0)
+    {
+        const auto& b=*selected.Blend;
+        const double x=position ? position->x : BlendAuthoring::Position(b,b.Points.size())+1;
+        if (!std::isfinite(x) || x<=b.Position || std::any_of(b.Points.begin(),b.Points.end(),
+            [&](const auto& p){ return p.Position==x; }))
+        {
+            m_Error="Drop after the primary clip, at an unused position.";
+            return false;
+        }
+    }
     if (hit==0)
     {
+        if (states[owner].Blend) m_SelectedSample=states[owner].ID+"/0";
+        if (states[owner].Clip==clip && states[owner].ClipMesh==library) return false;
         states[owner].Clip = clip;
         states[owner].ClipMesh = library;
         return true;
@@ -1397,11 +1598,17 @@ bool SkeletalGraphPanel::PlaceBlendSample(const std::string& clip,const std::str
     else
     {
         auto& blend = *motion.Blend;
-        if (hit>0) blend.Points[hit-1].ClipState = source;
+        if (hit>0)
+        {
+            if (blend.Points[hit-1].ClipState==source) return false;
+            blend.Points[hit-1].ClipState = source;
+            m_SelectedSample=motion.ID+"/"+std::to_string(hit);
+        }
         else
         {
             const double x = position ? position->x : blend.Points.empty() ? blend.Position+1 : blend.Points.back().Position+1;
             const auto at = std::lower_bound(blend.Points.begin(),blend.Points.end(),x,[](const auto& p,double value){return p.Position<value;});
+            m_SelectedSample=motion.ID+"/"+std::to_string(at-blend.Points.begin()+1);
             blend.Points.insert(at,{x,source});
         }
     }
@@ -1412,9 +1619,23 @@ bool SkeletalGraphPanel::DrawSampleLibrary(const Ref<const MeshAsset>& mesh)
 {
     const unsigned owner = StateIndex();
     const auto& motion = m_Draft.States[owner];
+    if (!mesh) return false;
+    if (motion.Blend && ImGui::BeginCombo("Primary clip","Replace take"))
+    {
+        bool replaced=false;
+        for (const auto& clip : mesh->Geometry.Clips)
+            if (clip.Animation && ImGui::Selectable((clip.Animation->Info().Name+"###"+clip.ID).c_str(),
+                motion.ClipMesh.empty() && motion.Clip==clip.ID))
+            {
+                replaced=PlaceBlendSample(clip.ID,clip.Animation->Info().Name,{},std::nullopt,0);
+                break;
+            }
+        ImGui::EndCombo();
+        if (replaced) return true;
+    }
     if ((motion.Directional && motion.Directional->Points.size() >= 16) ||
         (motion.Blend && motion.Blend->Points.size() >= 16)) return false;
-    if (!mesh || !ImGui::BeginCombo("Add clip","Choose a take")) return false;
+    if (!ImGui::BeginCombo("Add clip","Choose a take")) return false;
     bool added = false;
     for (const auto& clip : mesh->Geometry.Clips)
     {
@@ -1474,6 +1695,14 @@ bool SkeletalGraphPanel::DrawClips(const Ref<const MeshAsset>& mesh, const Entit
         });
         if (clip != available.end()) selectedClip = clip->Animation;
     }
+    if (!compatible)
+        ImGui::TextWrapped("%s", !mesh ? "Select a skinned Mesh Renderer." :
+                           available.empty() ? "No clips here. Choose a clip library." :
+                           "Rig mismatch. Choose clips imported for this skeleton.");
+    else if (library)
+        ImGui::TextWrapped("Drag a take onto the canvas. To change a state, use Details > Assign clip.");
+    else
+        ImGui::TextWrapped("Assign a compatible take to %s", selected.Name.c_str());
     if (!library && selectedClip && ImGui::CollapsingHeader("Root motion"))
     {
         ImGui::SetNextItemWidth(-1.f);
@@ -1547,6 +1776,7 @@ bool SkeletalGraphPanel::DrawClips(const Ref<const MeshAsset>& mesh, const Entit
             }
             if (compatible && ImGui::BeginDragDropSource())
             {
+                m_ClipPair = {};
                 m_DragClipName = label;
                 m_DragClip = clip.ID;
                 m_DragClipSource = selected.ClipMesh;
@@ -1577,33 +1807,21 @@ void SkeletalGraphPanel::DrawLiveSelection(const SkeletalGraphPlayback& live,con
     };
     if (m_StateMachine && !m_EditingBlend)
     {
+        if (!evaluated.MachineActive) { ImGui::TextDisabled("State machine inactive"); return; }
         const int selection = EdgeIndex();
         if (selection>=0)
         {
             const auto& edge = m_Draft.Transitions[selection];
-            ImGui::SeparatorText("Transition");
-            ImGui::TextWrapped("%s to %s",m_Draft.States[edge.From].Name.c_str(),m_Draft.States[edge.To].Name.c_str());
             if (evaluated.Transitioning && evaluated.TransitionID==edge.ID) bar("Crossfade",evaluated.Weight);
-            ImGui::Text("Fade   %.2f s",edge.Fade);
-            ImGui::Text("Priority   %u",edge.Priority);
-            if (edge.ExitTime) ImGui::Text("Exit phase   %.2f",*edge.ExitTime);
-            if (!edge.Conditions.empty()) ImGui::SeparatorText("When");
-            for (const auto& condition : edge.Conditions)
-            {
-                auto input = std::find_if(graph.Parameters.begin(),graph.Parameters.end(),[&](const auto& p){return p.ID==condition.Parameter;});
-                if (input==graph.Parameters.end()) continue;
-                const char* ops[] = {"=","!=","<",">="};
-                if (input->Type == GraphParameterType::Trigger) ImGui::TextWrapped("%s fired",input->Label().c_str());
-                else ImGui::TextWrapped("%s %s %.3g",input->Label().c_str(),ops[int(condition.Comparison)],condition.Value);
-            }
+            ImGui::TextDisabled("%s", m_Paused ? "Paused" : "Playing");
+            ImGui::TextWrapped("%s   %.2f s",graph.States[evaluated.Active].Name.c_str(),evaluated.SourceTime);
         }
         else
         {
             ImGui::SeparatorText("State");
             ImGui::TextWrapped("%s",m_Draft.States[StateIndex()].Name.c_str());
-            if (ImGui::Button("Open state pose"))
-            { m_Scope = m_Draft.States[StateIndex()].ID; m_StateMachine = false; m_InspectNode.clear(); }
-            ImGui::TextDisabled("Playing");
+            if (ImGui::Button("Open state pose")) OpenState(StateIndex());
+            ImGui::TextDisabled("%s", m_Paused ? "Paused" : "Playing");
             ImGui::TextWrapped("%s   %.2f s",graph.States[evaluated.Active].Name.c_str(),evaluated.SourceTime);
         }
         return;
@@ -1641,13 +1859,6 @@ void SkeletalGraphPanel::DrawLiveSelection(const SkeletalGraphPlayback& live,con
         }
         return;
     }
-    if (node!=body.Nodes.end() && node->Op==PoseOp::Feet)
-    {
-        ImGui::SeparatorText("Foot Placement");
-        bar("Influence",live.FootInfluence());
-        ImGui::Checkbox("Show foot contacts in scene",&m_ShowFeet);
-        return;
-    }
     if (m_Tool==Tool::Rig || (node!=body.Nodes.end() && node->Op==PoseOp::Reach))
     {
         m_InspectReachNode = true;
@@ -1678,81 +1889,6 @@ void SkeletalGraphPanel::DrawLiveSelection(const SkeletalGraphPlayback& live,con
     }
 }
 
-bool SkeletalGraphPanel::DrawTransition()
-{
-    bool changed = false;
-    auto &edge = m_Draft.Transitions[EdgeIndex()];
-    if (ImGui::BeginCombo("Add condition", "Select parameter"))
-    {
-        for (const auto& parameter : m_Draft.Parameters)
-            if (parameter.Type != GraphParameterType::Target && ImGui::Selectable(parameter.Label().c_str()))
-            {
-                edge.Conditions.push_back({parameter.ID, GraphComparison::Equal,
-                    parameter.Type == GraphParameterType::Trigger ? 1. : parameter.Default});
-                changed = true;
-            }
-        ImGui::EndCombo();
-    }
-    for (size_t i = 0; i < edge.Conditions.size(); ++i)
-    {
-        ImGui::PushID(int(i));
-        auto& c = edge.Conditions[i];
-        const auto parameter = std::find_if(m_Draft.Parameters.begin(),m_Draft.Parameters.end(),
-            [&](const auto& p){return p.ID == c.Parameter;});
-        if (parameter == m_Draft.Parameters.end()) ImGui::TextColored({1,.56f,.35f,1},"Missing parameter %s",c.Parameter.c_str());
-        else if (parameter->Type == GraphParameterType::Trigger) ImGui::Text("%s fired",c.Parameter.c_str());
-        else
-        {
-            const bool boolean = parameter->Type == GraphParameterType::Boolean;
-            const char* ops[] = {"Equal","Not equal","Less","At least"};
-            int op = int(c.Comparison);
-            if (ImGui::Combo(c.Parameter.c_str(), &op, ops, boolean ? 2 : 4))
-            { c.Comparison = GraphComparison(op); changed = true; }
-            if (boolean)
-            {
-                bool value = c.Value != 0;
-                if (ImGui::Checkbox("Value",&value)) { c.Value = value; changed = true; }
-            }
-            else if (parameter->Type == GraphParameterType::Integer)
-            {
-                int32_t value = int32_t(c.Value);
-                if (ImGui::InputScalar("Value",ImGuiDataType_S32,&value)) { c.Value = value; changed = true; }
-            }
-            else changed |= ImGui::InputDouble("Value", &c.Value);
-        }
-        const bool remove = ImGui::SmallButton("Remove condition");
-        ImGui::PopID();
-        if (remove)
-        {
-            edge.Conditions.erase(edge.Conditions.begin() + i);
-            changed = true;
-            break;
-        }
-    }
-    if (m_Draft.Poses) changed |= ImGui::Checkbox("Match gait phase",&edge.MatchPhase);
-    bool exit = edge.ExitTime.has_value();
-    if (ImGui::Checkbox("Minimum exit phase", &exit))
-    {
-        edge.ExitTime = exit ? std::optional<double>(1) : std::nullopt;
-        changed = true;
-    }
-    if (edge.ExitTime) changed |= ImGui::InputDouble("Normalized time", &*edge.ExitTime);
-    int priority = int(edge.Priority);
-    if (ImGui::DragInt("Priority", &priority, 1, 0, 100))
-    { edge.Priority = unsigned(priority); changed = true; }
-    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Lower priorities are checked first.");
-    float fade = float(edge.Fade);
-    if (ImGui::DragFloat("Fade (s)", &fade, .01f, 0, 10))
-    { edge.Fade = fade; changed = true; }
-    if (ImGui::Button("Remove Transition"))
-    {
-        m_Draft.Transitions.erase(m_Draft.Transitions.begin() + EdgeIndex());
-        m_SelectedEdge.clear();
-        changed = true;
-    }
-    return changed;
-}
-
 bool SkeletalGraphPanel::DrawStateProperties()
 {
     bool changed = false;
@@ -1763,15 +1899,25 @@ bool SkeletalGraphPanel::DrawStateProperties()
     {
         const auto& body = m_Draft.Poses->States.at(player.ID);
         const bool simple = std::all_of(body.Nodes.begin(),body.Nodes.end(),[&](const auto& n) {
-            return n.ID == "output" || (n.ID == "motion" && n.Binding == player.ID && n.Defaults.empty()) ||
-                   (n.Op == PoseOp::Input && (n.ID == "axis-X" || n.ID == "axis-Y"));
-        }) && body.Wires.size()+1 == body.Nodes.size();
+            if (!n.Defaults.empty()) return false;
+            if (n.ID=="output") return n.Op==PoseOp::Output;
+            if (n.ID=="motion") return n.Binding==player.ID &&
+                n.Op==(player.Blend ? PoseOp::Linear : player.Directional ? PoseOp::Directional : PoseOp::Player);
+            return n.Op==PoseOp::Input &&
+                ((n.ID=="axis-X" && ((player.Blend && n.Binding==player.Blend->Parameter) ||
+                    (player.Directional && n.Binding==player.Directional->ParameterX))) ||
+                 (n.ID=="axis-Y" && player.Directional && n.Binding==player.Directional->ParameterY));
+        }) && body.Nodes.size()>=2 && body.Wires.size()+1==body.Nodes.size() &&
+            std::all_of(body.Wires.begin(),body.Wires.end(),[](const auto& w) {
+                return (w.ID=="final" && w.Source=="motion" && w.Destination=="output" && w.Port=="Pose") ||
+                    (w.Destination=="motion" && w.Source==w.ID && (w.Port=="X" || w.Port=="Y") && w.ID=="axis-"+w.Port);
+            });
         if (simple && DrawBlendInspector(m_Draft,player,m_SelectedSample,m_EditingBlend))
         {
             if (m_Draft.Poses) m_Draft.Poses->States[player.ID] = MigratePoseGraph(m_Draft).States.at(player.ID);
             changed = true;
         }
-        if (player.HasBlend() && !m_EditingBlend && ImGui::Button("Blend space")) m_EditingBlend = true;
+        if (player.HasBlend() && !m_EditingBlend && ImGui::Button("Edit blend")) OpenBlend(StateIndex());
         if (m_EditingBlend) return changed;
     }
     if (m_Draft.LocomotionRoles.empty() && ImGui::Checkbox("Terminal", &player.Terminal))
@@ -1779,24 +1925,12 @@ bool SkeletalGraphPanel::DrawStateProperties()
         if (player.Terminal) player.Loop = false;
         changed = true;
     }
+    if (player.Terminal) ImGui::TextWrapped("Terminal states cannot exit. For Jump, turn off Loop and leave Terminal off.");
     if (m_Draft.LocomotionRoles.empty() || m_Draft.GroundRole(StateIndex()))
     {
-        if (ImGui::Button("Set Entry")) { m_Draft.Entry = StateIndex(); changed = true; }
-        m_NewDestination = std::min(m_NewDestination, unsigned(m_Draft.States.size() - 1));
-        if (ImGui::BeginCombo("Transition to", m_Draft.States[m_NewDestination].Name.c_str()))
-        {
-            for (unsigned i = 0; i < m_Draft.States.size(); ++i)
-                if ((!m_Draft.Poses || m_Draft.Poses->States.count(m_Draft.States[i].ID)) && (m_Draft.LocomotionRoles.empty() || m_Draft.GroundRole(i)) && ImGui::Selectable(m_Draft.States[i].Name.c_str(), m_NewDestination == i))
-                    m_NewDestination = i;
-            ImGui::EndCombo();
-        }
-        ImGui::BeginDisabled((m_Draft.Poses && !m_Draft.Poses->States.count(m_Draft.States[m_NewDestination].ID)) || StateIndex() == m_NewDestination || player.Terminal || m_Draft.Transitions.size() >= 512);
-        if (ImGui::Button("Add Transition"))
-        {
-            AddTransition(StateIndex(), m_NewDestination);
-            changed = true;
-        }
-        ImGui::EndDisabled();
+        if (m_Draft.Entry == StateIndex()) ImGui::TextUnformatted("Entry state");
+        else if (ImGui::Button("Set Entry")) { m_Draft.Entry = StateIndex(); changed = true; }
+        DrawRuleLinks(StateIndex());
     }
     else
     {
@@ -1806,19 +1940,30 @@ bool SkeletalGraphPanel::DrawStateProperties()
             "Grounded turn request, then exit at clip end";
         ImGui::TextWrapped("%s", condition);
     }
-    if (ImGui::Button("Assign clip"))
+    if (!player.Clip.empty() && m_RootLabelMesh && player.ClipMesh.empty())
+        for (const auto& take : m_RootLabelMesh->Geometry.Clips)
+            if (take.ID == player.Clip)
+                ImGui::TextWrapped("Take · %s", take.Animation->Info().Name.c_str());
+    const auto& playerBody=m_Draft.Poses->States.at(player.ID);
+    if (!player.HasBlend() && std::any_of(playerBody.Nodes.begin(),playerBody.Nodes.end(),[&](const auto& n) {
+            return n.ID=="motion" && n.Op==PoseOp::Player && n.Binding==player.ID;
+        }) && ImGui::Button("Assign clip"))
     {
-        m_Scope = player.ID;
-        m_StateMachine = false;
+        OpenState(StateIndex());
         m_InspectNode = "motion";
         m_Tool = Tool::Selection;
     }
 
     if (!player.Terminal && (!m_Draft.HasAirborne() || StateIndex() != m_Draft.Role(SkeletalGraph::Land)))
         changed |= ImGui::Checkbox("Loop", &player.Loop);
-    float rate = float(player.Rate), start = float(player.Start);
-    if (ImGui::DragFloat("Rate", &rate, .05f, .05f, 16))
-    { player.Rate = rate; changed = true; }
+    double rate=player.Rate;
+    constexpr double low=.05, high=16;
+    if (ImGui::DragScalar("Rate",ImGuiDataType_Double,&rate,.05f,&low,&high,"%.17g",ImGuiSliderFlags_NoRoundToFormat)) {
+        if (!std::isfinite(rate) || rate<=0 || rate>high)
+            ImGui::TextWrapped("Enter a rate above 0 and at most 16.");
+        else if (player.Rate!=rate) { player.Rate=rate; changed=true; }
+    }
+    float start=float(player.Start);
     if (ImGui::DragFloat("Start (s)", &start, .05f, 0, 60))
     { player.Start = start; changed = true; }
     return changed;
@@ -1868,7 +2013,12 @@ bool SkeletalGraphPanel::DrawController()
 
 void SkeletalGraphPanel::DrawPreview(const Ref<const MeshAsset>& mesh, Scene* scene, const Entity* rig, bool editable)
 {
-
+    if (!m_ClipPreview && !CurrentPreview())
+    {
+        ImGui::TextDisabled("Preview unavailable");
+        return;
+    }
+    if (m_Draft.Feet) ImGui::TextWrapped("Pose only · Test contacts in Play");
     {
         ImGui::Checkbox("Skeleton", &m_ShowSkeleton);
         if (scene && rig) { ImGui::SameLine(); ImGui::Checkbox("Sockets", &m_ShowAttachments); }
@@ -2019,7 +2169,10 @@ bool SkeletalGraphPanel::DrawInputs(SkeletalGraphPlayback* live, Scene* scene, c
 {
     bool changed = false;
     const uint64_t actor = rig ? uint64_t(Entity(*rig).GetUUID()) : 0;
-    ImGui::TextDisabled("%s", live ? "Instance inputs" : "Authored defaults");
+    if (live && rig) ImGui::TextDisabled("Play · %s",Entity(*rig).GetName().c_str());
+    else ImGui::TextDisabled("Authored defaults");
+    if (!live && m_Draft.LocomotionRoles.empty() && m_Draft.Parameters.empty())
+        ImGui::TextWrapped("With a Character Controller, add Speed (Float) and Grounded (Boolean). IDs are case sensitive.");
     if (live)
     {
         bool write = m_OverrideActor == actor && actor != 0;
@@ -2030,7 +2183,7 @@ bool SkeletalGraphPanel::DrawInputs(SkeletalGraphPlayback* live, Scene* scene, c
     if (ImGui::InputTextWithHint("##Find inputs","Search inputs",m_ParameterFilter.InputBuf,sizeof(m_ParameterFilter.InputBuf))) m_ParameterFilter.Build();
     for (const auto& param : live ? live->Graph().Definition.Parameters : m_Draft.Parameters)
     {
-        if (!m_ParameterFilter.PassFilter(param.Label().c_str())) continue;
+        if (!m_ParameterFilter.PassFilter(param.Label().c_str()) && !m_ParameterFilter.PassFilter(param.ID.c_str())) continue;
         ImGui::PushID(param.ID.c_str());
         const auto type = size_t(param.Type);
         constexpr const char* symbols[]{"B","f","#","!","V"};
@@ -2105,6 +2258,17 @@ bool SkeletalGraphPanel::DrawInputs(SkeletalGraphPlayback* live, Scene* scene, c
             ImGui::SetTooltip("%s",observed.Source == Source::ActorTest ? "Last evaluated input: temporary actor test" :
                 observed.Source == Source::Gameplay ? "Last evaluated input: gameplay" : "Evaluating the graph default");
         }
+        const bool fresh = (live ? live->Graph().Definition : m_Draft).LocomotionRoles.empty();
+        const bool supplied = (param.Type == GraphParameterType::Float && param.ID == "Speed") ||
+            (fresh && ((param.Type == GraphParameterType::Float && param.ID == "ResolvedSpeed") ||
+                       (param.Type == GraphParameterType::Boolean && (param.ID == "Grounded" || param.ID == "Rising")) ||
+                       (param.Type == GraphParameterType::Integer && param.ID == "Turn") ||
+                       (param.Type == GraphParameterType::Trigger && (param.ID == "Jumped" || param.ID == "Landed"))));
+        using Source = SkeletalGraphPlayback::InputSource;
+        const char* owner = live ? (observed.Source == Source::ActorTest ? "Actor test" :
+            observed.Source == Source::Gameplay ? "Gameplay" : "Default") :
+            supplied ? "Controller when active" : "Default or script";
+        ImGui::TextWrapped("%s · %s · %s", param.ID.c_str(), PoseTypeName(PoseType(param.Type)), owner);
         if (edit && live)
         {
             if (!scene->SetAnimationGraphParameter(Entity(*rig),param.ID,param.Type,value)) m_Error = "Gameplay owns this input or rejected its value.";
@@ -2157,7 +2321,7 @@ void SkeletalGraphPanel::ValidateRevision(const Ref<const MeshAsset>& mesh)
     {
         const auto old = m_Preview;
         const int tick = int(std::min(600.,std::round(m_PreviewSeconds/PhysicsClock3D::Interval)));
-        const bool replay = m_Tool == Tool::Preview && old && m_PreviewRig == mesh->Geometry.Skeleton;
+        const bool replay = m_Tool == Tool::Preview && !m_ClipPreview && old && m_PreviewRig == mesh->Geometry.Skeleton;
         const bool playing = m_Playing;
         Compile(*mesh);
         if (replay) { ReplayPreview(tick,*old); m_Playing = playing; }
@@ -2192,11 +2356,524 @@ Ref<const MeshAsset> SkeletalGraphPanel::IsolatedRig() const
 {
     return m_Assets && !m_IsolatedRig.empty() ? m_Assets->Mesh(m_IsolatedRig).Accepted : nullptr;
 }
-void SkeletalGraphPanel::Render(const Ref<const MeshAsset>& sceneMesh, SkeletalGraphPlayback* live, bool editable,
-                                const Scene::CharacterMotion* motion, Scene* scene, const Entity* rig)
+static bool Section(const char* title, bool* open = nullptr, float extra = 0)
+{
+    const float unit=ImGui::GetFontSize()/18;
+    auto* draw=ImGui::GetWindowDrawList();
+    auto a=ImGui::GetCursorScreenPos();
+    const float width=ImGui::GetContentRegionAvail().x;
+    if (open) ImGui::PushStyleColor(ImGuiCol_Button,0u);
+    const bool hit=open && ImGui::Button((std::string("##")+title).c_str(),{std::max(1.f,width-extra),27*unit});
+    if (open) ImGui::PopStyleColor();
+    else ImGui::Dummy({width,27*unit});
+    const auto* win=ImGui::GetCurrentWindow();
+    draw->PushClipRect(win->ParentWindow->ClipRect.Min,win->ParentWindow->ClipRect.Max,false);
+    draw->PushClipRect({a.x-10*unit,win->ClipRect.Min.y},{a.x+width+10*unit,win->ClipRect.Max.y},true);
+    if (open && hit) *open=!*open;
+    draw->AddRectFilled({a.x-10*unit,a.y},{a.x+width+10*unit,a.y+27*unit},
+                        open && (ImGui::IsItemHovered() || ImGui::IsItemFocused()) ? IM_COL32(60,63,66,255) : IM_COL32(46,48,51,255));
+    if (open)
+        ImGui::RenderArrow(draw,{a.x-2*unit,a.y+7*unit},IM_COL32(169,172,175,255),
+                           *open ? ImGuiDir_Down : ImGuiDir_Right,.7f);
+    draw->AddText(ImGui::GetIO().Fonts->Fonts[0],16*unit,{a.x+(open?15:0)*unit,a.y+5*unit},IM_COL32(211,213,215,255),title);
+    draw->PopClipRect();
+    draw->PopClipRect();
+    return !open || *open;
+}
+
+void SkeletalGraphPanel::DrawSources(const MeshAsset* mesh, bool editable, const SkeletalGraphPlayback* sample)
+{
+    const float s=ImGui::GetFontSize()/18;
+    constexpr const char* kinds[] = {"Bool","Float","Int","Trigger","Target"};
+    constexpr ImU32 colors[] = {GraphUI::Boolean,GraphUI::Number,IM_COL32(128,187,243,255),
+                               IM_COL32(250,172,81,255),IM_COL32(194,151,235,255)};
+    const bool show=Section("INPUTS",&m_ShowParameters,78*s);
+    if (editable && !HasRuleDraft())
+    {
+        ImGui::SameLine(0,2*s);
+        if (ImGui::Button("+ Input",{76*s,25*s})) { m_NewInput=true; m_Details=true; m_Tool=Tool::Inputs; }
+    }
+    if (show)
+    {
+        // Keep authored order within each type without sorting or allocating per frame.
+        for (size_t kind=0; kind<std::size(kinds); ++kind)
+        for (const auto& parameter : m_Draft.Parameters)
+        {
+            if (size_t(parameter.Type)!=kind) continue;
+            ImGui::PushID(parameter.ID.c_str());
+            const auto a=ImGui::GetCursorScreenPos();
+            const auto room=ImGui::GetContentRegionAvail().x;
+            if (ImGui::Selectable("##input",false,0,{0,23*s}))
+            {
+                m_ParameterFilter.Clear();
+                m_Details=true;
+                m_Tool=Tool::Inputs;
+            }
+            char number[32];
+            const char* text=kinds[kind];
+            if (sample && parameter.Type!=GraphParameterType::Target)
+            {
+                const auto& indices=sample->Graph().ParameterIndices;
+                if (const auto it=indices.find(parameter.ID); it!=indices.end())
+                {
+                    const double value=sample->InspectInput(it->second).Value;
+                    if (parameter.Type==GraphParameterType::Boolean) text=value ? "true" : "false";
+                    else if (parameter.Type==GraphParameterType::Trigger) text=value ? "armed" : "idle";
+                    else
+                    {
+                        std::snprintf(number,sizeof(number),parameter.Type==GraphParameterType::Integer ? "%.0f" : "%.5g",value);
+                        text=number;
+                    }
+                }
+            }
+            const float start=a.x+room-ImGui::CalcTextSize(text).x-5*s;
+            auto* draw=ImGui::GetWindowDrawList();
+            draw->AddCircleFilled({a.x+6*s,a.y+11*s},4*s,colors[kind]);
+            draw->PushClipRect(a,{start-6*s,a.y+24*s},true);
+            draw->AddText({a.x+18*s,a.y+2*s},colors[kind],parameter.Label().c_str());
+            draw->PopClipRect();
+            draw->AddText({start,a.y+2*s},text==kinds[kind] ? IM_COL32(167,170,174,255) : IM_COL32(216,228,224,255),text);
+            if (editable && ImGui::BeginDragDropSource())
+            {
+                m_DragInput = parameter.ID;
+                ImGui::SetDragDropPayload("HZ_GRAPH_INPUT",&m_Identity,sizeof(m_Identity));
+                ImGui::TextUnformatted(parameter.ID.c_str());
+                ImGui::EndDragDropSource();
+            }
+            if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal))
+                ImGui::SetTooltip("%s · %s\nDrag into the graph or click to edit defaults.",parameter.ID.c_str(),kinds[kind]);
+            ImGui::PopID();
+        }
+    }
+    ImGui::Dummy({0,7*s});
+    if (!Section("CLIPS",&m_ShowClips) || !mesh) return;
+    ImGui::SetNextItemWidth(-1);
+    if (ImGui::InputTextWithHint("##sources","Search clips",m_SourceFilter.InputBuf,sizeof(m_SourceFilter.InputBuf)))
+        m_SourceFilter.Build();
+    for (const auto& clip : mesh->Geometry.Clips)
+    {
+        if (!clip.Animation) continue;
+        const auto& name = clip.Animation->Info().Name;
+        if (!m_SourceFilter.PassFilter(name.c_str())) continue;
+        ImGui::PushID(clip.ID.c_str());
+        auto a=ImGui::GetCursorScreenPos();
+        const bool selected=m_ClipPair.first==clip.ID || m_ClipPair.second==clip.ID;
+        if (ImGui::Selectable("##clip",selected,m_ClipPair.second.empty()?ImGuiSelectableFlags_AllowDoubleClick:ImGuiSelectableFlags_None,{0,24*s}))
+        {
+            const auto& io=ImGui::GetIO();
+            if (m_StateMachine && (io.KeyShift || io.KeyCtrl || io.KeySuper) && !m_ClipPair.first.empty())
+            {
+                if (selected) m_ClipPair={m_ClipPair.first==clip.ID ? m_ClipPair.second : m_ClipPair.first,{}};
+                else m_ClipPair.second=clip.ID;
+            }
+            else m_ClipPair={clip.ID,{}};
+            m_LibraryClip.ClipMesh.clear();
+            m_LibraryClip.Clip = clip.ID;
+            if (ImGui::IsMouseDoubleClicked(0) || (ImGui::IsItemFocused() && ImGui::IsKeyPressed(ImGuiKey_Enter)))
+            { m_Details=true; m_Tool=Tool::Clips; }
+        }
+        GraphUI::Pin({a.x+6*s,a.y+12*s},IM_COL32(101,198,185,255),false,s);
+        ImGui::GetWindowDrawList()->AddText({a.x+20*s,a.y+3*s},ImGui::GetColorU32(ImGuiCol_Text),name.c_str());
+        if (editable && !HasRuleDraft() && ImGui::BeginDragDropSource())
+        {
+            if (!selected || !m_StateMachine) m_ClipPair={clip.ID,{}};
+            m_DragClipName=name;
+            m_DragClip=clip.ID;
+            m_DragClipSource.clear();
+            ImGui::SetDragDropPayload("HZ_GRAPH_CLIP",&m_Identity,sizeof(m_Identity));
+            ImGui::TextUnformatted(m_ClipPair.second.empty()?name.c_str():"Create blend from 2 clips");
+            ImGui::EndDragDropSource();
+        }
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal))
+            ImGui::SetTooltip("%s · %.2f s\n%s\nDouble-click for clip details.",name.c_str(),clip.Animation->Info().Duration,
+                m_StateMachine ? "Drop to create a state. Shift-select two clips for a blend." :
+                m_EditingBlend ? "Drop on the axis or replace a point." : "Drop to create a clip player.");
+        ImGui::PopID();
+    }
+    if (m_StateMachine && !m_ClipPair.second.empty() && editable && !HasRuleDraft() &&
+        ImGui::Button("Blend selected clips")) RequestBlendCreation(m_ClipPair.first,m_ClipPair.second);
+}
+
+// The motion table includes samples and standalone players that do not have
+// state bodies. A history jump can remove a machine while retaining its clips.
+void SkeletalGraphPanel::NormalizeScope()
+{
+    if (!m_Draft.Poses) return;
+    const auto& poses = *m_Draft.Poses;
+    if (!m_Scope.empty() && !poses.States.count(m_Scope))
+    {
+        m_Scope.clear();
+        m_EditingBlend = false;
+        m_StateMachine = true;
+    }
+    if (m_StateMachine)
+    {
+        const bool machine = std::any_of(poses.Root.Nodes.begin(),poses.Root.Nodes.end(),
+            [](const auto& node){ return node.Op==PoseOp::Machine; });
+        if (!machine || poses.States.empty())
+        {
+            m_SelectedEdge.clear();
+            m_StateMachine = m_EditingBlend = false;
+            m_Scope.clear();
+            m_InspectNode.clear();
+            return;
+        }
+        if (!poses.States.count(m_SelectedState))
+        {
+            const auto& states = m_Draft.States;
+            if (m_Draft.Entry<states.size() && poses.States.count(states[m_Draft.Entry].ID))
+                m_SelectedState = states[m_Draft.Entry].ID;
+            else
+            {
+                const auto item = std::find_if(states.begin(),states.end(),[&](const auto& s){return poses.States.count(s.ID);});
+                if (item==states.end()) { m_StateMachine = false; return; }
+                m_SelectedState = item->ID;
+            }
+        }
+    }
+    if (m_EditingBlend)
+    {
+        const auto& body = m_Scope.empty() ? poses.Root : poses.States.at(m_Scope);
+        const auto owner = std::find_if(body.Nodes.begin(),body.Nodes.end(),[&](const auto& n) {
+            return n.ID==m_InspectNode && n.Binding==m_SelectedState &&
+                   (n.Op==PoseOp::Linear || n.Op==PoseOp::Directional);
+        });
+        if (owner==body.Nodes.end()) m_EditingBlend = false;
+    }
+    if (!m_SelectedEdge.empty() && EdgeIndex()<0) m_SelectedEdge.clear();
+}
+
+void SkeletalGraphPanel::OpenRoot()
+{
+    if (HasRuleDraft()) return;
+    m_Scope.clear();
+    m_StateMachine = m_EditingBlend = false;
+    m_InspectNode = m_PoseViews[""].Selection;
+    m_Tool = Tool::Selection;
+}
+
+void SkeletalGraphPanel::OpenMachine()
+{
+    if (!m_Draft.Poses || HasRuleDraft() || m_Draft.Entry >= m_Draft.States.size() || m_Draft.Poses->States.empty()) return;
+    const auto& bodies = m_Draft.Poses->States;
+    if (bodies.count(m_Scope)) m_SelectedState = m_Scope;
+    else if (!bodies.count(m_SelectedState)) m_SelectedState = m_Draft.States[m_Draft.Entry].ID;
+    m_Scope.clear();
+    m_StateMachine = true;
+    m_EditingBlend = false;
+    m_Tool = Tool::Selection;
+}
+
+void SkeletalGraphPanel::OpenState(unsigned index)
+{
+    if (HasRuleDraft() || index >= m_Draft.States.size()) return;
+    const auto& id = m_Draft.States[index].ID;
+    if (!m_Draft.Poses->States.count(id)) return;
+    m_SelectedState = m_Scope = id;
+    m_SelectedEdge.clear();
+    m_StateMachine = m_EditingBlend = false;
+    m_InspectNode = m_PoseViews[id].Selection;
+    if (m_InspectNode.empty()) m_InspectNode = "motion";
+    m_Tool = Tool::Selection;
+}
+
+void SkeletalGraphPanel::OpenBlend(unsigned index)
+{
+    if (HasRuleDraft() || index >= m_Draft.States.size() || !m_Draft.States[index].HasBlend()) return;
+    if (m_StateMachine)
+    {
+        OpenState(index);
+        if (m_StateMachine) return;
+        const auto& body = m_Draft.Poses->States.at(m_Scope);
+        const auto player = std::find_if(body.Nodes.begin(),body.Nodes.end(),[&](const auto& node) {
+            return node.Binding==m_SelectedState && (node.Op==PoseOp::Linear || node.Op==PoseOp::Directional);
+        });
+        if (player==body.Nodes.end()) return;
+        m_InspectNode = player->ID;
+    }
+    m_SelectedState = m_Draft.States[index].ID;
+    m_EditingBlend = true;
+    m_Tool = Tool::Selection;
+}
+
+void SkeletalGraphPanel::GoBack()
+{
+    if (HasRuleDraft()) return;
+    if (m_EditingBlend) m_EditingBlend = false;
+    else if (!m_Scope.empty()) OpenMachine();
+    else OpenRoot();
+}
+
+void SkeletalGraphPanel::OpenSelection()
+{
+    if (m_EditingBlend || HasRuleDraft()) return;
+    if (m_StateMachine) { if (EdgeIndex()<0) OpenState(StateIndex()); return; }
+    const auto& poses = *m_Draft.Poses;
+    const auto& graph = m_Scope.empty() ? poses.Root : poses.States.at(m_Scope);
+    for (const auto& n : graph.Nodes)
+    {
+        if (n.ID != m_InspectNode) continue;
+        if (n.Op == PoseOp::Machine) OpenMachine();
+        if (n.Op == PoseOp::Linear || n.Op == PoseOp::Directional)
+            for (unsigned i=0; i<m_Draft.States.size(); ++i)
+                if (m_Draft.States[i].ID == n.Binding) { OpenBlend(i); return; }
+        return;
+    }
+}
+
+bool SkeletalGraphPanel::StartMachine(const MeshAsset& mesh)
+{
+    auto& root = m_Draft.Poses->Root;
+    const auto& clips = mesh.Geometry.Clips;
+    if (clips.empty() || !m_Draft.States.empty() || !m_Draft.Poses->States.empty() || !root.Wires.empty() ||
+        root.Nodes.size()!=1 || root.Nodes.front().Op!=PoseOp::Output) return false;
+    const auto idle = std::find_if(clips.begin(),clips.end(),[](const auto& clip) {
+        const auto& name=clip.Animation->Info().Name;
+        return name=="Idle" || name=="Idle_Loop";
+    });
+    const auto& first = idle==clips.end() ? clips.front() : *idle;
+    SkeletalGraphState entry;
+    entry.ID = "state-" + std::to_string(uint64_t(UUID()));
+    entry.Name = idle==clips.end() ? first.Animation->Info().Name : "Idle";
+    entry.Loop = true;
+    entry.Clip = first.ID;
+    m_Draft.States.emplace_back(entry);
+    m_Draft.Entry = 0;
+    m_Draft.Poses->States.emplace(entry.ID,MigratePoseGraph(m_Draft).States.at(entry.ID));
+    root.Nodes.push_back({"node-" + std::to_string(uint64_t(UUID())),PoseOp::Machine,{},PoseType::Pose,{}});
+    ConnectPose(root,root.Nodes.back().ID,root.Nodes.front().ID,"Pose");
+    m_PoseViews[""].Selection = root.Nodes.back().ID;
+    m_FrameGraph = true;
+    OpenMachine();
+    return true;
+}
+
+void SkeletalGraphPanel::DrawPath(bool editable, const MachineActivity& activity)
+{
+    const float scale=ImGui::GetFontSize()/18.f;
+    const auto origin=ImGui::GetCursorScreenPos();
+    const auto width=ImGui::GetContentRegionAvail().x;
+    const bool observed=m_Source!=EvaluationSource::None;
+    const bool hint=(editable || observed) && m_StateMachine && m_StateHintFits && width>=375*scale;
+    const bool status=observed && !hint && (width<550*scale || m_Paused);
+    const auto flags=ImGuiWindowFlags_NoBackground|ImGuiWindowFlags_NoScrollbar|ImGuiWindowFlags_NoScrollWithMouse;
+    if (ImGui::BeginChild("Path",{0,(hint ? 84.f : 44.f)*scale},false,flags))
+    {
+        ImGui::SetCursorPos({16*scale,11*scale});
+        const int depth=1+int(m_StateMachine || !m_Scope.empty())+int(!m_Scope.empty())+int(m_EditingBlend);
+        // Collapse ancestors first, keeping the current scope readable.
+        const char* label=m_Source==EvaluationSource::Play ? (m_Paused ? "Play paused" : "Play") :
+            (m_Paused ? "Preview paused" : "Preview");
+        const float reserved=status ? ImGui::CalcTextSize(label).x+8*scale : 0;
+        float space=std::max(0.f,width-(32+12*(depth-1))*scale-reserved);
+        int remaining=depth;
+        auto crumb = [&](const std::string& name, const char* key, bool slash) {
+            const float budget=std::max(24*scale,space-std::min(110*scale,space/std::max(1,remaining)+16*scale)*(remaining-1));
+            const bool chosen=GraphUI::Breadcrumb(name,key,slash,scale,budget);
+            space-=ImGui::GetItemRectSize().x;
+            --remaining;
+            return chosen;
+        };
+        auto& fonts=ImGui::GetIO().Fonts->Fonts;
+        const bool heading=fonts.Size>2 && width>=590*scale;
+        if (heading) ImGui::PushFont(fonts[2]);
+        if (crumb(m_Reference.stem().u8string()+(Dirty()?" *":""),"root-path",false)) OpenRoot();
+        if ((m_StateMachine || !m_Scope.empty()) && crumb("State Machine","machine-path",true)) OpenMachine();
+        if (!m_Scope.empty())
+            for (const auto& state : m_Draft.States)
+                if (state.ID==m_Scope && crumb(state.Name,"body-path",true)) m_EditingBlend=false;
+        if (m_EditingBlend && !m_Draft.States.empty())
+            crumb(m_Draft.States[StateIndex()].Blend ? "Blend Space 1D" : "Blend Space 2D","blend-path",true);
+        if (heading) ImGui::PopFont();
+        if (status && ImGui::GetItemRectMax().x<origin.x+width-reserved-12*scale)
+            ImGui::GetWindowDrawList()->AddText({origin.x+width-reserved-10*scale,origin.y+17*scale},GraphUI::Flow,label);
+        if (hint && observed)
+        {
+            ImGui::SetCursorPos({19*scale,44*scale});
+            ImGui::TextDisabled("%s",label);
+            ImGui::SameLine();
+            if (!activity.Source) ImGui::TextDisabled("·  Machine inactive");
+            else
+            {
+                ImGui::Text("·  %s",activity.Source->Name.c_str());
+                if (activity.Destination)
+                {
+                    ImGui::SameLine();
+                    const auto p=ImGui::GetCursorScreenPos();
+                    GraphUI::DirectionArrow(ImGui::GetWindowDrawList(),{p.x,p.y+10*scale},GraphUI::Flow,scale);
+                    ImGui::Dummy({11*scale,18*scale});
+                    ImGui::SameLine();
+                    ImGui::Text("%s   %.0f%%",activity.Destination->Name.c_str(),100.f*activity.Progress);
+                }
+            }
+        }
+        else if (hint && editable)
+        {
+            ImGui::SetCursorPos({19*scale,44*scale});
+            ImGui::TextDisabled("Double-click a state to edit its pose.\n"
+#ifdef __APPLE__
+                                "Option-drag"
+#else
+                                "Alt-drag"
+#endif
+                                " between states to create a transition.");
+        }
+    }
+    ImGui::EndChild();
+    ImGui::SetCursorScreenPos(origin);
+}
+
+bool SkeletalGraphPanel::DrawDetails(const Ref<const MeshAsset>& mesh, SkeletalGraphPlayback* live, bool editable,
+                     const Scene::CharacterMotion* motion, Scene* scene, const Entity* rig)
+{
+    bool changed = false;
+    const auto actor = rig ? uint64_t(Entity(*rig).GetUUID()) : 0;
+    PoseNode* footNode = nullptr;
+    if (m_Tool == Tool::Selection && !m_EditingBlend && !m_StateMachine)
+    {
+        auto& body = m_Scope.empty() ? m_Draft.Poses->Root : m_Draft.Poses->States.at(m_Scope);
+        SelectPoseNode(body);
+        for (auto& node : body.Nodes)
+            if (node.ID == m_InspectNode && node.Op == PoseOp::Feet) footNode = &node;
+    }
+    if (!footNode) CancelFootMapping();
+    if (footNode)
+    {
+        if (!m_Mapping)
+        {
+            ImGui::Checkbox("Show foot contacts in scene", &m_ShowFeet);
+            PropertyUI::Help("Solid left probe, dashed right probe. White shows ankle movement.");
+            std::function<void(uint64_t)> reveal;
+            if (actor && SelectSceneControl)
+                reveal = [&](uint64_t id) { m_PinnedActor = actor; SelectSceneControl(id); };
+            if (live)
+            {
+                ImGui::TextWrapped("Node weight · %.3g", live->FootInfluence());
+                const auto& graph = live->Graph().Definition;
+                if (graph.Poses)
+                {
+                    const auto& root = graph.Poses->Root;
+                    for (const auto& w : root.Wires)
+                        if (w.Destination == footNode->ID && w.Port == "Weight")
+                            for (const auto& source : root.Nodes)
+                                if (source.ID == w.Source)
+                                {
+                                    ImGui::TextWrapped("Driven by %s", source.Op == PoseOp::Input ?
+                                        source.Binding.c_str() : PoseOpName(source.Op));
+                                    if (source.Op == PoseOp::Input && ImGui::SmallButton("Show inputs"))
+                                    {
+                                        m_ParameterFilter.Clear();
+                                        m_Tool = Tool::Inputs;
+                                    }
+                                }
+                }
+            }
+            DrawFootContactStatus(scene, rig, live, motion, reveal);
+        }
+        if (editable && !live)
+        {
+            auto& root = m_Draft.Poses->Root;
+            if (!m_Mapping)
+            {
+                if (!InFinalPoseChain(root, footNode->ID))
+                    ImGui::TextWrapped("Disconnected. Connect Foot Placement to Output Pose or the final IK.");
+                if (std::none_of(root.Wires.begin(), root.Wires.end(), [&](const auto& w) {
+                        return w.Destination == footNode->ID && w.Port == "Pose";
+                    }))
+                    ImGui::TextWrapped("Missing pose. Select a player or State Machine, then Connect to... > Foot Placement / Pose.");
+            }
+            changed |= DrawFootInspector(mesh, *footNode);
+            if (!m_Mapping) changed |= DrawPoseConnections(root, *footNode);
+        }
+    }
+    else if (m_Tool == Tool::Inputs) changed |= DrawInputs(live,scene,rig,editable);
+    else if (m_Tool == Tool::Preview) DrawPreview(mesh,scene,rig,editable);
+    else if (live && m_Tool!=Tool::Clips)
+    {
+        DrawLiveSelection(*live,motion);
+        if (m_StateMachine && !m_Draft.States.empty()) DrawRuleLinks(StateIndex(),false);
+    }
+    else
+    {
+        ImGui::BeginDisabled(!editable || HasRuleDraft());
+        if (m_Tool == Tool::Clips) changed |= DrawClips(mesh,rig);
+        else if (m_Tool == Tool::Rig)
+        {
+            changed |= DrawReachInspector(mesh,scene);
+            if (scene && rig && SelectSceneControl)
+            {
+                auto select = [&](uint64_t id) { m_PinnedActor = actor; SelectSceneControl(id); };
+                if (m_Draft.Reach && scene->IsEntityValid(m_Draft.Reach->TargetEntity) && ImGui::SmallButton("Select target in scene"))
+                    select(m_Draft.Reach->TargetEntity);
+                for (auto id : scene->GetChildrenView(Entity(*rig).GetUUID()))
+                {
+                    auto child = scene->GetEntityByUUID(id);
+                    if (child.HasComponent<JointAttachmentComponent>() && ImGui::Selectable(child.GetName().c_str())) select(id);
+                }
+            }
+        }
+        else if (m_EditingBlend)
+        {
+            ImGui::SeparatorText("Blend samples");
+            changed |= DrawBlendInspector(m_Draft,m_Draft.States[StateIndex()],m_SelectedSample,true);
+            if (m_Draft.States[StateIndex()].HasBlend()) changed |= DrawSampleLibrary(mesh);
+        }
+        else if (m_StateMachine && !m_Draft.States.empty())
+        {
+            if (HasRuleDraft() && EdgeIndex()<0) ImGui::TextWrapped("Finish or cancel the transition below the map.");
+            else if (EdgeIndex() >= 0)
+            {
+                const auto& t = m_Draft.Transitions[EdgeIndex()];
+                ImGui::TextWrapped("%s to %s",m_Draft.States[t.From].Name.c_str(),m_Draft.States[t.To].Name.c_str());
+                DrawRuleLinks(t.From,!HasRuleDraft());
+            }
+            else
+            {
+                if (ImGui::Button("Open state pose"))
+                OpenState(StateIndex());
+                changed |= DrawStateProperties();
+            }
+            if (!HasRule() && m_Draft.LocomotionRoles.empty())
+            {
+                if (ImGui::SmallButton("Add clip state") && m_Draft.States.size()<128) { InsertState(false); changed = true; }
+                if (ImGui::BeginPopupContextItem("State actions"))
+                {
+                    if (ImGui::MenuItem("Duplicate",nullptr,false,m_Draft.States.size()<128)) { InsertState(true); changed = true; }
+                    if (ImGui::MenuItem("Delete state",nullptr,false,m_Draft.States.size()>1)) changed |= RemoveState();
+                    ImGui::EndPopup();
+                }
+            }
+            else if (!m_Draft.LocomotionRoles.empty() && ImGui::CollapsingHeader("Controller")) changed |= DrawController();
+        }
+        else
+        {
+            auto& scope = m_Scope.empty() ? m_Draft.Poses->Root : m_Draft.Poses->States.at(m_Scope);
+            auto node = std::find_if(scope.Nodes.begin(),scope.Nodes.end(),[&](const auto& n){return n.ID == m_InspectNode;});
+            if (node == scope.Nodes.end()) ImGui::TextDisabled("Select a node");
+            else
+            {
+                changed |= DrawPoseConnections(scope, *node);
+                if (node->Op == PoseOp::Machine && !m_Draft.States.empty() && ImGui::Button("Open states"))
+                    OpenMachine();
+                if ((node->Op == PoseOp::Linear || node->Op == PoseOp::Directional) && ImGui::Button("Edit samples"))
+                    OpenSelection();
+                if (node->Op == PoseOp::Player && !m_Draft.States.empty()) changed |= DrawClips(mesh,rig);
+                if (node->Op == PoseOp::Reach) { m_InspectReachNode = true; changed |= DrawReachInspector(mesh,scene); }
+                if (node->Op == PoseOp::Input) ImGui::TextUnformatted(node->Binding.c_str());
+            }
+        }
+        ImGui::EndDisabled();
+    }
+    return changed;
+}
+
+void SkeletalGraphPanel::Render(Scene* scene, Entity selected, bool editable)
 {
     m_Focused = false;
+    m_Source = EvaluationSource::None;
+    m_Paused = false;
     if (!HasDocument()) return;
+    auto inspected = InspectActor(scene, selected);
     constexpr const char* title = "Animation Graph";
     if (!ImGui::FindWindowByName(title) && !ImGui::FindWindowSettingsByID(ImHashStr(title)))
     {
@@ -2213,177 +2890,372 @@ void SkeletalGraphPanel::Render(const Ref<const MeshAsset>& sceneMesh, SkeletalG
             ImGui::SetNextWindowDockID(ImGui::DockBuilderSplitNode(view->DockId,ImGuiDir_Down,.48f,nullptr,nullptr));
     }
     bool open = true;
-    m_Visible = ImGui::Begin(title,&open,ImGuiWindowFlags_NoScrollbar|ImGuiWindowFlags_NoScrollWithMouse);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,{0,0});
+    m_Visible = ImGui::Begin(title,&open,ImGuiWindowFlags_NoScrollWithMouse|ImGuiWindowFlags_NoScrollbar);
+    ImGui::PopStyleVar();
+    m_Focused=m_Visible && ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
+    const bool escape=ImGui::IsKeyPressed(ImGuiKey_Escape,false);
+    const bool shortcut = m_Focused && !ImGui::GetIO().WantTextInput &&
+        !ImGui::IsPopupOpen(nullptr,ImGuiPopupFlags_AnyPopup) && !ImGui::IsAnyItemActive();
+    if (m_Runtime || (escape && shortcut && !RuleGesture() && GraphUI::OwnsCancel())) CancelRule();
+    if (!editable || !m_Focused || !open || ImGui::GetIO().AppFocusLost || escape) CancelGesture();
+    if (m_WaitForRelease || escape) {
+        editable=false;
+        m_WaitForRelease=ImGui::IsMouseDown(ImGuiMouseButton_Left);
+    }
     if (m_Visible)
     {
         m_InspectReachNode = false;
-        if (!m_Scope.empty() && !m_Draft.Poses->States.count(m_Scope)) { m_Scope.clear(); m_EditingBlend = false; }
-        if (!sceneMesh) AssetPicker("AnimationCharacter","Rig for this document",m_IsolatedRig,".hmesh",m_Assets,m_RigPicker);
-        const auto mesh = sceneMesh ? sceneMesh : IsolatedRig();
+        NormalizeScope();
+        Ref<const MeshAsset> sceneMesh;
+        if (inspected && scene->GetAssets() == m_Assets && !m_OwnerMesh.empty())
+            sceneMesh = m_Assets->Mesh(m_OwnerMesh).Accepted;
+        const Entity* rig = sceneMesh ? &inspected : nullptr;
+        auto mesh = sceneMesh || m_Runtime || m_PinnedActor ? sceneMesh : IsolatedRig();
+        if (m_PreviewEpoch != m_Assets->Epoch() || m_RootLabelMesh != mesh) m_OverrideActor = 0;
         RefreshCharacter(mesh);
         if (m_EditPending && m_EditWidget != ImGui::GetActiveID()) FinishEdit();
-        if (!m_EditPending) { m_Baseline.State = m_SelectedState; m_Baseline.Edge = m_SelectedEdge; }
-        m_Focused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
-        const bool bound = rig && Entity(*rig).GetComponent<MeshRendererComponent>().SkeletalGraph == m_Reference;
-        const uint64_t actor = rig ? uint64_t(Entity(*rig).GetUUID()) : 0;
+        if (!m_EditPending) { m_Baseline.State = m_SelectedState; m_Baseline.Edge = m_SelectedEdge; m_Baseline.Sample = m_SelectedSample; }
+        const bool bound = rig && m_OwnerBinding == m_Reference;
+        const uint64_t actor = rig ? m_OwnerActor : 0;
+        auto* live = bound && m_Runtime ? ObservedPlay(*scene, actor, *mesh) : nullptr;
+        Scene::CharacterMotion characterMotion;
+        const Scene::CharacterMotion* motion = nullptr;
+        if (live)
+        {
+            const auto parent = scene->GetRelationship(inspected).Parent;
+            if (scene->GetCharacterMotion(inspected, characterMotion) ||
+                (parent && scene->IsEntityValid(parent) && scene->GetCharacterMotion(scene->GetEntityByUUID(parent), characterMotion)))
+                motion = &characterMotion;
+        }
+        // No retained playback pointer. Resolve again after transport actions in this pass.
+        const auto evaluation = [&]() -> SkeletalGraphPlayback* {
+            auto* preview = CurrentPreview();
+            m_Source = live ? EvaluationSource::Play :
+                preview && preview->HasEvaluated() ? EvaluationSource::Preview : EvaluationSource::None;
+            m_Paused = live ? scene->IsPaused() || scene->SimulationPaused() :
+                m_Source == EvaluationSource::Preview && !m_Playing;
+            return live ? live : m_Source == EvaluationSource::Preview ? preview : nullptr;
+        };
+        evaluation();
+        if (m_Mapping && (!m_Details || m_MappingActor != actor || !editable || escape || m_Tool != Tool::Selection ||
+                          m_StateMachine || !m_Scope.empty() || m_EditingBlend || live))
+            CancelFootMapping();
+        m_MappingActor = actor;
         if (!live || m_OverrideActor != actor) m_OverrideActor = 0;
-        if (live && m_Tool == Tool::Preview) m_Tool = Tool::Inputs;
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextColored({.64f,.85f,.88f,1},"%s%s",m_Reference.stem().u8string().c_str(),Dirty() ? " *" : "");
-        ImGui::SameLine();
-        ImGui::TextUnformatted(bound ? Entity(*rig).GetName().c_str() : "Unbound");
-        if (!bound && editable && rig && BindActor)
+        if (m_Runtime && m_Tool == Tool::Preview) m_Tool = Tool::Inputs;
+        if (shortcut && !HasRuleDraft() && !PointerGesture())
         {
-            ImGui::SameLine();
-            ImGui::BeginDisabled(!m_Preview || !m_Error.empty() || m_Dirty);
-            if (ImGui::SmallButton("Bind to actor")) BindActor(actor);
-            ImGui::EndDisabled();
-            if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("Assign the saved graph to %s",Entity(*rig).GetName().c_str());
+            if (ImGui::GetIO().KeyAlt && ImGui::IsKeyPressed(ImGuiKey_LeftArrow,false)) GoBack();
+            if (ImGui::IsKeyPressed(ImGuiKey_Enter,false) && !ImGui::GetCurrentContext()->NavId) OpenSelection();
         }
-        if (live) { ImGui::SameLine(); ImGui::TextColored({.48f,.90f,.65f,1},"Live"); }
-        if (bound || m_PinnedActor)
+        const auto top=ImGui::GetCursorScreenPos();
+        const auto room=ImGui::GetContentRegionAvail();
+        const float unit=ImGui::GetFontSize(), s=unit/18;
+        const bool narrow=room.x<690*s;
+        auto& rail=narrow ? m_ShortRail : m_Sources;
+        const float width=!rail ? 0.f : narrow ? room.x :
+            std::clamp(m_RailWidth*s,195*s,std::min(room.x*.46f,430*s));
+        const float left=narrow ? 0 : width;
+        const float available=room.x-left;
+        const float bar=35*s;
+        const float gap=3*s;
+        const bool compact=available<(narrow || !rail ? 548 : 480)*s;
+        const bool tiny=available<330*s;
+        bool changed=false;
+        auto* bg=ImGui::GetWindowDrawList();
+        bg->AddRectFilled(top,{top.x+room.x,top.y+bar},GraphUI::Panel);
+        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding,{6*s,3*s});
+        ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding,3*s);
+        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,{6*s,3*s});
+        ImGui::PushStyleColor(ImGuiCol_FrameBg,IM_COL32(23,25,27,255));
+        ImGui::PushStyleColor(ImGuiCol_Button,IM_COL32(65,68,72,255));
+        ImGui::PushStyleColor(ImGuiCol_Text,IM_COL32(226,228,230,255));
+        ImGui::PushStyleColor(ImGuiCol_TextDisabled,IM_COL32(166,171,175,255));
+        ImGui::PushStyleColor(ImGuiCol_ChildBg,GraphUI::Panel);
+        const auto at=[&](float x,float y){ImGui::SetCursorScreenPos({top.x+x,top.y+y});};
+        const auto openTool=[&](Tool tool){rail=true; m_Tool=tool; m_Details=true;};
+        const auto& nodes=m_Draft.Poses->Root.Nodes;
+        const bool hasFeet=std::any_of(nodes.begin(),nodes.end(),[](const auto& n){return n.Op==PoseOp::Feet;});
+        const bool blank=m_Draft.States.empty() && nodes.size()==1 && mesh && !mesh->Geometry.Clips.empty();
+        const bool bind=!bound && editable && rig && BindActor;
+        const bool canBind=bind && !HasRuleDraft() && sceneMesh && m_Preview && m_PreviewRig==sceneMesh->Geometry.Skeleton &&
+            m_ValidationDetail.empty() && !m_Dirty && !m_EditPending && m_AttemptedRig==sceneMesh &&
+            m_AttemptedEpoch==m_Assets->Epoch() && m_AttemptedRevision==m_ContentRevision;
+        const auto reveal=[&](){if (RevealAsset) RevealAsset(m_Assets->Root()/m_Reference);};
+        using GraphUI::GraphButton;
+        using GraphUI::GraphAction;
+        const auto teal=IM_COL32(102,196,178,255);
+        at(left+10*s,3*s);
+        if (narrow || !rail)
         {
+            if (GraphButton("Sidebar",GraphAction::Sidebar,rail?"Hide sidebar":"Graph Inputs and Details")) rail=!rail;
             ImGui::SameLine();
-            if (ImGui::SmallButton(m_PinnedActor ? "Unpin" : "Pin")) m_PinnedActor = m_PinnedActor ? 0 : actor;
         }
-        ImGui::SameLine();
-        ImGui::BeginDisabled(!editable || !Dirty());
-        if (ImGui::SmallButton("Save") && RequestSave) RequestSave();
+        ImGui::BeginDisabled(HasRuleDraft() || (!m_StateMachine && !m_EditingBlend && m_Scope.empty()));
+        if (GraphButton("Back",GraphAction::Back,"Back   Alt/Option + Left",GraphUI::Gold)) GoBack();
         ImGui::EndDisabled();
-        if (!editable && live && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-            ImGui::SetTooltip("Stop the scene to change the graph, save and play again.");
-        if (m_Draft.States.empty() && m_Draft.Poses->Root.Nodes.size()==1)
-            ImGui::TextDisabled("Drag a clip onto the canvas, then connect it to Output Pose.");
-        else if (!m_Error.empty()) ImGui::TextWrapped("%s",m_Error.c_str());
-        bool changed = false;
-        if (ImGui::BeginTable("GraphWorkspace",2,ImGuiTableFlags_Resizable | ImGuiTableFlags_BordersInnerV))
+        ImGui::SameLine();
+        ImGui::BeginDisabled(!editable || !Dirty() || HasRuleDraft());
+        if (GraphButton("Save",GraphAction::Save,"Save graph",teal) && RequestSave) RequestSave();
+        ImGui::EndDisabled();
+        if (!compact)
         {
-            ImGui::TableSetupColumn("Canvas",ImGuiTableColumnFlags_WidthStretch,ImGui::GetWindowWidth()<720 ? 2.f : 3.4f);
-            ImGui::TableSetupColumn("Inspector",ImGuiTableColumnFlags_WidthStretch,1.f);
-            ImGui::TableNextColumn();
-            if (ImGui::Button("Graph"))
-            { m_Scope.clear(); m_StateMachine = m_EditingBlend = false; m_InspectNode.clear(); }
-            if (m_StateMachine || !m_Scope.empty())
+            ImGui::SameLine();
+            ImGui::PushStyleColor(ImGuiCol_Button,0u);
+            if (ImGui::Button("Show in Assets")) reveal();
+            ImGui::PopStyleColor();
+        }
+        if (bind && available>=620*s)
+        {
+            ImGui::SameLine();
+            ImGui::BeginDisabled(!canBind);
+            if (ImGui::Button("Bind to actor")) BindActor(actor);
+            ImGui::EndDisabled();
+            if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+                ImGui::SetTooltip("Save the graph, bind to %s, then save the scene.",Entity(*rig).GetName().c_str());
+        }
+        const bool play=m_Playing && (!m_ClipPreview || (m_Tool==Tool::Preview && m_Details));
+        at(room.x-(tiny ? 74 : compact ? 171 : 257)*s,3*s);
+        ImGui::BeginDisabled(m_EditingBlend);
+        if (GraphButton("Frame",GraphAction::Frame,"Frame graph")) m_FrameGraph=true;
+        ImGui::EndDisabled();
+        if (!tiny)
+        {
+            ImGui::SameLine();
+            ImGui::BeginDisabled(!actor && !m_PinnedActor);
+            if (GraphButton(m_PinnedActor?"Unpin":"Pin",GraphAction::Pin,m_PinnedActor?"Unpin actor":"Pin actor",
+                            m_PinnedActor?teal:IM_COL32(173,177,182,255))) m_PinnedActor=m_PinnedActor?0:actor;
+            ImGui::EndDisabled();
+            ImGui::SameLine();
+            ImGui::BeginDisabled(m_Runtime || (!m_ClipPreview && !CurrentPreview()));
+            if (GraphButton("Transport",play?GraphAction::Pause:GraphAction::Play,play?"Pause preview":"Play preview",teal))
+            { openTool(Tool::Preview); m_Playing=!play; }
+            ImGui::SameLine();
+            if (GraphButton("Stop",GraphAction::Stop,"Stop and rewind preview"))
+            {
+                m_Playing=false;
+                if (m_ClipPreview) m_ClipPreview->Seek(0);
+                else if (m_Preview) SeekPreview(0);
+            }
+            ImGui::EndDisabled();
+            if (!compact)
             {
                 ImGui::SameLine();
-                if (ImGui::Button("States")) { m_Scope.clear(); m_StateMachine = true; m_EditingBlend = false; }
-            }
-            if (!m_Scope.empty() || m_EditingBlend)
-            {
-                ImGui::SameLine(); ImGui::TextDisabled("%s",m_Draft.States[StateIndex()].Name.c_str());
-            }
-            if (!m_StateMachine && !m_EditingBlend)
-            {
-                ImGui::SameLine(); ImGui::BeginDisabled(!editable);
-                if (ImGui::SmallButton("+ Node")) m_AddNode = true;
-                ImGui::EndDisabled(); ImGui::SameLine();
-                if (ImGui::SmallButton("Frame")) m_FrameGraph = true;
-                if (editable) { ImGui::SameLine(); if (ImGui::SmallButton("Arrange")) m_Arrange = true; }
-            }
-            auto* sample = live ? live : (m_Tool == Tool::Preview && mesh && m_PreviewRig == mesh->Geometry.Skeleton ? m_Preview.get() : nullptr);
-            if (m_EditingBlend && (m_Draft.States.empty() || !m_Draft.States[StateIndex()].HasBlend())) m_EditingBlend = false;
-            if (m_EditingBlend) changed |= DrawBlendSpace(m_Draft.States[StateIndex()],sample,editable,scene,rig);
-            else if (m_StateMachine && !m_Draft.States.empty()) changed |= DrawStateCanvas(sample,editable);
-            else changed |= DrawPoseCanvas(sample,editable,mesh);
-            ImGui::TableNextColumn();
-            ImGui::BeginChild("Inspector",{0,0});
-            auto tab = [&](const char* label,Tool tool) {
-                const bool active = m_Tool == tool;
-                if (active) ImGui::PushStyleColor(ImGuiCol_Button,ImGui::GetStyleColorVec4(ImGuiCol_HeaderActive));
-                if (ImGui::SmallButton(label)) m_Tool = tool;
-                if (active) ImGui::PopStyleColor();
-            };
-            tab("Inputs",Tool::Inputs); ImGui::SameLine(0,3);
-            tab("Clips",Tool::Clips); ImGui::SameLine(0,3);
-            tab("Details",Tool::Selection); ImGui::SameLine(0,3);
-            if (ImGui::SmallButton("...")) ImGui::OpenPopup("Animation tools");
-            if (ImGui::BeginPopup("Animation tools"))
-            {
-                if (!m_Error.empty() && !m_ValidationDetail.empty() && ImGui::BeginMenu("Validation details"))
+                ImGui::PushStyleColor(ImGuiCol_Button,0u);
+                const auto* observed=evaluation();
+                const bool invalid=!m_ValidationDetail.empty() || (bound && m_Runtime && !scene->AnimationGraphError(actor).empty());
+                const char* label=invalid ? "Invalid" : m_Runtime ? (observed ? "Play" : "Offline") : m_ClipPreview ? "Clip" : "Preview";
+                ImGui::PushStyleColor(ImGuiCol_Text,invalid ? GraphUI::Boolean : observed ? GraphUI::Flow : IM_COL32(189,193,197,255));
+                if (ImGui::Button(label)) openTool(m_Runtime?Tool::Inputs:Tool::Preview);
+                if (ImGui::IsItemHovered())
                 {
-                    ImGui::TextUnformatted(m_ValidationDetail.c_str());
-                    ImGui::EndMenu();
+                    if (invalid) ImGui::SetTooltip("%s",m_ValidationDetail.empty() ? scene->AnimationGraphError(actor).c_str() : m_ValidationDetail.c_str());
+                    else if (live) ImGui::SetTooltip("Play · %s · %s",inspected.GetName().c_str(),m_Paused?"Paused":"Running");
+                    else if (m_Runtime) ImGui::SetTooltip("No matching evaluation for this actor and saved graph.");
+                    else if (m_ClipPreview) ImGui::SetTooltip("Isolated clip preview");
+                    else ImGui::SetTooltip("Isolated preview · %s",!observed?"Stopped":m_Paused?"Paused":"Running");
                 }
-                if (ImGui::MenuItem("Rig & sockets")) m_Tool = Tool::Rig;
-                if (ImGui::MenuItem("Asset preview",nullptr,false,!live)) m_Tool = Tool::Preview;
-                ImGui::EndPopup();
+                ImGui::PopStyleColor(2);
             }
+        }
+        at(room.x-39*s,3*s);
+        if (GraphButton("...",GraphAction::More,"Animation tools")) ImGui::OpenPopup("Animation tools");
+        if (ImGui::BeginPopup("Animation tools"))
+        {
+            if (ImGui::MenuItem(rail?"Hide sidebar":"Show sidebar")) rail=!rail;
+            if (compact && ImGui::MenuItem("Show in Assets")) reveal();
+            if (bind && ImGui::MenuItem("Bind to actor",nullptr,false,canBind)) BindActor(actor);
+            if (tiny && ImGui::MenuItem("Pin actor",nullptr,m_PinnedActor,actor||m_PinnedActor)) m_PinnedActor=m_PinnedActor?0:actor;
             ImGui::Separator();
-            ImGui::PushItemWidth(std::clamp(ImGui::GetContentRegionAvail().x*.46f,60.f,134.f));
-            if (m_Tool == Tool::Inputs) changed |= DrawInputs(live,scene,rig,editable);
-            else if (m_Tool == Tool::Preview) DrawPreview(mesh,scene,rig,editable);
-            else if (live && m_Tool!=Tool::Clips) DrawLiveSelection(*live,motion);
+            if (ImGui::MenuItem("Inputs")) openTool(Tool::Inputs);
+            if (ImGui::MenuItem("Clips")) openTool(Tool::Clips);
+            if (ImGui::MenuItem("Rig & sockets")) openTool(Tool::Rig);
+            if (ImGui::MenuItem("Asset preview",nullptr,false,!m_Runtime)) openTool(Tool::Preview);
+            ImGui::Separator();
+            if (!m_EditingBlend && ImGui::MenuItem("Create node",nullptr,false,editable && !HasRuleDraft())) m_AddNode=true;
+            if (!m_EditingBlend && ImGui::MenuItem("Arrange",nullptr,false,editable && !HasRuleDraft())) m_Arrange=true;
+            if (m_StateMachine && ImGui::MenuItem("Create blend from clips",nullptr,false,editable && !HasRuleDraft()))
+                RequestBlendCreation();
+            if ((hasFeet || !m_Draft.States.empty()) && ImGui::MenuItem(hasFeet?"Show Foot Placement":"Add Foot Placement in Graph",
+                    nullptr,false,!HasRuleDraft() && (editable || hasFeet)))
+            {
+                changed |= AddOrRevealFeet();
+                openTool(Tool::Selection);
+            }
+            if (!m_ValidationDetail.empty() && ImGui::BeginMenu("Validation details"))
+            { ImGui::TextWrapped("%s",m_ValidationDetail.c_str()); ImGui::EndMenu(); }
+            ImGui::EndPopup();
+        }
+        if (m_StateMachine) changed |= DrawBlendCreation(mesh,editable && !HasRuleDraft());
+        const float tabY=narrow?bar:0.f;
+        const auto noScroll=ImGuiWindowFlags_NoScrollWithMouse|ImGuiWindowFlags_NoScrollbar;
+        if (width>0)
+        {
+            bg->AddRectFilled({top.x,top.y+tabY},{top.x+width-gap,top.y+room.y},GraphUI::Panel);
+            if (!narrow)
+            {
+                at(width-gap,0);
+                ImGui::InvisibleButton("##graph-sidebar",{gap,std::max(1.f,room.y)});
+                if (ImGui::IsItemActive() || ImGui::IsItemHovered()) ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeEW);
+                if (ImGui::IsItemActive()) m_RailWidth=(width+ImGui::GetIO().MouseDelta.x)/s;
+            }
+            at(0,tabY);
+            const auto tab=[&](const char* name,bool active) {
+                ImGui::PushStyleColor(ImGuiCol_Button,active?IM_COL32(57,60,63,255):0u);
+                if (active) ImGui::PushFont(ImGui::GetIO().Fonts->Fonts[0]);
+                const bool hit=ImGui::Button(name,{0,30*s});
+                if (active) ImGui::PopFont();
+                ImGui::PopStyleColor();
+                return hit;
+            };
+            if (tab("Graph Inputs",!m_Details)) { m_Details=false; m_Tool=Tool::Selection; }
+            ImGui::SameLine();
+            if (tab("Details",m_Details)) openTool(Tool::Selection);
+            const float pad=10*s;
+            const bool rule=m_StateMachine && HasRule();
+            const bool linear=m_EditingBlend && !m_Draft.States.empty() && m_Draft.States[StateIndex()].Blend;
+            const float bottom=std::max(0.f,room.y-tabY-35*s);
+            const float detail=m_Details?bottom:std::min(282*s,bottom*((rule || m_EditingBlend) ? .38f : .365f));
+            if (!m_Details)
+            {
+                at(pad,tabY+38*s);
+                if (ImGui::BeginChild("Sources",{width-gap-2*pad,std::max(1.f,bottom-detail-6*s)}))
+                {
+                    ImGui::TextUnformatted("Skeleton");
+                    ImGui::SameLine();
+                    ImGui::PushStyleColor(ImGuiCol_Button,IM_COL32(23,25,27,255));
+                    if (ImGui::Button(rig?Entity(*rig).GetName().c_str():mesh?"Rig":"Select rig",{-1,0}))
+                        openTool(Tool::Rig);
+                    ImGui::PopStyleColor();
+                    ImGui::Dummy({0,7*s});
+                    DrawSources(mesh.get(),editable,evaluation());
+                }
+                ImGui::EndChild();
+            }
+            at(pad,room.y-detail);
+            ImGui::BeginChild("Inspector",{width-gap-2*pad,std::max(1.f,detail-4*s)});
+            ImGui::PushItemWidth(std::clamp(ImGui::GetContentRegionAvail().x*.48f,60.f,134.f));
+            if (!sceneMesh && !m_Runtime && !m_PinnedActor &&
+                AssetPicker("AnimationCharacter","Rig for this document",m_IsolatedRig,".hmesh",m_Assets,m_RigPicker))
+            {
+                m_Playing = false;
+                m_Preview.reset();
+                m_AttemptedRevision.reset();
+                mesh = IsolatedRig();
+                RefreshCharacter(mesh);
+            }
+            if (!m_Error.empty())
+            {
+                ImGui::TextWrapped("%s",m_Error.c_str());
+                if (m_ValidationDetail.empty() && ImGui::SmallButton("Dismiss")) m_Error.clear();
+            }
+            if (bound && m_Runtime && !scene->AnimationGraphError(actor).empty())
+                ImGui::TextWrapped("Graph reload failed. Live feedback unavailable.");
+            if (rule && (!m_Details || m_Tool==Tool::Selection))
+            {
+                Section("TRANSITION");
+                changed |= DrawRuleDetails(editable);
+                if (live) DrawLiveSelection(*live,motion);
+            }
+            else if (linear && (!m_Details || m_Tool==Tool::Selection))
+            {
+                Section("SELECTED SAMPLE");
+                changed |= DrawSampleDetails(mesh,editable);
+            }
+            else if (!m_Details && m_EditingBlend && !m_Draft.States.empty())
+            {
+                Section("SELECTED SAMPLE");
+                ImGui::BeginDisabled(!editable);
+                changed |= DrawBlendInspector(m_Draft,m_Draft.States[StateIndex()],m_SelectedSample,true);
+                changed |= DrawSampleLibrary(mesh);
+                ImGui::EndDisabled();
+            }
+            else if (!m_Details)
+            {
+                if (m_StateMachine && !m_Draft.States.empty())
+                {
+                    const bool entry=m_Draft.Entry==StateIndex();
+                    Section(entry ? "ENTRY STATE" : "STATE");
+                    const auto& state=m_Draft.States[StateIndex()];
+                    if (ImGui::Selectable(state.Name.c_str())) openTool(Tool::Selection);
+                    if (state.HasBlend() && ImGui::Button("Edit blend")) OpenBlend(StateIndex());
+                }
+                else if (!m_EditingBlend && !m_InspectNode.empty())
+                {
+                    const auto& body=m_Scope.empty()?m_Draft.Poses->Root:m_Draft.Poses->States.at(m_Scope);
+                    for (const auto& node:body.Nodes)
+                        if (node.ID==m_InspectNode && node.Op!=PoseOp::Linear && node.Op!=PoseOp::Directional && node.Op!=PoseOp::Machine)
+                        {
+                            Section("SELECTION");
+                            if (ImGui::Selectable(PoseLabel(body,node).c_str())) openTool(Tool::Selection);
+                        }
+                }
+            }
             else
             {
-                ImGui::BeginDisabled(!editable);
-                if (m_Tool == Tool::Clips) changed |= DrawClips(mesh,rig);
-                else if (m_Tool == Tool::Rig)
-                {
-                    changed |= DrawReachInspector(mesh,scene);
-                    if (scene && rig && SelectSceneControl)
-                    {
-                        auto select = [&](uint64_t id) { m_PinnedActor = actor; SelectSceneControl(id); };
-                        if (m_Draft.Reach && scene->IsEntityValid(m_Draft.Reach->TargetEntity) && ImGui::SmallButton("Select target in scene"))
-                            select(m_Draft.Reach->TargetEntity);
-                        for (auto id : scene->GetChildrenView(Entity(*rig).GetUUID()))
-                        {
-                            auto child = scene->GetEntityByUUID(id);
-                            if (child.HasComponent<JointAttachmentComponent>() && ImGui::Selectable(child.GetName().c_str())) select(id);
-                        }
-                    }
-                }
-                else if (m_EditingBlend)
-                {
-                    ImGui::SeparatorText("Blend samples");
-                    changed |= DrawBlendInspector(m_Draft,m_Draft.States[StateIndex()],m_SelectedSample,true);
-                    if (m_Draft.States[StateIndex()].HasBlend()) changed |= DrawSampleLibrary(mesh);
-                }
-                else if (m_StateMachine && !m_Draft.States.empty())
-                {
-                    if (EdgeIndex() >= 0)
-                    {
-                        const auto& t = m_Draft.Transitions[EdgeIndex()];
-                        ImGui::TextWrapped("%s to %s",m_Draft.States[t.From].Name.c_str(),m_Draft.States[t.To].Name.c_str());
-                        changed |= DrawTransition();
-                    }
-                    else
-                    {
-                        if (ImGui::Button("Open state pose"))
-                        { m_Scope = m_SelectedState; m_StateMachine = false; m_InspectNode.clear(); }
-                        changed |= DrawStateProperties();
-                    }
-                    if (m_Draft.LocomotionRoles.empty())
-                    {
-                        if (ImGui::SmallButton("Add clip state") && m_Draft.States.size()<128) { InsertState(false); changed = true; }
-                        if (ImGui::BeginPopupContextItem("State actions"))
-                        {
-                            if (ImGui::MenuItem("Duplicate",nullptr,false,m_Draft.States.size()<128)) { InsertState(true); changed = true; }
-                            if (ImGui::MenuItem("Delete state",nullptr,false,m_Draft.States.size()>1)) changed |= RemoveState();
-                            ImGui::EndPopup();
-                        }
-                    }
-                    else if (ImGui::CollapsingHeader("Controller")) changed |= DrawController();
-                }
-                else
-                {
-                    auto& scope = m_Scope.empty() ? m_Draft.Poses->Root : m_Draft.Poses->States.at(m_Scope);
-                    auto node = std::find_if(scope.Nodes.begin(),scope.Nodes.end(),[&](const auto& n){return n.ID == m_InspectNode;});
-                    if (node == scope.Nodes.end()) ImGui::TextDisabled("Select a node");
-                    else
-                    {
-                        ImGui::TextUnformatted(PoseOpName(node->Op));
-                        if (node->Op == PoseOp::Player && !m_Draft.States.empty()) changed |= DrawClips(mesh,rig);
-                        if (node->Op == PoseOp::Reach) { m_InspectReachNode = true; changed |= DrawReachInspector(mesh,scene); }
-                        if (node->Op == PoseOp::Feet) changed |= DrawFootInspector(mesh);
-                        if (node->Op == PoseOp::Input) ImGui::TextUnformatted(node->Binding.c_str());
-                    }
-                }
-                ImGui::EndDisabled();
+                changed |= DrawDetails(mesh,live,editable,motion,scene,rig);
             }
             ImGui::PopItemWidth();
             ImGui::EndChild();
-            ImGui::EndTable();
         }
+        auto* sample = changed ? nullptr : evaluation();
+        if (!narrow || width==0)
+        {
+            const auto area=ImVec2{std::max(1.f,available),std::max(1.f,room.y-bar)};
+            at(left,bar);
+            ImGui::PushStyleColor(ImGuiCol_ChildBg,GraphUI::Background);
+            if (m_EditingBlend && (m_Draft.States.empty() || !m_Draft.States[StateIndex()].HasBlend())) m_EditingBlend=false;
+            MachineActivity activity;
+            if (m_StateMachine && !m_Draft.States.empty())
+            {
+                if (sample) activity=InspectMachine(sample->Graph().Definition,sample->Inspect());
+                const float split=HasRule()?std::min(m_RuleHeight*s,area.y*.64f):0.f;
+                const float upper=std::max(1.f,area.y-(split ? split+5*s:0));
+                ImGui::BeginChild("State surface",{area.x,upper},false,noScroll);
+                changed |= DrawStateCanvas(activity,editable);
+                ImGui::EndChild();
+                if (split && HasRule() && m_StateMachine)
+                {
+                    at(left,bar+upper);
+                    ImGui::InvisibleButton("##rule-divider",{area.x,5*s});
+                    const bool hot=ImGui::IsItemActive() || ImGui::IsItemHovered();
+                    if (hot) ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeNS);
+                    if (ImGui::IsItemActive()) m_RuleHeight=std::clamp((split-ImGui::GetIO().MouseDelta.y)/s,108.f,std::max(108.f,area.y*.64f/s));
+                    const auto a=ImGui::GetItemRectMin();
+                    bg->AddRectFilled(a,ImGui::GetItemRectMax(),hot ? GraphUI::Gold : IM_COL32(17,18,20,255));
+                    bg->AddLine({a.x+area.x*.5f-28*s,a.y+2*s},{a.x+area.x*.5f+28*s,a.y+2*s},IM_COL32(90,92,95,255),2*s);
+                    at(left,bar+upper+5*s);
+                    if (ImGui::BeginChild("Transition rule",{area.x,split},false,noScroll))
+                        changed |= DrawRulePanel(changed ? nullptr : sample,editable);
+                    ImGui::EndChild();
+                }
+            }
+            else
+            {
+                ImGui::BeginChild("GraphCanvas",area,false,noScroll);
+                if (m_EditingBlend) changed |= DrawBlendSpace(m_Draft.States[StateIndex()],sample,editable,scene,rig);
+                else changed |= DrawPoseCanvas(sample,editable,mesh);
+                ImGui::EndChild();
+            }
+            at(left,bar);
+            DrawPath(editable && !HasRuleDraft(),activity);
+            if (blank && mesh)
+            {
+                at(left+15*s,bar+50*s);
+                ImGui::BeginChild("Start",{std::min(360*s,area.x-15*s),40*s},false,noScroll);
+                ImGui::BeginDisabled(!editable);
+                if (ImGui::Button("Create state machine")) changed |= StartMachine(*mesh);
+                ImGui::EndDisabled();
+                ImGui::SameLine();
+                ImGui::TextDisabled("or drag a clip");
+                ImGui::EndChild();
+            }
+            ImGui::PopStyleColor();
+        }
+        ImGui::PopStyleColor(5);
+        ImGui::PopStyleVar(3);
+
         if (changed)
         {
             m_EditPending = m_Dirty = true;
@@ -2391,6 +3263,8 @@ void SkeletalGraphPanel::Render(const Ref<const MeshAsset>& sceneMesh, SkeletalG
             if (!m_EditWidget || !ImGui::IsAnyItemActive()) FinishEdit();
         }
         if (editable && !m_Moving && m_DragSample < 0) ValidateRevision(mesh);
+        evaluation();
+        GraphUI::RememberNestedInput();
     }
     ImGui::End();
     if (!open && RequestClose) RequestClose();

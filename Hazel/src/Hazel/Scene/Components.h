@@ -1,3 +1,4 @@
+// Modified in this fork from TheCherno/Hazel 1feb705.
 #pragma once
 #include "Hazel/Renderer/Cameras/CameraDefocus.h"
 #include "Hazel/Renderer/Cameras/CameraExposure.h"
@@ -125,6 +126,7 @@ namespace Hazel {
     };
     struct PointLightComponent : PointLight {};
     struct SpotLightComponent : SpotLight {};
+    struct RectLightComponent : RectLight {};
     struct ReflectionProbeComponent : ReflectionProbe {};
     struct JointAttachmentComponent { std::string Joint, Rig; };
     struct MeshRendererComponent : MeshBinding {}; // authored references only; no stage-2 drawing
@@ -341,7 +343,7 @@ namespace Hazel {
 	};
 
     using AllComponents = ComponentGroup<
-        TransformComponent, DirectionalLightComponent, PointLightComponent, SpotLightComponent, ReflectionProbeComponent, MeshRendererComponent, JointAttachmentComponent,
+        TransformComponent, DirectionalLightComponent, PointLightComponent, SpotLightComponent, RectLightComponent, ReflectionProbeComponent, MeshRendererComponent, JointAttachmentComponent,
         SpriteRendererComponent, SpriteAnimationComponent, AudioSourceComponent,
         CircleRendererComponent, CameraComponent, ScriptComponent, NativeScriptComponent,
         Rigidbody2DComponent, BoxCollider2DComponent, CircleCollider2DComponent, TextComponent,

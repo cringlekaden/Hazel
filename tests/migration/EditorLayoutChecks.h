@@ -1,9 +1,162 @@
 #pragma once
+#include "Camera/InsetGeometry.h"
+#include "Hazel/Renderer/Scene/EditorShot.h"
+#include <glm/gtc/matrix_transform.hpp>
 namespace Hazel
 {
 static void EditorLayoutChecks()
 {
     using namespace GameUI;
+    {
+        auto checkShot = [](glm::vec2 clear, glm::vec2 image, glm::vec2 mouse) {
+            const auto g = InsetGeometry::Fit({0,0},clear,16.f/9.f,{1,1});
+            Check(g.Valid() && glm::distance(g.ImageMin,image) < .001f &&
+                  g.BoxMin.y - g.StripMin.y == 36, "Inset gate or strip mismatch");
+            auto point = g.Map(mouse,ViewResolution::Native(g.Pixels));
+            Check(point && glm::distance(point->NDC,glm::dvec2(.5,0)) < .00001,
+                  "Off-axis inset target missed");
+            SceneCameraView shot;
+            shot.Projection = glm::perspective(glm::radians(45.f),16.f/9.f,.1f,100.f);
+            const auto clip = shot.Projection * glm::vec4(1.565f,0,-4.25f,1);
+            FramebufferReadback ticket;
+            ticket.Width = g.Pixels.x;
+            ticket.Height = g.Pixels.y;
+            const auto count = size_t(ticket.Width) * ticket.Height;
+            ticket.Depth.resize(count,1.f);
+            ticket.Entity.resize(count,-1);
+            const size_t index = size_t(point->Row) * ticket.Width + point->Column;
+            ticket.Depth.at(index) = .5f * (clip.z/clip.w + 1.f);
+            ticket.Entity.at(index) = 42;
+            auto focus = [&]{ return InsetFocusDistance(*point,shot,ticket,1,1); };
+            Check(!focus(), "Pending inset readback accepted");
+            ticket.Completed = true;
+            auto distance = focus();
+            Check(distance && std::abs(*distance-4.25f) < .0001f, "Expected axial focus at 4.25 m");
+            Check(!InsetFocusDistance(*point,shot,ticket,1,3), "Reused camera accepted stale focus");
+            ticket.Error = "Abandoned";
+            Check(!focus(), "Failed inset readback accepted");
+            ticket.Error.clear();
+            shot.Orthographic = true;
+            Check(!focus(), "Orthographic focus accepted");
+            shot.Orthographic = false;
+            shot.DepthOfField.TrackedSubject = 12;
+            Check(!focus(), "Tracking focus accepted");
+            shot.DepthOfField.TrackedSubject = 0;
+            shot.LensEffects.Distortion = .1f;
+            Check(!focus(), "Distorted focus accepted");
+            shot.LensEffects.Distortion = 0;
+            shot.Physical = PhysicalCamera{};
+            shot.Physical->SensorWidthMM = 0;
+            Check(!focus(), "Invalid lens accepted");
+            shot.Physical.reset();
+            ticket.Entity[index] = -1;
+            Check(!focus(), "Sky ID accepted");
+            ticket.Entity[index] = 42;
+            ticket.Depth[index] = 1;
+            Check(!focus(), "Empty depth accepted");
+        };
+        checkShot({672,486},{324,258},{576,352.5f});
+        checkShot({960,540},{468,258},{828,393});
+        checkShot({1088,704},{532,363},{940,516});
+        auto g = InsetGeometry::Fit({0,0},{672,486},16.f/9.f,{2,2});
+        const ViewResolution layout{{{345,202},{3,5},{336,189}},{{700,401},{14,10},{672,378}}};
+        auto point = g.Map({576,352.5f},layout);
+        Check(g.Pixels == glm::uvec2(320,180) && point && point->Column == 255 && point->Row == 102,
+              "Inset backing scale, output crop or scene origin applied twice");
+        Check(!g.Map({576,245},layout) && !g.Map({660,350},layout) &&
+              !g.Map(g.ImageMin + g.ImageSize,layout), "Inset bar or upper edge accepted");
+        auto portrait = InsetGeometry::Fit({-200,27},{961,543},9.f/16.f,{1,1},1.37f);
+        Check(portrait.Valid() && portrait.Pixels == glm::uvec2(153,272) &&
+              std::abs(portrait.ImageSize.x / portrait.ImageSize.y - 9.f/16.f) < .00001f &&
+              portrait.Map(portrait.ImageMin,ViewResolution::Native(portrait.Pixels)),
+              "Detached portrait gate changed with odd allocation");
+        Check(!InsetGeometry::Fit({0,0},{110,80},1,{1,1}).Valid(), "Unreadable tiny inset admitted");
+    }
+    {
+        EditorPresentation receipt;
+        receipt.Observe(12);
+        receipt.Observe(11);
+        Check(receipt.Serial.load()==12,"Late display confirmation replaced newer image");
+        const auto selected = InsetGeometry::Selected({0,0},{1060,597},16.f/9.f,{1,1});
+        Check(selected.Valid() && selected.StripMin.x>530 && selected.StripMin.y>298.5 &&
+              selected.Pixels==glm::uvec2(320,180),"Camera preview covers the center handles");
+        const auto scaled = InsetGeometry::Selected({0,0},{1060,597},16.f/9.f,{2,2});
+        Check(scaled.Pixels==selected.Pixels && scaled.ImageSize==selected.ImageSize,"DPI changed the gate");
+        const auto mouse = scaled.ImageMin + scaled.ImageSize * glm::vec2(.75,.5);
+        const auto point = scaled.Map(mouse, ViewResolution::Native(scaled.Pixels));
+        Check(point && glm::distance(point->NDC,glm::dvec2(.5,0))<.00001,"Missed compact inset surface");
+        InsetSchedule schedule;
+        auto due = [&](int k,const char* change,bool valid=true) {
+            return schedule.Due(1. + k/180.,1.f/180,change,valid);
+        };
+        Check(due(0,nullptr,false),"No first inset");
+        schedule.ConsumeSeconds();
+        Check(!due(1,nullptr) && due(2,"pose"),"Held inset or first edit");
+        schedule.ConsumeSeconds();
+        Check(!due(3,"pose") && !due(4,"pose") && due(5,"pose") &&
+              std::abs(schedule.ConsumeSeconds()-1.f/60) < .000001f,"Lost coalesced pose or time");
+        Check(due(6,"instance") && !due(7,"instance") && due(12,"instance"),
+              "Coalesced scene changed rate");
+        Check(due(13,"meter") && !due(14,"meter") && due(15,"meter",false) &&
+              due(16,"camera cut"),"Missed forced update during meter hold");
+        Check(!due(17,nullptr) && due(18,"pose") &&
+              std::abs(schedule.ConsumeSeconds()-1.f/180) < .000001f,"Settled time leaked");
+        int pressured = 0;
+        for (int k = 0; k < 30; ++k) {
+            if (schedule.Due(2. + k/30.,1.f/30,"pose",true)) {
+                schedule.ConsumeSeconds();
+                if (k >= 10) ++pressured;
+            }
+        }
+        Check(pressured >= 9 && pressured <= 11,"No priority for a slow main viewport");
+    }
+    {
+        RenderRevision a;
+        a.SceneIdentity=1;
+        a.LocalLights.emplace_back();
+        a.Instances.push_back(CreateRef<RenderInstance>());
+        auto b=a;
+        b.Serial=2;
+        b.SolarTime=1200;
+        b.FocusSubjects[12]={1,0,0};
+        b.Instances[0]=CreateRef<RenderInstance>();
+        SceneCameraView original, next;
+        next.Tick=1;
+        auto changed=[&]{return EditorShotState::Change(a,original,b,next)!=nullptr;};
+        Check(!changed(),"Serial, clock, unused subject or fresh allocation invalidated the shot");
+        original.DepthOfField.Enabled=true;
+        original.DepthOfField.TrackedSubject=12;
+        next=original;
+        Check(changed(),"Tracked subject was ignored");
+        a.FocusSubjects=b.FocusSubjects;
+        Check(!changed(),"Subject failed to settle");
+        auto caster=CreateRef<RenderInstance>();
+        caster->Draw.World[3][0]=10000.f;
+        b.Instances[0]=caster;
+        Check(changed(),"Offscreen caster was ignored");
+        b=a;
+        b.LocalLights.front().CastShadows=true;
+        Check(changed(),"Shadow switch was ignored");
+        b=a;
+        ++b.AcceptedEpoch;
+        Check(changed(),"Accepted asset revision ignored");
+        b=a;
+        b.SolarHaze+=1;
+        Check(changed(),"Daylight change ignored");
+        b=a;
+        next.Projection[1][1]+=1;
+        Check(changed(),"Lens edit was ignored");
+        next=original;
+        Check(!changed(),"Undo left a spurious dependency");
+        HistoryFixture f;
+        SceneHierarchyPanel panel(f.World);
+        panel.SetSelectedEntity(f.Canvas);
+        const auto generation=panel.SelectionGeneration();
+        panel.SetSelectedEntity(f.Control);
+        panel.SetSelectedEntity(f.Canvas);
+        Check(panel.SelectionGeneration()!=generation,"A-B-A resurrected a selection");
+        std::cout<<"PASS inset projection, stale picks and semantic dependency controls"<<std::endl;
+    }
     {
         HistoryFixture f;
         auto &r = f.Control.GetComponent<UIRectComponent>();

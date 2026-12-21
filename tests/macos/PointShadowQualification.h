@@ -146,14 +146,13 @@ inline void PointShadowQualification(const std::filesystem::path& output,
     spec.Width = 321;
     spec.Height = 239;
     spec.Attachments = {FramebufferTextureFormat::RGBA32F, FramebufferTextureFormat::RED_INTEGER,
-        metal ? FramebufferTextureFormat::DEPTH32F : FramebufferTextureFormat::Depth};
+        FramebufferTextureFormat::DEPTH32F};
     auto target = Framebuffer::Create(spec);
     const auto render = [&](SurfaceView debug = SurfaceView::Direct) {
         frame.Debug = debug;
         frame.LinearLightingInspection = debug != SurfaceView::Shaded;
         target->Bind();
-        if (metal) target->Clear({0, 0, 0, 1});
-        else { RenderCommand::SetClearColor({0, 0, 0, 1}); RenderCommand::Clear(); }
+        target->Clear({0, 0, 0, 1});
         target->ClearAttachment(1, -1);
         frame.LocalMetrics->Valid = false;
         SceneRenderer::Render(frame, *renderView, target, [] {}, [] {});

@@ -7,6 +7,7 @@
 namespace Hazel {
 namespace {
 struct Temporal final : MetalFXTemporal {
+    using MetalFXTemporal::MetalFXTemporal;
     id<MTL4FXTemporalScaler> scaler;
     id<MTLTexture> outputTexture;
     MTL::Texture* Output() const override { return (__bridge MTL::Texture*)outputTexture; }
@@ -75,7 +76,7 @@ std::shared_ptr<MetalFXTemporal> MetalFXTemporal::Create(MTL::Device* native, un
     scaler.motionVectorScaleY = height;
     scaler.depthReversed = NO;
     scaler.preExposure = 1;
-    auto result = std::make_shared<Temporal>();
+    auto result = std::make_shared<Temporal>(width, height);
     auto texture = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:descriptor.outputTextureFormat
         width:outputWidth height:outputHeight mipmapped:NO];
     texture.usage = scaler.outputTextureUsage | MTLTextureUsageShaderRead;

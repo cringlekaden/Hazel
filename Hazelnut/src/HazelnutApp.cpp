@@ -1,3 +1,4 @@
+// Modified in this fork from TheCherno/Hazel 1feb705.
 #include <Hazel.h>
 #include <Hazel/Core/EntryPoint.h>
 
@@ -35,17 +36,17 @@ namespace Hazel {
         std::vector<std::string> arguments;
         for (int i = 0; i < args.Count; ++i)
             arguments.emplace_back(args[i]);
-        std::optional<RendererBackend> backend;
-        for (const auto& argument : arguments) {
-            if (argument != "--metal" && argument != "--opengl" && argument != "--automatic") continue;
-            if (backend) throw std::invalid_argument("Specify only one backend override: --metal, --opengl or --automatic");
-            backend = argument == "--metal" ? RendererBackend::Metal : argument == "--opengl" ? RendererBackend::OpenGL : RendererBackend::Automatic;
-        }
         const auto rendering = EditorRendererLaunch::Read(arguments);
+        const auto& backend = rendering.BackendOverride;
         spec.ProjectBackend = rendering.Backend;
         spec.RequestedBackend = backend.value_or(rendering.Backend);
         spec.BackendCLIOverride = backend.has_value();
-        spec.GraphicsAPI = RendererPolicy::SelectBackend(rendering.Backend, backend, RendererAPI::GetBackendAvailability()) == RendererBackend::Metal ? RendererAPI::API::Metal : RendererAPI::API::OpenGL;
+        const auto availability = RendererAPI::GetBackendAvailability();
+        const auto projectBackend = rendering.LegacyPreview ? RendererBackend::Automatic : rendering.Backend;
+        const auto selected = RendererPolicy::SelectBackend(projectBackend, backend, availability);
+        spec.GraphicsAPI = selected == RendererBackend::Metal ? RendererAPI::API::Metal : RendererAPI::API::None;
+        if (spec.GraphicsAPI == RendererAPI::API::None)
+            throw std::runtime_error(RendererPolicy::BackendFailure(backend.value_or(projectBackend), availability));
         spec.Rendering = rendering.Settings;
         spec.WindowVSync = rendering.VSync;
         HZ_CORE_INFO("Editor renderer launch policy: {}",

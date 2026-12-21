@@ -40,6 +40,10 @@ struct Options
     const char *Help = nullptr;
     const char *Validation = nullptr;
     const char *DisabledReason = nullptr;
+    // Opt into a stacked row when the measured field and its actions won't fit.
+    float MinimumFieldWidth = 0;
+    // A named control immediately before the field already supplies its label.
+    bool FieldOnly = false;
 };
 class Row
 {
@@ -65,6 +69,8 @@ bool PrimaryButton(const char *label);
 EditResult DragFloat(const char *key, const char *label, float &value, float speed = .1f, float minimum = 0,
                      float maximum = 0, const char *format = "%.3f", const float *reset = nullptr,
                      Options options = {});
+EditResult FloatRange(const char* key, const char* firstLabel, float& first, const char* secondLabel,
+                      float& second, float speed=.1f, const float* defaults=nullptr, Options options={});
 EditResult DragInt(const char *key, const char *label, int &value, float speed = 1, int minimum = 0,
                    int maximum = 0, const int *reset = nullptr, Options options = {});
 EditResult SliderFloat(const char *key, const char *label, float &value, float minimum, float maximum,

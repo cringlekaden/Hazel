@@ -30,8 +30,6 @@ def exercise(work, captures):
 
     run("save")
     run("restore")
-    run("restore", "opengl")
-    run("restore")  # The fallback save must still resolve to MetalFX back on Metal.
     if captures:
         captures.mkdir(parents=True, exist_ok=True)
         frames = work / "frames"

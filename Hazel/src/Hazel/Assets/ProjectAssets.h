@@ -7,6 +7,7 @@
 #include "Hazel/Renderer/Text/Font.h"
 #include <unordered_map>
 #include <atomic>
+#include <optional>
 #include <set>
 namespace Hazel {
 struct ResolvedSprite {
@@ -39,15 +40,25 @@ struct FamilyResolution {
 class MeshGeometry;
 class EnvironmentResources;
 struct ReflectionProbeResources;
-struct LightingCubeArray;
+struct AcceptedImage
+{
+    explicit AcceptedImage(const std::filesystem::path &source, uint64_t version, bool allowClone = true);
+    ~AcceptedImage();
+    AcceptedImage(const AcceptedImage &) = delete;
+    AcceptedImage &operator=(const AcceptedImage &) = delete;
+    std::filesystem::path Snapshot;
+    uint64_t Version, Bytes = 0, Scope = 0, Slot = 0;
+    uint32_t Width = 0, Height = 0;
+    std::optional<CookedTextureInfo> Cooked;
+    bool Cloned = false;
+};
 class ProjectAssets {
 public:
   struct EnvironmentResolution {Ref<const PreparedEnvironment> Accepted;std::string Error;};
   EnvironmentResolution Environment(const std::filesystem::path &reference);
   Ref<EnvironmentResources> RealizeEnvironment(const Ref<const PreparedEnvironment> &environment);
   Ref<ReflectionProbeResources> RealizeReflectionProbe(const Ref<const PreparedEnvironment> &environment);
-  Ref<LightingCubeArray> RealizeLightingCubes(LightingImageKind kind,
-      const std::array<Ref<const PreparedEnvironment>, 3> &environments);
+  Ref<const AcceptedImage> Image(const std::filesystem::path &reference);
   Ref<MeshGeometry> RealizeMesh(const Ref<const MeshAsset> &mesh);
   explicit ProjectAssets(std::filesystem::path root)
       : m_Root(std::filesystem::weakly_canonical(root))
@@ -82,16 +93,22 @@ public:
     void ImportTexture(const std::filesystem::path& source,const std::filesystem::path& destination,
                        const std::string& expectedHash = {});
 private:
+  uint64_t m_ImageVersion = 0;
+  std::map<std::filesystem::path, std::weak_ptr<const AcceptedImage>> m_Images;
+  inline static std::atomic<uint64_t> s_ImageScope{0};
+  const uint64_t m_ImageScope = ++s_ImageScope;
+  std::map<std::filesystem::path, uint64_t> m_ImageSlots;
+  Ref<Texture2D> LoadTexture(const std::filesystem::path &path, const TextureSpecification &spec,
+      std::unordered_map<std::string, Ref<Texture2D>> &cache);
   std::map<std::filesystem::path, SkeletalClipLibrary> m_StandaloneClips;
   struct EnvironmentEntry {Ref<const PreparedEnvironment> Accepted;std::string Error;uint64_t LastUse=0;};
   std::unordered_map<std::string,EnvironmentEntry> m_Environments;
   std::unordered_map<std::string,Ref<EnvironmentResources>> m_EnvironmentGPU;
+  std::vector<Ref<EnvironmentResources>> m_DaylightGPU;
   struct ProbeGPUEntry { Ref<ReflectionProbeResources> Resource; size_t Bytes; };
   std::unordered_map<std::string, ProbeGPUEntry> m_ReflectionProbeGPU;
   size_t m_ReflectionProbeGPUBytes = 0;
-  std::unordered_map<std::string, Ref<LightingCubeArray>> m_LightingCubeGPU;
   bool EvictReflectionProbe();
-  bool EvictLightingCubes();
   void ReloadEnvironment(const std::string &key,EnvironmentEntry &entry);
   void RefreshEnvironments();
   struct GPUEntry

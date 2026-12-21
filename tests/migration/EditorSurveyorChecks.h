@@ -92,8 +92,9 @@ namespace Field {
         if(click("Build Scripts","Build Scripts"))next();
         return;
     case 7:
-        if(const auto* report=a.SetupReport(SetupOperation::BuildScripts);report && report->Operation && !a.m_Tools.Busy()) {
-            Check(report->Success && ScriptEngine::EntityClassExists("Field.Example"),report->Output);
+        if(const auto* report=a.SetupReport(SetupOperation::BuildScripts);report && report->Operation > m_ActivatedToolReport &&
+            !a.m_Tools.Busy()) {
+            Check(report->Success && ScriptEngine::EntityClassExists("Field.Example"),a.m_Report.Output);
             a.m_ShowBuild=false;
             actor(e.m_EditorScene).AddComponent<ScriptComponent>().ClassName="Field.Example";
             Check(e.SaveScene(),e.m_ActionError);
@@ -136,11 +137,13 @@ namespace Field {
         next();return;
     }
     case 13:
-        if(click("Export Game","Export"))next();
+        if(ReviewFixtureForExport() && click("Build Settings","Export"))next();
         return;
     case 14:
-        if(const auto* report=a.SetupReport(SetupOperation::Export); report && report->Operation && !a.m_Tools.Busy()) {
-            Check(report->Success && std::filesystem::is_regular_file(report->Request.Artifact),report->Output);
+        // Review and Save publish their own successful reports before Export starts.
+        if(const auto* report=a.SetupReport(SetupOperation::Export); report && report->Operation > m_ActivatedToolReport &&
+            report->Request.Review == ReviewAction::None && !a.m_Tools.Busy()) {
+            Check(report->Success && std::filesystem::is_regular_file(report->Request.Artifact),a.m_Report.Output);
             std::cout<<"PASS: reopened Surveyor export "<<report->Request.Artifact<<std::endl;
             m_Done=true;Application::Get().GetWindow().RequestClose();
         }

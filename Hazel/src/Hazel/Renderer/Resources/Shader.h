@@ -1,3 +1,4 @@
+// Modified in this fork from TheCherno/Hazel 1feb705.
 #pragma once
 
 #include "Hazel/Core/Core.h"
@@ -13,7 +14,7 @@ namespace Hazel {
     {
     public:
         virtual ~Shader() = default;
-        enum class ProgramLoadingPath { LegacyGLSL, GeneratedGLSL, SPIRV, MetalLibrary };
+        enum class ProgramLoadingPath { MetalLibrary };
         virtual ProgramLoadingPath GetProgramLoadingPath() const = 0;
 
         virtual void Bind() const = 0;
@@ -30,7 +31,6 @@ namespace Hazel {
         virtual const std::string& GetName() const = 0;
 
         static Ref<Shader> Create(const std::string& filepath);
-        static Ref<Shader> Create(const std::string& name, const std::string& vertexSource, const std::string& fragmentSource);
     };
 
     class ShaderLibrary

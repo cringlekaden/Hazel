@@ -1,0 +1,12 @@
+{
+  "version": "2026.24",
+  "release": "https://github.com/shader-slang/slang/releases/download",
+  "license": "https://github.com/shader-slang/slang/blob/v2026.24/LICENSE",
+  "archives": {
+    "Darwin-arm64": ["macos-aarch64.tar.gz", "6cff7c443e2e670bf166d300501c9061ce7627685046be6951aecd22098c284b"],
+    "Linux-x86_64": ["linux-x86_64.tar.gz", "3fca796a0b71bee278f1cde48fd8fb4e3d18033dd62cd3e556a2661377dc5b47"],
+    "Windows-AMD64": ["windows-x86_64.zip", "3866878c106ec82fae7cc2f5e000c588358c23f99f4a89032661085653ae2254"]
+  },
+  "spirv-val": "fbe4f3ad",
+  "spirv-cross": "a0fba56c"
+}

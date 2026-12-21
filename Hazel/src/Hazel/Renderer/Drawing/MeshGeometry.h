@@ -30,7 +30,7 @@ public:
 private:
     uint64_t m_Actor;
     Ref<const MeshAsset> m_Source;
-    Ref<const GeometryData> m_Current, m_Previous;
+    Ref<const SkinPose> m_Current, m_Previous;
     Ref<MeshGeometry> m_Raster, m_Motion;
 };
 } // namespace Hazel

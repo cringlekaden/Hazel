@@ -57,7 +57,8 @@ PythonSelection Toolchain::DiscoverPython(const std::filesystem::path &configure
 	if (!sdk.empty())
 	{
         const auto owned = OwnedPythonExecutable(sdk);
-		if (std::filesystem::is_regular_file(owned))
+		std::error_code error;
+        if (std::filesystem::is_regular_file(owned, error))
 			return ProbePython(owned, "SDK-owned tooling interpreter");
 	}
 	return SelectPythonCandidates(PlatformPythonCandidates());
@@ -67,8 +68,13 @@ PythonSelection Toolchain::SelectPythonCandidates(const std::vector<std::filesys
 	std::string diagnostics;
 	for (const auto &path : candidates)
 	{
-		if (!std::filesystem::is_regular_file(path))
+		std::error_code error;
+		if (!std::filesystem::is_regular_file(path, error))
+		{
+			if (error && error != std::errc::no_such_file_or_directory)
+				diagnostics += path.generic_u8string() + ": " + error.message() + "\n";
 			continue;
+		}
 		auto candidate = ProbePython(path, "Platform discovery");
 		if (candidate)
 			return candidate;

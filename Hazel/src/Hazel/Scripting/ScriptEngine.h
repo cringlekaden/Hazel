@@ -1,3 +1,4 @@
+// Modified in this fork from TheCherno/Hazel 1feb705.
 #pragma once
 
 #include "Hazel/Scene/Scene.h"
@@ -14,6 +15,7 @@
 
 namespace Hazel {
 	struct ScriptEngineData;
+    struct Buffer;
     class ScriptAssemblyCandidate
     {
     public:
@@ -103,6 +105,7 @@ namespace Hazel {
 	{
 	public:
 		static void Init(const std::filesystem::path& applicationAssembly = {}, const std::function<void()>& beforeReplacement = {});
+        static void ActivateBuild(const std::filesystem::path& staged, const Ref<Scene>& authored);
         static Scope<ScriptAssemblyCandidate> StageAssembly(const std::filesystem::path& applicationAssembly);
         static void CommitAssembly(Scope<ScriptAssemblyCandidate> candidate,const std::function<void()>& beforeReplacement = {});
 		static void Shutdown();
@@ -136,7 +139,7 @@ namespace Hazel {
 		static void SetRuntimeSession(RuntimeSession* session);
         friend class RuntimeSession;
         static void ReleaseDomainMetadata();
-		static Scope<ScriptEngineData> PrepareDomain(const std::filesystem::path& core, const std::filesystem::path& app);
+		static Scope<ScriptEngineData> PrepareDomain(const std::filesystem::path& core, const std::filesystem::path& app, const Buffer* staged = nullptr);
 		static void ReplaceAssembly(const std::filesystem::path& core, const std::filesystem::path& app, bool preserveRuntime, const std::function<void()>& beforeReplacement = {});
 
 		friend class ScriptClass;

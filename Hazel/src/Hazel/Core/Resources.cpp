@@ -41,5 +41,4 @@ namespace Hazel {
         if (normalized.empty() || *normalized.begin() == "..") throw std::invalid_argument("Engine resource reference escapes its root");
         return Get().Root / normalized;
     }
-    std::filesystem::path Resources::CacheDirectory() { return Get().UserData / "cache/shader/opengl"; }
 }

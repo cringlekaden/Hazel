@@ -1,0 +1,35 @@
+Import:
+  Version: 1
+  Recipe: StaticMesh_v1
+  Producer: GLB2/TinyGLTF-0d9ce1a9561688c6c6e7471430d15a50a0b15f1a/Mikk-3e895b49d05ea07e4c2133156cfa94369e19e409
+  ID: 861bd2c09c253300
+  Generation: 5211a57a5bcb762d
+  PrefabRoot: b8283ca6c5de19cc
+  Source: Reference/Optics_v2/Pane/Source.glb
+  SourceHash: 2541b2e17cd36b03bfa5c7efa1ed91bbd752425ac5cade0a632f6ab01e3aeede
+  Scene: -1
+  Prefab: Reference/Optics_v2/Pane/Model.hprefab
+  PrefabSource: 00d15137241d91941a65f8c4cda1f8722a3e5297dfb1d35adcd83729437dc952
+  PrefabAcceptedHash: 84f5476b39b2fbdeebc02b771f10df837088bf3a8a17d663198cea36209a63c8
+  Materials:
+    - ID: 378c4ed28f18a56a
+      Source: c236cddc2c5ae0edc86fe6e7a1ee72b4ae8af9beac3830c1253f724be5917efe
+      Output: Reference/Optics_v2/Pane/materials/378c4ed28f18a56a.hmat
+      AcceptedHash: 91b0e4f42541ca81ef692cfeb5f6e51f88c9d79eb391bc350e8cad4b94ab794f
+      SourceKey: default
+  Meshes:
+    - ID: a3c7022ee8061d45
+      Source: 68c61ba4e8e04855f5be5845b6927a68503835b8788916a6fa0e7490c812d125
+      Output: Reference/Optics_v2/Pane/meshes/a3c7022ee8061d45.hmesh
+      Geometry: Reference/Optics_v2/Pane/generations/5211a57a5bcb762d/a3c7022ee8061d45.hgeom
+      GeometryHash: d941ea76e18211e943dcacfc797514cab5a402ba41c9cf57b620bad31f4f0c95
+      SourceKey: mesh:0
+      Slots:
+        - ID: 8fdf84fcba274fe8
+          Source: cc3913d89d6ad446d94dcee7ae5824e12fd78e87efa286909040b86792fd6249
+          SourceKey: mesh:0/primitive:0
+          Material: Reference/Optics_v2/Pane/materials/378c4ed28f18a56a.hmat
+  Nodes:
+    - ID: 48983bd5e4fd3426
+      Source: 0673ae2c6c536357da8f96565ef276be142c34c4d0f70b1f04712cc7d30343ce
+      SourceKey: node:0

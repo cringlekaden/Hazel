@@ -10,7 +10,9 @@ void AuthoringPanel::CancelEdits()
     m_Materials.Finish(true);
     m_Sprites.CancelGesture();
     m_SpriteGraph.CancelGesture();
+    m_SkeletalGraph.CancelGesture();
     m_Editor.m_UIEdit.Finish(true);
+    m_Editor.CancelLightGrip();
     if(m_Editor.m_EditorScene)m_Editor.m_GizmoEdit.Finish(*m_Editor.m_EditorScene,&m_SceneHistory,true);
     m_Editor.m_SceneHierarchyPanel.FinishUIEdit();
     m_PrefabInspector.FinishUIEdit();
@@ -25,9 +27,11 @@ void AuthoringPanel::PrepareSave()
     m_Materials.Finish(false);
     m_Sprites.CancelGesture();
     m_SpriteGraph.CancelGesture();
+    if (m_SkeletalGraph.PointerGesture()) m_SkeletalGraph.CancelGesture();
     // Save accepts completed Inspector values; a pointer gesture must be
     // released explicitly and is cancelled before a save/transition boundary.
     m_Editor.m_UIEdit.Finish(true);
+    m_Editor.CancelLightGrip();
     if(m_Editor.m_EditorScene)m_Editor.m_GizmoEdit.Finish(*m_Editor.m_EditorScene,&m_SceneHistory,true);
     m_Editor.m_SceneHierarchyPanel.FinishUIEdit(false);
     m_PrefabInspector.FinishUIEdit(false);
@@ -85,54 +89,66 @@ bool AuthoringPanel::UndoRedo(bool redo)
     m_Editor.m_ActionError.clear();
     return true;
 }
+AuthoringPanel::HistoryRoute AuthoringPanel::CurrentHistory()
+{
+    HistoryRoute route;
+    const auto edit=Availability(m_ActiveDocument==EditorDocument::Scene ? EditorAction::EditScene : EditorAction::EditAsset);
+    if (!edit) route.Reason=edit.Reason;
+    const auto asset=[&](const auto& panel, const char* name) {
+        if (!panel.HasDocument()) { route.Reason="Focus an open document first."; return; }
+        route.Identity=panel.Identity();
+        route.Undo+=name;
+        route.Redo+=name;
+        route.CanUndo=panel.CanUndo();
+        route.CanRedo=panel.CanRedo();
+    };
+    switch (m_ActiveDocument) {
+    case EditorDocument::Environment: asset(m_Environments," environment edit"); break;
+    case EditorDocument::Material: asset(m_Materials," material edit"); break;
+    case EditorDocument::SpriteGraph: asset(m_SpriteGraph," graph edit"); break;
+    case EditorDocument::SkeletalGraph: asset(m_SkeletalGraph," graph edit"); break;
+    case EditorDocument::Sheet: asset(m_Sprites," sheet edit"); break;
+    case EditorDocument::UIStyle: route.Reason="UI Style has no undo history."; break;
+    case EditorDocument::FontFamily: route.Reason="Font Family has no undo history."; break;
+    case EditorDocument::Scene:
+    case EditorDocument::Prefab: {
+        auto history=ActiveHistory();
+        auto scene=ActiveHistoryScene();
+        if (!history || !scene || history->Identity()!=scene->GetIdentity()) {
+            route.Reason="Focus an open document first.";
+            break;
+        }
+        route.Identity=history->Identity();
+        if (history->Active() || m_Editor.m_UIEdit.Active()) route.Reason="Finish or cancel the active edit first.";
+        if (!history->UndoName().empty()) route.Undo+=" "+history->UndoName();
+        if (!history->RedoName().empty()) route.Redo+=" "+history->RedoName();
+        route.CanUndo=history->CanUndo();
+        route.CanRedo=history->CanRedo();
+        break;
+    }
+    }
+    return route;
+}
+
 void AuthoringPanel::HistoryMenu()
 {
-    if(m_ActiveDocument==EditorDocument::Environment){bool edit=bool(Availability(EditorAction::EditAsset))&&!ImGui::GetIO().WantTextInput;if(ImGui::MenuItem("Undo environment edit","Ctrl+Z",false,edit&&m_Environments.CanUndo()))UndoRedo(false);if(ImGui::MenuItem("Redo environment edit","Ctrl+Shift+Z / Ctrl+Y",false,edit&&m_Environments.CanRedo()))UndoRedo(true);ImGui::Separator();return;}
-    if(m_ActiveDocument==EditorDocument::Material){bool edit=bool(Availability(EditorAction::EditAsset))&&!ImGui::GetIO().WantTextInput;if(ImGui::MenuItem("Undo material edit","Ctrl+Z",false,edit&&m_Materials.CanUndo()))UndoRedo(false);if(ImGui::MenuItem("Redo material edit","Ctrl+Shift+Z / Ctrl+Y",false,edit&&m_Materials.CanRedo()))UndoRedo(true);ImGui::Separator();return;}
-
-    if (m_ActiveDocument == EditorDocument::SpriteGraph)
-    {
-        const bool edit = bool(Availability(EditorAction::EditAsset)) && !ImGui::GetIO().WantTextInput;
-        if (ImGui::MenuItem("Undo graph edit", "Ctrl+Z", false, edit && m_SpriteGraph.CanUndo())) UndoRedo(false);
-        if (ImGui::MenuItem("Redo graph edit", "Ctrl+Shift+Z / Ctrl+Y", false, edit && m_SpriteGraph.CanRedo())) UndoRedo(true);
-        ImGui::Separator();
-        return;
-    }
-    if (m_ActiveDocument == EditorDocument::Sheet)
-    {
-        const bool edit = bool(Availability(EditorAction::EditAsset)) && !ImGui::GetIO().WantTextInput;
-        if (ImGui::MenuItem("Undo sheet edit", "Ctrl+Z", false, edit && m_Sprites.CanUndo()))
-            UndoRedo(false);
-        if (ImGui::MenuItem("Redo sheet edit", "Ctrl+Shift+Z / Ctrl+Y", false, edit && m_Sprites.CanRedo()))
-            UndoRedo(true);
-        ImGui::Separator();
-        return;
-    }
-
-    auto history = ActiveHistory();
-    const bool editable =
-        bool(Availability(m_ActiveDocument == EditorDocument::Scene ? EditorAction::EditScene
-                                                                    : EditorAction::EditAsset));
-    const bool allowed = editable && history && !history->Active() && !m_Editor.m_UIEdit.Active() &&
-                         !ImGui::GetIO().WantTextInput;
-    const auto undo = "Undo" + (history && !history->UndoName().empty() ? " " + history->UndoName()
-                                                                        : std::string{});
-    const auto redo = "Redo" + (history && !history->RedoName().empty() ? " " + history->RedoName()
-                                                                        : std::string{});
-    if (ImGui::MenuItem(undo.c_str(), "Ctrl+Z", false, allowed && history->CanUndo()))
-        UndoRedo(false);
-    if (ImGui::MenuItem(redo.c_str(), "Ctrl+Shift+Z / Ctrl+Y", false,
-                        allowed && history->CanRedo()))
-        UndoRedo(true);
-    if (history)
-    {
+    SyncHistoryFocus();
+    const auto route=CurrentHistory();
+    const bool allowed=!route.Reason && !ImGui::GetIO().WantTextInput && !m_Editor.m_Navigation.Active();
+    ImGui::PushID(int(m_ActiveDocument));
+    ImGui::PushID(std::to_string(route.Identity).c_str());
+    if (ImGui::MenuItem(route.Undo.c_str(),"Ctrl+Z",false,allowed && route.CanUndo)) UndoRedo(false);
+    if (ImGui::MenuItem(route.Redo.c_str(),"Ctrl+Shift+Z / Ctrl+Y",false,allowed && route.CanRedo)) UndoRedo(true);
+    if (route.Reason) ImGui::TextDisabled("%s",route.Reason);
+    if (auto history=ActiveHistory()) {
         PropertyUI::Help("History is kept while this document stays open.");
         if (!history->SavePointRetained())
             ImGui::TextDisabled("The last save is outside undo history.");
-        if (ImGui::MenuItem("Clear this document's history", nullptr, false,
-                            allowed && history->Operations()))
+        if (ImGui::MenuItem("Clear this document's history", nullptr, false, allowed && history->Operations()))
             history->Clear();
     }
+    ImGui::PopID();
+    ImGui::PopID();
     ImGui::Separator();
 }
 } // namespace Hazel

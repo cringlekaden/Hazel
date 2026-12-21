@@ -1,4 +1,5 @@
 """Apple-driver regressions and safely isolated local package qualification."""
+import hashlib
 import os
 import json
 import plistlib
@@ -8,11 +9,41 @@ import tempfile
 import time
 
 import hazel as hz
+from macos import test_launch
 from internal.testing.projects import snapshot, snapshot_studio
 
 
+def forward_source_sha256(resources):
+    """Identify the compiled recipe and its transitive modules, including source-free runs."""
+    import struct
+    from slang_shaders import canonical
+    shaders = resources/'shaders'
+    data = (shaders/'metal/ForwardPBR.hzmetal').read_bytes()
+    if data.startswith(b'HZMETAL1'):
+        return hashlib.sha256((shaders/'ForwardPBR.glsl').read_bytes()).hexdigest()
+    if data[:8] != b'HZMETAL2' or hashlib.sha256(data[72:]).hexdigest().encode() != data[8:72]:
+        raise ValueError('Corrupt ForwardPBR package')
+    cursor = 72
+    fields = []
+    for _ in range(4):
+        length, = struct.unpack_from('<I', data, cursor)
+        cursor += 4
+        fields.append(data[cursor:cursor+length])
+        cursor += length
+    _, name, recipe, dependencies = fields
+    manifest = shaders/'ForwardPBR.json'
+    if name != b'ForwardPBR' or (manifest.exists() and canonical(json.loads(manifest.read_bytes())) != recipe):
+        raise ValueError('Stale ForwardPBR recipe')
+    if (shaders/'Slang').is_dir():
+        for line in dependencies.decode().splitlines():
+            digest, module = line.split()
+            if Path(module).name != module or hashlib.sha256((shaders/'Slang'/module).read_bytes()).hexdigest() != digest:
+                raise ValueError('Stale ForwardPBR module '+module)
+    return hashlib.sha256(recipe+dependencies).hexdigest()
+
+
 def native_profile(profile):
-    if profile!='native':raise RuntimeError('macOS requires the real Apple OpenGL driver; Mesa profiles are unsupported')
+    if profile!='native':raise RuntimeError('macOS requires native Metal 4')
 
 
 def native_console(destination):
@@ -30,7 +61,7 @@ def native_console(destination):
 
 def environment(working,resources):
     from internal.package_tests import graphics_environment
-    env=graphics_environment('native')
+    env=graphics_environment()
     for key in ('DYLD_LIBRARY_PATH','DYLD_FALLBACK_LIBRARY_PATH','HAZEL_FINAL_UI_PROJECT'):env.pop(key,None)
     scripts=resources/'Scripts'
     env.update(HAZEL_RESOURCES=str(resources), HAZEL_DOTNET=str(scripts/'dotnet'), HAZEL_CORAL=str(scripts),
@@ -94,34 +125,48 @@ def packaged_games(output):
     print('PASS: both extracted games and UI fixture, packaged runtime/resources, real Apple rendering and native startup/UI/scene-transition checks with source/SDK denied',flush=True)
 
 
-def isolation_command(command,source_sdk=None,metal=False):
-    # A per-process read restriction, never renaming/hiding real SDKs or changing
-    # global security settings. Children inherit it, including runtime dlopens.
-    import json
-    roots=[hz.ROOT.resolve(),Path('/opt/homebrew'),Path('/usr/local/Cellar'),
+def _denied_roots(source_sdk):
+    roots=[hz.ROOT,Path('/opt/homebrew'),Path('/usr/local/Cellar'),
            Path('/usr/local/share/dotnet'),Path('/usr/share/dotnet')]
-    if source_sdk is not None:roots.append(source_sdk.resolve())
-    profile='(version 1)(allow default)'+''.join('(deny file-read* (subpath '+json.dumps(str(p),ensure_ascii=False)+'))' for p in roots)
-    if metal:
-        # System Metal driver compilation is required; developer CLI shader
-        # compilers and external Metal authoring sources are not runtime dependencies.
-        # Shipped GLSL remains readable for OpenGL and artifact identity checks.
-        profile += '(deny process-exec (literal "/usr/bin/xcrun") (regex #"/(metal|metallib)$"))'
-        profile += '(deny file-read* (regex #"\\.metal$"))'
-    return ['/usr/bin/sandbox-exec','-p',profile,*map(str,command)]
+    if source_sdk is not None:roots.append(source_sdk)
+    return roots
 
 
-def product_acceptance(name,bundle,working,logs,source_sdk,interactive=False,metal=False,automatic=False,default=False,
+def isolation_command(command,source_sdk=None,metal=False):
+    return test_launch.sandbox_command(command, _denied_roots(source_sdk), metal)
+
+
+def _product_launch(name, bundle, working, source_sdk, args):
+    # TemporaryDirectory may be under the /var alias on macOS. Canonicalize
+    # that common root only, preserving any links within the test for rejection.
+    common = Path(os.path.commonpath((bundle, working)))
+    root = common.resolve(strict=True)
+    bundle = root/bundle.relative_to(common)
+    working = root/working.relative_to(common)
+    if working.resolve() != working or bundle.resolve() != bundle or bundle.name != name+'.app':
+        raise RuntimeError('Expected an extracted test bundle and an unrelated private cwd')
+    executable = bundle/'Contents/MacOS'/name
+    relative = executable.relative_to(bundle.parent).as_posix()
+    sums = (bundle.parent/'SHA256SUMS').read_text(encoding='utf-8').splitlines()
+    hashes = [line[:64] for line in sums if line[64:] == '  '+relative]
+    projects = list((bundle/'Contents/Resources/Project').glob('*.hproj'))
+    if len(hashes) != 1 or len(projects) != 1:
+        raise RuntimeError(f'{name}: missing or ambiguous executable identity or bundled project')
+    env = test_launch.environment(Path(tempfile.mkdtemp(prefix='launch-', dir=working)))
+    env['DEVELOPER_DIR'] = '/nonexistent'
+    command = test_launch.command(executable, hashes[0], root, projects[0], env, args,
+                                  _denied_roots(source_sdk), metal=True)
+    return command, env
+
+
+def product_acceptance(name,bundle,working,logs,source_sdk,interactive=False,automatic=False,default=False,
                        force_cooked_rgba8=False):
-    from internal.package_tests import graphics_environment
-    env=graphics_environment('native')
-    for key in list(env):
-        if key.startswith(('HAZEL_', 'DYLD_', 'MTL_')):env.pop(key,None)
-    env.update(DEVELOPER_DIR='/nonexistent',HAZEL_DATA=str(working/'profile'),HAZEL_SAVE_ROOT=str(working/'saves'),PATH='/usr/bin:/bin')
     # Exercise the installed resource and private runtime paths.
-    mode=('Desktop' if interactive else 'Smoke')+('-Default' if default else '-Automatic' if automatic else '-Metal' if metal else '-OpenGL')
-    backend=[] if default else ['--automatic'] if automatic else ['--metal'] if metal else ['--opengl']
-    if metal:env.update(HAZEL_METAL_TRACE='1',MTL_DEBUG_LAYER='1',MTL_SHADER_VALIDATION='1')
+    mode=('Desktop' if interactive else 'Smoke')+('-Default' if default else '-Automatic' if automatic else '-Metal')
+    backend=[] if default else ['--automatic'] if automatic else ['--metal']
+    args = ([] if interactive else ['--smoke-test']) + backend
+    command, env = _product_launch(name, bundle, working, source_sdk, args)
+    env.update(HAZEL_METAL_TRACE='1',MTL_DEBUG_LAYER='1',MTL_SHADER_VALIDATION='1')
     if force_cooked_rgba8:
         env['HAZEL_FORCE_RGBA8_TEXTURES']='1'
         mode+='-ForcedRGBA8'
@@ -134,15 +179,13 @@ def product_acceptance(name,bundle,working,logs,source_sdk,interactive=False,met
         # Reject unattended launches before application construction if private
         # storage was omitted. Never fall back to the owner's normal profile.
         unsafe=env.copy();unsafe.pop('HAZEL_DATA')
-        result=subprocess.run(isolation_command([bundle/'Contents/MacOS'/name,'--smoke-test',*backend],source_sdk,metal),
-                              cwd=working,env=unsafe,capture_output=True,text=True,timeout=20)
+        result=subprocess.run(command,cwd=working,env=unsafe,capture_output=True,text=True,timeout=20)
         rejection=result.stdout+result.stderr
         (logs/(name+'-'+mode+'Guard.log')).write_text(rejection,encoding='utf-8')
         if result.returncode!=1 or '--smoke-test requires absolute HAZEL_DATA and HAZEL_SAVE_ROOT' not in rejection or 'Creating window' in rejection:
             raise RuntimeError('Product did not reject missing private smoke-test storage before window creation')
     with log.open('w',encoding='utf-8') as stream:
-        command=[bundle/'Contents/MacOS'/name,*([] if interactive else ['--smoke-test']),*backend]
-        process=subprocess.Popen(isolation_command(command,source_sdk,metal),cwd=working,env=env,stdout=stream,stderr=subprocess.STDOUT)
+        process=subprocess.Popen(command,cwd=working,env=env,stdout=stream,stderr=subprocess.STDOUT)
         print('OWNED PRODUCT PID:',process.pid,'LOG:',log,flush=True)
         images=set();deadline=time.monotonic()+(600 if interactive else 120)
         try:
@@ -172,13 +215,10 @@ def product_acceptance(name,bundle,working,logs,source_sdk,interactive=False,met
         raise RuntimeError(mode+' product did not start/close normally: '+str(log)+'\n'+text)
     if not interactive and ('SMOKE: 60 rendered frames' not in text or 'SMOKE PASS: application teardown completed' not in text):
         raise RuntimeError('Product did not prove rendered frames and completed teardown: '+str(log))
-    if (automatic or (default and metal)) and 'active Metal 4 (selected before window initialization)' not in text:
-        raise RuntimeError('Packaged Automatic did not resolve native Metal before window initialization: '+str(log))
-    if default and not metal and 'active OpenGL (selected before window initialization)' not in text:
-        raise RuntimeError('Packaged default ignored the saved OpenGL request: '+str(log))
-    if metal:
-        from macos.metal_m5 import native_result
-        native_result(text,imgui=name=='Hazelnut')
+    if 'active Metal 4 (selected before window initialization)' not in text:
+        raise RuntimeError('Packaged product did not select Metal 4: '+str(log))
+    from macos.metal_m5 import native_result
+    native_result(text,imgui=name=='Hazelnut')
     contents = bundle/'Contents'
     shipped=[*contents.joinpath('MacOS').iterdir(), *((contents/'Resources/Scripts/dotnet').rglob('*.dylib'))]
     identities={(p.stat().st_dev,p.stat().st_ino) for p in shipped}
@@ -200,13 +240,11 @@ def missing_editor_shader(bundle,working,logs,source_sdk):
     # on failure. This tests the new library's failure path, not a signed product.
     library=bundle/'Contents/Resources/shaders/metal/ImGui.metallib'
     saved=library.with_suffix('.absent')
-    env={key:value for key,value in os.environ.items() if not key.startswith(('HAZEL_','DYLD_','MTL_'))}
-    env.update(PATH='/usr/bin:/bin',DEVELOPER_DIR='/nonexistent',HAZEL_DATA=str(working/'missing-shader-profile'),
-               HAZEL_SAVE_ROOT=str(working/'missing-shader-saves'),HAZEL_METAL_TRACE='1')
+    command, env = _product_launch('Hazelnut', bundle, working, source_sdk, ['--metal', '--smoke-test'])
+    env['HAZEL_METAL_TRACE'] = '1'
     library.rename(saved)
     try:
-        result=subprocess.run(isolation_command([bundle/'Contents/MacOS/Hazelnut','--metal','--smoke-test'],source_sdk,metal=True),
-                              cwd=working,env=env,capture_output=True,text=True,timeout=30)
+        result=subprocess.run(command,cwd=working,env=env,capture_output=True,text=True,timeout=30)
         text=result.stdout+result.stderr
         (logs/'Hazelnut-MissingImGuiShader.log').write_text(text)
         if result.returncode!=1 or 'ImGui Metal 4 pipeline creation failed' not in text or 'SMOKE PASS:' in text:
@@ -223,7 +261,7 @@ def packages(output,profile,interactive=False,interactive_app=None,logs=None):
     native_profile(profile)
     hz.macos_toolchain()
     sdk=hz.dotnet.sdk_path(hz.ROOT)
-    from internal.package_tests import extract_verified
+    from internal.package_tests import cli, extract_verified
     from macos.packaging import audit_binary, runtime_binaries, sign
     logs=logs or hz.ROOT/'build/testing/packages/macos';logs.mkdir(parents=True,exist_ok=True)
     # Preserve each desktop attempt, including failures, without overwriting a
@@ -253,13 +291,9 @@ def packages(output,profile,interactive=False,interactive_app=None,logs=None):
             hz.run(['codesign','--verify','--deep','--strict',bundle])
             for binary in [*native.iterdir(), *runtime_binaries(scripts/'dotnet')]:
                 audit_binary(binary, native if binary.parent == native else scripts/'dotnet')
-            for metal in (False,True):
-                product_acceptance(name,bundle,cwd,logs,sdk,metal=metal)
-            product_acceptance(name,bundle,cwd,logs,sdk,metal=True,automatic=True)
-            from internal.packaging import load_project
-            _,config,_=load_project(next((contents/'Resources/Project').glob('*.hproj')))
-            default_metal=config.get('Rendering',{}).get('Backend','Automatic')!='OpenGL'
-            product_acceptance(name,bundle,cwd,logs,sdk,metal=default_metal,default=True)
+            product_acceptance(name,bundle,cwd,logs,sdk)
+            product_acceptance(name,bundle,cwd,logs,sdk,automatic=True)
+            product_acceptance(name,bundle,cwd,logs,sdk,default=True)
             if name=='Hazelnut':missing_editor_shader(bundle,cwd,logs,sdk)
             if interactive and (interactive_app is None or interactive_app==name):
                 product_acceptance(name,bundle,cwd,desktop_logs,sdk,interactive=True)
@@ -275,24 +309,21 @@ def packages(output,profile,interactive=False,interactive_app=None,logs=None):
             hz.copy_tree(hz.ROOT/'tests/fixtures/assets',cwd/'assets')
             hz.copy_tree(hz.ROOT/'tests/fixtures/typography',cwd/'typography')
             if name=='Nutella':
-                for args,needle in [(['--help'],'StartScene'),(['--list-projects'],'.hproj')]:
-                    result=subprocess.run(isolation_command([contents/'MacOS'/name,*args],sdk),cwd=cwd,env=env,capture_output=True,text=True,timeout=20)
-                    if result.returncode or needle not in result.stdout:raise RuntimeError('Relocated runtime CLI failed: '+result.stderr)
+                cli(native/name,cwd,env,contents/'Resources/Project',isolation_command([],sdk,metal=True))
             # Copies of maintained native regression executables consume exactly
             # the extracted runtime/resources. Original bundle signatures above
             # are checked before adding test-only probes to this disposable copy.
-            for test in ('MigrationRenderer2DSmoke','MigrationCoralSmoke','MigrationRuntimeSessionSmoke'):
+            for test in ('MigrationCoralSmoke','MigrationRuntimeSessionSmoke'):
                 probe=contents/'MacOS'/test;hz.copy_changed(hz.binaries('Release')/test/test,probe)
                 sign(probe)
-                args=[probe]
-                if test != 'MigrationRenderer2DSmoke':
-                    args += [contents/'Resources/Scripts/Hazel-ScriptCore.dll',hz.binaries('Release')/'MigrationManagedFixture/MigrationManagedFixture.dll']
-                    fixture=contents/'Resources/Scripts/Regression.dll';hz.copy_changed(args[-1],fixture);args[-1]=fixture
+                fixture=contents/'Resources/Scripts/Regression.dll'
+                hz.copy_changed(hz.binaries('Release')/'MigrationManagedFixture/MigrationManagedFixture.dll',fixture)
+                args=[probe,scripts/'Hazel-ScriptCore.dll',fixture]
                 text=logged(isolation_command(args,sdk),cwd,env,logs/(name+'-'+test+'.log'))
                 loads=[line for line in text.splitlines() if line.startswith(('dyld[','LOADED_IMAGE '))]
                 forbidden=[line for line in loads if str(hz.ROOT) in line or '/opt/homebrew/' in line or '/Cellar/' in line]
-                if forbidden or (test != 'MigrationRenderer2DSmoke' and not any(
-                        str(scripts/'dotnet') in line and 'libcoreclr.dylib' in line for line in loads)):
+                if forbidden or not any(
+                        str(scripts/'dotnet') in line and 'libcoreclr.dylib' in line for line in loads):
                     raise RuntimeError('Relocated dynamic closure failed: '+str(forbidden))
             print('PASS:',name,'extracted signature/checksums, arm64/static closure, denied-source Apple rendering/picking and managed RuntimeSession lifecycle',flush=True)
     if not interactive:print('MANUAL ACCEPTANCE: --interactive adds physical dialogs/input/window checks; automated product frames do not establish those interactions',flush=True)

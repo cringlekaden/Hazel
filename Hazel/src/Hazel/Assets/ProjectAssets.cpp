@@ -2,6 +2,10 @@
 #include "Hazel/Text/TextSpanSerialization.h"
 #include "Hazel/Audio/AudioPlayback.h"
 #include "ProjectAssets.h"
+#include "AssetData.h"
+#ifdef HZ_PLATFORM_MACOS
+#include <sys/clonefile.h>
+#endif
 #include "ImportedAssetAudit.h"
 #include <chrono>
 #include <climits>
@@ -21,6 +25,7 @@
 #include <map>
 #include <fstream>
 #include "Hazel/Scene/RuntimeSession.h"
+#include "Hazel/Scene/RuntimeReadiness.h"
 namespace Hazel {
 namespace {
 std::string TextureKey(const std::filesystem::path& path,const TextureSpecification& s) {
@@ -138,20 +143,95 @@ Ref<const SpriteSheetDefinition> ProjectAssets::Sheet(const std::filesystem::pat
 Ref<Texture2D> ProjectAssets::Texture(const std::filesystem::path& reference,const TextureSpecification& spec,bool owned) {
     auto path=owned?Project::ResolveOwnedAsset(m_Root,reference):Project::ResolveAssetPath(m_Root,reference);
     path = std::filesystem::weakly_canonical(path);
+    return LoadTexture(path, spec, m_Textures);
+}
+
+// Never reopen an authored path for a retained revision. Keep the complete
+// cooked mip chains file-backed, including the alternative device format.
+AcceptedImage::AcceptedImage(const std::filesystem::path &source, uint64_t version, bool allowClone)
+    : Version(version)
+{
+    namespace fs = std::filesystem;
+    const size_t limit = source.extension() == ".htex" ? CookedTextureByteLimit : size_t(INT_MAX);
+    const auto stamp = fs::last_write_time(source);
+    const auto size = fs::file_size(source);
+    if (size > limit)
+        throw std::runtime_error("Material image exceeds file budget: " + source.generic_u8string());
+#ifdef HZ_PLATFORM_MACOS
+    const auto base = FileSystem::GetUserDataDirectory().parent_path() / "Caches";
+#else
+    const auto base = fs::temp_directory_path();
+#endif
+    fs::create_directories(base);
+    // Independently publishing projects can snapshot on different threads.
+    static std::atomic<uint64_t> sequence{0};
+    const auto directory = base / ("Hazel-Image-" +
+        std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) +
+        "-" + std::to_string(++sequence));
+    Snapshot = directory / source.filename();
+    if (!fs::create_directory(directory)) throw std::runtime_error("Image snapshot directory collision");
+    try {
+        fs::permissions(directory, fs::perms::owner_all);
+#ifdef HZ_PLATFORM_MACOS
+        Cloned = allowClone && clonefile(source.c_str(), Snapshot.c_str(), CLONE_NOFOLLOW) == 0;
+#else
+        (void)allowClone;
+#endif
+        if (!Cloned && !fs::copy_file(source, Snapshot))
+            throw std::runtime_error("Cannot retain image " + source.generic_u8string());
+        Bytes = fs::file_size(Snapshot);
+        if (Bytes != size || fs::is_symlink(Snapshot) || fs::last_write_time(source) != stamp ||
+            fs::file_size(source) != size)
+            throw std::runtime_error("Image changed during snapshot");
+        if (Snapshot.extension() == ".htex") {
+            std::ifstream file(Snapshot, std::ios::binary);
+            Cooked = ReadCookedTextureInfo(file);
+            Width = Cooked->Width;
+            Height = Cooked->Height;
+        } else Texture2D::InspectImage(Snapshot, Width, Height);
+    } catch (...) {
+        std::error_code ignored;
+        fs::remove(Snapshot, ignored);
+        fs::remove(directory, ignored);
+        throw;
+    }
+}
+
+AcceptedImage::~AcceptedImage()
+{
+    std::error_code ignored;
+    std::filesystem::remove(Snapshot, ignored);
+    std::filesystem::remove(Snapshot.parent_path(), ignored);
+}
+
+Ref<const AcceptedImage> ProjectAssets::Image(const std::filesystem::path &reference)
+{
+    auto &entry = m_Images[reference];
+    if (auto pinned = entry.lock()) return pinned;
+    auto image = CreateRef<AcceptedImage>(Project::ResolveOwnedAsset(m_Root, reference), ++m_ImageVersion);
+    image->Scope = m_ImageScope;
+    image->Slot = m_ImageSlots.try_emplace(reference, m_ImageSlots.size() + 1).first->second;
+    entry = image;
+    return image;
+}
+
+Ref<Texture2D> ProjectAssets::LoadTexture(const std::filesystem::path &path, const TextureSpecification &spec,
+    std::unordered_map<std::string, Ref<Texture2D>> &cache)
+{
     auto key = TextureKey(path, spec);
     if (path.extension() != ".htex") {
-        if (auto it = m_Textures.find(key); it != m_Textures.end()) return it->second;
+        if (auto it = cache.find(key); it != cache.end()) return it->second;
         auto texture = Texture2D::Create(path.generic_u8string(), spec);
-        m_Textures.emplace(key, texture);
+        cache.emplace(key, texture);
         return texture;
     }
     const auto policy = Texture2D::ForceCookedRGBA8() ? "|rgba8" : "|device";
     key += policy;
-    if (auto it = m_Textures.find(key); it != m_Textures.end()) return it->second;
+    if (auto it = cache.find(key); it != cache.end()) return it->second;
     const auto imageKey = path.generic_u8string() + "|cooked-image|" +
         std::to_string(static_cast<int>(spec.Encoding)) + policy;
     Ref<Texture2D> texture;
-    if (auto shared = m_Textures.find(imageKey); shared != m_Textures.end()) {
+    if (auto shared = cache.find(imageKey); shared != cache.end()) {
         const auto& image = *shared->second;
         spec.Validate(true);
         if ((spec.Width && spec.Width != image.GetWidth()) ||
@@ -165,9 +245,9 @@ Ref<Texture2D> ProjectAssets::Texture(const std::filesystem::path& reference,con
         texture = image.WithCookedSampler(sampling);
     } else {
         texture = Texture2D::Create(path.generic_u8string(), spec);
-        m_Textures.emplace(imageKey, texture);
+        cache.emplace(imageKey, texture);
     }
-    m_Textures.emplace(key, texture);
+    cache.emplace(key, texture);
     return texture;
 }
 Ref<const ResolvedSprite> ProjectAssets::Resolve(const SpriteSource& source) {
@@ -229,6 +309,8 @@ SkeletalClipLibrary ProjectAssets::SkeletalClips(const std::filesystem::path &re
     return m_StandaloneClips.emplace(reference, std::move(clips)).first->second;
 }
 void ProjectAssets::Reload(const std::filesystem::path& reference) {
+    if (reference.extension() == ".himport") m_Images.clear();
+    else m_Images.erase(reference);
     if (reference.extension() == ".hclips")
     {
         m_StandaloneClips.erase(reference);
@@ -269,6 +351,7 @@ void ProjectAssets::Reload(const std::filesystem::path& reference) {
     } catch(const std::exception& e) {m_Sheets[key].Error=e.what();throw;}
 }
 void ProjectAssets::Refresh() {
+    m_Images.clear();
     m_StandaloneClips.clear();
     RefreshMeshes();
     RefreshEnvironments();
@@ -311,8 +394,10 @@ void ProjectAssets::ImportTexture(const std::filesystem::path& source,const std:
     if (!expectedHash.empty()) previous.Save(bytes);
     else FileSystem::WriteFileAtomically(path,[&](std::ostream& out){out.write(bytes.data(),std::streamsize(bytes.size()));},
                                          WriteMode::CreateNew);
+    m_Images.erase(destination);
+    ++m_Epoch;
 }
-std::vector<SpriteAssetUse> FindSpriteAssetUses(const std::filesystem::path& root,const std::vector<std::filesystem::path>& files,std::set<std::string>* requiredScripts) {
+static std::vector<SpriteAssetUse> InspectSpriteUses(const std::filesystem::path& root,const std::vector<std::filesystem::path>& files,std::set<std::string>* requiredScripts, bool exportAudit) {
     std::vector<SpriteAssetUse> result;
     for(auto file:files) {
         if(file.extension()==".hsgraph") {
@@ -331,6 +416,10 @@ std::vector<SpriteAssetUse> FindSpriteAssetUses(const std::filesystem::path& roo
             auto scene=CreateRef<Scene>();SceneSerializer loader(scene,root,true);
             if(!loader.DeserializeText(FileDocument::Read(path),false,ResourceLoading::MetadataOnly))throw std::runtime_error(file.generic_u8string()+": "+loader.Report().Error);
             authored=scene;
+        }
+        if (exportAudit) {
+            ValidatePhysicsReadiness(*authored);
+            authored->ValidateRectLights(file.extension() == ".hprefab");
         }
         if(requiredScripts){const auto names=RuntimeSession::RequiredScriptClasses(authored);requiredScripts->insert(names.begin(),names.end());}
         if(!doc.IsMap() || !doc["Scene"] || (doc["Entities"] && !doc["Entities"].IsSequence())) throw std::runtime_error("Malformed scene/prefab: "+file.generic_u8string());
@@ -351,6 +440,9 @@ std::vector<SpriteAssetUse> FindSpriteAssetUses(const std::filesystem::path& roo
             }
         }
     } return result;
+}
+std::vector<SpriteAssetUse> FindSpriteAssetUses(const std::filesystem::path& root,const std::vector<std::filesystem::path>& files,std::set<std::string>* requiredScripts) {
+    return InspectSpriteUses(root,files,requiredScripts,false);
 }
 std::vector<std::filesystem::path> AuditSpriteAssets(const std::filesystem::path& root,const std::vector<std::filesystem::path>& files,std::set<std::string>* requiredScripts, std::ostream* progress) {
     ImportedAssetAuditStats stats;
@@ -409,7 +501,7 @@ std::vector<std::filesystem::path> AuditSpriteAssets(const std::filesystem::path
         if(file.extension()==".hfont")family(file);
     }
     finishPhase("inventory resources");
-    for(auto use:FindSpriteAssetUses(root,files,requiredScripts)) {
+    for(auto use:InspectSpriteUses(root,files,requiredScripts,true)) {
         try { if(use.Sprite.Region) get(use.Sprite.Sheet).Region(use.Sprite.Region);if(use.Animation.Clip) get(use.Animation.Sheet).Clip(use.Animation.Clip); }
         catch(const std::exception& e) {throw std::runtime_error(use.Location+": "+e.what());}
     }
@@ -485,8 +577,15 @@ std::vector<std::filesystem::path> AuditSpriteAssets(const std::filesystem::path
         for(auto e:doc["Entities"]) if(auto n=e["AudioSourceComponent"]) {
             auto clip=std::filesystem::u8path(n["Clip"].as<std::string>());
             if(!clip.empty()) {
-                auto path=Project::ResolveOwnedAsset(root,clip);AudioPlayback::ValidateClip(path);
-                dependencies.insert(path.lexically_relative(std::filesystem::weakly_canonical(root)));
+                try {
+                    const auto path=Project::ResolveOwnedAsset(root,clip);
+                    AudioPlayback::ValidateClip(path);
+                    dependencies.insert(path.lexically_relative(std::filesystem::weakly_canonical(root)));
+                } catch (const std::exception& error) {
+                    throw std::runtime_error(file.generic_u8string()+" entity "+e["Entity"].as<std::string>()+
+                        " Audio Source / Clip "+clip.generic_u8string()+": "+error.what()+
+                        ". Restore this file or choose another clip and save the scene.");
+                }
             }
         }
         for(auto e:doc["Entities"]) if(auto n=e["SpriteRendererComponent"]) {

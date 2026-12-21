@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 import os
+import shutil
 import subprocess
 import tempfile
 from xml.sax.saxutils import quoteattr
@@ -65,7 +66,7 @@ def metadata_audit(configuration, *arguments):
                           capture_output=True, text=True, encoding='utf-8', timeout=60)
 
 
-def compile_project(scripts, core, name, configuration, staging):
+def compile_project(scripts, core, name, configuration, staging, *, export_root=None):
     recipe = scripts/PROJECT_FILE
     if not recipe.is_file():
         # Existing projects with ordinary C# source can rebuild in the new SDK
@@ -95,14 +96,74 @@ def compile_project(scripts, core, name, configuration, staging):
     (staging/'global.json').write_text(json.dumps(selection), encoding='utf-8')
     executable, env = dotnet(hz.AUTHORING_CACHE)
     output = staging/'output'
+    # Never record the reviewer's path or the random staging name in the game DLL.
+    portable = [] if export_root is None else ['-p:DebugType=None', '-p:DebugSymbols=false',
+                                                '-p:PathMap='+str(export_root)+'=Game']
     hz.run([executable, 'build', recipe, '--configuration', configuration, '--framework', 'net10.0',
             '--configfile', config, '--artifacts-path', staging/'artifacts', '--output', output,
             '--no-self-contained', '--disable-build-servers', '-p:NuGetAudit=false',
             '-p:RestoreSources=', '-p:RestoreAdditionalProjectSources=', '-p:RestoreFallbackFolders=',
             '-p:ImportDirectoryBuildProps=false', '-p:ImportDirectoryBuildTargets=false',
-            '-p:AssemblyName='+name, '-p:HazelScriptAssemblyName='+name, '-p:HazelScriptCore='+str(core)],
+            '-p:AssemblyName='+name, '-p:HazelScriptAssemblyName='+name, '-p:HazelScriptCore='+str(core), *portable],
            cwd=staging, env=env)
     return output
+
+
+def trusted_inputs(assets, module, staging):
+    """Compile a private snapshot containing only Hazel's offline build inputs."""
+    from internal.export_plan import members, script_references, validate_names
+    scripts = assets/'Scripts'
+    if scripts.is_symlink() or not scripts.is_dir():
+        raise RuntimeError('Provide project-owned Scripts/Source or replace the binary-only game module.')
+    snapshot = staging/'Scripts'
+    snapshot.mkdir()
+    inputs = members(scripts)
+    def copy(relative):
+        target = snapshot/relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(inputs[relative].read_bytes())
+    if PROJECT_FILE in inputs:
+        copy(PROJECT_FILE)
+        for hint in script_references(snapshot/PROJECT_FILE):
+            validate_names([hint])
+            if (hint not in inputs or not hint.endswith('.dll') or
+                    inputs[hint].parent != module.parent or inputs[hint] == module):
+                raise RuntimeError('Provide a referenced DLL beside the game module: '+hint)
+            copy(hint)
+    for relative in sorted(inputs):
+        if (relative.startswith('Source/') and relative.endswith('.cs') and
+                not any(p.startswith('.') or p.casefold() in ('obj', 'bin', 'intermediates', 'bin-int')
+                        for p in Path(relative).parts)):
+            copy(relative)
+    if not (snapshot/'Source').is_dir():
+        raise RuntimeError('No C# source in '+str(scripts/'Source')+
+                           '. For a binary-only project, replace the DLL and its dependencies with a matching .NET 10 build.')
+    return snapshot
+
+
+def audit_build(configuration, core, output, module, scripts):
+    from internal.export_plan import script_references
+
+    # MSBuild omits Private=false references. Audit the game beside the
+    # declared snapshot DLLs, without adding those inputs to publish_output.
+    recipe = scripts/PROJECT_FILE
+    if recipe.is_file():
+        references = [scripts/hint for hint in script_references(recipe)]
+        if references:
+            output = shutil.copytree(output, output.parent/'audit')
+            for dependency in references:
+                sibling = output/dependency.name
+                if not sibling.exists():
+                    shutil.copyfile(dependency, sibling)
+                elif sibling.read_bytes() != dependency.read_bytes():
+                    raise RuntimeError('Conflicting script dependency: '+dependency.name)
+    inventory = output.parent/'assemblies.txt'
+    inventory.write_text(''.join(str(path)+'\n' for path in sorted(output.glob('*.dll'))
+                                 if path.name != core.name), encoding='utf-8')
+    result = metadata_audit(configuration, core, output/module.name, inventory, framework(sdk_root()),
+                            runtime_scripts(configuration)/'Coral.Managed.dll')
+    if result.returncode:
+        raise RuntimeError(result.stderr.strip() or 'Managed dependency audit failed')
 
 
 def publish_output(output, module):

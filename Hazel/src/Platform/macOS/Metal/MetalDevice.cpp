@@ -1,9 +1,13 @@
 #include "MetalDevice.h"
+#include "Hazel/Renderer/Scene/Daylight.h"
+#include "MetalAcceleration.h"
+#include "MetalScene.h"
 #include "MetalAmbientOcclusion.h"
 #include "MetalExposureMeter.h"
 #include "Hazel/Renderer/Scene/Bloom.h"
 #include "Hazel/ImGui/Backends/imgui_impl_metal4.h"
 #include "MetalRenderer2DFrame.h"
+#include "MetalEdgeProbe.h"
 #include "MetalShader.h"
 #include "MetalFramebuffer.h"
 #include "Hazel/Core/Log.h"
@@ -31,9 +35,147 @@ uint32_t Pattern(uint64_t serial,unsigned version,size_t word) {
 void Require(bool value,const char* message) { if(!value) throw std::runtime_error(message); }
 }
 bool MetalDevice::CapturePresentationFrame() const {
-    if (m_CaptureSequence && m_CaptureTemporalCycles) return m_Serial >= 64 && m_Serial < 192;
-    return !m_DrawableCaptureDirectory.empty() && (m_Serial == 39 ||
-        (m_CaptureSequence && m_Serial >= 15 && m_Serial < 63));
+    if (m_DrawableCaptureDirectory.empty()) return false;
+    const auto frame=m_Observer->Snapshot().DrawableSubmissions;
+    if (m_CaptureSequence && m_CaptureTemporalCycles) return frame >= 64 && frame < 192;
+    return !m_DrawableCaptureDirectory.empty() && (frame == 39 ||
+        (m_CaptureSequence && frame >= 15 && frame < 63));
+}
+void MetalDevice::DrawableCapture::Admit(MetalDevice& owner, MTL::ResidencySet* residency) {
+    using namespace GPU;
+    Require(Request && !Request->Completed && !Request->Failed && !Request->Serial && !Recording &&
+            !Hosts.empty() && Hosts.size()<=64, "Invalid drawable capture request");
+    // The system owns drawable acquisition and presentation. The final display
+    // or ImGui encoder initializes and stores the entire drawable in this batch.
+    Graph graph;
+    Pass read{"drawable capture",Operation::Readback,{},{},true};
+    const Range plane{0,1,0,1,Aspect::Color};
+    const Index format=Index(MTL::PixelFormatBGRA8Unorm);
+    const auto& device=owner.m_Registry.Device();
+    std::set<uint32_t> viewports;
+    Images.reserve(Hosts.size());
+    for (auto& host : Hosts) {
+        auto* texture=host.Drawable->texture();
+        Require(viewports.insert(host.Viewport).second && texture && texture->device()==owner.NativeDevice() &&
+                texture->textureType()==MTL::TextureType2D && texture->pixelFormat()==MTL::PixelFormatBGRA8Unorm &&
+                !texture->isFramebufferOnly() && texture->sampleCount()==1 && texture->mipmapLevelCount()==1 &&
+                texture->width() && texture->height() && texture->width()<=UINT32_MAX && texture->height()<=UINT32_MAX,
+                "Invalid capture drawable");
+        const auto width=uint32_t(texture->width()), height=uint32_t(texture->height());
+        host.Color=texture;
+        host.Row=(size_t(width)*4+255)&~size_t(255);
+        Require(host.Row<=SIZE_MAX/height, "Drawable capture extent overflow");
+        const size_t bytes=host.Row*height;
+        host.Staging=owner.AcquireRenderer2DBuffer(bytes);
+        residency->addAllocation(host.Staging.get());
+        Images.push_back({host.Viewport,width,height,std::vector<uint8_t>(size_t(width)*height*4)});
+
+        const auto source=Index(graph.Resources.size()), destination=source+1;
+        auto image=std::make_shared<Allocation>();
+        image->Device=device;
+        image->ID={Kind::Image,0,host.Viewport,owner.m_Recording+1,0,0};
+        image->Backing=texture;
+        image->Physical=texture->gpuResourceID()._impl;
+        graph.Resources.push_back({image,Origin::Produced,1,format,1,1,Aspect::Color});
+        auto staging=std::make_shared<Allocation>();
+        staging->Device=device;
+        staging->ID={Kind::Buffer,0,host.Viewport,owner.m_Recording+1,0,0};
+        staging->Backing=host.Staging.get();
+        staging->Physical=host.Staging->gpuAddress();
+        staging->Bytes=host.Staging->length();
+        device->LiveBytes+=staging->Bytes; // Borrow the slot buffer for compilation only.
+        graph.Resources.push_back({staging,Origin::Produced,staging->Bytes});
+        graph.Passes.push_back({"drawable store",Operation::Graphics,
+            {{source,plane,Access::Write,Stage::Attachment,Usage::Attachment,format,1,Load::Clear,Store::Store}}});
+        read.Uses.push_back({source,plane,Access::Read,Stage::Transfer,Usage::Copy,format});
+        read.Uses.push_back({destination,{0,bytes},Access::Write,Stage::Transfer,Usage::Copy});
+        graph.Outputs.push_back({destination,{0,bytes}});
+    }
+    graph.Passes.push_back(std::move(read));
+    const auto plan=std::move(graph).Compile(device,owner.m_Serial);
+    const auto& transfer=plan.Passes.back();
+    Require(plan.Passes.size()==Hosts.size()+1 && plan.Edges.size()==Hosts.size() &&
+            transfer.Op==Operation::Readback && transfer.Uses.size()==Hosts.size()*2, "Incomplete capture plan");
+    for (size_t i=0;i<Hosts.size();++i) {
+        const auto& host=Hosts[i];
+        const auto& edge=plan.Edges[i];
+        const auto& source=transfer.Uses[2*i];
+        const auto& destination=transfer.Uses[2*i+1];
+        Require(edge.From==i && edge.To==Hosts.size() && edge.ResourceIndex==source.ResourceIndex &&
+                edge.Type==Hazard::RAW && edge.Source==Stage::Attachment && edge.Destination==Stage::Transfer &&
+                plan.Resources[source.ResourceIndex].Storage->Backing==host.Color &&
+                plan.Resources[destination.ResourceIndex].Storage->Backing==host.Staging.get() &&
+                destination.Mode==Access::Write && !destination.Region.First &&
+                destination.Region.Count==host.Row*Images[i].Height, "Drawable capture dependency");
+    }
+    if (owner.m_Inspection) InspectionPacket=owner.m_Inspection->Capture(
+        plan,"capture",owner.m_Serial+1,owner.m_Recording+1);
+    owner.m_GraphStats.Passes+=plan.Passes.size();
+    owner.m_GraphStats.Resources+=plan.Resources.size();
+    owner.m_GraphStats.Edges+=plan.Edges.size();
+    Recording=owner.m_Recording+1;
+    Serial=owner.m_Serial+1;
+}
+void MetalDevice::DrawableCapture::Stored(MetalDevice& owner, uint32_t viewport, CA::MetalDrawable* drawable,
+                                          const MTL::RenderPassColorAttachmentDescriptor* color) {
+    if (Recording!=owner.m_Recording || Stores>=Hosts.size() || Hosts[Stores].Viewport!=viewport ||
+        Hosts[Stores].Drawable.get()!=drawable || Hosts[Stores].Color!=color->texture() ||
+        color->level() || color->slice() || color->resolveTexture() ||
+        color->loadAction()!=MTL::LoadActionClear || color->storeAction()!=MTL::StoreActionStore) {
+        owner.m_Commands->endCommandBuffer();
+        throw std::invalid_argument("Drawable capture store");
+    }
+    ++Stores;
+}
+void MetalDevice::DrawableCapture::Encode(MetalDevice& owner) {
+    if (Recording!=owner.m_Recording || Stores!=Hosts.size() || Copies) {
+        owner.m_Commands->endCommandBuffer();
+        throw std::invalid_argument("Missing or repeated drawable capture");
+    }
+    auto* copy=owner.m_Commands->computeCommandEncoder();
+    if (!copy) {
+        owner.m_Commands->endCommandBuffer();
+        throw std::runtime_error("Cannot encode drawable capture");
+    }
+    copy->barrierAfterQueueStages(MTL::StageAll,MTL::StageBlit,MTL4::VisibilityOptionDevice);
+    for (const auto& host : Hosts) {
+        const auto& image=Images[Copies];
+        copy->copyFromTexture(host.Color,0,0,{0,0,0},{image.Width,image.Height,1},host.Staging.get(),0,host.Row,0);
+        ++Copies;
+    }
+    copy->endEncoding();
+}
+void MetalDevice::DrawableCapture::Bind(MetalDevice& owner, const std::shared_ptr<GPU::Receipt>& submission) {
+    Require(!Submission && Recording==owner.m_Recording && Copies==Hosts.size() &&
+            submission->Device==owner.m_Registry.Device() && submission->Serial==Serial,
+            "Drawable capture submission");
+    if (owner.m_Inspection) owner.m_Inspection->Encoding(InspectionPacket,Recording);
+    Submission=submission;
+}
+void MetalDevice::DrawableCapture::Complete(const std::shared_ptr<GPU::Receipt>& submission, uint64_t serial,
+                                            uint64_t completed, const std::filesystem::path& directory) {
+    if (Submission!=submission || Serial!=serial || Request->Serial!=serial || !submission->Valid(completed)) {
+        Request->Fail();
+        return;
+    }
+    for (size_t i=0;i<Hosts.size();++i) {
+        const auto& host=Hosts[i];
+        auto& image=Images[i];
+        const size_t widthBytes=size_t(image.Width)*4;
+        const auto* bytes=static_cast<const uint8_t*>(host.Staging->contents());
+        for (size_t y=0;y<image.Height;++y)
+            std::memcpy(image.BGRA.data()+y*widthBytes,bytes+y*host.Row,widthBytes);
+        if (!directory.empty()) {
+            const auto filename=std::to_string(serial)+"-"+std::to_string(image.Viewport)+"-"+
+                std::to_string(image.Width)+"x"+std::to_string(image.Height)+".bgra";
+            std::ofstream file(directory/filename,std::ios::binary);
+            file.write(reinterpret_cast<const char*>(image.BGRA.data()),image.BGRA.size());
+            file.close();
+            Require(bool(file),"Cannot write diagnostic drawable capture");
+        }
+    }
+    Request->Images=std::move(Images);
+    Request->Completed=true;
 }
 void MetalDevice::FailNextStartup(MetalStartupFailure point) { s_Failure=point; }
 void MetalDevice::CheckStartupFailure(MetalStartupFailure point) {
@@ -59,6 +201,11 @@ MetalDevice::MetalDevice() {
         m_CaptureSequence = std::getenv("HAZEL_CAPTURE_DRAWABLE_SEQUENCE") != nullptr;
     }
     m_Trace = std::getenv("HAZEL_METAL_TRACE") != nullptr;
+    m_GraphTrace = std::getenv("HAZEL_GRAPH_TRACE") != nullptr;
+    m_Inspection=GPU::GraphInspection::Open([](const void* backing) {
+        const auto* texture=static_cast<const MTL::Texture*>(backing);
+        return GPU::GraphInspection::ImageInfo{texture->width(),texture->height(),texture->allocatedSize()};
+    });
     m_MemoryTrace = std::getenv("HAZEL_METAL_MEMORY_TRACE") != nullptr;
     auto pool=NS::TransferPtr(NS::AutoreleasePool::alloc()->init());
     m_Device=NS::TransferPtr(MTL::CreateSystemDefaultDevice());
@@ -105,7 +252,7 @@ MetalDevice::MetalDevice() {
         frame.Arguments=NS::TransferPtr(m_Device->newArgumentTable(args.get(),&error));
         Require(bool(frame.Allocator)&&bool(frame.Arguments),"Cannot allocate Metal 4 frame slot");
     }
-    HZ_CORE_INFO("Metal 4 device: {}; one MTL4CommandQueue, three allocators; OpenGL not initialized",m_Device->name()->utf8String());
+    HZ_CORE_INFO("Metal 4 device: {}; one MTL4CommandQueue, three allocators",m_Device->name()->utf8String());
     m_MemoryPressureQueue = dispatch_queue_create("Hazel Metal memory pressure", DISPATCH_QUEUE_SERIAL);
     m_MemoryPressureSource = dispatch_source_create(DISPATCH_SOURCE_TYPE_MEMORYPRESSURE, 0,
         DISPATCH_MEMORYPRESSURE_NORMAL | DISPATCH_MEMORYPRESSURE_WARN | DISPATCH_MEMORYPRESSURE_CRITICAL,
@@ -118,6 +265,20 @@ MetalDevice::MetalDevice() {
         });
         dispatch_activate(m_MemoryPressureSource);
     }
+}
+void MetalDevice::BeginCommands(Frame& slot) {
+    // On M4 the native progress-marker vector can grow across repeated
+    // begin/end pairs when we write timestamps. Bound reuse in the editor.
+    // Each in-flight slot pins its own recording until event + feedback.
+    // Rotation never changes allocator, queue, receipt or graph epoch.
+    constexpr uint64_t window=512;
+    if (m_Editor && m_Recording && m_Recording%window==0) {
+        auto fresh=NS::TransferPtr(m_Device->newCommandBuffer());
+        if (fresh) m_Commands=std::move(fresh);
+    }
+    slot.RecordingOwner=m_Commands;
+    ++m_Recording;
+    m_Commands->beginCommandBuffer(slot.Allocator.get());
 }
 MetalDevice::~MetalDevice() {
     if (m_MemoryPressureSource) {
@@ -180,7 +341,18 @@ void MetalDevice::ReportPresentationRejection(const MetalMemoryAdmissionError& e
         m_LastMemoryRejectionSerial = m_Serial + 1;
     }
 }
-void MetalDevice::Account(const MetalRenderer2DFrame* preparing, bool admit) {
+bool MetalDevice::TrimDirectionalStorage()
+{
+    bool freed = TrimDirectionalAcceleration(true);
+    for (auto& set : m_DirectionalPool) {
+        if (!set || set.use_count() != 1) continue;
+        if (set->LastUse && !set->LastUse->Retired(m_Completed->signaledValue())) continue;
+        set.reset();
+        freed = true;
+    }
+    return freed;
+}
+void MetalDevice::Account(const MetalRenderer2DFrame* preparing, bool admit, const MetalRayWork* rays) {
     uint64_t resources=0,allocators=0,quadAllocations=0;
     std::set<const MTL::Allocation*> allocations;
     std::vector<const MetalRenderer2DFrame*> scenes;
@@ -192,6 +364,7 @@ void MetalDevice::Account(const MetalRenderer2DFrame* preparing, bool admit) {
         for (const auto& drawable : f.EditorDrawables) if (drawable) allocations.insert(drawable->texture());
         for (const auto& image : f.EditorTextures) if (image.Handle) allocations.insert(reinterpret_cast<MTL::Texture*>(image.Handle));
         for (const auto& editor : f.EditorFrames) scenes.push_back(editor.get());
+        if (f.Rays) f.Rays->CollectAllocations(allocations);
         if(f.Quad) { scenes.push_back(f.Quad.get()); quadAllocations+=f.Quad->Residency->allocationCount(); }
     }
     if(preparing) scenes.push_back(preparing);
@@ -206,6 +379,15 @@ void MetalDevice::Account(const MetalRenderer2DFrame* preparing, bool admit) {
     // Admission also includes idle view pools. Keep ResourceBytes' established
     // active-frame scope; AttachmentBytes below reports all live view storage.
     auto ownedAllocations=allocations;
+    if (m_RayState) AccountAcceleration(ownedAllocations);
+    for (const auto& set : m_DirectionalPool)
+        if (set) {
+            ownedAllocations.insert(set->Visibility.get());
+            if (set->Buffers) for (const auto& b : set->Buffers->Backing)
+                if (b) ownedAllocations.insert(b->Native.get());
+        }
+    if (m_Scene) m_Scene->AccountSkins(ownedAllocations);
+    if (rays) rays->CollectAllocations(ownedAllocations);
     for(const auto& weak:m_AttachmentGenerations)if(auto generation=weak.lock())
         for(const auto& target:generation->Targets)if(target)ownedAllocations.insert(target.get());
     uint64_t ownedBytes=0;for(const auto* allocation:ownedAllocations)ownedBytes+=allocation->allocatedSize();
@@ -239,6 +421,8 @@ void MetalDevice::Account(const MetalRenderer2DFrame* preparing, bool admit) {
                 (unsigned long long)total.Count, (unsigned long long)total.Active, (unsigned long long)total.Other);
     }
     if (admit && (ownedBytes + uiBytes > m_TrackedBudget || nativeBytes > m_NativeBudget || allocators > AllocatorLimit)) {
+        // Idle optional backing must never starve the next conventional frame.
+        if (TrimDirectionalStorage()) return Account(preparing, admit, rays);
         std::lock_guard<std::mutex> lock(m_Observer->Mutex);
         ++m_Observer->Value.MemoryRejections;
         throw MetalMemoryAdmissionError(fmt::format(
@@ -285,9 +469,9 @@ void MetalDevice::EncodeTransfers(Frame& f,uint64_t serial) {
     }
     encoder->endEncoding();
 }
-void MetalDevice::Verify(Frame& f) {
-    bool valid=true;
-    if(m_Transfers) {
+void MetalDevice::Verify(Frame& f, bool successful) {
+    bool valid=successful;
+    if(m_Transfers && successful) {
         const auto* words=static_cast<const uint32_t*>(f.Readback->contents());
         for(unsigned v=0;v<2;++v) {
             for(size_t i=0;i<WordBytes/4;++i) valid &= words[v*WordBytes/4+i]==Pattern(f.Serial,v,i);
@@ -298,17 +482,59 @@ void MetalDevice::Verify(Frame& f) {
     std::lock_guard<std::mutex> lock(m_Observer->Mutex); auto& s=m_Observer->Value;
     ++s.Completed; --s.InFlight;
     if(m_Transfers&&valid) ++s.Verified;
-    if(!valid) { ++s.Errors; s.Error="Frame-tagged Metal 4 transfer mismatch at frame "+std::to_string(f.Serial); }
-    f.Completion->GPU=true; if(f.Completion->Presented) ++s.CompletedPresented;
+    if(successful && !valid) { ++s.Errors; s.Error="Frame-tagged Metal 4 transfer mismatch at frame "+std::to_string(f.Serial); }
+    f.Completion->GPU=valid; if(valid && f.Completion->Presented) ++s.CompletedPresented;
     if(m_Transfers) std::printf("M1_GPU frame=%llu verified=%d\n",static_cast<unsigned long long>(f.Serial),int(valid));
 }
+bool MetalDevice::WaitForProgress(std::chrono::steady_clock::time_point deadline) {
+    // Poll retires in queue order. Only the device thread rotates slots.
+    for (size_t i=0;i<m_Frames.size();++i) {
+        const auto& slot=m_Frames[(m_Next+i)%m_Frames.size()];
+        if (!slot.Pending) continue;
+        std::unique_lock<std::mutex> lock(m_Observer->Mutex);
+        if (!m_Observer->Changed.wait_until(lock,deadline,[&] { return slot.Submission->Feedback.load(); }))
+            return false;
+        lock.unlock();
+        // Feedback can precede the queue event. Never spin on a reported receipt.
+        if (m_Completed->signaledValue()>=slot.Serial) return true;
+        const auto left=std::chrono::duration_cast<std::chrono::milliseconds>(deadline-std::chrono::steady_clock::now());
+        return left.count()>0 && m_Completed->waitUntilSignaledValue(slot.Serial,uint64_t(left.count()));
+    }
+    return false;
+}
+
 void MetalDevice::Poll() {
     // Queue signalEvent is ordered AFTER all work in the corresponding commit.
     // Neither feedback delivery nor drawable acquisition alone permits CPU access.
     const uint64_t completed=m_Completed->signaledValue();
-    for(auto& f:m_Frames) if(f.Pending&&completed>=f.Serial) {
-        if (f.EditorFeedback && !f.EditorFeedback->load()) continue;
-        if (f.EditorFeedback && f.EditorCounters && m_EditorTimestampFrequency) {
+    if (m_Scene) m_Scene->Collect();
+    m_Registry.Collect();
+    // Retire in submission order even if feedback callbacks arrive out of
+    // order. A later readback cannot escape before its producer is known good.
+    for (size_t i = 0; i < m_Frames.size(); ++i) {
+        auto& f = m_Frames[(m_Next + i) % m_Frames.size()];
+        if (!f.Pending) continue;
+        if (!f.Submission->Retired(completed)) break;
+        // Retirement permits release. Only valid contents permit publication,
+        // including counters and the successful-presentation acknowledgement.
+        const bool successful=f.Submission->Valid(completed);
+        if (m_Inspection) m_Inspection->Complete(f.Serial,completed,successful);
+        if (!successful) {
+            f.TimedRasterPasses.clear();
+            if (f.Quad && f.Quad->FeedbackError->empty()) *f.Quad->FeedbackError = "Metal device epoch failed";
+            for (const auto& scene : f.EditorFrames)
+                if (scene->DisplaySource) *scene->DisplaySource->FeedbackError = "Metal device epoch failed";
+        }
+        else {
+            auto retire=[](const auto& frame) {
+                if (!frame) return;
+                const auto& display=frame->SpatialSource ? frame->SpatialSource : frame;
+                if (display->Path) display->Path->Signal(MetalRenderer2DFrame::PathTicket::Retired);
+            };
+            retire(f.Quad);
+            for (const auto& editor:f.EditorFrames) retire(editor->DisplaySource);
+        }
+        if (successful && f.EditorResidency && f.EditorCounters && m_EditorTimestampFrequency) {
             auto pool = NS::TransferPtr(NS::AutoreleasePool::alloc()->init());
             // The slot completion event precedes all CPU counter access. Metal's
             // boundary timestamps may include later overlapping work; these are
@@ -332,9 +558,18 @@ void MetalDevice::Poll() {
             }
             f.TimedRasterPasses.clear();
         }
-        if(f.Quad) {
-            if(!f.Quad->Feedback->load()) continue;
-            if (f.PresentationCounters && f.Quad->OutputShader) {
+        // The directional dispatch and raster draw share one completion.
+        const bool standalone = f.Rays && !f.Quad && f.EditorFrames.empty();
+        if (f.Rays) {
+            f.Rays->Complete(successful);
+            f.Rays.reset();
+        }
+        if (standalone) {
+            std::lock_guard<std::mutex> lock(m_Observer->Mutex);
+            ++m_Observer->Value.Completed;
+            --m_Observer->Value.InFlight;
+        } else if(f.Quad) {
+            if (successful && f.PresentationCounters && f.Quad->OutputShader) {
                 auto values = NS::RetainPtr(f.PresentationCounters->resolveCounterRange(NS::Range{0,2}));
                 if (values && values->length()==2*sizeof(MTL4::TimestampHeapEntry)) {
                     MTL4::TimestampHeapEntry entry[2]; std::memcpy(entry, values->bytes(), sizeof(entry));
@@ -344,7 +579,9 @@ void MetalDevice::Poll() {
                 }
             }
             f.Quad->Complete();
-            if (f.PresentationCounters) {
+            if (C1::active && C1::active->root==f.Quad.get())
+                C1::active->Completed(f.Submission.get(),completed);
+            if (successful && f.PresentationCounters) {
                 const auto& view=f.Quad->SpatialSource ? f.Quad->SpatialSource : f.Quad;
                 const auto emit=[&](const char* name,double ms) {
                     std::printf("F22_EFFECT frame=%llu role=%s gpu_ms=%.6f\n",(unsigned long long)f.Serial,name,ms);
@@ -368,35 +605,44 @@ void MetalDevice::Poll() {
             f.Quad.reset(); // Only completed work releases shaders, versions and frame allocations.
             std::lock_guard<std::mutex> lock(m_Observer->Mutex);
             ++m_Observer->Value.Completed; --m_Observer->Value.InFlight;
-            if (f.Completion) { f.Completion->GPU = true; if (f.Completion->Presented) ++m_Observer->Value.CompletedPresented; }
-        } else Verify(f);
-        for (const auto& editor : f.EditorFrames) editor->ResolveAmbientOcclusionTimings();
+            if (successful && f.Completion) {
+                f.Completion->GPU=true;
+                if (f.Completion->Presented) ++m_Observer->Value.CompletedPresented;
+            }
+        } else Verify(f,successful);
+        if (successful)
+            for (const auto& editor : f.EditorFrames) {
+                editor->ResolveAmbientOcclusionTimings();
+                if (editor->Export && editor->Export->Rays)
+                    editor->Export->Rays->Completed=f.Serial;
+            }
         for (const auto& editor : f.EditorFrames) if (editor->DisplaySource) editor->DisplaySource->Complete();
-        if (f.EditorCapture) {
-            for (size_t image = 0; image < f.EditorCapture->Images.size(); ++image) {
-                auto& result = f.EditorCapture->Images[image];
-                const size_t row = (size_t(result.Width)*4+255)&~size_t(255);
-                const auto* bytes = static_cast<const uint8_t*>(f.EditorCaptureBuffers[image]->contents());
-                for (size_t y=0; y<result.Height; ++y) std::memcpy(result.BGRA.data()+y*result.Width*4,bytes+y*row,size_t(result.Width)*4);
+        if (f.Capture) {
+            try { f.Capture->Complete(f.Submission,f.Serial,completed,m_DrawableCaptureDirectory); }
+            catch (const std::exception& error) {
+                // A diagnostic file failure must not count this slot twice or
+                // interrupt shutdown before the other readers have retired.
+                f.Capture->Request->Fail();
+                std::lock_guard<std::mutex> lock(m_Observer->Mutex);
+                ++m_Observer->Value.Errors;
+                m_Observer->Value.Error=error.what();
             }
-            if (!m_DrawableCaptureDirectory.empty()) {
-                for (const auto& image : f.EditorCapture->Images) {
-                    const auto filename=std::to_string(f.Serial)+"-"+std::to_string(image.Viewport)+"-"+
-                        std::to_string(image.Width)+"x"+std::to_string(image.Height)+".bgra";
-                    std::ofstream file(m_DrawableCaptureDirectory/filename,std::ios::binary);
-                    file.write(reinterpret_cast<const char*>(image.BGRA.data()), image.BGRA.size());
-                    Require(bool(file),"Cannot write diagnostic drawable capture");
-                }
-            }
-            f.EditorCapture->Completed = true;
+            f.Capture.reset();
         }
-        f.EditorCapture.reset(); f.EditorCaptureBuffers.clear();
-        f.EditorFrames.clear(); f.EditorTextures.clear(); f.EditorDrawables.clear(); f.EditorLayers.clear(); f.EditorResidency.reset(); f.EditorFeedback.reset();
+        f.EditorFrames.clear(); f.EditorTextures.clear(); f.EditorDrawables.clear(); f.EditorLayers.clear(); f.EditorResidency.reset(); f.DrawableResidency.reset();
+        f.RecordingOwner.reset();
         f.Pending=false;
+        if (C1::active && C1::active->receipt==f.Submission.get())
+            C1::active->retired=!f.Quad;
     }
+    // Keep a short toggle window without aging out spare slots during play.
+    TrimDirectionalAcceleration(TrimIdleMemory());
+    for (auto& set : m_DirectionalPool)
+        if (set && set.use_count() == 1 && (TrimIdleMemory() || m_Serial >= set->LastRequest + 32) &&
+            (!set->LastUse || set->LastUse->Retired(completed))) set.reset();
     Account();
 }
-void MetalDevice::Present(CA::MetalLayer* layer,uint32_t w,uint32_t h,uint32_t lw,uint32_t lh,double scale,bool visible,bool limitTo30FPS) {
+void MetalDevice::Present(const std::shared_ptr<CA::MetalLayer>& layer,uint32_t w,uint32_t h,uint32_t lw,uint32_t lh,double scale,bool visible,bool limitTo30FPS) {
     if(m_Stopped) return;
     if (m_Editor) {
         if (m_Override) { w=m_Width; h=m_Height; m_Override=false; layer->setDrawableSize(CGSize{double(w),double(h)}); }
@@ -450,28 +696,37 @@ void MetalDevice::Present(CA::MetalLayer* layer,uint32_t w,uint32_t h,uint32_t l
             (unsigned long)drawable->texture()->width(), (unsigned long)drawable->texture()->height(),
             scene->Presentation.Origin.x, scene->Presentation.Origin.y, scene->Presentation.Extent.x, scene->Presentation.Extent.y);
     }
-    if (scene) {
-        auto& slot=m_Frames[m_Next];
-        slot.Renderer2DCursor=0;slot.LocalLightCursor=0;
-        try { PrepareRenderer2DFrame(scene); slot.Renderer2DBuffers.resize(slot.Renderer2DCursor); Account(scene.get(), true); }
-        catch (const MetalMemoryAdmissionError& error) {
-            slot.Renderer2DBuffers.clear(); ReportPresentationRejection(error); return;
-        }
-        catch (...) { slot.Renderer2DBuffers.clear(); Account(); throw; }
-    }
     auto& f=m_Frames[m_Next];
-    if (scene && CapturePresentationFrame()) {
-        const size_t row=(size_t(w)*4+255)&~size_t(255);
-        auto buffer=AcquireRenderer2DBuffer(row*h);
-        scene->Residency->addAllocation(buffer.get()); scene->Residency->commit();
-        f.EditorCaptureBuffers.push_back(std::move(buffer));
-        f.EditorCapture=std::make_shared<MetalEditorCapture>();
-        f.EditorCapture->Images.push_back({0,w,h,std::vector<uint8_t>(size_t(w)*h*4)});
+    std::unique_ptr<DrawableCapture> capture;
+    if (scene) {
+        f.Renderer2DCursor=0;f.LocalLightCursor=0;
+        try {
+            PrepareAndAdmit(scene);
+            if (CapturePresentationFrame()) {
+                capture=std::make_unique<DrawableCapture>();
+                capture->Request=std::make_shared<MetalEditorCapture>();
+                capture->Hosts.push_back({0,drawable});
+                capture->Admit(*this,scene->Residency.get());
+                scene->Residency->commit();
+                Account(scene.get(),true);
+            }
+        } catch (const MetalMemoryAdmissionError& error) {
+            f.Renderer2DBuffers.clear(); ReportPresentationRejection(error); return;
+        }
+        catch (...) { f.Renderer2DBuffers.clear(); Account(); throw; }
     }
+    auto desc=NS::TransferPtr(MTL::ResidencySetDescriptor::alloc()->init());
+    NS::Error* error=nullptr;
+    auto resident=NS::TransferPtr(m_Device->newResidencySet(desc.get(),&error));
+    Require(bool(resident),"Cannot allocate drawable residency");
+    resident->addAllocation(drawable->texture());
+    resident->commit();
     f.Allocator->reset(); // Poll proved the previous submission no longer uses this allocator/storage.
     const auto serial=m_Serial+1;
     const auto prepared=std::chrono::steady_clock::now();
-    m_Commands->beginCommandBuffer(f.Allocator.get());
+    m_DirectionalRecording.reset();
+    BeginCommands(f);
+    m_Commands->useResidencySet(resident.get());
     const auto label="Hazel Metal 4 frame "+std::to_string(serial);
     m_Commands->setLabel(Label(label.c_str()));
     if(m_Transfers) EncodeTransfers(f,serial);
@@ -484,13 +739,23 @@ void MetalDevice::Present(CA::MetalLayer* layer,uint32_t w,uint32_t h,uint32_t l
     color->setTexture(drawable->texture()); color->setLoadAction(MTL::LoadActionClear);
     color->setStoreAction(MTL::StoreActionStore);
     color->setClearColor(scene && scene->Presentation.Extent != scene->Presentation.Allocation ? MTL::ClearColor(0,0,0,1) : m_Clear);
+    if (color->texture()!=drawable->texture() || color->loadAction()!=MTL::LoadActionClear ||
+        color->storeAction()!=MTL::StoreActionStore || color->level() || color->slice() ||
+        (scene && (!scene->Player || !scene->Player->Matches(*scene) || scene->StoredReceiver!=m_Recording ||
+                   (scene->Player->Scaler && scene->ScaledRecording!=m_Recording)))) {
+        m_Commands->endCommandBuffer();
+        throw std::invalid_argument("Player drawable handoff");
+    }
     auto* render=m_Commands->renderCommandEncoder(pass.get());
-    Require(render!=nullptr,"Metal 4 presentation encoder unavailable");
+    if (!render) {
+        m_Commands->endCommandBuffer();
+        throw std::runtime_error("Metal 4 presentation encoder unavailable");
+    }
     render->setLabel(Label(scene ? "Hazel DisplayOutput to BGRA8 drawable" : "M1 native CAMetalLayer clear/present"));
     if (scene) {
         render->barrierAfterQueueStages(MTL::StageAll, MTL::StageFragment, MTL4::VisibilityOptionDevice);
         render->setRenderPipelineState(scene->OutputShader->Pipeline());
-        const auto& output = scene->Presentation;
+        const auto& output = scene->Player->Fit;
         render->setViewport({double(output.Origin.x), double(output.Origin.y), double(output.Extent.x), double(output.Extent.y), 0, 1});
         render->setCullMode(MTL::CullModeNone);
         render->setArgumentTable(scene->OutputArguments.get(), MTL::RenderStageFragment);
@@ -503,40 +768,56 @@ void MetalDevice::Present(CA::MetalLayer* layer,uint32_t w,uint32_t h,uint32_t l
             render->writeTimestamp(MTL4::TimestampGranularityPrecise, MTL::RenderStageFragment, f.PresentationCounters.get(), 1);
     }
     render->endEncoding();
-    if (f.EditorCapture) {
-        auto* copy=m_Commands->computeCommandEncoder();
-        Require(copy!=nullptr,"Cannot encode diagnostic drawable capture");
-        copy->barrierAfterQueueStages(MTL::StageAll,MTL::StageBlit,MTL4::VisibilityOptionDevice);
-        copy->copyFromTexture(drawable->texture(),0,0,{0,0,0},{w,h,1},f.EditorCaptureBuffers[0].get(),0,(size_t(w)*4+255)&~size_t(255),0);
-        copy->endEncoding();
+    if (capture) {
+        capture->Stored(*this,0,drawable.get(),color);
+        capture->Encode(*this);
     }
     m_Commands->endCommandBuffer();
     const auto encoded=std::chrono::steady_clock::now();
     auto observer=m_Observer; auto receipt=std::make_shared<Receipt>();
     const bool proof=m_Transfers || m_Trace;
-    drawable->addPresentedHandler(MTL::DrawablePresentedHandlerFunction([observer,receipt,serial,proof](MTL::Drawable* d) {
+    const auto path=scene ? (scene->SpatialSource ? scene->SpatialSource : scene)->Path : nullptr;
+    drawable->addPresentedHandler(MTL::DrawablePresentedHandlerFunction([observer,receipt,serial,proof,path](MTL::Drawable* d) {
         const double time=d->presentedTime();
+        if (time>0 && path) {
+            path->Signal(MetalRenderer2DFrame::PathTicket::Visible);
+            if (std::getenv("HAZEL_PATH_TRACE"))
+                std::printf("PATH_PRESENT frame=%u timestamp=%.9f\n",path->Samples,time);
+        }
         std::lock_guard<std::mutex> lock(observer->Mutex); auto& s=observer->Value;
         ++s.PresentationCallbacks;
+        if (time>0 && path) ++s.PathPresentations;
         if(time>0) { ++s.Presented; s.LastPresentedTime=time; receipt->Presented=true; if(receipt->GPU) ++s.CompletedPresented; }
         else ++s.ZeroPresentationTime;
         if(proof) std::printf("M1_PRESENT frame=%llu timestamp=%.9f\n",static_cast<unsigned long long>(serial),time);
     }));
     auto options=NS::TransferPtr(MTL4::CommitOptions::alloc()->init());
-    options->addFeedbackHandler(MTL4::CommitFeedbackHandlerFunction([observer,serial,proof,scene](MTL4::CommitFeedback* feedback) {
+    auto submission = f.BeginSubmission(m_Registry.Device(), serial);
+    options->addFeedbackHandler(MTL4::CommitFeedbackHandlerFunction([observer,serial,proof,submission](MTL4::CommitFeedback* feedback) {
         std::lock_guard<std::mutex> lock(observer->Mutex); ++observer->Value.Feedbacks;
         if(auto* error=feedback->error()) { ++observer->Value.Errors; observer->Value.Error=error->localizedDescription()->utf8String(); }
-        if (scene) scene->Feedback->store(true);
+        submission->Report(!feedback->error());
         if(proof) std::printf("M1_FEEDBACK frame=%llu gpu_start=%.9f gpu_end=%.9f\n",static_cast<unsigned long long>(serial),feedback->GPUStartTime(),feedback->GPUEndTime());
         observer->Changed.notify_all();
     }));
-    // Layer residency is supplied by MetalContext. Drawable synchronization is explicit in Metal 4.
+    if (capture) capture->Bind(*this,submission);
+    f.DrawableResidency=std::move(resident);
     m_Queue->wait(drawable.get());
     const MTL4::CommandBuffer* buffers[]={m_Commands.get()};
     const auto commitStart=std::chrono::steady_clock::now();
+    f.Quad=scene;
     m_Queue->commit(buffers,1,options.get());
     const auto committed=std::chrono::steady_clock::now();
-    if (scene) scene->MarkMipmapsSubmitted();
+    if (capture) {
+        capture->Request->Serial=serial;
+        f.Capture=std::move(capture);
+    }
+    if (auto work = m_DirectionalRecording.lock()) {
+        f.Rays = std::move(work);
+        f.Rays->Submitted(submission);
+        m_RayState=f.Rays->DirectionalState();
+    }
+    if (scene) scene->MarkMipmapsSubmitted(submission);
     m_Queue->signalDrawable(drawable.get());
     const char* minimumPresentation = audit ? std::getenv("HAZEL_PAVILION_PRESENT_MIN_SECONDS") : nullptr;
     if (limitTo30FPS) drawable->presentAfterMinimumDuration(1.0 / 30.0);
@@ -546,12 +827,13 @@ void MetalDevice::Present(CA::MetalLayer* layer,uint32_t w,uint32_t h,uint32_t l
         else drawable->present();
     } else drawable->present();
     m_Queue->signalEvent(m_Completed.get(),serial);
-    f.Completion=std::move(receipt); f.Quad=scene; f.Pending=true;
+    f.Completion=std::move(receipt); f.Pending=true;
     {
         std::lock_guard<std::mutex> lock(m_Observer->Mutex); auto& s=m_Observer->Value;
-        ++s.Submitted; ++s.InFlight; s.PeakInFlight=std::max(s.PeakInFlight,s.InFlight);
+        ++s.Submitted; ++s.DrawableSubmissions; ++s.InFlight; s.PeakInFlight=std::max(s.PeakInFlight,s.InFlight);
         if(f.Serial) ++s.SlotReuses;
     }
+    if (m_Inspection) m_Inspection->Commit(serial,m_Recording,"player",m_GraphStats.Barriers);
     f.Serial=serial; m_Serial=serial; m_Next=(m_Next+1)%m_Frames.size(); Account();
     // Offline motion evidence uses consecutive simulation samples even when the
     // GPU would otherwise skip a busy slot. Normal presentation stays asynchronous.
@@ -559,6 +841,9 @@ void MetalDevice::Present(CA::MetalLayer* layer,uint32_t w,uint32_t h,uint32_t l
         "Timed out capturing a deterministic presentation sequence");
     if (audit) {
         auto seconds=[&](auto point) { return mediaStart + std::chrono::duration<double>(point-cpuStart).count(); };
+        if (DaylightTraceEnabled())
+            std::printf("DAYLIGHT_CLOCK serial=%llu steady=%.9f media=%.9f\n",(unsigned long long)serial,
+                std::chrono::duration<double>(cpuStart.time_since_epoch()).count(),mediaStart);
         std::printf("PAV_SCHEDULE serial=%llu start=%.9f poll_end=%.9f drawable_end=%.9f prepare_end=%.9f encode_end=%.9f commit_start=%.9f commit_end=%.9f end=%.9f depth=%llu\n",
             (unsigned long long)serial,seconds(cpuStart),seconds(polled),seconds(acquired),seconds(prepared),seconds(encoded),
             seconds(commitStart),seconds(committed),seconds(std::chrono::steady_clock::now()),
@@ -593,11 +878,20 @@ void MetalDevice::Drain() {
         ++m_Observer->Value.Errors; m_Observer->Value.Error="Metal 4 commit feedback did not retire during shutdown";
     }
     lock.unlock(); Poll();
+    m_RayState.reset();
+    m_DirectionalPool = {};
+    m_Scene.reset();
+    m_Registry.Close();
     for(auto& frame:m_Frames) {frame.Renderer2DBuffers.clear();frame.LocalLightCounters.clear();frame.LocalLightCursor=0;}
     Account(); lock.lock();
     m_Observer->Value.ShutdownComplete=true;
     if (m_Trace) {
         const auto& s = m_Observer->Value;
+        if (m_GraphStats.SkinDispatches)
+            std::printf("METAL_SKIN dispatches=%llu writes=%llu palettes=%llu peak_tracked=%llu peak_native=%llu\n",
+                (unsigned long long)m_GraphStats.SkinDispatches,(unsigned long long)m_GraphStats.SkinBytes,
+                (unsigned long long)m_GraphStats.PaletteBytes,(unsigned long long)s.PeakTrackedBytes,
+                (unsigned long long)s.PeakNativeBytes);
         std::printf("METAL_FINAL submitted=%llu completed=%llu presented=%llu completed_presented=%llu errors=%llu peak_frame_bytes=%llu peak_attachment_bytes=%llu peak_allocator_bytes=%llu live_attachment_generations=%llu pending_bytes=%llu\n",
             (unsigned long long)s.Submitted, (unsigned long long)s.Completed, (unsigned long long)s.Presented,
             (unsigned long long)s.CompletedPresented, (unsigned long long)s.Errors, (unsigned long long)s.PeakResourceBytes,

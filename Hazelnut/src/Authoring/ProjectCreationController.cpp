@@ -18,7 +18,7 @@ namespace
 {
 const char *SetupTitle(SetupOperation operation)
 {
-    return operation == SetupOperation::Export ? "Export Game" : "Build Scripts";
+    return operation == SetupOperation::Export ? "Build Settings" : "Build Scripts";
 }
 const char *ReadinessStatus(const ToolReport *report)
 {
@@ -92,7 +92,7 @@ void AuthoringPanel::ShowSetupOperation(SetupOperation operation)
 }
 
 bool AuthoringPanel::StartSetup(SetupOperation operation, std::string packageName,
-                                std::filesystem::path destination)
+                                std::filesystem::path destination, ReviewAction review)
 {
     if (!Require(EditorAction::StartTool))
         return false;
@@ -111,23 +111,58 @@ bool AuthoringPanel::StartSetup(SetupOperation operation, std::string packageNam
         request.Cache = Resources::Get().UserData / "authoring";
         if (operation == SetupOperation::Export)
         {
+            if (RendererPolicy::RequiresMigration(Project::GetActive()->GetRendererRequests()))
+                throw std::runtime_error("In Project Settings, choose Migrate to Automatic, then Save before exporting.");
             request.PackageName = std::move(packageName);
-            const auto archive = request.PackageName + "-" + identity.System + "-" +
-                                 identity.Architecture + "-Release" + (identity.System == "linux" ? ".tar.gz" : ".zip");
-            request.Artifact = destination / archive;
+            request.Review = review;
+            if (review != ReviewAction::None && destination.empty()) destination = request.Cache;
             request.Arguments = {"editor-export", request.Project.generic_u8string(), "--name",
                                  request.PackageName, "--output", destination.generic_u8string()};
+            const auto &settings = m_BuildSettings;
+            const auto &plan = settings.Review;
+            if (review != ReviewAction::Refresh &&
+                (!plan || settings.Stale || !plan->Blockers.empty() || plan->Ambiguous ||
+                 m_Preferences.SDK != settings.SDK ||
+                 m_Preferences.Python != settings.Python))
+                throw std::runtime_error("Refresh the review and resolve any blockers first.");
+            if (review == ReviewAction::None)
+            {
+                if (!plan->Saved)
+                    throw std::runtime_error("Save the reviewed selection before exporting.");
+                request.Label = "Export Game";
+                const auto archive = request.PackageName + "-" + identity.System + "-" +
+                                     identity.Architecture + "-Release" + (identity.System == "linux" ? ".tar.gz" : ".zip");
+                request.Artifact = destination / archive;
+                request.Arguments.insert(request.Arguments.end(), {"--plan-id", plan->ID});
+            }
+            else
+            {
+                request.Label = review == ReviewAction::Save ? "Save selection" : "Review game files";
+                if (settings.Editing)
+                {
+                    request.Arguments.push_back("--replace-selection");
+                    for (const auto &path : settings.Include) request.Arguments.push_back("--include=" + path);
+                    for (const auto &path : settings.Exclude) request.Arguments.push_back("--exclude=" + path);
+                }
+                if (review == ReviewAction::Save)
+                    request.Arguments.insert(request.Arguments.end(), {"--save-selection", plan->ID});
+            }
         }
         else
         {
+            if (auto warning=ScriptEngine::ReloadWarning()) throw std::runtime_error(warning);
+            std::filesystem::create_directories(request.Cache);
+            request.Artifact = Project::ResolveOwnedAsset(Project::GetAssetDirectory(),
+                                                         Project::GetActive()->GetConfig().ScriptModulePath);
+            request.StagedModule = request.Cache / ("candidate-" + std::to_string(uint64_t(UUID())) + ".dll");
             request.Arguments = {"script-build", request.Project.generic_u8string(), "--config",
-                                 identity.ToolConfiguration()};
+                                 identity.ToolConfiguration(), "--stage-module", request.StagedModule.generic_u8string()};
             request.Completion = ToolCompletion::ReloadScripts;
-            request.Artifact = std::filesystem::absolute(
-                Project::GetAssetFileSystemPath(Project::GetActive()->GetConfig().ScriptModulePath));
         }
         if (!m_Tools.Start(std::move(request)))
             return m_Editor.ActionFailed("Could not start the tool operation. Open Console for details.");
+        m_SetupAttempt = {m_Tools.Operation(), m_ProblemSequence,
+                          m_Editor.m_EditorScene ? m_Editor.m_EditorScene->GetIdentity() : 0};
         m_PinnedSetupOperation = 0;
         m_RepairInstructions = SetupOperation::None;
         return true;
@@ -199,9 +234,10 @@ bool AuthoringPanel::ToolStatus(SetupOperation operation, bool showingAttemptedI
     {
         const auto id = m_Tools.Operation();
         const auto stage = m_Editor.m_Console->OperationStage(id);
-        ImGui::TextWrapped("%s", m_Tools.Cancelling() ? "Cancelling export…" :
+        ImGui::TextWrapped("%s", m_Tools.Cancelling() ? "Cancelling…" :
                            !stage.empty() ? stage.c_str() : "Starting…");
-        if (m_Tools.CanCancelExport() && !m_Tools.Cancelling() && ImGui::Button("Cancel Export"))
+        if (m_Tools.CanCancelExport() && !m_Tools.Cancelling() &&
+            ImGui::Button(m_Tools.Request().Review == ReviewAction::Refresh ? "Cancel Review" : "Cancel Export"))
             m_Tools.CancelExport();
         if (ImGui::Button("View progress in Console")) m_Console.ShowOperation(id);
         return false;
@@ -211,9 +247,11 @@ bool AuthoringPanel::ToolStatus(SetupOperation operation, bool showingAttemptedI
     if (!report)
         return false;
     const auto &request = report->Request;
+    const bool reviewing = request.Review != ReviewAction::None;
     bool primary = false;
     if (report->Success)
     {
+        if (reviewing) return false;
         ImGui::TextUnformatted(exporting ? "Game package ready" : "Scripts built and reloaded");
         if (exporting)
         {
@@ -224,8 +262,12 @@ bool AuthoringPanel::ToolStatus(SetupOperation operation, bool showingAttemptedI
                 m_Editor.ActionFailed("Can't reveal the package. Check the location shown above.");
         }
     }
+    else if (report->ActivationFailed)
+        ImGui::TextWrapped("Build finished, but activation failed. Check the module and assigned script classes in Console.");
     else if (report->Outcome == ToolOutcome::Cancelled)
-        ImGui::TextUnformatted("Export cancelled. Your choices are still here.");
+        ImGui::TextUnformatted(!exporting ? "Build cancelled." :
+                               reviewing ? "Review cancelled. Your choices are still here." :
+                                           "Export cancelled. Your choices are still here.");
     else
     {
         const bool resetSDK = report->Recovery == ToolRecovery::AutomaticSDK &&
@@ -273,14 +315,14 @@ bool AuthoringPanel::ToolStatus(SetupOperation operation, bool showingAttemptedI
                 }
                 break;
             case ToolRecovery::ChangeDestination:
-                ImGui::TextWrapped("A package already exists here. Change the name or folder, or move the existing package and retry.");
+                ImGui::TextWrapped("A package or checksum already exists here. Change the name or folder and retry.");
                 break;
             default:
                 ImGui::TextWrapped("%s stopped: %s. See Console for the fix, then retry.",
                                    exporting ? "Export" : "Build", report->Stage.c_str());
                 break;
         }
-        if (exporting && !showingAttemptedInputs)
+        if (exporting && !reviewing && !showingAttemptedInputs)
             ImGui::TextWrapped("Attempted package · %s", request.Artifact.generic_u8string().c_str());
     }
     if (ImGui::Button("View operation in Console")) m_Console.ShowOperation(report->Operation);

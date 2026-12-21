@@ -1,9 +1,8 @@
 # Dear ImGui Metal 4 renderer backport
 
 Source: ocornut/imgui docking commit
-`9dbcb2f1cc0e8a3ffac51d7f9d28efdb228db14b`, MIT licensed (see
-`Hazel/vendor/imgui/LICENSE.txt`). The pinned ImGui core and GLFW/OpenGL backends
-remain at `e25e4526cd41cd6536194de098540d54244f54e9` (1.89.4 WIP).
+`9dbcb2f1cc0e8a3ffac51d7f9d28efdb228db14b`, under the [MIT license for the Metal 4 renderer](../../../../vendor/imgui-metal4/LICENSE.txt). The pinned ImGui core and GLFW backend
+remain at `e25e4526cd41cd6536194de098540d54244f54e9` (1.89.4 WIP) with [their original license](../../../../vendor/imgui/LICENSE.txt).
 
 This backports the official renderer rather than upgrading the editor's core,
 ImGuizmo, docking internals and all platform backends together. Compatibility:
@@ -48,7 +47,4 @@ failures return failure or throw before nil resources enter arrays/encoding.
 
 The unchanged upstream MSL now lives in `Hazel/Resources/shaders/ImGui.metal`.
 The offline producer builds `ImGui.metallib`; runtime loads that library without
-shader source compilation. Package notices retain the original ImGui MIT license.
-
-See docs/rendering.md for qualification scope. Upstream
-fixes are necessary evidence, not proof that Hazel's integration passes.
+shader source compilation. Local Mac packages carry both notices under `licenses/vendor` in `imgui-metal4` and `imgui`.

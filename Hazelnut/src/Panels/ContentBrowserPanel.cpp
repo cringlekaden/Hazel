@@ -1,3 +1,4 @@
+// Modified in this fork from TheCherno/Hazel 1feb705.
 #include "UI/MaterialPreview.h"
 #include "Hazel/ImGui/ImGuiLayer.h"
 #include "ContentBrowserPanel.h"
@@ -215,7 +216,7 @@ void ContentBrowserPanel::Refresh()
         return;
     }
     std::set<std::filesystem::path> hidden, prepared;
-    std::map<std::filesystem::path, std::filesystem::path> models, missingSources;
+    std::map<std::filesystem::path, std::filesystem::path> models, outputs, missingSources;
     const auto sourceMissing = [&](const std::filesystem::path& source) {
         std::error_code sourceError;
         return !source.empty() && !std::filesystem::is_regular_file(root / source, sourceError);
@@ -274,6 +275,8 @@ void ContentBrowserPanel::Refresh()
                         == reference.parent_path()/"generations")
                         hidden.insert(reference.parent_path()/"generations");
                     models.emplace(manifest.Prefab, reference);
+                    for (const auto& material : manifest.Materials) outputs.emplace(material.Output, manifest.Prefab);
+                    for (const auto& mesh : manifest.Meshes) outputs.emplace(mesh.Output, manifest.Prefab);
                     if (sourceMissing(manifest.ProjectSource))
                         missingSources.emplace(manifest.Prefab, manifest.ProjectSource);
                     else if (sourceMissing(manifest.Source))
@@ -322,6 +325,13 @@ void ContentBrowserPanel::Refresh()
         {
             entry.Manifest = root / model->second;
             entry.Name = model->second.parent_path().filename().u8string();
+        }
+        else if (auto output = outputs.find(reference); output != outputs.end())
+        {
+            // A failed reimport leaves the last published outputs intact.
+            // Use the original operation's status, including its recovery.
+            entry.ImportOwner = root / output->second;
+            entry.Manifest = root / models.at(output->second);
         }
     }
     std::sort(m_Entries.begin(), m_Entries.end(),
@@ -503,6 +513,8 @@ void ContentBrowserPanel::DrawToolbar(bool canImport)
         if (ImGui::BeginPopup("Create asset"))
         {
             if (ImGui::MenuItem("Skeletal Graph", nullptr, false, bool(CreateSkeletalGraph))) CreateSkeletalGraph(Folder());
+            if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+                ImGui::SetTooltip("Select the skinned Mesh Renderer in the scene. Creates a new graph in this folder.");
             if (ImGui::MenuItem("Sprite Graph...", nullptr, false, bool(CreateSpriteGraph))) CreateSpriteGraph(Folder());
             if (ImGui::MenuItem("Material...", nullptr, false, bool(CreateMaterial))) CreateMaterial(Folder());
             if (ImGui::MenuItem("Environment...", nullptr, false, bool(CreateEnvironment))) CreateEnvironment(Folder());
@@ -662,7 +674,7 @@ void ContentBrowserPanel::DrawResults(const std::vector<Result>& results, bool r
              !ImGui::IsAnyItemActive() && !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId)))
             openPath = entry.Path;
 
-        const auto failure = m_ImportStatus.find(entry.Path);
+        const auto failure = m_ImportStatus.find(entry.ImportOwner.empty() ? entry.Path : entry.ImportOwner);
         const bool failed = failure != m_ImportStatus.end();
         const std::string state = !entry.MissingSource.empty() ? "Source missing" :
             entry.NeedsImport ? (failed ? failure->second : "Needs Import") :
@@ -711,6 +723,8 @@ void ContentBrowserPanel::DrawResults(const std::vector<Result>& results, bool r
             const std::string metadata = !result.Parent.empty() ? result.Parent :
                 (m_List || m_Type || (!entry.Directory && !previewable) ? entry.Type : "");
             const std::string badge = !state.empty() ? state :
+                preview.DirectLights ? "Direct lights" :
+                preview.Status == MaterialPreview::OnSelection ? MaterialPreview::OnSelection :
                 (!preview.Status.empty() && preview.Status != "Loading" ? "Preview failed" : "");
             const std::string badgeLabel = actionable && selectedTile ? badge + " >" : badge;
             const float textX = m_List ? wellMax.x + padding : wellMin.x;
@@ -759,8 +773,12 @@ void ContentBrowserPanel::DrawResults(const std::vector<Result>& results, bool r
                 ImGui::TextWrapped("Missing source: %s", entry.MissingSource.generic_u8string().c_str());
             if (!state.empty())
                 ImGui::TextUnformatted(state.c_str());
+            if (failed && preview.Image.Handle && !entry.ImportOwner.empty())
+                ImGui::TextUnformatted("Showing the last saved output");
             if (failed && state != failure->second && entry.MissingSource.empty())
                 ImGui::TextUnformatted(failure->second.c_str());
+            if (preview.DirectLights)
+                ImGui::TextUnformatted("Studio unavailable · Direct lights");
             if (!preview.Status.empty() && preview.Status != "Loading")
                 ImGui::TextUnformatted(preview.Status.c_str());
             if (*action)

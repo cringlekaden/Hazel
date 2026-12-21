@@ -60,7 +60,10 @@ void PoseWorkspaceScale(ImGuiWindow* document)
             while (panel.m_Draft.States.size()<96)
             {
                 panel.InsertState(false);
-                panel.AddTransition(panel.StateIndex()-1,panel.StateIndex());
+                panel.BeginTransition(panel.StateIndex()-1,panel.StateIndex());
+                panel.m_RuleAlways = true;
+                Check(panel.CommitRule(),"Synthetic canvas edge failed");
+                panel.m_SelectedEdge.clear();
             }
         }
         else ImGui::SetWindowFocus("Properties");
@@ -457,7 +460,7 @@ void PoseGraphWorkflow()
                 else
                 {
                     Check(fan.Points.front().Position!=run.NinthPosition,"Directional sample pointer drag failed");
-                    graphButton("Graph");
+                    act(doc,"###root-path");
                 }
             }
             else next();
@@ -498,7 +501,7 @@ void PoseGraphWorkflow()
             const auto weights = evaluated->InspectDirectional(panel.StateIndex());
             Check(weights && weights->Neutral < .3 && weights->Phase>0,"Bound blend did not evaluate changed axes");
             authoring.InvokeRuntime(AuthoringPanel::RuntimeAction::Stop);
-            graphButton("Graph");
+            act(doc,"###root-path");
             std::cout << "PASS authored and wired directional blend with four clips, running sector and phase\n";
             next();
         }
@@ -511,39 +514,68 @@ void PoseGraphWorkflow()
         }
         else if (run.Stage == 38)
         {
-            if (panel.m_Draft.Transitions.empty())
+            const auto& states = panel.m_Draft.States;
+            const auto from = panel.m_Draft.Entry;
+            auto target = std::find_if(states.begin(),states.end(),[&](const auto& state) {
+                return state.ID!=states.at(from).ID && panel.m_Draft.Poses->States.count(state.ID);
+            });
+            Check(target!=states.end(),"No second state");
+            const auto to = unsigned(target-states.begin());
+            if (!panel.m_Draft.Transitions.empty())
             {
-                const unsigned from = panel.StateIndex();
-                const auto& states = panel.m_Draft.States;
-                const auto to = std::find_if(states.begin(),states.end(),[&](const auto& state) {
-                    return state.ID != states[from].ID && panel.m_Draft.Poses->States.count(state.ID);
-                });
-                Check(to!=states.end(),"No second state");
-                if (panel.m_NewDestination != unsigned(to-states.begin())) menu(rail,rail->GetID("Transition to"),to->Name.c_str());
-                else act(rail,"Add Transition");
+                const auto& edge = panel.m_Draft.Transitions.front();
+                Check(panel.EdgeIndex()==0 && edge.From==from && edge.To==to &&
+                      edge.Conditions.size()==1 && edge.Conditions.front().Parameter=="Side",
+                      "Transition gesture created the wrong rule");
+                next();
+            }
+            else if (panel.HasRuleDraft())
+            {
+                const auto& draft = *panel.m_RuleDraft;
+                Check(draft.From==from && draft.To==to,"Transition gesture picked the wrong cards");
+                ImGuiWindow* body = nullptr;
+                ImGuiID header = 0;
+                for (auto* win : ImGui::GetCurrentContext()->Windows)
+                {
+                    if (!win->Active || !win->ParentWindow) continue;
+                    const auto key = ImHashStr(draft.ID.c_str(),0,win->ParentWindow->ID);
+                    if (win->ChildId==ImHashStr("##rule-body",0,key)) { body = win; header = key; break; }
+                }
+                if (!body) { Check(run.DragFrame++<32,"Transition rule editor did not open"); return; }
+                if (draft.Conditions.empty()) menu(body,body->GetID("##add"),"##input","Side");
+                else ActivateWorkflowItem(body->ParentWindow,ImHashStr("Create",0,header));
             }
             else
             {
-                Check(panel.EdgeIndex()>=0,"Transition inspector missing");
-                if (panel.m_Draft.Transitions.front().Conditions.empty()) menu(rail,rail->GetID("Add condition"),"Side");
-                else next();
+                if (run.DragFrame++==0) { panel.m_FrameGraph = true; return; }
+                if (run.DragFrame<4) return;
+                Check(run.Gesture<=20,"Handle drag did not start a transition draft");
+                const auto& source = panel.m_StateMap.Cards.at(from);
+                const auto& destination = panel.m_StateMap.Cards.at(to);
+                ed::SetCurrentEditor(panel.m_Canvas.get());
+                auto a = ed::CanvasToScreen({source.Max.x-15,source.Center().y});
+                auto b = ed::CanvasToScreen(destination.Center());
+                ed::SetCurrentEditor(nullptr);
+                drag({a.x,a.y},{b.x,b.y});
             }
         }
         else if (run.Stage == 39)
         {
-            // Click the source state, then use the contextual inspector to open its pose.
-            auto& edge = panel.m_Draft.Transitions.front();
-            auto& state = panel.m_Draft.States.at(edge.From);
-            if (!panel.m_Scope.empty()) { next(); return; }
-            if (panel.m_SelectedEdge.empty() && panel.m_SelectedState==state.ID) { act(rail,"Open state pose"); return; }
-            namespace ed = ax::NodeEditor;
+            const auto from = panel.m_Draft.Transitions.front().From;
+            if (!panel.m_Scope.empty())
+            {
+                Check(panel.m_Scope==panel.m_Draft.States[from].ID,"Open entered the wrong pose");
+                ImGui::GetIO().AddMouseButtonEvent(0,false);
+                next();
+                return;
+            }
+            if (run.Gesture==0) panel.m_FrameGraph = true;
+            Check(run.Gesture<18,"Source card Open did not enter its pose");
+            const auto& card = panel.m_StateMap.Cards.at(from);
             ed::SetCurrentEditor(panel.m_Canvas.get());
-            const auto id = ed::NodeId(panel.CanvasID('n',state.ID));
-            ed::SelectNode(id); ed::NavigateToSelection(false,0);
-            auto pos = ed::GetNodePosition(id);
-            auto at = ed::CanvasToScreen({pos.x+35,pos.y+12});
+            auto point = ed::CanvasToScreen({card.Max.x-55,card.Center().y+9});
             ed::SetCurrentEditor(nullptr);
-            QueueWorkflowPointer(doc,{at.x,at.y},run.Gesture++%6==3 ? 1 : 0);
+            QueueWorkflowPointer(doc,{point.x,point.y},run.Gesture++%6==4 ? 1 : 0);
         }
         else if (run.Stage == 40)
         {
@@ -562,7 +594,7 @@ void PoseGraphWorkflow()
         }
         else if (run.Stage == 43)
         {
-            if (!panel.m_Scope.empty()) graphButton("Graph");
+            if (!panel.m_Scope.empty()) act(doc,"###root-path");
             else if (create(PoseOp::Blend)) next();
         }
         else if (run.Stage == 44) { if (wire(opID(PoseOp::Directional),opID(PoseOp::Blend),"A")) next(); }
@@ -606,7 +638,7 @@ void PoseGraphWorkflow()
                 if (opID(PoseOp::Feet).empty()) { create(PoseOp::Feet); return; }
                 if (panel.m_Draft.Feet && panel.m_Draft.Feet->Pelvis.empty())
                 {
-                    act(rail,"Map humanoid joints");
+                    act(rail, panel.m_Mapping ? "Apply mapping" : "Map humanoid joints");
                     return;
                 }
                 Check(panel.m_Draft.Feet && mesh->Geometry.Skeleton->ResolveReachChain(panel.m_Draft.Feet->Legs[0]) &&
@@ -661,7 +693,7 @@ void PoseGraphWorkflow()
         }
         else if (run.Stage == 51)
         {
-            if (panel.m_StateMachine) { graphButton("Graph"); return; }
+            if (panel.m_StateMachine) { act(doc,"###root-path"); return; }
             const auto trace = FileSystem::GetEnvironmentPath("HAZEL_POSE_ROOT_PROFILE");
             if (!trace.empty() && run.Gesture==24) Instrumentor::Get().BeginSession("Live pose canvas",trace.string());
             if (run.Gesture++ < (trace.empty() ? 36u : 104u)) return;
@@ -680,7 +712,8 @@ void PoseGraphWorkflow()
         else if (run.Stage == 52)
         {
             Check(panel.m_Draft.Reach && panel.m_Preview && panel.m_Error.empty(),"Final saved composite failed to reopen");
-            if (auto* form = ImGui::FindWindowByName("Export Game"); form && form->Active)
+            if (!ReviewFixtureForExport()) return;
+            if (auto* form = ImGui::FindWindowByName("Build Settings"); form && form->Active)
                 if (ActivateWorkflowItem(form,form->GetID("Export"))) next();
         }
         else if (run.Stage == 53)

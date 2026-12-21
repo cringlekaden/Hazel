@@ -1,3 +1,4 @@
+// Modified in this independent fork of TheCherno/Hazel.
 #include "hzpch.h"
 #include "Log.h"
 #include "Hazel/Core/Base.h"

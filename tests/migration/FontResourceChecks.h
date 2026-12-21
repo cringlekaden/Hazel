@@ -16,11 +16,11 @@ static void FontResourceChecks(const std::filesystem::path& root) {
         Reject([&]{fallback->Layout("A",-.5f,false);},"Fractional negative text width accepted as indefinite");
         Reject([&]{fallback->Layout("A",1,false,0,0,Text::Overflow::Ellipsis,0,-.5f);},"Fractional negative text height accepted as indefinite");
         std::filesystem::resize_file(a,128*1024);auto stamp=std::filesystem::last_write_time(a);
-        auto first=Font::Load(a);auto firstPage=page(first);auto oldID=firstPage->Texture->GetRendererID();
+        auto first=Font::Load(a);auto firstPage=page(first);auto oldID=firstPage->Texture->GetEditorTexture().Handle;
         Check(Font::Load(a)==first,"Content-key reuse missing");
         copy(bold,a);std::filesystem::resize_file(a,128*1024);std::filesystem::last_write_time(a,stamp);
         auto second=Font::Load(a,first);auto secondPage=page(second);
-        Check(first->GetCPUFace()!=second->GetCPUFace() && firstPage->Texture->GetRendererID()==oldID,"Replacement mutated accepted bytes/page");
+        Check(first->GetCPUFace()!=second->GetCPUFace() && firstPage->Texture->GetEditorTexture().Handle==oldID,"Replacement mutated accepted bytes/page");
         Check(Font::Resources().LiveAtlases==3 && Font::Resources().PinnedAtlases==3,"Cache/pin accounting wrong");
         auto heldAtlas=firstPage->Texture;firstPage.reset();first.reset();
         auto third=Font::Load(b);auto layout=third->Layout("A",-1,false);auto state=Font::Resources();
@@ -37,10 +37,11 @@ static void FontResourceChecks(const std::filesystem::path& root) {
     limits={};limits.LiveAtlases=1;Font::Initialize(limits);
     {
         auto font=Font::Load(a);auto glyphs=std::vector<Renderer2D::TextGlyph>{};Renderer2D::AppendTextGlyphs("A",font,{},glyphs);
+        auto target=MakeNativeTestFramebuffer(64,64);target->Bind();target->Clear({0,0,0,0});
         Renderer2D::BeginOrderedScene(Camera(glm::mat4(1)),glm::mat4(1));Renderer2D::DrawTextGlyphs(glyphs,font,glm::mat4(1),glm::vec4(1),91);
         glyphs.clear();font.reset();Font::Trim();Check(Font::Resources().LiveAtlases==1,"Pending draw lost texture pin");
         auto other=Font::Load(b);auto layout=other->Layout("B",-1,false);Check(other->PreparePages(*layout).empty(),"Pending draw pin ignored");
-        Renderer2D::EndScene();Check(Font::Resources().LiveAtlases==0,"Submitted draws retained texture");
+        Renderer2D::EndScene();FinishNativeTestFramebuffer(target);Check(Font::Resources().LiveAtlases==0,"Completed draws retained texture");
         Font::Trim();Check(!other->PreparePages(*layout).empty(),"Admission did not recover after draw retirement");
     }
     Font::Shutdown();limits={};limits.AtlasDimension=32;Font::Initialize(limits);
@@ -49,7 +50,7 @@ static void FontResourceChecks(const std::filesystem::path& root) {
     {auto font=Font::Load(a);auto layout=font->Layout("M",-1,false);Check(font->PreparePages(*layout).empty() && Font::Resources().Generations==0,"Scratch rejection published page");}
     Font::Shutdown();Font::Initialize();
     {
-        ProjectAssets assets(root);copy(regular,a);WriteTestFamily(root,"reload.hfont","a.ttf");auto accepted=assets.FamilyFont({"reload.hfont"});auto oldPage=page(accepted);auto id=oldPage->Texture->GetRendererID();
+        ProjectAssets assets(root);copy(regular,a);WriteTestFamily(root,"reload.hfont","a.ttf");auto accepted=assets.FamilyFont({"reload.hfont"});auto oldPage=page(accepted);auto id=oldPage->Texture->GetEditorTexture().Handle;
         {std::ofstream out(a,std::ios::binary);out<<"broken replacement";}
         assets.Reload("a.ttf");auto failed=assets.FamilyStatus({"reload.hfont"});
         Check(failed.Actual==accepted && !failed.DefaultFallback && !failed.Error.empty(),"Failed reload lost accepted face");
@@ -58,7 +59,7 @@ static void FontResourceChecks(const std::filesystem::path& root) {
         auto generations=Font::Resources().Generations;for(int i=0;i<100;++i)Check(assets.FamilyFont({"reload.hfont"})==accepted,"Failed reload retried");
         Check(assets.FamilyStatus({"missing.hfont"}).DefaultFallback && Font::Resources().Generations==generations,"Missing font retry storm");
         copy(bold,a);assets.Reload("a.ttf");auto recovered=assets.FamilyStatus({"reload.hfont"});
-        Check(recovered.Actual!=accepted && recovered.Error.empty() && oldPage->Texture->GetRendererID()==id,"Reload invalidated pinned page");
+        Check(recovered.Actual!=accepted && recovered.Error.empty() && oldPage->Texture->GetEditorTexture().Handle==id,"Reload invalidated pinned page");
         WriteTestFamily(root,"missing.hfont","a.ttf");assets.Reload("missing.hfont");
         Check(assets.FamilyStatus({"missing.hfont"}).Actual==recovered.Actual &&
               assets.FamilyStatus({"missing.hfont"}).Error.empty(),"Missing-first-load family did not recover on explicit retry");

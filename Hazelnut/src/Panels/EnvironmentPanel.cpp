@@ -107,6 +107,7 @@ void EnvironmentPanel::BeginCreate(const std::filesystem::path &folder, bool dup
 void EnvironmentPanel::BeginExternalImport(const std::filesystem::path& folder,const std::filesystem::path& source)
 {
     BeginCreate(folder,false,{},true);
+    MaterialPreview::SelectSource(m_Assets,source);
     m_SourceImport = source.generic_u8string();
     m_SourceDestination = (folder/source.filename()).generic_u8string();
     m_CreateValues.Name=source.stem().u8string();
@@ -297,7 +298,11 @@ void EnvironmentPanel::Render(bool editable)
                     m_SourceImport.clear();
                     m_CreateValues.Image=reference;
                 }
-                else m_SourceImport = file;
+                else
+                {
+                    MaterialPreview::SelectSource(m_Assets,std::filesystem::u8path(file));
+                    m_SourceImport = file;
+                }
                 if (m_Importing)
                 {
                     m_CreateValues.Name=reference.stem().u8string();
@@ -427,6 +432,8 @@ void EnvironmentPanel::Render(bool editable)
             ImGui::Checkbox("Use as sky",&m_UseSky);
             ImGui::SameLine();
             ImGui::Checkbox("Use for lighting",&m_UseLighting);
+            if (DaylightLinked && DaylightLinked())
+                ImGui::TextWrapped("Applying switches to Independent HDRI and restores the authored light. Undo restores daylight.");
             ImGui::BeginDisabled((!m_UseSky && !m_UseLighting) || Dirty());
             if (PropertyUI::PrimaryButton("Apply to scene"))
                 Apply(m_Document->Reference(),m_UseSky,m_UseLighting);

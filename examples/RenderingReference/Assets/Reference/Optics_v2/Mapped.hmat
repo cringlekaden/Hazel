@@ -1,0 +1,51 @@
+Material:
+  Version: 10
+  Name: Mapped
+  Model: MetallicRoughness
+  BaseColor: [0.82, 0.94, 1, 1]
+  Emissive: [0, 0, 0]
+  TransmissionFactor: 0.75
+  Metallic: 1
+  Roughness: 1
+  NormalScale: 1
+  OcclusionStrength: 1
+  Alpha: Opaque
+  AlphaCutoff: 0.5
+  DoubleSided: true
+  Textures:
+    BaseColor:
+      Image: ""
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    MetallicRoughness:
+      Image: Reference/Optics_v2/Packed.tga
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    Normal:
+      Image: Reference/Optics_v2/Tangent.tga
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    Occlusion:
+      Image: ""
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    Emissive:
+      Image: ""
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat
+    Transmission:
+      Image: Reference/Optics_v2/Weight.tga
+      Min: LinearMipmapLinear
+      Mag: Linear
+      S: Repeat
+      T: Repeat

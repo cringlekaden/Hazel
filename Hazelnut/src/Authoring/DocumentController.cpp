@@ -217,6 +217,15 @@ void AuthoringPanel::Guard(OperationIntent intent, std::function<bool()> action)
 }
 void AuthoringPanel::GuardPlay(bool simulate)
 {
+    auto scene = m_Editor.m_EditorScene;
+    if (!simulate && scene && SceneHierarchyPanel::PrimaryIDs(*scene).size() > 1) {
+        m_PlayConflict = scene->GetIdentity();
+        return;
+    }
+    ContinuePlay(simulate);
+}
+void AuthoringPanel::ContinuePlay(bool simulate)
+{
     Guard(simulate ? OperationIntent::Simulate : OperationIntent::Play, [this, simulate]
           { return simulate ? m_Editor.OnSceneSimulate(true) : m_Editor.OnScenePlay(true); });
 }

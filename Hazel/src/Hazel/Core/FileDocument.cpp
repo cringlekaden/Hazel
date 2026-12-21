@@ -7,12 +7,20 @@
 
 namespace Hazel
 {
+void FileDocument::Admit(size_t bytes, size_t limit)
+{
+    if (bytes > limit)
+        throw std::runtime_error("Encoded document needs " + std::to_string(bytes) +
+                                 " bytes. The reader allows " + std::to_string(limit) +
+                                 " bytes. Shorten paths or text, or split the document and retry.");
+}
+
 std::string FileDocument::Read(const std::filesystem::path& path)
 {
     std::ifstream input(path, std::ios::binary | std::ios::ate);
     if (!input) throw std::runtime_error("Missing/unreadable document: " + path.generic_u8string());
     const auto size=input.tellg();
-    if (size < 0 || size > 64*1024*1024) throw std::runtime_error("Document exceeds the 64 MiB supported limit");
+    if (size < 0 || size > static_cast<std::streamoff>(MaximumBytes)) throw std::runtime_error("Document exceeds the 64 MiB supported limit");
     std::string bytes(static_cast<size_t>(size), '\0');
     input.seekg(0);
     if (!bytes.empty() && !input.read(bytes.data(), static_cast<std::streamsize>(bytes.size())))
@@ -36,6 +44,7 @@ void FileDocument::Check() const
 void FileDocument::Save(const std::string& contents, const std::filesystem::path& recoveryRoot)
 {
     Check();
+    Admit(contents.size());
     if (m_PreserveOriginal && m_Backup.empty())
     {
         if (recoveryRoot.empty()) throw std::runtime_error("Recovery location required before replacing original data");

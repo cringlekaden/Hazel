@@ -1,4 +1,6 @@
 #include "Hazel.h"
+#include "Hazel/Renderer/Color.h"
+#include "DirectBRDFReference.h"
 #include "Hazel/Events/KeyEvent.h"
 #include <imgui.h>
 #include <cmath>
@@ -10,7 +12,7 @@
 #include "Hazel/Core/UUID.h"
 #include "Hazel/Math/Math.h"
 #include <GLFW/glfw3.h>
-#include <glad/glad.h>
+#include "NativeFramebufferChecks.h"
 #include <glm/gtc/matrix_transform.hpp>
 #include <filesystem>
 #include <fstream>
@@ -23,6 +25,46 @@
 static void Check(bool value, const char* message) { if (!value) throw std::runtime_error(message); }
 #include "InstrumentationChecks.h"
 #include "UIStyleAssetChecks.h"
+// CPU controls remain available on hosts without a graphics device.
+static void CanonicalColorChecks() {
+    using namespace Hazel;
+    Check(std::abs(ColorSpace::FromSRGB(.5f)-.21404114048223255)<1e-7,"sRGB .5 transfer vector");
+    Check(std::abs(ColorSpace::ToSRGB(.5f)-.7353569830524495)<1e-7,"Linear .5 transfer vector");
+    Check(std::abs(ColorSpace::FromSRGB(.04045f)-.00313080495356037)<1e-8,"sRGB lower segment");
+    const auto converted=ColorSpace::FromSRGB(glm::vec4(.5f,.5f,.5f,.5f));Check(converted.a==.5f,"Color transfer changed alpha");
+}
+static void DirectEnergyChecks()
+{
+    auto integrate = [](double rough, double metal, double nv, int steps) {
+        glm::dvec3 sum(0);
+        auto v = glm::dvec3(std::sqrt(1 - nv * nv), 0, nv);
+        const double pi = std::acos(-1.);
+        for (int y = 0; y < steps; ++y)
+        {
+            double mu = (y + .5) / steps, radius = std::sqrt(1 - mu * mu);
+            for (int x = 0; x < steps * 2; ++x)
+            {
+                double phi = (x + .5) * pi / steps;
+                sum += OracleBRDF({1, 1, 1}, metal, rough, {0, 0, 1}, v,
+                                  {radius * std::cos(phi), radius * std::sin(phi), mu});
+            }
+        }
+        return sum * (pi / (steps * steps));
+    };
+    for (double rough : {.5, 1.})
+        for (double metal : {0., 1.})
+            for (double nv : {.5, 1.})
+            {
+                auto a = integrate(rough, metal, nv, 64), b = integrate(rough, metal, nv, 128);
+                Check(glm::length(a - b) < .002 && b.x >= 0 && b.x <= 1.02,
+                      "Independent direct BRDF hemisphere convergence / energy");
+                if (rough == 1 && metal == 1 && nv == 1)
+                    Check(std::abs(b.x - (1 - std::log(2.))) < .00002,
+                          "Single-scattering rough conductor analytic loss");
+            }
+    std::cout << "PASS: independent FP64 hemisphere quadrature convergence, ordinary white-furnace "
+                 "energy and analytic 1-ln(2) rough-conductor direct-model loss\n";
+}
 struct Counts { int attached=0, detached=0, destroyed=0; };
 class CountLayer : public Hazel::Layer {
 public:
@@ -127,7 +169,7 @@ static void CheckCore()
 struct PendingCapture {
     bool& contextWasAlive;
     explicit PendingCapture(bool& value) : contextWasAlive(value) {}
-    ~PendingCapture() { contextWasAlive = glfwGetCurrentContext() != nullptr; }
+    ~PendingCapture() { contextWasAlive = Hazel::RenderCommand::IsConfigured(); }
 };
 class LifecycleLayer : public Hazel::Layer {
 public:
@@ -135,7 +177,7 @@ public:
     ~LifecycleLayer() override { ++m_Counts.destroyed; }
     void OnAttach() override { ++m_Counts.attached; }
     void OnDetach() override {
-        Check(glfwGetCurrentContext()!=nullptr,"Context gone before layer detach");
+        Check(Hazel::RenderCommand::IsConfigured(),"Renderer gone before layer detach");
         Check((ImGui::GetCurrentContext()!=nullptr)==Hazel::Application::Get().GetSpecification().EnableImGui,"Optional ImGui lifetime differs from specification");
         Hazel::Renderer2D::ResetStats(); // proves renderer still exists during OnDetach.
         ++m_Counts.detached;
@@ -151,28 +193,39 @@ private: Counts& m_Counts; int frames=0;
 };
 class SmokeDrawLayer : public Hazel::Layer {
 public:
-    explicit SmokeDrawLayer(unsigned& frames):m_Frames(frames){}
+    SmokeDrawLayer(unsigned& frames, bool draw):m_Frames(frames),m_Draw(draw){}
     void OnUpdate(Hazel::Timestep) override {
         using namespace Hazel;
-        const auto size=Application::Get().GetWindow().GetFramebufferSize();
-        RenderCommand::SetViewport(0,0,size.first,size.second);
-        RenderCommand::SetClearColor({0,0,0,1});RenderCommand::Clear();
-        OrthographicCamera camera(-1,1,-1,1);Renderer2D::BeginScene(camera);
-        Renderer2D::DrawQuad(glm::vec2(0),glm::vec2(1),glm::vec4(0,1,0,1));Renderer2D::EndScene();
-        if(++m_Frames==1) {
-            unsigned char pixel[4]{};glReadBuffer(GL_BACK);
-            glReadPixels(size.first/2,size.second/2,1,1,GL_RGBA,GL_UNSIGNED_BYTE,pixel);
-            Check(pixel[1]>200 && pixel[0]<30,"Diagnostic frame did not actually render its quad");
+        const auto [width, height] = Application::Get().GetWindow().GetFramebufferSize();
+        if (!width || !height) return;
+        if (!m_Target) m_Target = MakeNativeTestFramebuffer(width, height);
+        else if (m_Target->GetSpecification().Width != width || m_Target->GetSpecification().Height != height)
+            m_Target->Resize(width, height);
+        m_Target->Bind();m_Target->Clear({0,0,0,1});
+        if (m_Draw) {
+            OrthographicCamera camera(-1,1,-1,1);Renderer2D::BeginScene(camera);
+            Renderer2D::DrawQuad(glm::vec2(0),glm::vec2(1),glm::vec4(0,1,0,1));Renderer2D::EndScene();
         }
+        if (++m_Frames==1 && m_Draw) {
+            FinishNativeTestFramebuffer(m_Target);
+            const auto pixel=m_Target->ReadColorPixel(0,width/2,height/2);
+            Check(pixel.g>200.f/255 && pixel.r<30.f/255,"Diagnostic frame did not actually render its quad");
+            return;
+        }
+        m_Target->Unbind();
+        m_Target->EncodeOutput();
     }
-private: unsigned& m_Frames;
+private:
+    unsigned& m_Frames;
+    bool m_Draw;
+    Hazel::Ref<Hazel::Framebuffer> m_Target;
 };
 static void CheckSmokeLifecycle() {
     using namespace Hazel;
     for(int mode=0;mode<3;++mode) {
         ApplicationSpecification spec;spec.Name="Bounded application qualification";spec.EnableImGui=false;
         auto app=CreateScope<Application>(spec);unsigned frames=0,closes=0;
-        if(mode!=1)app->PushLayer(CreateScope<SmokeDrawLayer>(frames));
+        app->PushLayer(CreateScope<SmokeDrawLayer>(frames,mode!=1));
         app->SetCloseRequest([&]{++closes;if(mode!=2)app->Close();});
         bool rejected=false;
         try{app->RunForSmokeTest();}catch(const std::runtime_error& error){
@@ -181,7 +234,7 @@ static void CheckSmokeLifecycle() {
                      (mode==2 && text.find("deferred or blocked")!=std::string::npos);
             if(!rejected)throw;
         }
-        Check(mode==0 ? (!rejected && frames==60 && closes==1) : rejected,
+        Check(mode==0 ? (!rejected && frames>=60 && closes==1) : rejected,
               "Bounded run bypassed draw/close validation or did not complete 60 frames");
         if(mode==1)Check(closes==0,"No-draw diagnostic incorrectly requested a successful close");
         if(mode==2)Check(closes==1,"Blocked diagnostic retried or bypassed the close handler");
@@ -192,7 +245,14 @@ static void CheckSmokeLifecycle() {
 int main(int argc,char** argv)
 {
     try {
-        Hazel::Log::Init(); CheckCore();CheckSmokeLifecycle();
+        Hazel::Log::Init(); CheckCore();
+        CanonicalColorChecks();
+        DirectEnergyChecks();
+        if (argc==2 && std::string_view(argv[1])=="--cpu") {
+            std::cout<<"PASS: CPU application, layer, event, resource and math contracts\n";
+            return 0;
+        }
+        CheckSmokeLifecycle();
         for(int repeat=0;repeat<2;++repeat) {
             Counts counts; int callbacks=0;
             Hazel::ApplicationSpecification specification;

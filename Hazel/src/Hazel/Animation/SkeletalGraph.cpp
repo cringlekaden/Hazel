@@ -1,4 +1,5 @@
 #include "hzpch.h"
+#include "Hazel/Core/FileDocument.h"
 #include "SkeletalGraph.h"
 #include "Hazel/Assets/AssetData.h"
 #include "Hazel/Core/DocumentSchema.h"
@@ -120,6 +121,7 @@ std::string WriteClipMarkers(const ClipMarkerLibrary& library)
     }
     out << YAML::EndMap << YAML::EndMap;
     Check(out.good(), "Could not serialize clip markers");
+    FileDocument::Admit(out.size(), 1024 * 1024);
     return out.c_str();
 }
 
@@ -415,6 +417,7 @@ SkeletalGraph ReadSkeletalGraph(const std::filesystem::path &path, const std::fi
     else DocumentSchema::Keys(node, {"Version", "Entry", "Speed", "States", "Transitions", "AirFade", "Reach"}, "Skeletal graph");
     Check(version >= 1 && version <= 6, "Unsupported skeletal graph version");
     SkeletalGraph graph;
+    graph.SourceDigest = AssetSHA256(bytes.data(), bytes.size());
     if (version >= 5)
     {
         graph.ID = node["ID"].as<std::string>();
@@ -808,6 +811,7 @@ std::string WriteSkeletalGraph(const SkeletalGraph &graph)
     }
     out << YAML::EndMap;
     Check(out.good(), "Could not serialize skeletal graph");
+    FileDocument::Admit(out.size(), 1024 * 1024);
     return out.c_str();
 }
 
@@ -1042,6 +1046,9 @@ void SkeletalGraphPlayback::Enter(unsigned state,std::optional<double> synchroni
 }
 void SkeletalGraphPlayback::Reset()
 {
+    m_Evaluated = false;
+    m_Decision.Source.reset();
+    m_Decision.Rejection.resize(m_Graph->Definition.Transitions.size());
     m_Active = m_Graph->Definition.Entry;
     m_Transition.reset();
     m_Elapsed = 0;
@@ -1201,12 +1208,30 @@ bool SkeletalGraphPlayback::IsTurning() const
     return turn(m_Active) || (m_Transition && turn(m_Transition->To));
 }
 
-std::optional<size_t> SkeletalGraphPlayback::SelectTransition(unsigned state) const
+SkeletalGraphPlayback::RuleObservation SkeletalGraphPlayback::InspectRule(size_t index) const
 {
+    const auto& edges = m_Graph->Definition.Transitions;
+    if (!m_Decision.Source || index >= edges.size()) return {};
+    if (edges[index].From != *m_Decision.Source) return {RuleObservation::Inactive};
+    if (m_Decision.Winner && index >= *m_Decision.Winner)
+        return {index == *m_Decision.Winner ? RuleObservation::Chosen : RuleObservation::Preempted,
+                0, edges[*m_Decision.Winner].ID};
+    const auto code = m_Decision.Rejection[index];
+    return code ? RuleObservation{RuleObservation::Rejected, size_t(code - 1)}
+                : RuleObservation{RuleObservation::Exit};
+}
+
+std::optional<size_t> SkeletalGraphPlayback::SelectTransition(unsigned state, Decision* trace) const
+{
+    if (trace) trace->Source = state;
     for (auto index : m_Graph->Outgoing[state])
     {
         const auto& edge = m_Graph->Definition.Transitions[index];
-        if (edge.ExitTime && m_StateSeconds < *edge.ExitTime * m_Graph->Clips[state]->Info().Duration) continue;
+        if (edge.ExitTime && m_StateSeconds < *edge.ExitTime * m_Graph->Clips[state]->Info().Duration)
+        {
+            if (trace) trace->Rejection[index] = 0;
+            continue;
+        }
         const auto matches = [&](const CompiledGraphCondition& c) {
             const auto value = m_Values[c.Parameter];
             switch (c.Comparison)
@@ -1219,7 +1244,9 @@ std::optional<size_t> SkeletalGraphPlayback::SelectTransition(unsigned state) co
             return false;
         };
         const auto& predicates = m_Graph->Conditions[index];
-        if (std::all_of(predicates.begin(), predicates.end(), matches)) return index;
+        const auto failed = std::find_if_not(predicates.begin(), predicates.end(), matches);
+        if (failed == predicates.end()) return index;
+        if (trace) trace->Rejection[index] = uint8_t(1 + (failed - predicates.begin()));
     }
     return {};
 }
@@ -1247,6 +1274,8 @@ bool SkeletalGraphPlayback::Advance(double timestep, bool rootTiming, bool captu
     m_CaptureMarkers = captureMarkers;
     if (!(std::isfinite(timestep) && timestep > 0))
         return false;
+    m_Evaluated = true;
+    m_Decision.Source.reset();
     if (std::exchange(m_InputsDirty, false)) { m_Values = m_Inputs; m_LatchedTargets = m_Targets; m_LatchedSources = m_PendingSources; }
     if (m_Graph->Poses)
     {
@@ -1300,7 +1329,9 @@ bool SkeletalGraphPlayback::AdvanceMachine(double timestep, bool rootTiming)
     if (definition.HasTurns() && turn && m_Grounded && !IsTurning() && definition.GroundRole(phase))
         return enter(turn > 0 ? definition.Role(SkeletalGraph::TurnLeft) : definition.Role(SkeletalGraph::TurnRight), definition.AirFade);
     if (!m_Transition)
-        if (const auto index = SelectTransition(m_Active))
+    {
+        m_Decision.Winner = SelectTransition(m_Active, &m_Decision);
+        if (const auto index = m_Decision.Winner)
         {
             const auto& edge = definition.Transitions[*index];
             for (const auto& c : m_Graph->Conditions[*index])
@@ -1309,6 +1340,7 @@ bool SkeletalGraphPlayback::AdvanceMachine(double timestep, bool rootTiming)
             if (m_Transition) m_Transition->ID = edge.ID;
             return cut;
         }
+    }
     AdvanceClips(timestep, rootTiming, false);
     return false;
 }
@@ -1595,6 +1627,7 @@ SkeletalGraphPlayback::Evaluation SkeletalGraphPlayback::Inspect() const
         value.Active = m_Active;
         value.SourceTime = m_Clocks[m_Active]->Time();
     }
+    value.MachineActive = m_Evaluated;
     if (m_Transition)
     {
         const auto edge = *m_Transition;

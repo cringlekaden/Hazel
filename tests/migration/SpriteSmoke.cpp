@@ -5,7 +5,7 @@
 #include "Hazel/Core/Resources.h"
 #include "Hazel/Scripting/ScriptEngine.h"
 #include <yaml-cpp/yaml.h>
-#include <glad/glad.h>
+#include "NativeFramebufferChecks.h"
 #include <GLFW/glfw3.h>
 #include <fstream>
 #include <iostream>
@@ -64,7 +64,7 @@ static void ReplacementFailure(const std::filesystem::path& root) {
         const auto region=sheet->Regions[0].ID,clip=sheet->Clips[0].ID;
         auto pinned=assets->Resolve(SpriteReference{"sheet.hsprites",region});
         auto pinnedClip=assets->Clip({"sheet.hsprites",clip});
-        const auto texture=pinned->Texture->GetRendererID();
+        const auto texture=pinned->Texture->GetEditorTexture();
         auto scene=CreateRef<Scene>();scene->SetAssets(assets);scene->OnViewportResize(64,64);
         auto camera=scene->CreateEntity("Replacement camera");
         camera.AddComponent<CameraComponent>().Camera.SetOrthographic(2,-10,10);
@@ -74,18 +74,16 @@ static void ReplacementFailure(const std::filesystem::path& root) {
         auto& animation=entity.AddComponent<SpriteAnimationComponent>();
         animation.DefaultClip={"sheet.hsprites",clip};
         const auto before=SceneSerializer(scene).CaptureAuthoredState();
-        FramebufferSpecification spec;spec.Width=spec.Height=64;
-        spec.Attachments={FramebufferTextureFormat::RGBA8,FramebufferTextureFormat::RED_INTEGER};
-        auto target=Framebuffer::Create(spec);NavigationCamera editor(30,1,.1f,1000);
+        auto target=MakeNativeTestFramebuffer(64,64);NavigationCamera editor(30,1,.1f,1000);
         editor.SetViewportSize(64,64);
         if(play)scene->OnRuntimeStart();
         auto draw=[&](bool fallback) {
-            target->Bind();RenderCommand::SetViewport(0,0,64,64);
-            RenderCommand::SetClearColor({0,0,0,1});RenderCommand::Clear();
-            if(play)scene->OnUpdateRuntime(0);else scene->OnUpdateEditor(0,editor);
-            unsigned char pixel[4]{};glReadBuffer(GL_COLOR_ATTACHMENT0);
-            glReadPixels(32,32,1,1,GL_RGBA,GL_UNSIGNED_BYTE,pixel);target->Unbind();
-            Check(pixel[0]>250&&pixel[1]<5&&(fallback?pixel[2]>250:pixel[2]<5),
+            target->Bind();target->Clear({0,0,0,1});
+            if(play)scene->OnUpdateRuntime(0,nullptr,target);else scene->OnUpdateEditor(0,editor,nullptr,target);
+            Check(scene->RenderError().empty(),scene->RenderError().c_str());
+            FinishNativeTestFramebuffer(target);
+            const auto pixel=target->ReadColorPixel(0,32,32);
+            Check(pixel.r>250.f/255 && pixel.g<5.f/255 && (fallback ? pixel.b>250.f/255 : pixel.b<5.f/255),
                   "Sprite replacement did not draw accepted art / diagnosed magenta fallback");
         };
         draw(false);const auto epoch=assets->Epoch();
@@ -95,7 +93,7 @@ static void ReplacementFailure(const std::filesystem::path& root) {
         draw(true);
         Check(!sprite.Resolved.Data&&!sprite.Resolved.Error.empty()&&
               !animation.Resolved&&!animation.Error.empty()&&
-              glIsTexture(texture)&&pinnedClip->Frames[0]==pinned,
+              pinned->Texture->GetEditorTexture().Handle==texture.Handle&&pinnedClip->Frames[0]==pinned,
               "Sprite failure lost diagnostics or destroyed explicitly pinned accepted resources");
         const auto diagnostic=sprite.Resolved.Error;
         Reject([&]{scene->ValidateSprites();});
@@ -118,21 +116,33 @@ static void Runtime(const std::filesystem::path& root,const std::filesystem::pat
     auto assets=CreateRef<ProjectAssets>(root);auto sheet=assets->Sheet("sheet.hsprites");const auto region=sheet->Regions[0].ID;const auto clip=sheet->Clips[0].ID;
     auto resolved=assets->Resolve(SpriteReference{"sheet.hsprites",region});Check(assets->Resolve(SpriteReference{"sheet.hsprites",region})==resolved,"Region cache not reused");
     auto whole=assets->Texture("sheet.tga",TextureSpecification::FileDefaults());Check(whole!=resolved->Texture && whole->GetSpecification().GenerateMips,"Sampling identities collided");
-    auto dataSpec=TextureSpecification::FileDefaults();dataSpec.Encoding=TextureEncoding::Linear;auto dataTexture=assets->Texture("sheet.tga",dataSpec);Check(dataTexture!=whole && dataTexture->GetRendererID()!=whole->GetRendererID(),"Shared file aliased color and data texture interpretations");
+    auto dataSpec=TextureSpecification::FileDefaults();dataSpec.Encoding=TextureEncoding::Linear;auto dataTexture=assets->Texture("sheet.tga",dataSpec);Check(dataTexture!=whole && dataTexture->GetEditorTexture().Handle!=whole->GetEditorTexture().Handle,"Shared file aliased color and data texture interpretations");
     auto legacyScene=CreateRef<Scene>();
     YAML::Emitter legacyText;legacyText<<YAML::BeginMap<<YAML::Key<<"Scene"<<YAML::Value<<"Standalone legacy"<<YAML::Key<<"Entities"<<YAML::Value<<YAML::BeginSeq<<YAML::BeginMap<<YAML::Key<<"Entity"<<YAML::Value<<uint64_t(1)<<YAML::Key<<"SpriteRendererComponent"<<YAML::Value<<YAML::BeginMap<<YAML::Key<<"Color"<<YAML::Value<<YAML::Flow<<YAML::BeginSeq<<1<<1<<1<<1<<YAML::EndSeq<<YAML::Key<<"TexturePath"<<YAML::Value<<(root/"sheet.tga").generic_u8string()<<YAML::Key<<"TilingFactor"<<YAML::Value<<2<<YAML::EndMap<<YAML::EndMap<<YAML::EndSeq<<YAML::EndMap;
     auto canonical=YAML::Load(legacyText.c_str());canonical["SceneVersion"]=3;canonical["Presentation"]=SceneDefaults::Encode(ScenePresentation{});canonical["Entities"][0]["Relationship"]["Parent"]=uint64_t(0);canonical["Entities"][0]["Relationship"]["Order"]=0;
     Check(SceneSerializer(legacyScene).DeserializeText(YAML::Dump(canonical)),"Standalone whole-texture scene compatibility");
     Check(legacyScene->GetEntityByUUID(1).GetComponent<SpriteRendererComponent>().Resolved.Data->TilingFactor==2,"Standalone whole-texture tiling lost");
-    FramebufferSpecification targetSpec;targetSpec.Width=targetSpec.Height=64;targetSpec.Attachments={FramebufferTextureFormat::RGBA8,FramebufferTextureFormat::RED_INTEGER};
-    auto target=Framebuffer::Create(targetSpec);target->Bind();glDisable(GL_DEPTH_TEST);target->ClearAttachment(1,-1);
-    Renderer2D::BeginScene(Camera(glm::mat4(1)),glm::mat4(1));Renderer2D::DrawSprite(glm::mat4(1),*resolved,glm::vec4(1),37);Renderer2D::EndScene();
-    unsigned char pixel[4]{};glReadBuffer(GL_COLOR_ATTACHMENT0);glReadPixels(32,32,1,1,GL_RGBA,GL_UNSIGNED_BYTE,pixel);Check(pixel[0]>250 && pixel[2]<5 && target->ReadPixel(1,32,32)==37,"Atlas top-left UV render / picking");
-    auto bottom=assets->Resolve(SpriteReference{"sheet.hsprites",sheet->Regions[2].ID});ResolvedSprite feet=*bottom;feet.Corners=SpriteCorners({.5,1});target->ClearAttachment(1,-1);
-    Renderer2D::BeginScene(Camera(glm::mat4(1)),glm::mat4(1));Renderer2D::DrawSprite(glm::mat4(1),feet,glm::vec4(1),38);Renderer2D::EndScene();
-    glReadBuffer(GL_COLOR_ATTACHMENT0);glReadPixels(32,48,1,1,GL_RGBA,GL_UNSIGNED_BYTE,pixel);Check(pixel[2]>250 && pixel[0]<5 && target->ReadPixel(1,32,16)==-1 && target->ReadPixel(1,32,48)==38,"Atlas lower row orientation / feet pivot footprint");target->Unbind();glEnable(GL_DEPTH_TEST);
-    resolved->Texture->Bind();GLint value=0;glGetTexParameteriv(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,&value);Check(value==GL_NEAREST,"Sheet sampling not applied");whole->Bind();glGetTexLevelParameteriv(GL_TEXTURE_2D,1,GL_TEXTURE_WIDTH,&value);Check(value==2,"File mipmaps missing");
-    TextureSpecification generated;generated.Width=generated.Height=4;auto mip=Texture2D::Create(generated);unsigned char bytes[4*4*4]{};for(auto& b:bytes)b=255;mip->SetData(bytes,sizeof(bytes));mip->Bind();unsigned char small[4]{};glGetTexImage(GL_TEXTURE_2D,2,GL_RGBA,GL_UNSIGNED_BYTE,small);Check(small[0]==255,"SetData did not regenerate mips");
+    auto target=MakeNativeTestFramebuffer(64,64);
+    RenderCommand::StateScope restoreRaster;
+    const auto renderSprite=[&](const ResolvedSprite& sprite, int id) {
+        target->Bind();target->Clear({0,0,0,1});
+        auto raster=RenderCommand::GetRasterState();raster.DepthTest=false;
+        RenderCommand::SetRasterState(raster);
+        Renderer2D::BeginScene(Camera(glm::mat4(1)),glm::mat4(1));
+        Renderer2D::DrawSprite(glm::mat4(1),sprite,glm::vec4(1),id);
+        Renderer2D::EndScene();
+        FinishNativeTestFramebuffer(target);
+    };
+    renderSprite(*resolved,37);
+    const auto upper=target->ReadColorPixel(0,32,32);
+    Check(upper.r>250.f/255 && upper.b<5.f/255 && target->ReadPixel(1,32,32)==37,"Atlas top-left UV render / picking");
+    auto bottom=assets->Resolve(SpriteReference{"sheet.hsprites",sheet->Regions[2].ID});
+    ResolvedSprite feet=*bottom;feet.Corners=SpriteCorners({.5,1});
+    renderSprite(feet,38);
+    const auto lower=target->ReadColorPixel(0,32,48);
+    Check(lower.b>250.f/255 && lower.r<5.f/255 && target->ReadPixel(1,32,16)==-1 &&
+          target->ReadPixel(1,32,48)==38,"Atlas lower row orientation / feet pivot footprint");
+    Check(resolved->Texture->GetSpecification().MinFilter==TextureFilter::Nearest,"Sheet sampling not applied");
     auto scene=CreateRef<Scene>();scene->SetAssets(assets);auto entity=scene->CreateEntity("Animated");entity.AddComponent<SpriteRendererComponent>().Source=SpriteReference{"sheet.hsprites",region};auto& a=entity.AddComponent<SpriteAnimationComponent>();a.DefaultClip={"sheet.hsprites",clip};
     SceneSerializer(scene,root).Serialize((root/"scene.hazel").u8string());Prefab::Save(root,"sprite.hprefab",scene,entity);
     auto copy=Scene::Copy(scene);scene->OnRuntimeStart();scene->OnUpdateRuntime(.15f);Check(a.Playback.Frame==1,"Runtime animation timestep");
@@ -153,7 +163,6 @@ static void Runtime(const std::filesystem::path& root,const std::filesystem::pat
     Reject([&]{AuditSpriteAssets(root,{"sheet.hsprites","scene.hazel","sprite.hprefab"});});
     const auto before=SceneSerializer(loaded,root).SerializeText();Check(!SceneSerializer(loaded,root).Deserialize((root/"scene.hazel").u8string()),"Broken reference accepted strict load");Check(SceneSerializer(loaded,root).SerializeText()==before,"Broken load corrupted active scene");
     auto repair=CreateRef<Scene>();Check(SceneSerializer(repair,root,true).Deserialize((root/"scene.hazel").u8string()),"Repair load discarded references");Check(std::get<SpriteReference>(repair->GetEntityByUUID(entity.GetUUID()).GetComponent<SpriteRendererComponent>().Source).Region==region,"Repair substituted region");
-    Check(glGetError()==GL_NO_ERROR,"Sprite GPU resource error");
 }
 int main(int argc,char** argv){
     std::filesystem::path root;

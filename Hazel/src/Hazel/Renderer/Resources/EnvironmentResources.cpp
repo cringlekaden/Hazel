@@ -1,10 +1,11 @@
 #include "hzpch.h"
 #include "Hazel/Renderer/Resources/EnvironmentResources.h"
-#include "Platform/OpenGL/OpenGLTextureCube.h"
 #include "Hazel/Renderer/Renderer.h"
 #include "Hazel/Renderer/Scene/ReflectionProbe.h"
 #include "Hazel/Core/Resources.h"
+#include <atomic>
 #include <cmath>
+#include <stdexcept>
 #ifdef HZ_PLATFORM_MACOS
 #include "Platform/macOS/Metal/MetalTexture.h"
 #include "Platform/macOS/Metal/MetalRendererAPI.h"
@@ -12,6 +13,10 @@
 #endif
 namespace Hazel
 {
+namespace
+{
+uint64_t NextStaticGeneration();
+}
 Ref<TextureCube> TextureCube::Create(const LightingImage &d)
 {
     d.Validate();
@@ -19,11 +24,10 @@ Ref<TextureCube> TextureCube::Create(const LightingImage &d)
         throw std::runtime_error("Cubemap requires six RGB faces");
 #ifdef HZ_PLATFORM_MACOS
     if (Renderer::GetAPI() == RendererAPI::API::Metal)
-        return CreateRef<MetalTextureCube>(static_cast<MetalRendererAPI&>(RenderCommand::Backend()).Device(), d);
+        return CreateRef<MetalTextureCube>(static_cast<MetalRendererAPI&>(RenderCommand::Backend()).Device(),
+                                           d, NextStaticGeneration(), MetalCubeSource::Static);
 #endif
-    if (Renderer::GetAPI() != RendererAPI::API::OpenGL)
-        throw std::runtime_error("Cubemap backend unavailable");
-    return CreateRef<OpenGLTextureCube>(d);
+    throw std::logic_error("Cube texture backend unavailable");
 }
 LightingImage ReadRuntimeBRDF()
 {
@@ -126,63 +130,80 @@ Ref<Texture2D> CreateMaterialEnergyAtlas(bool anisotropy, bool sheen)
     result->SetData(pixels.data(), uint32_t(pixels.size() * sizeof(float)));
     return result;
 }
+
+namespace
+{
+bool IsProbePair(const PreparedEnvironment &environment)
+{
+    return environment.Generation && !environment.GeneratedSky &&
+        environment.Specular.Kind == LightingImageKind::Specular &&
+        environment.Irradiance.Kind == LightingImageKind::Irradiance;
+}
+
+uint64_t NextStaticGeneration()
+{
+    // Asset generations are local to the prepared input. Give each set
+    // its own upload receipt, separate from the daylight sequence.
+    constexpr uint64_t first = uint64_t{1} << 63;
+    static std::atomic<uint64_t> next{first};
+    const auto generation = next.fetch_add(1, std::memory_order_relaxed);
+    if (generation < first)
+        throw std::overflow_error("Static lighting generation exhausted");
+    return generation;
+}
+} // namespace
+
 ReflectionProbeResources::ReflectionProbeResources(const PreparedEnvironment &environment)
+    : Generation(NextStaticGeneration()), AssetGeneration(environment.Generation),
+      Identity(environment.Identity), Artifacts(environment.Artifacts)
 {
     ValidateReflectionProbeEnvironment(environment);
+    if (!IsProbePair(environment))
+        throw std::invalid_argument("Invalid prepared reflection probe");
+#ifdef HZ_PLATFORM_MACOS
     if (Renderer::GetAPI() == RendererAPI::API::Metal)
     {
-        Specular = TextureCube::Create(environment.Specular);
-        Cosine = TextureCube::Create(environment.Irradiance);
+        auto device = static_cast<MetalRendererAPI&>(RenderCommand::Backend()).Device();
+        Specular = CreateRef<MetalTextureCube>(device, environment.Specular, Generation, MetalCubeSource::Probe);
+        Cosine = CreateRef<MetalTextureCube>(device, environment.Irradiance, Generation, MetalCubeSource::Probe);
+        return;
     }
+#endif
+    throw std::logic_error("Reflection probe backend unavailable");
 }
-size_t LightingCubeArray::Layout::Bytes() const
+
+bool ReflectionProbeResources::Matches(const PreparedEnvironment &environment) const
 {
-    size_t texels = 0;
-    for (unsigned mip = 0; mip < Levels; ++mip)
-    {
-        const auto side = Side >> mip;
-        texels += size_t(side) * side;
-    }
-    return texels * CubeCount * 6 * 4 * sizeof(float);
-}
-LightingCubeArray::Layout LightingCubeArray::Describe(const Images &images, LightingImageKind kind)
-{
-    Layout result;
-    result.Side = result.CubeCount = 1;
-    for (unsigned i = 0; i < images.size(); ++i)
-        if (const auto *image = images[i])
-        {
-            image->Validate();
-            if (image->Kind != kind || image->Faces() != 6)
-                throw std::runtime_error("Lighting cube array has an invalid image kind");
-            result.Side = std::max(result.Side, image->Side);
-            result.CubeCount = i + 1;
-        }
-    for (unsigned i = 0; i < images.size(); ++i)
-        if (const auto *image = images[i])
-        {
-            for (auto side = result.Side; side > image->Side; side >>= 1)
-                ++result.Mips[i];
-            result.Levels = std::max(result.Levels, result.Mips[i] + unsigned(image->Mips.size()));
-        }
-    return result;
-}
-LightingCubeArray::LightingCubeArray(const Images &images, Layout layout) : Texels(layout)
-{
-    if (Renderer::GetAPI() != RendererAPI::API::OpenGL)
-        throw std::logic_error("Lighting cube arrays are specific to OpenGL");
-    Texture = CreateRef<OpenGLTextureCube>(images, layout);
+    return Specular && Cosine && IsProbePair(environment) && AssetGeneration == environment.Generation &&
+        Identity == environment.Identity && Artifacts == environment.Artifacts;
 }
 
 EnvironmentResources::EnvironmentResources(const PreparedEnvironment &a)
+    : EnvironmentResources(a,nullptr) {}
+EnvironmentResources::EnvironmentResources(const PreparedEnvironment& a, Ref<Texture2D> sharedBRDF)
+    : Artifacts(a.Artifacts)
 {
-    Background = TextureCube::Create(a.Background);
-    if (Renderer::GetAPI() == RendererAPI::API::Metal)
-        Irradiance = TextureCube::Create(a.Irradiance);
-    Specular = TextureCube::Create(a.Specular);
-    a.BRDF.Validate();
-    if (a.BRDF.Kind != LightingImageKind::BRDF)
-        throw std::runtime_error("Expected BRDF data LUT");
+    if (a.Background.Kind!=LightingImageKind::Background || a.Irradiance.Kind!=LightingImageKind::Irradiance ||
+        a.Specular.Kind!=LightingImageKind::Specular || (a.GeneratedSky && !a.Generation))
+        throw std::invalid_argument("Invalid environment cube set");
+#ifdef HZ_PLATFORM_MACOS
+    if (Renderer::GetAPI()!=RendererAPI::API::Metal)
+        throw std::logic_error("Cube texture backend unavailable");
+    auto device=static_cast<MetalRendererAPI&>(RenderCommand::Backend()).Device();
+    const auto source=a.GeneratedSky ? MetalCubeSource::Daylight : MetalCubeSource::Static;
+    Generation=a.GeneratedSky ? a.Generation : NextStaticGeneration();
+    Background=CreateRef<MetalTextureCube>(device,a.Background,Generation,source);
+    Irradiance=CreateRef<MetalTextureCube>(device,a.Irradiance,Generation,source);
+    Specular=CreateRef<MetalTextureCube>(device,a.Specular,Generation,source);
+    if (a.GeneratedSky && sharedBRDF) { BRDF=std::move(sharedBRDF); return; }
+#else
+    throw std::logic_error("Cube texture backend unavailable");
+#endif
+    if (!a.GeneratedSky) {
+        a.BRDF.Validate();
+        if (a.BRDF.Kind != LightingImageKind::BRDF)
+            throw std::runtime_error("Expected BRDF data LUT");
+    }
     // Accepted environment A/B remains validated historical source data. Current
     // lighting uses the same engine-owned RuntimeBRDF_v2 for every environment.
     const auto runtime = ReadRuntimeBRDF();
@@ -195,5 +216,21 @@ EnvironmentResources::EnvironmentResources(const PreparedEnvironment &a)
     BRDF = Texture2D::Create(spec);
     const auto packed = PackBRDFTable(runtime);
     BRDF->SetData(packed.data(), uint32_t(packed.size() * sizeof(float)));
+}
+bool EnvironmentResources::Idle() const
+{
+    return Background.use_count()==1 && Irradiance.use_count()==1 && Specular.use_count()==1 &&
+        Background->Idle() && Irradiance->Idle() && Specular->Idle();
+}
+void EnvironmentResources::Upload(const PreparedEnvironment& sky)
+{
+    if (!sky.GeneratedSky || !sky.Generation || !Idle())
+        throw std::logic_error("Cannot overwrite a retained daylight set");
+    Generation=0; // Remains undiscoverable on partial failure.
+    Source.reset();
+    Background->Upload(sky.Background,sky.Generation);
+    Irradiance->Upload(sky.Irradiance,sky.Generation);
+    Specular->Upload(sky.Specular,sky.Generation);
+    Generation=sky.Generation;
 }
 } // namespace Hazel

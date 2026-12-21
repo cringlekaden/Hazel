@@ -48,6 +48,9 @@ project "Coral.Native"
     filter "system:macosx"
         defines { 'CORAL_DOTNET_RUNTIME_VERSION="' .. pins.runtime .. '"' }
         xcodebuildsettings { ["GCC_PREFIX_HEADER"] = native .. "/Source/CoralPCH.hpp" }
+    filter { "system:macosx", "configurations:Release" }
+        -- Keep the two Coral diagnostics using __FILE__ portable in the player.
+        buildoptions { '-ffile-prefix-map="' .. root .. '/=Hazel/"' }
     filter "system:linux"
         defines { "NETHOST_USE_AS_STATIC" }
     filter "system:windows"

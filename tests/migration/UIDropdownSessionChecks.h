@@ -27,7 +27,7 @@ static void UIDropdownSessionChecks(const Ref<Project> &project)
         Check(scene->FocusUI(210), "Managed dropdown trigger focus failed");
         sample.Keys[Key::Enter] = true;
         route();
-        scene->OnUpdateRuntime(0);
+        RunNativeSceneTick(scene, 0);
         Check(scene->IsUIDropdownOpen(200), "Production Accept did not open dropdown");
         sample.Keys.fill(false);
         route();
@@ -35,10 +35,10 @@ static void UIDropdownSessionChecks(const Ref<Project> &project)
         Check(scene->FocusUI(310), "Managed dropdown choice focus failed");
         sample.Keys[Key::Enter] = true;
         route();
-        scene->OnUpdateRuntime(0);
+        RunNativeSceneTick(scene, 0);
         sample.Keys.fill(false);
         route();
-        scene->OnUpdateRuntime(0);
+        RunNativeSceneTick(scene, 0);
         Check(owner->GetFieldValue<int>("Events") == 1 &&
                   owner->GetFieldValue<uint64_t>("Selected") == 310 &&
                   scene->GetUISelection(200) == 310 && !scene->IsUIDropdownOpen(200),
@@ -48,7 +48,7 @@ static void UIDropdownSessionChecks(const Ref<Project> &project)
         route();
         route();
         route(false);
-        scene->OnUpdateRuntime(0);
+        RunNativeSceneTick(scene, 0);
         Check(!scene->IsUIDropdownOpen(200) && scene->GetUISelection(200) == 310,
               "Input ownership loss did not dismiss coherently");
         session.Stop();

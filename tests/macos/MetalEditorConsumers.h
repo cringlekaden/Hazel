@@ -29,7 +29,7 @@ public:
     struct Sample { uint32_t Viewport; int X,Y; std::array<int,3> BGR; };
     struct Capture { std::shared_ptr<Hazel::MetalEditorCapture> Result; std::vector<Sample> Samples; };
     std::vector<Capture> Captures;
-    unsigned Frames = 0, FinalFrames = 900, CaptureStart = 30, GateAt = 0, CloseAt = 0;
+    unsigned Frames = 0, FinalFrames = 900, GateAt = 0, CloseAt = 0;
     bool Sampling = false;
     bool PendingShutdown = false;
     bool AbortUI = false;
@@ -139,7 +139,7 @@ public:
             Nearest->SetData(replacement,sizeof(replacement)); NearestReplaced=true;
             Check(!OldImageVersion.expired(),"Pending ImGui texture version released during replacement");
         }
-        const bool captured = FinalFrames == 100 || (Captures.size() >= 2 && Captures[1].Result->Serial != 0);
+        const bool captured = Captures.size() >= 2 && Captures[1].Result->Serial != 0;
         if (GateAt && captured && !RetirementResult) {
             // A compositor may still own one drawable in each three-buffer pool.
             // Fill the third allocator with production offscreen work rather than
@@ -213,9 +213,11 @@ public:
     void OnImGuiRender() override {
         using namespace Hazel;
         Sampling = false;
-        const bool requestCapture = FinalFrames == 100 ? Frames >= CaptureStart : GateAt != 0;
+        // Both lengths must capture the old texture while the queue is
+        // gated, before OnUpdate can replace it and release the gate.
+        const bool requestCapture = GateAt != 0;
         const bool afterReopen = CloseAt && Frames >= CloseAt+16 && ShowConsumers && !Release && Observer->Snapshot().EditorHosts == 4;
-        const size_t captureLimit = FinalFrames!=100 && NativePhase==6 && Frames>=850 ? 4 : (FinalFrames == 100 || afterReopen ? 3 : 2);
+        const size_t captureLimit = FinalFrames!=100 && NativePhase==6 && Frames>=850 ? 4 : (afterReopen ? 3 : 2);
         if (requestCapture && Captures.size() < captureLimit && (Captures.empty() || Captures.back().Result->Serial != 0)) {
             Captures.push_back({Backend().CaptureEditorFrameForTesting(),{}}); Sampling = true;
         } else if (!Captures.empty() && Captures.back().Result->Serial == 0) {
@@ -274,7 +276,7 @@ static int EditorConsumerProof(const std::filesystem::path& output, const std::f
     bool aborted=false;
     {
         Application application(specification);
-        auto layer = CreateScope<EditorConsumers>(); layer->FinalFrames = frames;layer->PendingShutdown=pendingShutdown;layer->AbortUI=abortUI;auto* lifecycle=layer.get(); if (frames == 100) layer->CaptureStart = 70;
+        auto layer = CreateScope<EditorConsumers>(); layer->FinalFrames = frames;layer->PendingShutdown=pendingShutdown;layer->AbortUI=abortUI;auto* lifecycle=layer.get();
         application.PushLayer(std::move(layer)); observer = Backend().Observe();
         application.SetBackgroundTick([lifecycle]{lifecycle->NativeTick();});
         try { application.Run(); }
@@ -293,5 +295,179 @@ static int EditorConsumerProof(const std::filesystem::path& output, const std::f
     if(pendingShutdown){Check(final.Submitted>=3 && final.PeakInFlight==3,"Pending shutdown did not exercise three slots");std::cout<<"PASS native editor pending shutdown: three gated production slots, all consumers/resources retired\n";return 0;}
     if (frames == 100) { std::cout << "PASS quick actual drawable pixel diagnostic (100 frames); extended lifecycle gates excluded\n"; return 0; }
     std::cout << "PASS production editor consumers: four hosts, shared producer, three gated slots, pending-window close/reopen, resize, docking, native minimize/restore/focus, 80 actual drawable sample checks and shutdown retirement\n";
+    return 0;
+}
+
+// Two equal-size scene packets and the UI share one mipmapped upload.
+// Deliberately lose one batch before encoding and one after encoding.
+class EditorGraphViews final : public Hazel::Layer {
+    std::array<Ref<Framebuffer>,2> Sources{}, Outputs{};
+    Ref<Texture2D> Shared;
+    EditorTexture First;
+    std::shared_ptr<const GPU::Receipt> Older;
+    std::shared_ptr<MetalEditorCapture> RetryCapture;
+    uint64_t Serial = 0, InitialWrites = 0;
+    unsigned Picks = 0, Tick = 0;
+    bool Replaced = false, UIUpload = false;
+    static constexpr int ID[2] = {-2000000003,2000000003};
+    Clock::time_point Start = Clock::now();
+
+    void Upload(uint32_t color) {
+        std::array<uint32_t,256> pixels;
+        pixels.fill(color);
+        Shared->SetData(pixels.data(),sizeof(pixels));
+    }
+public:
+    void OnAttach() override {
+        TextureSpecification image;
+        image.Width=image.Height=16;
+        image.GenerateMips=true;
+        image.MinFilter=TextureFilter::NearestMipmapNearest;
+        Shared=Texture2D::Create(image);
+        Upload(0xff3399ff);
+        Backend().EnableEditorReadbackForTesting();
+        RetryCapture=Backend().CaptureEditorFrameForTesting();
+        InitialWrites=Backend().GraphStats().MipWrites;
+        for (unsigned i=0;i<2;++i) {
+            FramebufferSpecification spec;
+            spec.Width=321;
+            spec.Height=183;
+            spec.Attachments={FramebufferTextureFormat::RGBA16F,FramebufferTextureFormat::RED_INTEGER,FramebufferTextureFormat::Depth};
+            Sources[i]=Framebuffer::CreateEditor(spec);
+            spec.Attachments={FramebufferTextureFormat::RGBA8};
+            Outputs[i]=Framebuffer::CreateEditor(spec);
+            Check(!Outputs[i]->GetEditorTexture().Handle,"Unwritten editor image");
+        }
+    }
+    void CheckTime() const { Check(Clock::now()-Start<std::chrono::seconds(30),"Editor graph timeout"); }
+    void OnUpdate(Timestep) override {
+        CheckTime();
+        ++Tick;
+        Serial=Backend().Observe()->Snapshot().Submitted;
+        if (Tick==1) Backend().SkipNextDrawableForTesting();
+        if (Tick==2 || Tick==3) {
+            Check(!Serial,"Abandoned editor batch reached queue");
+            Check(!RetryCapture->Serial && !RetryCapture->Completed && RetryCapture->Images.empty(),
+                "Abandoned editor capture exposed an unfinished image");
+            for (auto& output:Outputs) Check(!output->GetEditorTexture().Handle,"Dropped image still published");
+            Check(Backend().GraphStats().MipWrites==InitialWrites+(Tick==3),"Unexpected abandoned mip count");
+        }
+        if (Serial==1 || (Serial==2 && Older)) {
+            auto image=Outputs[0]->GetEditorTexture();
+            auto current=std::const_pointer_cast<MetalEditorExport>(
+                std::static_pointer_cast<const MetalEditorExport>(image.Owner));
+            Check(current && current->Submission && current->Submission->Serial==Serial,"Missing editor writer");
+            if (Serial==1) Older=current->Submission;
+            else {
+                std::swap(current->Submission,Older);
+                const bool stale=bool(Outputs[0]->GetEditorTexture().Handle);
+                std::swap(current->Submission,Older);
+                Older.reset();
+                Check(!stale && Outputs[0]->GetEditorTexture().Handle,"Stale editor receipt accepted");
+                std::cout<<"PASS editor stale receipt rejected and current export recovered\n";
+            }
+        }
+        if (Serial>=8 && !Replaced) {
+            First=Shared->GetEditorTexture();
+            Upload(0xffaa1122);
+            Check(First.Handle!=Shared->GetEditorTexture().Handle,"Live mip backing overwritten");
+            Replaced=true;
+        }
+        // Keep both committed outputs on screen without recording a new
+        // scene. Only the UI can write the new upload's mip chain here.
+        if (Serial>=48 && Serial<52) {
+            if (!UIUpload) {
+                Upload(0xff117744);
+                UIUpload=true;
+            }
+            if (Serial>48)
+                Check(Backend().GraphStats().MipWrites==InitialWrites+4,"Missing or repeated UI-only mip writer");
+            return;
+        }
+        for (unsigned i=0;i<2;++i) {
+            auto& source=Sources[i];
+            auto& output=Outputs[i];
+            const bool picking=Serial<16 || Serial>=24;
+            const auto width=Serial>=32 && Serial<40 ? 287u : 321u;
+            if (source->GetSpecification().Width!=width) {
+                source->Resize(width,183);
+                output->Resize(width+4,193);
+                Check(!output->GetEditorTexture().Handle && source->ReadEditorEntity(100,60)==-1,"Stale resized image");
+            }
+            const int id=source->ReadEditorEntity(150,91);
+            Check(id==-1 || (id==ID[i] && (Serial<=16 || Serial>24)),"Signed readback crossed views or reset");
+            if (id!=-1 && Serial>4 && Serial<16) {
+                Check(source->ReadFocusDepth(150,91)==.5f,"Focus plane did not follow picking");
+                ++Picks;
+            }
+            source->Bind();
+            source->ClearEditor({.25f,.04f,.015f,1});
+            source->ClearAttachment(1,-1);
+            if (Serial!=28) {
+                Renderer2D::BeginScene(glm::mat4(1));
+                Renderer2D::DrawQuad(glm::mat4(1),Shared,1,glm::vec4(1),ID[i]);
+                Renderer2D::EndScene();
+            }
+            source->Unbind();
+            source->RequestFocusDepth(picking);
+            source->EncodeOutput(output,picking);
+            if (Serial%3==0 && picking)
+                source->DrawEntityOutlineTo(output,ID[i],2,{1,.5f,0,1});
+        }
+        if (Tick==2) {
+            bool refused=false;
+            try { Sources[0]->DrawEntityOutlineTo(Outputs[1],ID[0],2,glm::vec4(1)); }
+            catch (const std::exception&) { refused=true; }
+            Check(refused,"Cross-view outline accepted");
+        }
+        if (Serial>=64) {
+            Check(RetryCapture->Serial==1 && RetryCapture->Completed && RetryCapture->Images.size()==1 &&
+                !RetryCapture->Images.front().BGRA.empty(),"Capture did not follow the first successful submission");
+            Check(Picks && UIUpload && Backend().GraphStats().MipWrites==InitialWrites+4,
+                "Expected one abandoned writer and one encoded writer per upload");
+            Application::Get().Close();
+        }
+    }
+    void OnImGuiRender() override {
+        auto* draw=ImGui::GetBackgroundDrawList();
+        if (Tick==2)
+            draw->AddCallback([](const ImDrawList*,const ImDrawCmd*) { throw std::runtime_error("editor retry"); },nullptr);
+        for (unsigned i=0;i<2;++i) {
+            auto image=Outputs[i]->GetEditorTexture();
+            Check(image.Handle!=0,"Missing pending editor export");
+            draw->AddImage(ImGuiLayer::Texture(image),{320.f*i,10},{320.f*i+310,190});
+        }
+        draw->AddImage(ImGuiLayer::Texture(Shared->GetEditorTexture()),{8,8},{12,12});
+        if (First.Handle) draw->AddImage(ImGuiLayer::Texture(First),{14,8},{18,12});
+    }
+};
+
+static int EditorGraphProof(const std::filesystem::path& output,const std::filesystem::path& resources) {
+    Log::Init();
+    auto spec=Specification(output);
+    spec.Name="Hazel editor graph";
+    spec.EnableImGui=true;
+    spec.RendererMode=RendererInitialization::Drawing;
+    spec.Resources.Root=resources;
+    std::shared_ptr<MetalProofObserver> observer;
+    {
+        Application app(spec);
+        observer=Backend().Observe();
+        auto layer=CreateScope<EditorGraphViews>();
+        app.SetBackgroundTick([test=layer.get()]{test->CheckTime();});
+        app.PushLayer(std::move(layer));
+        bool aborted=false;
+        try { app.Run(); }
+        catch (const std::runtime_error& error) {
+            if (std::string(error.what())!="editor retry") throw;
+            aborted=true;
+        }
+        Check(aborted && !observer->Snapshot().Submitted,"Missing editor abort");
+        app.Run();
+    }
+    const auto state=observer->Snapshot();
+    Check(!state.Errors && !state.InFlight && state.Submitted==state.Completed && state.CompletedPresented>=40 &&
+        !state.ResourceBytes && !state.AttachmentGenerations && !state.ImGuiResourceBytes,"Editor graph retirement");
+    std::cout<<"PASS editor graph skip, abort, shared mip retry, UI-only producer, signed picks, focus, resize and retirement\n";
     return 0;
 }

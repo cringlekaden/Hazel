@@ -1,0 +1,25 @@
+Version: 2
+PreparationRecipe: Hazel.EnvPrepare_v2.SolidAngleBalancedMIS.BilinearSource.Tail4
+Recipe: Hazel.IBL_v1.GGX-correlated-single.r045.E-pi.AB-NoV-r.cube-top
+Identity: a4bcbd72a607baa41770dbae25e7e885a6d942b5ee169287296b2ad2c8206432
+Generation: 2a74ed5335bf83f1
+IntentHash: a12a3f992387cc8920db7aeaab40478ef6e3d06c90c716439e473b282edd20b6
+SourceHash: 735f3dccf9dd568529178d58a27fdd9de451ecf1d6a760b049d4875b16d208e0
+Evaluation: stb_image-2.23-29b5d519a3eae19a0cf30a79e35e456a067b2f0279d27a5a9b3015c1d25b74d8/HDR-framing1-linearRec709D65-top
+Producer: macos/arm64/Release/Apple LLVM 21.0.0 (clang-2100.5.3.3)/IEEE754-precise-FP64-v1
+LUTIdentity: 5bc2788f539d1a2b6326f86ef8e5bdc4f21183e144fe5633ccab433839a9cfaf
+Outputs:
+  Background:
+    Path: Studio.henv.prepared/2a74ed5335bf83f1/Background.hlight
+    Hash: 33d040dc87958f027c6bf34f0450bd137b91a8786cf3c218d1c84a845593bff9
+  Irradiance:
+    Path: Studio.henv.prepared/2a74ed5335bf83f1/Irradiance.hlight
+    Hash: 5f4056fc0fea75f283fc37fb75f858d9b9cb7da35967361b5d14fb405f6714a3
+  Specular:
+    Path: Studio.henv.prepared/2a74ed5335bf83f1/Specular.hlight
+    Hash: 12d5b56d4ae68f3e177ca86737e7cce56d84dc49c57cac52e9bbd2c6da5fdc9a
+  BRDF:
+    Path: Prepared/BRDF/5bc2788f539d1a2b6326f86ef8e5bdc4f21183e144fe5633ccab433839a9cfaf/25726e8b48f40a1d.hlight
+    Hash: e992f5f8905d6d607e391bcfba71ac8e08abc83530322cf48988a1b254de0242
+Seconds: 0.94064875000000003
+PeakBytes: 16531456

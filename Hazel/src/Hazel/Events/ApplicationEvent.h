@@ -1,3 +1,4 @@
+// Modified in this independent fork of TheCherno/Hazel.
 #pragma once
 
 #include "Event.h"

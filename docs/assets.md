@@ -8,9 +8,18 @@ Keep artwork, scripts and scenes inside your project’s **Assets** folder. In *
 - Copy a glTF 2.0 file and its buffers and images together, preserving relative paths and case. A self-contained GLB is easier to move. Use metres for 3D models. Apply scale before rigging.
 - Double-click the model, check the destination and import it. Open the generated prefab and choose **Instantiate and Select**. For a dark model, check the scene’s [lighting](rendering.md).
 
-Hazel cooks geometry and textures into runtime files. Keep the entire import folder in source control. Move it as a unit. **Source details / Reimport** shows the source and lets you locate a missing file. If a new import fails, the last successful version stays usable.
+Hazel cooks geometry and textures into runtime files. Keep the entire import folder in source control. Move it as a unit.
 
 Use metallic-roughness materials and supply UVs for mapped surfaces. Check the import report for skipped optional extensions. Avoid Draco, embedded lights and cameras. Add lights and cameras in Hazelnut.
+
+## Reimport a changed model
+
+Reimport is manual. Save the model in your external tool, then right-click the imported asset in Content Browser and choose **Source details / Reimport**. Check **Accepted generation** and the two source paths.
+
+- **Reimport original project source** picks up edits to the original file in the project. Use **Locate project source** if it moved.
+- **Reimport owned source** reads the copy Hazel kept at import time. Edits to the original file are separate.
+
+If an update fails, inspect **View → Problems**. The last accepted model stays available with its existing materials and slot overrides. For an incompatible model, import into a new folder and compare both versions before replacing anything. Save any material edits in the material editor and save the scene to keep instance assignments.
 
 ## Prefabs
 

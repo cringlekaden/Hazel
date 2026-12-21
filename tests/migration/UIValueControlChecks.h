@@ -118,11 +118,11 @@ static void UIValueControlChecks(const std::filesystem::path &root)
     scene->RefreshUI();
     Check(scene->GetUISelection(200) == 202, "Disabled required selection did not fall back");
     scene->Reparent(b, canvas, TransformPolicy::KeepLocal);
-    scene->OnUpdateRuntime(0);
+    RunNativeSceneTick(scene, 0);
     scene->RefreshUI();
     Check(scene->GetUISelection(200) == 0, "Reparented option remained a valid required member");
     scene->Reparent(b, group, TransformPolicy::KeepLocal);
-    scene->OnUpdateRuntime(0);
+    RunNativeSceneTick(scene, 0);
     scene->RefreshUI();
     Check(scene->GetUISelection(200) == 202, "Required group did not recover eligible selection");
     group.GetComponent<UIRadioGroupComponent>().Required = false;
@@ -327,16 +327,12 @@ static void UIValueControlChecks(const std::filesystem::path &root)
     Check(scene->GetUIDiagnostics().ControlProblem.empty(), "Restored fill did not clear diagnostics");
     // Targeted GPU checks: composed indicator visibility and fill picking, no extra focus targets.
     auto target =
-        Framebuffer::Create({400,
-                             300,
-                             {{FramebufferTextureFormat::RGBA8, FramebufferTextureFormat::RED_INTEGER,
-                               FramebufferTextureFormat::Depth}}});
+        MakeNativeTestFramebuffer(400,300);
     auto draw = [&] {
         target->Bind();
-        RenderCommand::SetClearColor({0, 0, 0, 1});
-        RenderCommand::Clear();
-        target->ClearAttachment(1, -1);
-        scene->OnUpdateRuntime(0);
+        target->Clear({0,0,0,1});
+        scene->OnUpdateRuntime(0,nullptr,target);
+        FinishNativeTestFramebuffer(target);
     };
     scene->SetUIChecked(101, false);
     draw();
@@ -372,7 +368,6 @@ static void UIValueControlChecks(const std::filesystem::path &root)
     scene->RefreshUI();
     Check(scene->GetUIControlVisual(301, bounds, visible) && bounds.Position == glm::vec2(15, 247.5f),
           "Reverse vertical fill moved wrong edge");
-    target->Unbind();
     // Native initial mutations, source retirement, missing decoration diagnostics and recovery.
     accept(101);
     auto storedToggle = toggle.GetComponent<UIButtonComponent>();

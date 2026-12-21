@@ -2,6 +2,7 @@
 
 #include "SkeletalAnimation.h"
 #include "PoseGraph.h"
+#include "Hazel/Assets/AssetData.h"
 #include <array>
 #include <filesystem>
 #include <functional>
@@ -120,6 +121,8 @@ struct SkeletalGraph
     };
     std::optional<FootSettings> Feet;
     std::optional<PoseGraph> Poses;
+    // Provenance of the loaded file, never written or used for evaluation.
+    ContentDigest SourceDigest{};
     void Validate() const;
 };
 
@@ -175,6 +178,7 @@ public:
     void SetCharacterMotion(float speed, float resolvedSpeed, bool grounded, bool rising, bool jumped, bool landed);
     // Reports a cut when a zero-duration transition enters a new clip.
     bool Advance(double timestep, bool rootTiming = false, bool captureMarkers = false);
+    bool HasEvaluated() const { return m_Evaluated; }
     struct MarkerHit { unsigned State; size_t Marker; };
     const std::vector<MarkerHit>& MarkerHits() const { return m_MarkerHits; }
     bool MarkerOverflow() const { return m_MarkerOverflow; }
@@ -214,8 +218,18 @@ public:
         float Speed = 0, Weight = 0;
         std::string_view TransitionID{};
         bool Managed = false, CharacterDriven = false, Grounded = true;
+        bool MachineActive = false;
     };
     Evaluation Inspect() const;
+    // Last ordinary machine decision, indexed in the compiled (priority-sorted)
+    // graph. No speculative tests during fades or controller recovery.
+    struct RuleObservation
+    {
+        enum Result { Unknown, Inactive, Exit, Rejected, Chosen, Preempted } State = Unknown;
+        size_t Condition = 0;
+        std::string_view Winner{};
+    };
+    RuleObservation InspectRule(size_t compiledEdge) const;
     struct DirectionalEvaluation
     {
         std::string_view SampleA, SampleB;
@@ -273,7 +287,15 @@ private:
     void EmitMarkers(unsigned state, double after, double through);
     bool BeginTransition(unsigned destination, double fade, bool matchPhase);
     void AdvanceClips(double timestep, bool rootTiming, bool entered);
-    std::optional<size_t> SelectTransition(unsigned state) const;
+    struct Decision
+    {
+        std::optional<unsigned> Source;
+        std::optional<size_t> Winner;
+        // One byte per edge, allocated on reset. Only visited entries for
+        // Source, up to and excluding Winner, have meaning on this step.
+        std::vector<uint8_t> Rejection;
+    } m_Decision;
+    std::optional<size_t> SelectTransition(unsigned state, Decision* trace = nullptr) const;
     unsigned GroundedRecovery() const;
     std::shared_ptr<const CompiledSkeletalGraph> m_Graph;
     std::vector<std::unique_ptr<SkeletalPlayback>> m_Clocks;
@@ -294,6 +316,7 @@ private:
     std::vector<MarkerHit> m_MarkerHits;
     std::optional<DeliveredMarker> m_LastDelivery;
     bool m_EntryPending = true, m_CaptureMarkers = false, m_MarkerOverflow = false;
+    bool m_Evaluated = false;
     int m_Turn = 0;
     bool m_Managed = false;
     bool m_CharacterDriven = false, m_Grounded = true, m_Rising = false, m_Jumped = false, m_Landed = false;

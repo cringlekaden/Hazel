@@ -4,18 +4,13 @@ static void UIDropdownSceneChecks(const std::filesystem::path &directory)
     auto scene = DropdownFixture();
     scene->ValidateUI(false);
     auto authored = SceneSerializer(scene).CaptureAuthoredState();
-    auto target = Framebuffer::Create(
-        {400,
-         300,
-         {{FramebufferTextureFormat::RGBA8, FramebufferTextureFormat::RED_INTEGER,
-           FramebufferTextureFormat::Depth}}});
+    auto target = MakeNativeTestFramebuffer(400,300);
     auto draw = [&]
     {
         target->Bind();
-        RenderCommand::SetClearColor({0, 0, 0, 1});
-        RenderCommand::Clear();
-        target->ClearAttachment(1, -1);
-        scene->OnUpdateRuntime(0);
+        target->Clear({0,0,0,1});
+        scene->OnUpdateRuntime(0,nullptr,target);
+        FinishNativeTestFramebuffer(target);
     };
     scene->OnRuntimeStart();
     InputFrame f;
@@ -36,7 +31,6 @@ static void UIDropdownSceneChecks(const std::filesystem::path &directory)
     draw();
     Check(scene->GetUITextLayout(210) && scene->GetUITextLayout(210)->Source == "Choice 12",
           "Closed label did not consume authoritative group selection");
-    target->Unbind();
     auto open = [&]
     {
         Check(scene->RequestUIDropdown(200, true), "Dropdown open enqueue failed");
@@ -68,7 +62,6 @@ static void UIDropdownSceneChecks(const std::filesystem::path &directory)
     Check(center.y < 210 && target->ReadPixel(1, int(center.x), 300 - int(center.y)) ==
                                 int(uint32_t(scene->GetEntityByUUID(309))),
           "Popup painting/picking inherited invoking ScrollView clip");
-    target->Unbind();
     Action event;
     Check(!scene->ConsumeUIEvent(900, event), "Opening emitted a button/value event");
     // Shared production adapter: a fresh controller Accept chooses once,
@@ -204,7 +197,6 @@ static void UIDropdownSceneChecks(const std::filesystem::path &directory)
     draw();
     Check(scene->GetUITextLayout(210)->Source == "Updated label",
           "Native option label write left stale closed text");
-    target->Unbind();
     scene->OnRuntimeStop();
     SceneSerializer(scene).Serialize((directory / "dropdown.hazel").generic_u8string());
     auto loaded = CreateRef<Scene>();
@@ -311,7 +303,7 @@ static void UIDropdownSceneChecks(const std::filesystem::path &directory)
     choose(310);
     // The historical chosen ID need not stay alive after delivery admission.
     life->DestroyEntity(life->GetEntityByUUID(310));
-    life->OnUpdateRuntime(0);
+    RunNativeSceneTick(life, 0);
     Check(life->ConsumeUIEvent(900, event) && event.Selection == 310,
           "Accepted choice incorrectly depended on historical option lifetime");
     openLife();

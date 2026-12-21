@@ -1,3 +1,4 @@
+// Modified in this fork from TheCherno/Hazel 1feb705.
 #include "hzpch.h"
 #include <set>
 #include "Project.h"
@@ -77,14 +78,7 @@ namespace Hazel {
 	}
 
     Ref<Scene> Project::LoadScene(const std::filesystem::path& reference) const {
-        const auto root = GetAssetRoot();
-        if (!std::filesystem::is_directory(root)) throw std::runtime_error("Missing project asset root: " + root.generic_u8string());
-        const auto path = ResolveAssetPath(root, reference);
-        if (path.extension() != ".hazel") throw std::runtime_error("Scene must be a .hazel file: " + path.generic_u8string());
-        auto scene = CreateRef<Scene>();
-        if (!SceneSerializer(scene, root, false, GetAssets()).Deserialize(path.generic_u8string()))
-            throw std::runtime_error("Cannot load scene/assets: " + path.generic_u8string());
-        return scene;
+        return SceneSerializer::LoadProjectScene(*this, reference, SceneSerializer::Admission::Document);
     }
 
     std::vector<std::filesystem::path> Project::Discover(const std::filesystem::path& directory) {

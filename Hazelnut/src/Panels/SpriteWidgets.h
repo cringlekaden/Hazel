@@ -23,6 +23,7 @@ bool SpritePicker(const char *label, SpriteReference &value, SpritePickerState &
 bool ClipPicker(const char *label, AnimationReference &value, SpritePickerState &state,
                 const OpenAssetAction &open = {}, const CanEditAction &canEdit = {});
 void SpriteSourceEditor(SpriteRendererComponent &component, SpritePickerState &state,
-                        const OpenAssetAction &open = {}, const CanEditAction &canEdit = {});
+                        const OpenAssetAction &open = {}, const CanEditAction &canEdit = {},
+                        bool worldSprite = false);
 std::string SpriteDragText(const std::filesystem::path &sheet, SpriteID id);
 } // namespace Hazel

@@ -1,48 +1,44 @@
-[![Hazel](docs/brand/hero.svg)](docs/brand/README.md)
+# Hazel Alpha v2
 
-[![Windows x64 CI](https://github.com/cringlekaden/Hazel/actions/workflows/windows.yml/badge.svg?branch=master)](https://github.com/cringlekaden/Hazel/actions/workflows/windows.yml?query=branch%3Amaster)
-[![Linux x64 CI](https://github.com/cringlekaden/Hazel/actions/workflows/linux.yml/badge.svg?branch=master)](https://github.com/cringlekaden/Hazel/actions/workflows/linux.yml?query=branch%3Amaster)
-[![macOS ARM64 CI](https://github.com/cringlekaden/Hazel/actions/workflows/macos.yml/badge.svg?branch=master)](https://github.com/cringlekaden/Hazel/actions/workflows/macos.yml?query=branch%3Amaster)
-[![Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
+Hazel is a C++ engine for building 2D and 3D games with C# gameplay. **Hazelnut** is the scene editor. **Nutella** plays your exported game. Both use the same engine. This independent fork of [Yan Chernikov’s Hazel](https://github.com/TheCherno/Hazel) has no affiliation with the commercial Hazel product.
 
+**[What’s new](docs/releases/alpha-v2.md) · [Quickstart](docs/getting-started.md) · [Manual](docs/README.md) · [Examples](examples/README.md) · [Changelog](CHANGELOG.md)**
 
-Hazel is a C++ game engine for 2D and 3D games. Edit scenes in **Hazelnut**, write gameplay in **C#** and export a standalone game with **Nutella**.
+**0.2.0 build 2 · Apple Silicon · Metal 4 · Source only**
 
-**[Download Alpha v1 for Windows and Linux](https://github.com/cringlekaden/Hazel/releases/tag/v0.1.0-alpha) · [Quickstart](docs/getting-started.md) · [Manual](docs/README.md) · [Examples](examples/README.md)**
+Alpha v2 ships as a source prerelease. Build locally with macOS 27 or later, Metal 4, full Xcode with the macOS 27 SDK and Metal tools, Git and Python 3.9+ with pip. Exported games include their runtime. The Mac packages you build locally use ad-hoc signing.
 
-[![Evening light in Sponza, rendered in Nutella on Apple M4](docs/images/Sponza-Evening.png)](examples/Sponza/README.md)
+![Hazelnut shows a copper knot and round mirror between the scene hierarchy and camera properties, with an inset view and nine material previews.](docs/images/v2/workspace.png)
 
-[Explore Sponza](examples/Sponza/README.md) under three lighting setups. Optional local download. Scene by Frank Meinl and Anton Kaplanyan, Intel Sample Library (2022). [Add-on artists, exhibits and licenses](examples/Sponza/NOTICE.md)
+*Hazelnut on Apple Silicon. The selected camera previews its shot while the editor view shows the red sphere reflected in the mirror.*
 
-| [Platformer](examples/Platformer/README.md) | [Endless Runner](examples/EndlessRunner/README.md) |
-| --- | --- |
-| ![Jumping over a slime](docs/images/Platformer-Level1.png) | ![Clearing a street barrier](docs/images/EndlessRunner-Play.png) |
-| Build a Box2D course with sprite clips, prefabs and checkpoints. | Move between lanes with a Jolt controller and a skeletal animation graph. |
+## Try it
 
-## Hazelnut
-
-[![The scene hierarchy, viewport, properties and assets in Hazelnut](docs/images/Editor.png)](docs/editor-guide.md)
-
-- Import glTF models, edit physically based materials and bake reflections.
-- Animate sprites and characters. Inspect graph inputs during Play.
-- Build menus, play audio and save progress through the [C# API](docs/api.md).
-- [Export](docs/packaging.md) the saved game for your operating system.
-
-## Build from source
-
-Install the [prerequisites](docs/getting-started.md#prerequisites-installed-by-you). Use `python` on Windows.
+Start with the [Quickstart](docs/getting-started.md#prepare-the-source-build) to clone `v0.2.0-alpha` with **recursive submodules**. GitHub’s source ZIP omits required dependencies. If you already have that recursive checkout, run these commands from its root.
 
 ```sh
-git clone --branch master --recurse-submodules https://github.com/cringlekaden/Hazel.git
-cd Hazel
-python3 scripts/hazel.py setup --config Release
-python3 scripts/hazel.py run Hazelnut --config Release --no-restore
+python3 scripts/hazel.py setup --config Release &&
+  python3 scripts/hazel.py run Hazelnut --config Release --no-restore
 ```
 
-Choose **File → New Project** or [make your first game](docs/first-game.md).
+- **Make a game.** [Catch the square](docs/first-game.md) takes you from a blank script to a bouncing target and a high score. [Export it](docs/packaging.md) and move it to another folder.
+- **Light a shot.** Start a 3D Lit Scene. [Pilot the camera](docs/editor-guide.md#frame-a-scene-camera), move the sun, compare shadow edges and render a still with a physical lens.
+- **Read a running game.** Follow a level change in [Platformer](examples/Platformer/README.md) or trace a lane change from input to pose in [Endless Runner](examples/EndlessRunner/README.md).
 
-[Verify and install Alpha v1](docs/getting-started.md) on Windows or Linux. Apple Silicon on macOS 27+ uses Metal 4 where available. OpenGL 4.1 covers Mac compatibility, Windows x64 and Linux x86-64 with X11. [Platform limits](docs/platforms-and-dependencies.md)
+## From scene to screen
 
-This independent fork is based on [Yan Chernikov’s public Hazel engine](https://github.com/TheCherno/Hazel). It has no affiliation with the commercial Hazel product.
+![A copper knot stands on a fluted green plinth beside a round mirror reflecting a red sphere.](docs/images/v2/reference.jpg)
 
-[Apache 2.0](LICENSE) · [Third-party notices](docs/platforms-and-dependencies.md#licensing-and-provenance) · [Contributing](CONTRIBUTING.md)
+*Orbit, a lighting study rendered in Hazel at 512 samples per pixel. [Follow the shot from daylight to a finished still](docs/releases/alpha-v2.md#capture-a-reference-still).*
+
+| ![The Athlete shifts from idle into a run as the graph shows the transition halfway through.](docs/images/v2/live-transition.png) | ![The Athlete runs down the middle lane toward coins and a barrier between two parked cars.](docs/images/v2/city-run.png) |
+| --- | --- |
+| [Inspect a live crossfade](docs/animation.md#watch-the-graph-run) in a separate locomotion study. | [Run through the city](examples/EndlessRunner/README.md) in Endless Runner. Scripted gameplay capture. |
+
+Orbit and the animation study illustrate the tools. The source includes two starters and the two games linked above.
+
+## Platforms and source
+
+Alpha v2 retires OpenGL. Windows and Linux graphics are unavailable in this version. For the previous Windows and Linux downloads and their original instructions, see [Alpha v1](https://github.com/cringlekaden/Hazel/releases/tag/v0.1.0-alpha). Back up projects and saves before [upgrading](docs/getting-started.md#opening-older-projects).
+
+[Engine development](docs/development.md) · [Contributing](CONTRIBUTING.md) · [Platform limits and third-party notices](docs/platforms-and-dependencies.md) · [Apache 2.0](LICENSE)

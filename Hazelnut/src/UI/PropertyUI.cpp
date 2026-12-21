@@ -4,6 +4,7 @@
 #include "Authoring/EditorBrand.h"
 #include <algorithm>
 #include <cstdio>
+#include <cmath>
 #include <cstring>
 #include <misc/cpp/imgui_stdlib.h>
 #include <imgui_internal.h>
@@ -79,6 +80,22 @@ void WrapButton(const char *label)
         right)
         ImGui::SameLine();
 }
+// ImGui keeps each table ID for the lifetime of its context, even without saved
+// settings. Reuse layout slots up to the busiest frame in this window. Store the
+// cursors on the window so detached windows and nested rows have distinct slots.
+static ImGuiID NextRowLayout(bool stacked)
+{
+    auto *window = ImGui::GetCurrentWindow();
+    auto &storage = window->StateStorage;
+    const ImGuiID stamp = ImHashStr("##property-frame", 0, window->ID);
+    const ImGuiID cursor = ImHashStr("##property-count", 0, window->ID);
+    const int frame = ImGui::GetFrameCount();
+    const int index = storage.GetInt(stamp, -1) == frame ? storage.GetInt(cursor) : 0;
+    storage.SetInt(stamp, frame);
+    storage.SetInt(cursor, index + 1);
+    const ImGuiID layout = ImHashStr(stacked ? "##property-stack" : "##property-pair", 0, window->ID);
+    return ImHashData(&index, sizeof(index), layout);
+}
 Row::Row(const char *key, const char *label, Options options) : m_Options(options), m_Label(label)
 {
     // Hover help adds meaning; visible labels already identify the property.
@@ -86,21 +103,28 @@ Row::Row(const char *key, const char *label, Options options) : m_Options(option
         m_Options.Help = nullptr;
     ImGui::PushID(key);
     const float width = ImGui::GetContentRegionAvail().x, font = ImGui::GetFontSize();
-    m_Table = ImGui::BeginTable("##property", 2,
+    const float labelWidth = std::min(std::clamp(width * (width < font*18 ? .29f : .35f), font * 4.5f, font * 12.f),
+                                      std::max(font * 3.f, width * .45f));
+    const bool stack=options.MinimumFieldWidth>0 &&
+        (width < labelWidth+options.MinimumFieldWidth+4*ImGui::GetStyle().CellPadding.x ||
+         ImGui::CalcTextSize(label).x > labelWidth);
+    const ImGuiID row = ImGui::GetID("##property");
+    m_Table = !options.FieldOnly && ImGui::BeginTableEx("##property", NextRowLayout(stack), stack ? 1 : 2,
                                 ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_NoSavedSettings);
     if (m_Table)
     {
-        const float labelWidth = std::min(std::clamp(width * (width < font*18 ? .29f : .35f), font * 4.5f, font * 12.f),
-                                          std::max(font * 3.f, width * .45f));
-        ImGui::TableSetupColumn("Label", ImGuiTableColumnFlags_WidthFixed, labelWidth);
+        if (!stack) ImGui::TableSetupColumn("Label", ImGuiTableColumnFlags_WidthFixed, labelWidth);
         // Explicit weight avoids content-derived 0/0 sizing on a newly appearing row.
-        ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch, 1.f);
+        // Bind controls and popups to the original document, entity and field,
+        // independently of layout order, visibility and column count.
+        ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch, 1.f, row);
+        ImGui::PushOverrideID(row);
         ImGui::TableNextRow();
         ImGui::TableSetColumnIndex(0);
         ImGui::AlignTextToFramePadding();
         ImGui::TextWrapped("%s", label);
         Help(m_Options.Help);
-        ImGui::TableSetColumnIndex(1);
+        if (!stack) ImGui::TableSetColumnIndex(1);
     }
     ImGui::BeginDisabled(options.DisabledReason && *options.DisabledReason);
     Width();
@@ -116,7 +140,10 @@ Row::~Row()
         ImGui::PopStyleColor();
     }
     if (m_Table)
+    {
+        ImGui::PopID();
         ImGui::EndTable();
+    }
     ImGui::PopID();
 }
 EditResult Row::Result(bool changed, bool immediate) const
@@ -163,6 +190,35 @@ EditResult DragFloat(const char *key, const char *label, float &value, float spe
     row.Width(reset);
     auto result = row.Result(ImGui::DragFloat("##value", &value, speed, minimum, maximum, format));
     return ResetResult(row, result, value, reset);
+}
+EditResult FloatRange(const char* key, const char* firstLabel, float& first, const char* secondLabel,
+                      float& second, float speed, const float* defaults, Options options)
+{
+    const auto& style=ImGui::GetStyle();
+    const float reset=defaults ? Icons::ButtonSize()+style.ItemSpacing.x : 0.f;
+    options.MinimumFieldWidth=ImGui::CalcTextSize("-1.23456789e+38").x+style.FramePadding.x*2+reset;
+    if (!options.Help) options.Help="Drag or Ctrl-click to type. Escape cancels the edit.";
+    ImGui::PushID(key);
+    const auto field=[&](const char* id, const char* name, float& value, const float* original) {
+        Row row(id,name,options);
+        row.Width(original!=nullptr);
+        float next=value;
+        const auto widget=ImGui::GetID("##value");
+        const bool cancelled=ImGui::GetActiveID()==widget && ImGui::IsKeyPressed(ImGuiKey_Escape,false);
+        if (cancelled) ImGui::ClearActiveID();
+        const bool edited=ImGui::DragFloat("##value",&next,speed,0,0,"%.9g",ImGuiSliderFlags_NoRoundToFormat);
+        const bool changed=edited && !cancelled && std::isfinite(next) && value!=next;
+        if (changed) value=next;
+        auto result=row.Result(changed);
+        if (edited && !std::isfinite(next)) Validation("Enter a finite value.");
+        result=ResetResult(row,result,value,original);
+        if (original && ImGui::IsItemFocused()) ImGui::SetTooltip("Reset %s to default",name);
+        return result;
+    };
+    const auto low=field("low",firstLabel,first,defaults);
+    const auto high=field("high",secondLabel,second,defaults ? defaults+1 : nullptr);
+    ImGui::PopID();
+    return {low.Changed || high.Changed, low.Committed || high.Committed, low.ResetRequested || high.ResetRequested};
 }
 EditResult DragInt(const char *key, const char *label, int &value, float speed, int minimum, int maximum,
                    const int *reset, Options options)

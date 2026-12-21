@@ -4,12 +4,75 @@
 #include "Hazel/Utils/Process.h"
 #include "Hazel/Core/BuildIdentity.h"
 #include "Hazel/Core/FileSystem.h"
+#include <fstream>
+#include <yaml-cpp/yaml.h>
 #include <random>
 #include <algorithm>
 #include <iomanip>
 #include <sstream>
 namespace Hazel
 {
+std::shared_ptr<const BuildReview> BuildReview::Load(const std::filesystem::path &file)
+{
+    std::ifstream input(file, std::ios::binary);
+    const auto plan = YAML::Load(input);
+    if (plan["version"].as<int>() != 1)
+        throw std::runtime_error("Unsupported export plan. Install matching authoring tools.");
+    auto result = std::make_shared<BuildReview>();
+    result->ID = plan["id"].as<std::string>();
+    result->Legacy = plan["legacy"].as<bool>();
+    result->Saved = plan["saved"].as<bool>();
+    result->Blockers = plan["blockers"].as<std::vector<std::string>>();
+    if (!plan["files"].IsSequence() || !plan["removed"].IsSequence() || !plan["excluded"].IsSequence() ||
+        (result->Blockers.empty() && (result->ID.size() != 64 || !plan["files"].size())))
+        throw std::runtime_error("Incomplete export review. Refresh with matching authoring tools.");
+    for (const auto &item : plan["include"]) result->Include.insert(item.as<std::string>());
+    for (const auto &item : plan["exclude"]) result->Exclude.insert(item.as<std::string>());
+    for (const auto &item : plan["files"])
+    {
+        File entry;
+        entry.Source = item["source"].as<std::string>();
+        entry.Root = item["root"].as<std::string>();
+        entry.Destination = item["destination"].as<std::string>();
+        entry.Reason = item["reason"].as<std::string>();
+        entry.Kind = item["kind"].as<std::string>();
+        entry.Change = item["change"].as<std::string>("");
+        entry.Digest = item["sha256"].as<std::string>("");
+        entry.Bytes = item["size"].as<uint64_t>();
+        result->Bytes += entry.Bytes;
+        result->Added += entry.Change == "added";
+        result->Changed += entry.Change == "changed";
+        ++result->Included;
+        result->Files.push_back(std::move(entry));
+    }
+    // Surface the creator's files first. Preserve canonical order inside each
+    // group, and keep display order independent of the planner's identity.
+    std::stable_partition(result->Files.begin(), result->Files.end(), [](const auto &file) {
+        return file.Root == "project" || file.Kind == "extra";
+    });
+    for (const auto &item : plan["excluded"])
+    {
+        File entry;
+        entry.Source = item["source"].as<std::string>();
+        entry.Reason = item["reason"].as<std::string>();
+        if (entry.Reason == "Legacy project README") entry.Reason = "Project README";
+        entry.Ambiguous = item["ambiguous"].as<bool>();
+        entry.Kind = entry.Ambiguous ? "decide" : "excluded";
+        result->Ambiguous += entry.Ambiguous;
+        result->Files.push_back(std::move(entry));
+    }
+    for (const auto &item : plan["removed"])
+    {
+        File entry;
+        entry.Destination = item.as<std::string>();
+        entry.Change = entry.Kind = "removed";
+        entry.Reason = "Absent from the proposed game. Check dynamic loads before saving.";
+        ++result->Removed;
+        result->Files.push_back(std::move(entry));
+    }
+    return result;
+}
+
 namespace
 {
 std::atomic<uint64_t> NextOperation{1};
@@ -26,6 +89,8 @@ spdlog::level::level_enum Severity(const std::string &text)
 }
 std::filesystem::path Artifact(const ToolRequest &request)
 {
+    if (request.Review != ReviewAction::None)
+        return {};
     if (!request.Artifact.empty())
         return request.Artifact;
     for (size_t index = 0; index + 1 < request.Arguments.size(); ++index)
@@ -36,18 +101,56 @@ std::filesystem::path Artifact(const ToolRequest &request)
 struct ExportStage
 {
     std::filesystem::path Path;
+    std::filesystem::path Reserve(const std::filesystem::path &folder)
+    {
+        std::filesystem::create_directories(folder);
+        std::random_device random;
+        const auto temporary = std::filesystem::canonical(folder) /
+            (".hazel-export-" + std::to_string(random()) + "-" + std::to_string(random()));
+        if (!std::filesystem::create_directory(temporary))
+            throw std::runtime_error("Couldn't reserve a private export directory.");
+        Path = temporary;
+        std::filesystem::permissions(Path, std::filesystem::perms::owner_all);
+        return Path;
+    }
     ~ExportStage()
     {
         if (!Path.empty())
         {
             std::error_code error;
-            std::filesystem::remove_all(Path, error);
+            if (std::filesystem::canonical(Path, error) == Path)
+                std::filesystem::remove_all(Path, error);
         }
     }
 };
 bool Occupied(const std::filesystem::path &path)
 {
     return std::filesystem::exists(std::filesystem::symlink_status(path));
+}
+std::filesystem::path Sidecar(std::filesystem::path archive)
+{
+    return archive += ".sha256";
+}
+std::filesystem::path CheckDestination(const ToolRequest &request)
+{
+    const auto folder = request.Artifact.parent_path();
+    if (!folder.is_absolute() || request.Artifact.filename().empty())
+        throw std::runtime_error("Choose an absolute package destination.");
+    std::filesystem::path path;
+    for (const auto &part : folder)
+    {
+        path /= part;
+#ifdef HZ_PLATFORM_MACOS
+        if (path == "/var" || path == "/tmp") continue; // OS aliases for private temporary folders
+#endif
+        if (part == ".." || std::filesystem::is_symlink(std::filesystem::symlink_status(path)))
+            throw std::runtime_error("Choose an export folder without links or parent traversal.");
+    }
+    const auto resolved = std::filesystem::weakly_canonical(folder);
+    const auto relative = resolved.lexically_relative(std::filesystem::canonical(request.Project.parent_path()));
+    if (!relative.empty() && *relative.begin() != "..")
+        throw std::runtime_error("Choose a folder outside the project.");
+    return resolved;
 }
 
 } // namespace
@@ -115,20 +218,28 @@ bool ProjectTools::Cancelling() const
 {
     return m_State && (m_State->Cancelled || m_State->ExportCancel == ExportCancellation::Requested);
 }
-void ProjectTools::Finish(ToolReport &report)
+void ProjectTools::Finish(const ToolReport &report)
 {
     if (!m_Console)
         return;
     m_Console->Finish(report.Operation, report.Outcome, report.ExitCode, report.Output,
-                      report.Success ? Artifact(report.Request).generic_u8string() : std::string{});
+                      report.Success ? Artifact(report.Request).generic_u8string() : std::string{},
+                      report.ActivationFailed);
     m_Console->Append(ConsoleSource::Tool,
                       report.Success                              ? spdlog::level::info
                       : report.Outcome == ToolOutcome::Superseded ? spdlog::level::warn
                                                                   : spdlog::level::err,
-                      report.Request.Label + " process: " + ConsoleModel::OutcomeName(report.Outcome),
+                      report.ActivationFailed ? "Build finished · activation failed. See the result for details." :
+                      report.Request.Label + ": " + ConsoleModel::OutcomeName(report.Outcome),
                       report.Operation);
 }
 bool ProjectTools::Poll(ToolReport &report, const ToolOwner *owner)
+{
+    if (!Collect(report, owner)) return false;
+    Finish(report);
+    return true;
+}
+bool ProjectTools::Collect(ToolReport &report, const ToolOwner *owner)
 {
     if (!m_Job.valid() || m_Job.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
         return false;
@@ -142,10 +253,16 @@ bool ProjectTools::Poll(ToolReport &report, const ToolOwner *owner)
     {
         report.Success = false;
         report.Outcome = ToolOutcome::Superseded;
+        report.Review.reset();
         report.Output += "\nThe project/session changed. No editor follow-up was applied; inspect the "
                          "original project snapshot.";
     }
-    Finish(report);
+    else if (report.Success && report.Request.Completion == ToolCompletion::ReloadScripts && m_State->Cancelled)
+    {
+        report.Success = false;
+        report.Outcome = ToolOutcome::Cancelled;
+        report.Output += "\nCancelled before activation.";
+    }
     return true;
 }
 void ProjectTools::Shutdown()
@@ -156,6 +273,12 @@ void ProjectTools::Shutdown()
     Cancel();
     auto report = m_Job.get();
     // Teardown consumes completion data without executing any editor actions.
+    if (report.Success && report.Request.Completion != ToolCompletion::None)
+    {
+        report.Success = false;
+        report.Outcome = ToolOutcome::Cancelled;
+        report.Output += "\nEditor closed before follow-up.";
+    }
     Finish(report);
     m_State.reset();
 }
@@ -246,16 +369,17 @@ ToolReport ProjectTools::Work(const ToolRequest &request, const std::shared_ptr<
             return report;
         }
         ExportStage exportStage;
-        if (request.Setup == SetupOperation::Export)
+        const bool reviewing = request.Review != ReviewAction::None;
+        const bool packaging = request.Setup == SetupOperation::Export && !reviewing;
+        std::filesystem::path destination, reviewPath;
+        if (packaging)
         {
             stage("Checking package destination");
-            const auto folder = request.Artifact.parent_path();
-            if (!folder.is_absolute() || request.Artifact.filename().empty())
-                throw std::runtime_error("Choose an absolute package destination.");
-            if (Occupied(request.Artifact))
+            destination = CheckDestination(request);
+            if (Occupied(request.Artifact) || Occupied(Sidecar(request.Artifact)))
             {
                 report.Recovery = ToolRecovery::ChangeDestination;
-                throw std::runtime_error("A file or folder already exists at " + request.Artifact.generic_u8string());
+                throw std::runtime_error("Package or checksum already exists at " + request.Artifact.generic_u8string());
             }
         }
         stage("Finding matching build tools");
@@ -272,7 +396,7 @@ ToolReport ProjectTools::Work(const ToolRequest &request, const std::shared_ptr<
             report.Recovery = request.AutomaticSDK ? ToolRecovery::InstallTools : ToolRecovery::AutomaticSDK;
             throw std::runtime_error(std::string("Tools ") + sdk.Status() + ": " + sdk.Diagnostic);
         }
-        if (request.Setup == SetupOperation::Export && sdk.Installed)
+        if (packaging || request.Review == ReviewAction::Refresh)
             state->ExportCancel = ExportCancellation::Available;
         stage("Checking the interpreter");
         report.Python = Toolchain::DiscoverPython(
@@ -310,21 +434,21 @@ ToolReport ProjectTools::Work(const ToolRequest &request, const std::shared_ptr<
             args.push_back(request.Cache.generic_u8string());
         }
         args.insert(args.end(), request.Arguments.begin(), request.Arguments.end());
-        if (request.Setup == SetupOperation::Export)
+        if (reviewing)
+        {
+            reviewPath = exportStage.Reserve(request.Cache) / "review.json";
+            args.insert(args.end(), {"--review", reviewPath.generic_u8string()});
+        }
+        else if (packaging)
         {
             stage("Preparing the package destination");
-            const auto folder = request.Artifact.parent_path();
-            std::filesystem::create_directories(folder);
-            std::random_device random;
-            const auto temporary = folder / (".hazel-export-" + std::to_string(random()) + "-" + std::to_string(random()));
-            if (!std::filesystem::create_directory(temporary))
-                throw std::runtime_error("Couldn't reserve a private export directory.");
-            exportStage.Path = temporary;
+            const auto temporary = exportStage.Reserve(destination);
             for (size_t i = 0; i + 1 < args.size(); ++i)
                 if (args[i] == "--output")
                     args[i + 1] = temporary.generic_u8string();
         }
-        stage(request.Setup == SetupOperation::BuildScripts ? "Starting script build" :
+        stage(reviewing ? "Reviewing saved inputs" :
+              request.Setup == SetupOperation::BuildScripts ? "Starting script build" :
               request.Setup == SetupOperation::Export ? "Starting export" : "Running " + request.Arguments.front());
         const auto result = Process::RunStreams(report.Python.Executable, args, sdk.Root,
                                                 std::chrono::minutes(60), {chunks, cancelled});
@@ -348,21 +472,40 @@ ToolReport ProjectTools::Work(const ToolRequest &request, const std::shared_ptr<
             report.Output += "\nTool exceeded its 60 minute limit; owned process tree terminated.";
         if (report.Outcome == ToolOutcome::Cancelled)
             report.Output += "\nCancelled. The owned export stage was discarded if one was created.";
-        if (report.Success && request.Setup == SetupOperation::Export)
+        if (report.Success && reviewing)
+        {
+            stage("Reading the build review");
+            report.Review = BuildReview::Load(reviewPath);
+        }
+        if (report.Success && packaging)
         {
             report.Success = false;
             report.Outcome = ToolOutcome::Failed;
             stage("Publishing the game archive");
             const auto archive = exportStage.Path / request.Artifact.filename();
-            if (!std::filesystem::is_regular_file(archive) || std::filesystem::file_size(archive) == 0)
-                throw std::runtime_error("Packager did not produce the expected archive: " + archive.generic_u8string());
+            if (destination != CheckDestination(request) ||
+                std::filesystem::canonical(exportStage.Path) != exportStage.Path)
+                throw std::runtime_error("Destination changed while exporting. Check the folder and retry.");
+            const auto checksum = Sidecar(archive), target = Sidecar(request.Artifact);
+            for (const auto &file : {archive, checksum})
+                if (!std::filesystem::is_regular_file(std::filesystem::symlink_status(file)) ||
+                    std::filesystem::file_size(file) == 0)
+                    throw std::runtime_error("Packager did not produce " + file.generic_u8string());
+            // Retain the staged checksum as an identity witness until archive
+            // publication succeeds. Never roll back a competing writer's file.
+            bool linked = false;
             try
             {
+                std::filesystem::create_hard_link(checksum, target);
+                linked = true;
                 FileSystem::PublishFileNew(archive, request.Artifact);
             }
             catch (...)
             {
-                if (Occupied(request.Artifact)) report.Recovery = ToolRecovery::ChangeDestination;
+                std::error_code error;
+                if (linked && std::filesystem::equivalent(checksum, target, error))
+                    std::filesystem::remove(target, error);
+                if (Occupied(request.Artifact) || Occupied(target)) report.Recovery = ToolRecovery::ChangeDestination;
                 throw;
             }
             report.Success = true;
@@ -376,6 +519,8 @@ ToolReport ProjectTools::Work(const ToolRequest &request, const std::shared_ptr<
     }
     catch (const std::exception &error)
     {
+        report.Success = false;
+        report.Outcome = ToolOutcome::Failed;
         report.Output += error.what();
         publish(ConsoleSource::Tool, spdlog::level::err, error.what());
     }

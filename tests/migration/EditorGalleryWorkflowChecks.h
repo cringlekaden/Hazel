@@ -68,7 +68,7 @@ void GalleryWorkflow()
             Check(MaterialPreview::Request(assets,inherited,2).Image.Handle==left.Image.Handle,"Warm preview missed");
         std::cout<<"Gallery warm request us: "<<std::chrono::duration<double,std::micro>(std::chrono::steady_clock::now()-start).count()/1000<<'\n';
         auto table=hash("##property",hash("material",seed));
-        auto* row=ImGui::TableFindByID(table);
+        auto* row=WorkflowPropertyRow(properties,table);
         if(!row || row->LastFrameActive!=ImGui::GetFrameCount() ||
            std::abs(ImGui::ScrollToRectEx(properties,row->OuterRect,ImGuiScrollFlags_KeepVisibleEdgeY).y)>1.f) return;
         if(ActivateWorkflowItem(properties,hash("###value",table))) ++m_GalleryStep;
@@ -88,7 +88,7 @@ void GalleryWorkflow()
     else if(m_GalleryStep==2)
     {
         Check(mesh.Materials.count(slot.ID) && mesh.Materials.at(slot.ID)==amber,"Wrong illustrated choice");
-        if(ActivateWorkflowItem(properties,hash("Edit Material",seed))) ++m_GalleryStep;
+        if(ActivateWorkflowItem(properties,hash("Edit shared",seed))) ++m_GalleryStep;
     }
     else if(m_GalleryStep==3 && a.m_Materials.HasDocument())
     {
@@ -125,7 +125,7 @@ void GalleryWorkflow()
         ImGui::SetWindowFocus("Properties");
         if(a.m_Materials.HasDocument() || !properties->DockTabIsVisible) return;
         // Scrolling the adjacent picker row into view also exposes the reset action above it.
-        auto* table=ImGui::TableFindByID(hash("##property",hash("material",seed)));
+        auto* table=WorkflowPropertyRow(properties,hash("##property",hash("material",seed)));
         if(!table || table->LastFrameActive!=ImGui::GetFrameCount()) return;
         if(std::abs(ImGui::ScrollToRectEx(properties,table->OuterRect,ImGuiScrollFlags_KeepVisibleEdgeY).y)>1.f) return;
         if(ActivateWorkflowItem(properties,hash("Restore inheritance",seed))) ++m_GalleryStep;

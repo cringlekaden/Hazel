@@ -1,4 +1,6 @@
 #include "SkeletalGraphPanel.h"
+#include "GraphUI.h"
+#include "Hazel/Assets/ProjectAssets.h"
 #include <imgui_node_editor.h>
 #include <imgui_internal.h>
 #include "Hazel/Debug/Instrumentor.h"
@@ -23,47 +25,12 @@ uintptr_t SkeletalGraphPanel::CanvasID(char kind, std::string_view id)
 
 void SkeletalGraphPanel::RefreshTransitionLanes()
 {
-    // Register a document batch in canonical order, including pins that may
-    // become parallel lanes later. Retain prior assignments through history.
-    std::vector<std::string_view> states, edges;
-    for (const auto& state : m_Draft.States) states.push_back(state.ID);
-    for (const auto& edge : m_Draft.Transitions) edges.push_back(edge.ID);
-    std::sort(states.begin(),states.end());
-    std::sort(edges.begin(),edges.end());
-    for (const auto id : states)
-        for (char kind : {'n','i','o','r','t'}) CanvasID(kind,id);
-    for (const auto id : edges)
-        for (char kind : {'e','p'}) CanvasID(kind,id);
-    m_ParallelEdges.clear();
-    m_ParallelInputs.clear();
-    m_ReturnEdges.clear();
-    m_ReturnTargets.clear();
-    m_ReturnSources.clear();
-    std::map<std::pair<unsigned,unsigned>, std::vector<std::string>> pairs;
-    for (const auto& e : m_Draft.Transitions) pairs[{e.From,e.To}].push_back(e.ID);
-    for (auto& group : pairs)
-    {
-        auto& edges = group.second;
-        const auto from = group.first.first, to = group.first.second;
-        auto x = [&](unsigned i) {
-            auto it = m_StatePositions.find(m_Draft.States[i].ID);
-            return it == m_StatePositions.end() ? float(i%3)*234 : it->second.x;
-        };
-        const bool reverse = pairs.count({to,from}) && (x(from) > x(to) ||
-            (x(from) == x(to) && m_Draft.States[from].ID > m_Draft.States[to].ID));
-        if (reverse)
-        {
-            m_ReturnSources.insert(from);
-            m_ReturnTargets.insert(to);
-            m_ReturnEdges.insert(edges.begin(),edges.end());
-        }
-        std::sort(edges.begin(), edges.end());
-        for (size_t i = 1; i < edges.size(); ++i)
-        {
-            m_ParallelInputs[group.first.second].push_back(edges[i]);
-            m_ParallelEdges.insert(edges[i]);
-        }
-    }
+    // Keep stable node and edge IDs for history and editor navigation.
+    for (const auto& state : m_Draft.States) CanvasID('n',state.ID);
+    for (const auto& edge : m_Draft.Transitions) CanvasID('e',edge.ID);
+    m_StateMap.Reset(m_Draft);
+    m_HoveredTransition = -1;
+    m_ArrowSource.clear();
 }
 
 void SkeletalGraphPanel::CopySelection()
@@ -73,7 +40,7 @@ void SkeletalGraphPanel::CopySelection()
     for (unsigned i = 0; i < m_Draft.States.size(); ++i)
     {
         const auto& state = m_Draft.States[i];
-        if (!ed::IsNodeSelected(CanvasID('n',state.ID))) continue;
+        if (!ed::IsNodeSelected(CanvasID('n',state.ID)) || (m_Draft.Poses && !m_Draft.Poses->States.count(state.ID))) continue;
         indices[i] = unsigned(copy.States.size());
         copy.States.push_back(state);
         if (m_Draft.Poses) copy.Bodies.emplace(state.ID,m_Draft.Poses->States.at(state.ID));
@@ -140,322 +107,692 @@ bool SkeletalGraphPanel::PasteStates()
     return true;
 }
 
-bool SkeletalGraphPanel::DrawStateCanvas(const SkeletalGraphPlayback* playback, bool editable)
+bool SkeletalGraphPanel::DropStateClip(glm::vec2 position, int replace)
+{
+    if (!m_Draft.Poses || !m_Draft.LocomotionRoles.empty() || HasRuleDraft() ||
+        (replace<0 && m_Draft.States.size()>=128) || !m_RootLabelMesh || !m_RootLabelMesh->Geometry.Skeleton ||
+        !m_Assets || m_DragClip.empty() || !std::isfinite(position.x) || !std::isfinite(position.y))
+        return false;
+    try
+    {
+        // The source library can change during the drag. Look up the stable take
+        // again and create a clean motion rather than copying another state's logic.
+        const auto clips = m_DragClipSource.empty() ? m_RootLabelMesh->Geometry.Clips : m_Assets->SkeletalClips(m_DragClipSource);
+        auto clip = std::find_if(clips.begin(), clips.end(), [&](const auto& c) { return c.ID == m_DragClip; });
+        if (clip == clips.end() || !clip->Animation ||
+            clip->Animation->RigFingerprint() != m_RootLabelMesh->Geometry.Skeleton->RigFingerprint())
+        {
+            m_Error = "This take is missing or its skeleton changed. Choose a compatible clip.";
+            return false;
+        }
+        if (replace>=0)
+        {
+            if (size_t(replace)>=m_Draft.States.size()) return false;
+            auto& destination = m_Draft.States[replace];
+            const auto& body = m_Draft.Poses->States.at(destination.ID);
+            if (destination.HasBlend() || body.Nodes.size()!=2 || body.Wires.size()!=1 ||
+                !std::any_of(body.Nodes.begin(),body.Nodes.end(),[&](const auto& n) {
+                    return n.Op==PoseOp::Player && n.Binding==destination.ID && body.Wires.front().Source==n.ID;
+                }))
+            {
+                m_Error = "Open this state and drop the take on a player or blend sample.";
+                return false;
+            }
+            if (destination.Clip==clip->ID && destination.ClipMesh==m_DragClipSource) return false;
+            destination.Clip = clip->ID;
+            destination.ClipMesh = m_DragClipSource;
+            m_SelectedState = destination.ID;
+            m_SelectedEdge.clear();
+            m_Tool = Tool::Selection;
+            return true;
+        }
+        SkeletalGraphState state;
+        const auto& name = clip->Animation->Info().Name;
+        state.Name = name.empty() ? "Clip" : name;
+        const auto base = state.Name;
+        for (unsigned n=2; std::any_of(m_Draft.States.begin(),m_Draft.States.end(),
+                 [&](const auto& old) { return old.Name == state.Name; }); ++n)
+            state.Name = base + " " + std::to_string(n);
+        state.ID = "state-" + std::to_string(uint64_t(UUID()));
+        state.Clip = clip->ID;
+        state.ClipMesh = m_DragClipSource;
+        auto body = EmptyPoseSubgraph();
+        body.Nodes.push_back({"motion",PoseOp::Player,state.ID,PoseType::Pose,{}});
+        body.Wires.push_back({"final","motion","output","Pose"});
+        m_Draft.States.push_back(state);
+        m_Draft.Poses->States.emplace(state.ID,std::move(body));
+        m_StatePositions[state.ID] = glm::floor(position);
+        m_SelectedState = state.ID;
+        m_SelectedEdge.clear();
+        m_Tool = Tool::Selection;
+        return true;
+    }
+    catch (const std::exception& error) { m_Error = error.what(); return false; }
+}
+
+bool SkeletalGraphPanel::StateMenu(bool editable, int hoveredState, ImVec2 mouse)
+{
+    bool changed = false;
+    auto& states = m_Draft.States;
+    auto& edges = m_Draft.Transitions;
+    ed::NodeId clicked;
+    if (m_AddNode && editable && m_Draft.LocomotionRoles.empty())
+    {
+        m_AddNode = false;
+        m_ContextPosition = {mouse.x,mouse.y};
+        m_NodeSearch.Clear();
+        ImGui::OpenPopup("Create state");
+    }
+    else if (ed::ShowNodeContextMenu(&clicked))
+    {
+        for (const auto& state : states)
+            if (ed::NodeId(CanvasID('n',state.ID)) == clicked)
+            {
+                m_ContextState = state.ID;
+                ImGui::OpenPopup("State commands");
+                break;
+            }
+    }
+    else if (ed::ShowBackgroundContextMenu())
+    {
+        if (m_HoveredTransition >= 0 && !HasRuleDraft())
+        {
+            ed::ClearSelection();
+            SelectTransition(unsigned(m_HoveredTransition));
+            ImGui::OpenPopup("Transition commands");
+        }
+        else if (editable && hoveredState < 0 && m_Draft.LocomotionRoles.empty())
+        {
+            m_ContextPosition = {mouse.x,mouse.y};
+            m_NodeSearch.Clear();
+            ImGui::OpenPopup("Create state");
+        }
+    }
+    if (ImGui::BeginPopup("Transition commands"))
+    {
+        const int selected = EdgeIndex();
+        if (selected >= 0)
+        {
+            auto& e = edges[selected];
+            if (ImGui::MenuItem("Create reverse",nullptr,false,editable && CanConnect(e.To,e.From) && edges.size()<512))
+                BeginTransition(e.To,e.From);
+            if (ImGui::BeginMenu("Change destination",editable))
+            {
+                for (unsigned i=0; i<states.size(); ++i)
+                {
+                    if (!CanConnect(e.From,i)) continue;
+                    ImGui::PushID(states[i].ID.c_str());
+                    if (ImGui::MenuItem(GraphStateLabel(m_Draft,i).c_str(),nullptr,i==e.To,i!=e.To && (!e.MatchPhase || states[i].Loop)))
+                    { e.To = i; changed = true; }
+                    ImGui::PopID();
+                }
+                ImGui::EndMenu();
+            }
+            if (ImGui::MenuItem("Delete transition","Delete",false,editable))
+                changed |= DeleteTransition(unsigned(selected));
+        }
+        ImGui::EndPopup();
+    }
+    if (ImGui::BeginPopup("State commands"))
+    {
+        auto found = std::find_if(states.begin(),states.end(),[&](const auto& s) { return s.ID == m_ContextState; });
+        if (found != states.end())
+        {
+            const auto index = unsigned(found - states.begin());
+            if (ImGui::MenuItem("Open","Enter",false,!HasRuleDraft()))
+            {
+                ed::SelectNode(CanvasID('n',found->ID));
+                OpenState(index);
+            }
+            auto eligible = [&](unsigned i) {
+                return (m_Draft.LocomotionRoles.empty() || m_Draft.GroundRole(i)) &&
+                       (!m_Draft.Poses || m_Draft.Poses->States.count(states[i].ID));
+            };
+            if (ImGui::BeginMenu("Make transition",editable && !found->Terminal && eligible(index) && edges.size()<512))
+            {
+                for (unsigned i=0; i<states.size(); ++i)
+                {
+                    if (i == index || !eligible(i)) continue;
+                    ImGui::PushID(states[i].ID.c_str());
+                    if (ImGui::MenuItem(GraphStateLabel(m_Draft,i).c_str())) BeginTransition(index,i);
+                    ImGui::PopID();
+                }
+                ImGui::EndMenu();
+            }
+            if (!HasRuleDraft()) for (bool outgoing : {true,false})
+                if (ImGui::BeginMenu(outgoing ? "Outgoing" : "Incoming"))
+                {
+                    bool any = false;
+                    for (unsigned i=0; i<edges.size(); ++i)
+                    {
+                        const auto& edge = edges[i];
+                        if ((outgoing ? edge.From : edge.To) != index) continue;
+                        any = true;
+                        const auto label = GraphStateLabel(m_Draft,outgoing ? edge.To : edge.From) +
+                            "  ·  " + std::to_string(edge.Priority) + "  ·  " + TransitionSummary(edge);
+                        ImGui::PushID(edge.ID.c_str());
+                        if (ImGui::MenuItem(label.c_str())) { ed::ClearSelection(); SelectTransition(i); }
+                        ImGui::PopID();
+                    }
+                    if (!any) ImGui::TextDisabled("No transitions");
+                    ImGui::EndMenu();
+                }
+        }
+        ImGui::EndPopup();
+    }
+    if (ImGui::BeginPopup("Create state"))
+    {
+        bool enter = GraphUI::Search(m_NodeSearch,"Find state or clip",13*ImGui::GetFontSize());
+        auto choose = [&](const char* label) {
+            if (!m_NodeSearch.PassFilter(label)) return false;
+            const bool enabled = editable && states.size()<128;
+            if (ImGui::MenuItem(label,nullptr,false,enabled)) return true;
+            if (!enabled || !std::exchange(enter,false)) return false;
+            ImGui::CloseCurrentPopup();
+            return true;
+        };
+        for (const auto* kind : {"Clip state","Create blend from clips","Directional blend"})
+        {
+            if (!choose(kind)) continue;
+            if (std::string_view(kind)=="Create blend from clips") { RequestBlendCreation(m_ContextPosition); continue; }
+            InsertState(false);
+            auto& state = states[StateIndex()];
+            m_StatePositions[state.ID] = glm::floor(m_ContextPosition);
+            if (std::string_view(kind)=="Directional blend")
+            {
+                state.Directional.emplace();
+                if (m_Draft.Poses) m_Draft.Poses->States[state.ID] = MigratePoseGraph(m_Draft).States.at(state.ID);
+            }
+            changed = true;
+            break;
+        }
+        if (m_RootLabelMesh && !changed)
+            for (const auto& clip : m_RootLabelMesh->Geometry.Clips)
+            {
+                if (!clip.Animation) continue;
+                ImGui::PushID(clip.ID.c_str());
+                const bool selected = choose(clip.Animation->Info().Name.c_str());
+                ImGui::PopID();
+                if (!selected) continue;
+                m_DragClip=clip.ID;
+                m_DragClipSource.clear();
+                changed |= DropStateClip(m_ContextPosition);
+                break;
+            }
+        ImGui::EndPopup();
+    }
+    return changed;
+}
+
+namespace
+{
+void Arrowhead(ImDrawList* draw, ImVec2 start, ImVec2 end, ImU32 color, float size, bool filled = false)
+{
+    const float distance = StateLanes::Distance(start,end);
+    if (distance < 1.f) return;
+    size = std::min(size, distance*.75f);
+    const float x = (end.x-start.x)*size/distance, y = (end.y-start.y)*size/distance;
+    const ImVec2 left{end.x-x-y*.53f,end.y-y+x*.53f}, right{end.x-x+y*.53f,end.y-y-x*.53f};
+    if (filled) draw->AddTriangleFilled(left,end,right,color);
+    else
+    {
+        draw->AddLine(left,end,color,size*.2f);
+        draw->AddLine(end,right,color,size*.2f);
+    }
+}
+}
+
+SkeletalGraphPanel::MachineActivity SkeletalGraphPanel::InspectMachine(
+    const SkeletalGraph& graph, const SkeletalGraphPlayback::Evaluation& evaluation)
+{
+    MachineActivity result;
+    if (!evaluation.MachineActive || evaluation.Active>=graph.States.size()) return result;
+    result.Source = &graph.States[evaluation.Active];
+    if (evaluation.Transitioning)
+    {
+        if (evaluation.Destination>=graph.States.size() || !(evaluation.Weight>=0 && evaluation.Weight<=1)) return {};
+        result.Destination = &graph.States[evaluation.Destination];
+        result.Transition = evaluation.TransitionID;
+        result.Progress = evaluation.Weight;
+    }
+    return result;
+}
+
+bool SkeletalGraphPanel::DrawStateCanvas(const MachineActivity& activity, bool editable)
 {
     HZ_PROFILE_SCOPE("Skeletal state canvas");
     const bool first = !m_Canvas;
-    bool restoreView=false;
+    bool restoreView = false;
     if (first)
     {
         ed::Config config;
-        m_StateViewFile=ViewSettingsPath("states");
-        restoreView=!m_StateViewFile.empty() && std::filesystem::is_regular_file(m_StateViewFile);
-        config.SettingsFile=m_StateViewFile.empty() ? nullptr : m_StateViewFile.c_str();
-        m_Canvas.reset(ed::CreateEditor(&config), ed::DestroyEditor);
+        m_StateViewFile = ViewSettingsPath("states");
+        restoreView = !m_StateViewFile.empty() && std::filesystem::is_regular_file(m_StateViewFile);
+        config.SettingsFile = m_StateViewFile.empty() ? nullptr : m_StateViewFile.c_str();
+        config.CanvasSizeMode = ed::CanvasSizeMode::CenterOnly;
+        m_Canvas.reset(ed::CreateEditor(&config),ed::DestroyEditor);
     }
     ed::SetCurrentEditor(m_Canvas.get());
     if (first)
     {
         auto& style = ed::GetStyle();
-        style.NodeRounding = 7;
-        style.NodePadding = {12, 9, 12, 9};
+        style.NodeRounding = 5;
+        style.NodePadding = {0,0,0,0};
         style.NodeBorderWidth = 1;
         style.SelectedNodeBorderWidth = 2;
-        style.Colors[ed::StyleColor_Bg] = {.063f,.079f,.094f,1};
-        style.Colors[ed::StyleColor_Grid] = {.26f,.34f,.40f,.24f};
+        style.SelectedNodeBorderOffset = 1;
+        style.Colors[ed::StyleColor_Bg] = style.Colors[ed::StyleColor_Grid] = {0,0,0,0};
+        style.HoveredNodeBorderWidth = 1.5f;
+        style.Colors[ed::StyleColor_HovNodeBorder] = {.64f,.81f,.93f,1};
         style.Colors[ed::StyleColor_SelNodeBorder] = {.94f,.76f,.43f,1};
     }
-    const bool frameAll = ImGui::SmallButton("Frame all");
-    ImGui::SameLine();
-    const bool frameSelected = ImGui::SmallButton("Frame selected");
-    const auto canvasOrigin = ImGui::GetCursorScreenPos();
-    const ImVec2 canvasSize(std::max(1.f,ImGui::GetContentRegionAvail().x),
-        std::max(1.f,ImGui::GetContentRegionAvail().y));
-    ed::Begin("State machine canvas", canvasSize);
+    const auto origin = ImGui::GetCursorScreenPos();
+    const ImVec2 size{std::max(1.f,ImGui::GetContentRegionAvail().x),std::max(1.f,ImGui::GetContentRegionAvail().y)};
+    const ImRect area(origin,{origin.x+size.x,origin.y+size.y});
+    const bool inside = ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem) &&
+                        ImGui::IsMouseHoveringRect(area.Min,area.Max);
+    const bool keys = ImGui::IsWindowFocused() && !ImGui::GetIO().WantTextInput && !ImGui::IsAnyItemActive();
+    const bool frameSelected = inside && keys && ImGui::IsKeyPressed(ImGuiKey_F,false);
+    const auto& states = m_Draft.States;
+    auto& edges = m_Draft.Transitions;
+    if (m_StateMap.Cards.size() != states.size() || m_StateMap.Paths.size() != edges.size())
+        RefreshTransitionLanes();
     bool changed = false;
-    const auto evaluation = playback ? playback->Inspect() : SkeletalGraphPlayback::Evaluation{};
-    auto inspectorID = [&] {
+    const bool canEdit = editable && !HasRuleDraft();
+    const auto inspectorID = [&] {
         return m_SelectedEdge.empty() ? CanvasID('n',m_SelectedState) : CanvasID('e',m_SelectedEdge);
     };
-    if (m_InspectorFocus != inspectorID())
+    // Reserve space for the path when the rule leaves a short map.
+    // The grid spans both areas and stays attached to the view as it pans.
+    const float scale = ImGui::GetFontSize()/18.f;
+    const float inset = HasRule() ? std::clamp(size.y-305*scale,0.f,82*scale) : 0;
+    const auto zero = ed::CanvasToScreen({0,0});
+    GraphUI::Grid(origin,area.Max,48.f/ed::GetCurrentZoom(),{zero.x-origin.x,zero.y-origin.y});
+    ImGui::SetCursorScreenPos({origin.x,origin.y+inset});
+    ed::Begin("State machine canvas",{size.x,size.y-inset});
+    ed::EnableShortcuts(!HasRuleDraft() && !ImGui::GetIO().WantTextInput && ImGui::IsWindowFocused());
+    const auto mouse = ImGui::GetMousePos();
+    const float pixel = ed::GetCurrentZoom();
+    const ImVec2 cardSize{std::ceil(186.f*scale),std::ceil(48.f*scale)};
+    const bool selecting = m_InspectorFocus != inspectorID();
+    auto visible = [&](const auto& state) { return !m_Draft.Poses || m_Draft.Poses->States.count(state.ID); };
+    const auto count = unsigned(std::count_if(states.begin(),states.end(),visible));
+    const bool entryVisible = m_Draft.Entry<states.size() && visible(states[m_Draft.Entry]);
+    unsigned nextSlot = entryVisible ? 1 : 0;
+    const bool arrange = std::exchange(m_Arrange,false) && canEdit;
+    if (arrange) m_FrameGraph = true;
+    for (unsigned i=0; i<states.size(); ++i)
     {
-        if (!m_SelectedEdge.empty()) ed::SelectLink(inspectorID());
-        else ed::SelectNode(inspectorID());
-    }
-    for (unsigned i = 0; i < m_Draft.States.size(); ++i)
-    {
-        auto& state = m_Draft.States[i];
-        if (m_Draft.Poses && !m_Draft.Poses->States.count(state.ID)) continue;
-        auto node = CanvasID('n', state.ID);
-        if (m_Placed.insert(node).second)
+        const auto& state = states[i];
+        if (!visible(state)) { m_StateMap.Place(i,{},{}); continue; }
+        const auto id = ed::NodeId(CanvasID('n',state.ID));
+        const auto positionHint = StateLanes::InitialPosition(i==m_Draft.Entry ? 0 : nextSlot++,count);
+        auto& stored = m_StatePositions.try_emplace(state.ID,positionHint).first->second;
+        if (arrange && stored!=positionHint)
         {
-            auto pos = m_StatePositions.try_emplace(state.ID, float(i % 3) * 234, float(i / 3) * 202).first->second;
-            ed::SetNodePosition(node, {pos.x, pos.y});
+            stored = positionHint;
+            m_LayoutEdit = m_LayoutDirty = changed = true;
         }
-        const bool active = playback && playback->Graph().Definition.States[evaluation.Active].ID == state.ID;
-        const bool fadingIn = playback && evaluation.Transitioning &&
-            playback->Graph().Definition.States[evaluation.Destination].ID == state.ID;
-        ImVec4 accent = state.HasBlend() ? ImVec4(.68f,.58f,.92f,1) : ImVec4(.48f,.74f,.86f,1);
-        if (active || fadingIn) accent = {.36f,.89f,.70f,1};
-        if (state.Clip.empty()) accent = {.99f,.57f,.36f,1};
-        ed::PushStyleColor(ed::StyleColor_NodeBg, ImVec4(.10f,.13f,.16f,1));
-        ed::PushStyleColor(ed::StyleColor_NodeBorder, accent);
-        ed::BeginNode(node);
-        ImGui::PushID(state.ID.c_str());
-        const auto headerTop = ImGui::GetCursorScreenPos().y;
-        const auto header = ImGui::GetCursorScreenPos();
-        const auto middle = ImVec2(header.x + 7, header.y + ImGui::GetTextLineHeight() * .5f);
-        const auto ink = ImGui::ColorConvertFloat4ToU32(accent);
-        auto* icons = ImGui::GetWindowDrawList();
-        if (state.Directional)
-            icons->AddQuad({middle.x,middle.y-5},{middle.x+5,middle.y},{middle.x,middle.y+5},{middle.x-5,middle.y},ink,1.5f);
-        else if (state.Blend)
+        if (m_Placed.insert(id.Get()).second || arrange) ed::SetNodePosition(id,{stored.x,stored.y});
+        auto position = ed::GetNodePosition(id);
+        // The node editor rounds its private bounds. Do not round the authored
+        // positions on opening an existing document or returning from a pose.
+        const glm::vec2 expected{std::trunc(stored.x),std::trunc(stored.y)};
+        if (position.x != expected.x || position.y != expected.y)
         {
-            icons->AddLine({middle.x-5,middle.y},{middle.x+5,middle.y},ink,1.5f);
-            for (float offset : {-5.f,0.f,5.f}) icons->AddCircleFilled({middle.x+offset,middle.y},2,ink);
-        }
-        else if (state.Terminal) icons->AddRectFilled({middle.x-4,middle.y-4},{middle.x+4,middle.y+4},ink,1);
-        else icons->AddTriangleFilled({middle.x-3,middle.y-5},{middle.x+5,middle.y},{middle.x-3,middle.y+5},ink);
-        ImGui::Dummy({14,ImGui::GetTextLineHeight()});
-        ImGui::SameLine(0,5);
-        ImGui::TextColored(accent, "%s%s", i == m_Draft.Entry ? "ENTRY  /  " : "",
-            state.Directional ? "DIRECTIONAL" : state.Blend ? "BLEND" : state.Terminal ? "TERMINAL" : "CLIP");
-        const auto headerBottom = ImGui::GetItemRectMax().y;
-        ImGui::Spacing();
-        auto pin = [&](char kind, ed::PinKind direction) {
-            ed::PushStyleVar(ed::StyleVar_PinArrowSize, direction == ed::PinKind::Input ? 8.f : 0.f);
-            ed::PushStyleVar(ed::StyleVar_PinArrowWidth, 7.f);
-            const bool reverse = kind == 'r' || kind == 't';
-            ed::PushStyleVar(ed::StyleVar_SourceDirection, reverse ? ImVec2(-1,0) : ImVec2(1,0));
-            ed::PushStyleVar(ed::StyleVar_TargetDirection, reverse ? ImVec2(1,0) : ImVec2(-1,0));
-            const ed::PinId id(CanvasID(kind,state.ID));
-            ed::BeginPin(id, direction);
-            auto at = ImGui::GetCursorScreenPos();
-            ImGui::Dummy({16,16});
-            const float base = at.x + (reverse ? 13 : 3), tip = at.x + (reverse ? 3 : 13);
-            const ImVec2 a(base,at.y+3), b(tip,at.y+8), c(base,at.y+13);
-            if (ed::PinHadAnyLinks(id)) icons->AddTriangleFilled(a,b,c,ink);
-            else icons->AddTriangle(a,b,c,ink,1.6f);
-            ed::EndPin();
-            ed::PopStyleVar(4);
-        };
-        pin('i', ed::PinKind::Input);
-        ImGui::SameLine();
-        ImGui::TextUnformatted(state.Name.c_str());
-        if (fadingIn) ImGui::ProgressBar(evaluation.Weight, {112,3}, "");
-        else if (state.Clip.empty()) ImGui::TextColored(accent, "Choose a clip");
-        else if (active)
-        {
-            const auto duration = playback->Graph().Clips[evaluation.Active]->Info().Duration;
-            ImGui::ProgressBar(float(evaluation.SourceTime/duration),{112,4},"");
-        }
-        if (!state.Terminal && m_Draft.LocomotionRoles.empty())
-        {
-            ImGui::BeginDisabled(!editable);
-            changed |= ImGui::Checkbox("Loop", &state.Loop);
-            ImGui::EndDisabled();
-        }
-        ImGui::Dummy({100,1});
-        ImGui::SameLine();
-        pin('o', ed::PinKind::Output);
-        if (m_ReturnSources.count(i) || m_ReturnTargets.count(i))
-        {
-            if (m_ReturnSources.count(i)) pin('r',ed::PinKind::Output);
-            else ImGui::Dummy({16,16});
-            if (m_ReturnTargets.count(i)) { ImGui::SameLine(0,88); pin('t',ed::PinKind::Input); }
-        }
-        if (const auto lanes = m_ParallelInputs.find(i); lanes != m_ParallelInputs.end())
-            for (const auto& edge : lanes->second)
+            if (!canEdit)
             {
-                ed::BeginPin(CanvasID('p', edge), ed::PinKind::Input);
-                ImGui::TextDisabled("›  Alternate entry");
-                ed::EndPin();
+                ed::SetNodePosition(id,{stored.x,stored.y});
+                position = ed::GetNodePosition(id);
             }
-        if (state.HasBlend())
-        {
-            if (ImGui::SmallButton("Edit blend")) { m_SelectedState = m_Draft.States[i].ID; m_SelectedEdge.clear(); m_EditingBlend = true; }
+            else
+            {
+                stored = {position.x,position.y};
+                m_LayoutDirty = m_Moving = true;
+            }
         }
-        ImGui::PopID();
-        ed::EndNode();
-        if (auto* background = ed::GetNodeBackgroundDrawList(node))
+        m_StateMap.Place(i,position,cardSize);
+        if (!selecting && !HasRuleDraft() && ed::HasSelectionChanged() && ed::IsNodeSelected(id))
         {
-            auto origin = ed::GetNodePosition(node);
-            auto size = ed::GetNodeSize(node);
-            auto tint = accent;
-            tint.w = .14f;
-            background->AddRectFilled({origin.x+1, headerTop-8}, {origin.x+size.x-1, headerBottom+2},
-                ImGui::ColorConvertFloat4ToU32(tint), 6, ImDrawFlags_RoundCornersTop);
+            m_Tool = Tool::Selection;
+            m_SelectedState = state.ID;
+            m_SelectedEdge.clear();
         }
-        ed::PopStyleColor(2);
-        auto pos = ed::GetNodePosition(node);
-        auto& saved = m_StatePositions.at(state.ID);
-        if (!editable && (pos.x != saved.x || pos.y != saved.y)) ed::SetNodePosition(node, {saved.x,saved.y});
-        if (editable && (pos.x != saved.x || pos.y != saved.y))
-        {
-            saved = {pos.x,pos.y};
-            m_LayoutDirty = true;
-            m_Moving = true;
-        }
-        if (ed::GetDoubleClickedNode() == ed::NodeId(node)) { m_Scope = state.ID; m_StateMachine = false; m_InspectNode.clear(); }
-        if (ed::HasSelectionChanged() && ed::IsNodeSelected(node)) { m_Tool = Tool::Selection; m_SelectedState = m_Draft.States[i].ID; m_SelectedEdge.clear(); }
     }
-    for (size_t i = 0; i < m_Draft.Transitions.size(); ++i)
+    if (selecting && !first)
     {
-        const auto& edge = m_Draft.Transitions[i];
-        const auto link = CanvasID('e', edge.ID);
-        ed::Link(link, CanvasID(m_ReturnEdges.count(edge.ID) ? 'r' : 'o', m_Draft.States[edge.From].ID), m_ParallelEdges.count(edge.ID) ? CanvasID('p',edge.ID) : CanvasID(m_ReturnEdges.count(edge.ID) ? 't' : 'i', m_Draft.States[edge.To].ID),
-                 evaluation.TransitionID == edge.ID ? ImVec4(.38f,.90f,.70f,1) : ImVec4(.49f,.69f,.78f,1),
-                 evaluation.TransitionID == edge.ID ? 3.f : 2.f);
-        if (ed::HasSelectionChanged() && ed::IsLinkSelected(link)) m_SelectedEdge = m_Draft.Transitions[i].ID;
+        if (!m_SelectedEdge.empty()) ed::ClearSelection();
+        else if (!m_SelectedState.empty()) ed::SelectNode(CanvasID('n',m_SelectedState));
     }
-    if (m_Moving && !ImGui::IsMouseDown(ImGuiMouseButton_Left))
+    if (m_Moving && !ImGui::IsMouseDown(0))
     {
-        m_LayoutEdit = !changed;
+        m_LayoutEdit = true;
         m_Moving = false;
         changed = true;
     }
-    if (editable && ed::BeginCreate())
+
+    m_StateMap.Route();
+    const int card = inside ? m_StateMap.At(mouse) : -1;
+    m_HoveredTransition = inside && !m_ReplaceRule && card < 0 && !m_Moving && m_ArrowSource.empty()
+        ? m_StateMap.Pick(mouse,8.f*pixel) : -1;
+    if (inside && !HasRuleDraft() && card<0 && m_HoveredTransition<0 &&
+        ImGui::IsMouseClicked(0) && !ImGui::IsAnyItemActive())
     {
-        ed::PinId a,b;
-        if (ed::QueryNewLink(&a,&b) && a && b)
+        m_SelectedEdge.clear();
+        ed::ClearSelection();
+    }
+    if (m_HoveredTransition >= 0 && ImGui::IsMouseClicked(0) && !ImGui::IsAnyItemActive())
+    {
+        // Claim the click before the node editor starts its rubber-band selection.
+        const auto id = ImGui::GetID("##transition");
+        ImGui::FocusWindow(ImGui::GetCurrentWindow());
+        ImGui::SetActiveID(id,ImGui::GetCurrentWindow());
+        ed::ClearSelection();
+        SelectTransition(unsigned(m_HoveredTransition));
+    }
+    if (ImGui::GetActiveID()==ImGui::GetID("##transition"))
+    {
+        ImGui::KeepAliveID(ImGui::GetActiveID());
+        if (!ImGui::IsMouseDown(0)) ImGui::ClearActiveID();
+    }
+    const int selected = EdgeIndex();
+    const int highlight = m_HoveredTransition >= 0 ? m_HoveredTransition : selected;
+    auto* ink = ImGui::GetWindowDrawList();
+    const auto gold = GraphUI::Gold;
+    const auto mint = GraphUI::Flow;
+    const auto white = IM_COL32(245,246,247,255);
+    constexpr auto shadow = IM_COL32(14,20,24,250);
+    for (const auto& card : m_StateMap.Cards) if (card.Visible())
+        ink->AddRectFilled({card.Min.x+scale,card.Min.y+3*scale},{card.Max.x+scale,card.Max.y+4*scale},
+                           IM_COL32(0,0,0,150),5*scale);
+    // Paint the running route last, including at crossings. Gold remains
+    // visible around its track when the running transition is also selected.
+    const auto drawLane = [&](int index, bool active) {
+        const auto& points = m_StateMap.Paths[index].Points;
+        if (points.size() < 2) return;
+        const bool hot = index == highlight;
+        const auto color = index == selected ? gold : hot ? white : IM_COL32(215,218,220,255);
+        const float width = (hot ? 2.2f : 1.8f) * pixel;
+        if (hot || active)
+            ink->AddPolyline(points.data(),int(points.size()),shadow,0,width+4*pixel);
+        if (!active)
         {
-            unsigned from = unsigned(m_Draft.States.size()), to = from;
-            for (unsigned i = 0; i < m_Draft.States.size(); ++i)
-            {
-                auto& id = m_Draft.States[i].ID;
-                const ed::PinId input(CanvasID('i', id)), output(CanvasID('o', id));
-                const ed::PinId returnInput(CanvasID('t',id)), returnOutput(CanvasID('r',id));
-                if (a == input || b == input || a == returnInput || b == returnInput) to = i;
-                if (a == output || b == output || a == returnOutput || b == returnOutput) from = i;
-            }
-            if (from < m_Draft.States.size() && to < m_Draft.States.size() && from != to &&
-                !m_Draft.States[from].Terminal && m_Draft.Transitions.size() < 512 &&
-                (m_Draft.LocomotionRoles.empty() || (m_Draft.GroundRole(from) && m_Draft.GroundRole(to))))
-            {
-                if (ed::AcceptNewItem()) { AddTransition(from, to); changed = true; }
-            }
-            else ed::RejectNewItem(ImVec4(.9f,.35f,.3f,1));
+            ink->AddPolyline(points.data(),int(points.size()),color,0,width);
+            Arrowhead(ink,points[points.size()-2],points.back(),color,(hot ? 12.f : 10.f)*pixel);
+            return;
         }
-        ed::PinId emptyEnd;
-        if (ed::QueryNewNode(&emptyEnd) && emptyEnd && m_Draft.LocomotionRoles.empty() &&
-            m_Draft.States.size() < 128 && m_Draft.Transitions.size() < 512)
+
+        if (hot || index==selected)
+            ink->AddPolyline(points.data(),int(points.size()),color,0,6*pixel);
+        ink->AddPolyline(points.data(),int(points.size()),IM_COL32(46,129,111,255),0,3.5f*pixel);
+        float length = 0;
+        for (size_t i=1; i<points.size(); ++i) length += StateLanes::Distance(points[i-1],points[i]);
+        float remaining = length*activity.Progress;
+        for (size_t i=1; i<points.size(); ++i)
         {
-            for (unsigned i = 0; i < m_Draft.States.size(); ++i)
+            const auto a=points[i-1], b=points[i];
+            const float part = StateLanes::Distance(a,b);
+            const float t = std::min(1.f,remaining/std::max(part,.001f));
+            const ImVec2 tip{a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t};
+            ink->AddLine(a,tip,mint,3.5f*pixel);
+            if (remaining <= part)
             {
-                const auto& state = m_Draft.States[i];
-                bool outgoing = emptyEnd == ed::PinId(CanvasID('o',state.ID));
-                if (!outgoing && emptyEnd != ed::PinId(CanvasID('i',state.ID))) continue;
-                if (outgoing && state.Terminal) ed::RejectNewItem();
-                else if (ed::AcceptNewItem())
-                {
-                    m_SelectedState = m_Draft.States[i].ID;
-                    InsertState(false);
-                    auto pos = ImGui::GetMousePos();
-                    m_StatePositions[m_Draft.States[StateIndex()].ID] = {pos.x,pos.y};
-                    AddTransition(outgoing ? i : StateIndex(), outgoing ? StateIndex() : i);
-                    changed = true;
-                }
+                ink->AddCircleFilled(tip,5.5f*pixel,shadow);
+                ink->AddCircleFilled(tip,4.f*pixel,GraphUI::Activity);
                 break;
+            }
+            remaining -= part;
+        }
+        Arrowhead(ink,points[points.size()-2],points.back(),mint,13*pixel,true);
+    };
+    int running = -1;
+    for (int i=0; i<int(edges.size()); ++i)
+    {
+        if (!activity.Transition.empty() && activity.Transition==edges[i].ID)
+            running = i;
+        else if (i!=highlight) drawLane(i,false);
+    }
+    if (highlight >= 0 && highlight!=running) drawLane(highlight,false);
+    if (running >= 0) drawLane(running,true);
+    if (m_RuleDraft)
+    {
+        const auto& draft = *m_RuleDraft;
+        const auto existing = std::find_if(m_StateMap.Paths.begin(),m_StateMap.Paths.end(),[&](const auto& p){return p.ID==draft.ID;});
+        const auto path = existing==m_StateMap.Paths.end() ? m_StateMap.Draft(draft.From,draft.To) : *existing;
+        if (path.Points.size()>=2)
+        {
+            ink->AddPolyline(path.Points.data(),int(path.Points.size()),gold,0,2.1f*pixel);
+            Arrowhead(ink,path.Points[path.Points.size()-2],path.Points.back(),gold,11*pixel);
+        }
+    }
+
+    // A single hover target starts a transition, the whole destination accepts
+    // it. The same hit regions are used for drawing and dragging at every zoom.
+    if (!canEdit || ImGui::IsKeyPressed(ImGuiKey_Escape,false)) m_ArrowSource.clear();
+    const auto canSend = [&](unsigned i) {
+        return canEdit && edges.size()<512 && !states[i].Terminal &&
+            (m_Draft.LocomotionRoles.empty() || m_Draft.GroundRole(i));
+    };
+    bool handle = false;
+    if (card>=0 && !m_Moving && !HasRuleDraft())
+    {
+        const auto& box = m_StateMap.Cards[card];
+        handle = canSend(card) && (mouse.x > box.Max.x-27*scale || ImGui::GetIO().KeyAlt);
+        if (handle && ImGui::IsMouseClicked(0) && !ImGui::IsAnyItemActive())
+        {
+            ImGui::FocusWindow(ImGui::GetCurrentWindow());
+            ImGui::SetActiveID(ImGui::GetID("##stateAction"),ImGui::GetCurrentWindow());
+            m_ArrowSource = states[card].ID;
+        }
+        else if (!handle && ImGui::IsMouseDoubleClicked(0)) OpenState(unsigned(card));
+    }
+    if (ImGui::GetActiveID()==ImGui::GetID("##stateAction"))
+    {
+        ImGui::KeepAliveID(ImGui::GetActiveID());
+        if (!ImGui::IsMouseDown(0)) ImGui::ClearActiveID();
+    }
+    bool destination = false;
+    if (!m_ArrowSource.empty())
+    {
+        auto from = std::find_if(states.begin(),states.end(),[&](const auto& s){return s.ID==m_ArrowSource;});
+        if (from == states.end()) m_ArrowSource.clear();
+        else
+        {
+            const auto index = unsigned(from-states.begin());
+            destination = card>=0 && unsigned(card)!=index && canSend(index) &&
+                (m_Draft.LocomotionRoles.empty() || m_Draft.GroundRole(card));
+            const auto& source = m_StateMap.Cards[index];
+            const auto start = source.Boundary(source.Center(),mouse);
+            const auto tip = destination ? m_StateMap.Cards[card].Boundary(mouse,start) : mouse;
+            ink->AddLine(start,tip,destination ? mint : gold,2*pixel);
+            Arrowhead(ink,start,tip,destination ? mint : gold,11*pixel);
+            if (!ImGui::IsMouseDown(0))
+            {
+                m_ArrowSource.clear();
+                if (destination && ImGui::IsMouseReleased(0)) BeginTransition(index,unsigned(card));
             }
         }
     }
-    if (editable) ed::EndCreate();
-    if (editable && ed::BeginShortcut())
+    for (unsigned i=0; i<states.size(); ++i)
+    {
+        const auto& state = states[i];
+        if (!visible(state)) continue;
+        const auto id = ed::NodeId(CanvasID('n',state.ID));
+        const auto& box = m_StateMap.Cards[i];
+        const bool hovered = card==int(i) && !m_Moving && m_ArrowSource.empty() && !HasRuleDraft();
+        const bool endpoint = highlight>=0 && (edges[highlight].From==i || edges[highlight].To==i);
+        const bool active = activity.Source && activity.Source->ID==state.ID;
+        const bool incoming = activity.Destination && activity.Destination->ID==state.ID;
+        const bool draftEnd = m_RuleDraft && (m_RuleDraft->From==i || m_RuleDraft->To==i);
+        const bool selectedEnd = selected>=0 && (edges[selected].From==i || edges[selected].To==i);
+        const bool picked = ed::IsNodeSelected(id);
+        const auto accent = draftEnd || selectedEnd || picked ? gold : endpoint ? white :
+            (destination && card==int(i)) || incoming || active ? mint : IM_COL32(70,75,78,255);
+        const auto* body = m_Draft.Poses ? &m_Draft.Poses->States.at(state.ID) : nullptr;
+        const bool simple = !body || (body->Nodes.size()==2 && body->Wires.size()==1 &&
+            std::any_of(body->Nodes.begin(),body->Nodes.end(),[&](const auto& n){ return n.Op==PoseOp::Player && n.Binding==state.ID; }));
+        const auto tint = state.HasBlend() ? IM_COL32(66,95,78,255) : simple ?
+            IM_COL32(33,88,122,255) : IM_COL32(93,76,113,255);
+        ed::PushStyleColor(ed::StyleColor_NodeBg,ImGui::ColorConvertU32ToFloat4(tint));
+        ed::PushStyleColor(ed::StyleColor_NodeBorder,ImGui::ColorConvertU32ToFloat4(accent));
+        ed::PushStyleVar(ed::StyleVar_NodeBorderWidth,(draftEnd || selectedEnd || picked || destination || active || incoming) ? 1.6f*pixel : pixel);
+        ed::BeginNode(id);
+        const auto p = ImGui::GetCursorScreenPos();
+        ImGui::Dummy(cardSize);
+        auto* draw = ImGui::GetWindowDrawList();
+        const float center = box.Center().y, right = box.Max.x;
+        const float contribution = activity.Contribution(state.ID);
+        if (activity.Destination && (active || incoming))
+        {
+            const ImVec2 a{p.x+6*scale,box.Max.y-4*scale};
+            const float track = cardSize.x-12*scale;
+            draw->AddLine(a,{a.x+track,a.y},shadow,2.5f*pixel);
+            draw->AddLine(a,{a.x+track*contribution,a.y},mint,2.5f*pixel);
+        }
+        const bool entry = i==m_Draft.Entry;
+        const bool showHandle = hovered && canSend(i);
+        const auto dark = IM_COL32(20,24,27,255);
+        const ImVec2 dot{p.x+20*scale,center};
+        GraphUI::ActivityDot(draw,dot,9.f*scale,contribution);
+        const float labelSize = std::clamp(17.f*pixel,22.f*scale,30.f*scale);
+        ImFont* bold = ImGui::GetIO().Fonts->Fonts[0];
+        const auto* name = state.Name.empty() ? "Untitled" : state.Name.c_str();
+        const float width = bold->CalcTextSizeA(labelSize,FLT_MAX,0,name).x;
+        const float left = p.x+37*scale;
+        const float limit = right-(showHandle ? 30.f : 9.f)*scale;
+        const bool showEntry = entry && limit-left>=width+82*scale && pixel<1.5f*scale;
+        const float end = std::min(left+width+19*scale,limit);
+        draw->AddRectFilled({left,center-14.5f*scale},{end,center+14.5f*scale},dark,4*scale);
+        const ImVec4 clip{left,p.y,end-4*scale,box.Max.y};
+        draw->AddText(bold,labelSize,{left+8*scale,center-labelSize*.5f},white,name,nullptr,0,&clip);
+        if (showEntry) draw->AddText(ImGui::GetFont(),20*scale,{end+9*scale,center-10*scale},white,"(entry)");
+        else if (entry)
+            draw->AddTriangleFilled({p.x+2*scale,center-5*scale},{p.x+9*scale,center},{p.x+2*scale,center+5*scale},white);
+        if (showHandle)
+        {
+            const auto c = handle ? gold : white;
+            const float x = right-15*scale;
+            draw->AddCircleFilled({x,center},11*scale,dark);
+            draw->AddLine({x-6*scale,center},{x+6*scale,center},c,1.7f*scale);
+            Arrowhead(draw,{x-6*scale,center},{x+6*scale,center},c,7*scale);
+        }
+        ed::EndNode();
+        ed::PopStyleVar();
+        ed::PopStyleColor(2);
+    }
+    ed::Suspend();
+    if (m_HoveredTransition>=0 && !ImGui::IsMouseDown(0))
+    {
+        const auto& edge = edges[m_HoveredTransition];
+        ImGui::BeginTooltip();
+        ImGui::PushTextWrapPos(ImGui::GetFontSize()*27);
+        ImGui::Text("%s to %s",states[edge.From].Name.c_str(),states[edge.To].Name.c_str());
+        ImGui::TextUnformatted(TransitionSummary(edge).c_str());
+        ImGui::PopTextWrapPos();
+        ImGui::EndTooltip();
+    }
+    else if (card>=0 && !handle && m_ArrowSource.empty() && (ImGui::GetFontSize()<10.f*pixel || ImGui::CalcTextSize(states[card].Name.c_str()).x>99*scale))
+        ImGui::SetTooltip("%s%s · Open with a double click",unsigned(card)==m_Draft.Entry ? "Entry · " : "",states[card].Name.c_str());
+    else if (handle && m_ArrowSource.empty()) ImGui::SetTooltip("Drag to another state, or Alt/Option-drag anywhere on this card.");
+    else if (card>=0 && !m_ArrowSource.empty() && !destination && states[card].ID == m_ArrowSource)
+        ImGui::SetTooltip("Drag to a different state");
+    if (keys && !HasRuleDraft() && ImGui::IsKeyPressed(ImGuiKey_M,false) && !ImGui::GetIO().KeyCtrl && !ImGui::GetIO().KeySuper && !m_SelectedState.empty())
+    {
+        m_ContextState = m_SelectedState;
+        ImGui::OpenPopup("State commands");
+    }
+    changed |= StateMenu(canEdit,card,m_AddNode ? ed::ScreenToCanvas(area.GetCenter()) : mouse);
+    ed::Resume();
+    if (!changed && canEdit && keys && selected >= 0 && !ImGui::GetIO().KeyAlt &&
+        (ImGui::IsKeyPressed(ImGuiKey_Delete,false) || ImGui::IsKeyPressed(ImGuiKey_Backspace,false)))
+        changed |= DeleteTransition(unsigned(selected));
+    if (canEdit && ed::BeginShortcut())
     {
         if (ed::AcceptCopy()) CopySelection();
         if (ed::AcceptDuplicate()) { CopySelection(); changed |= PasteStates(); }
         if (ed::AcceptPaste()) changed |= PasteStates();
     }
-    if (editable) ed::EndShortcut();
-    if (editable && ed::BeginDelete())
+    if (canEdit) ed::EndShortcut();
+    if (canEdit && ed::BeginDelete())
     {
-        ed::LinkId link;
-        while (ed::QueryDeletedLink(&link))
-        {
-            const auto edge = std::find_if(m_Draft.Transitions.begin(),m_Draft.Transitions.end(),
-                [&](const auto& e){return ed::LinkId(CanvasID('e',e.ID)) == link;});
-            if (edge == m_Draft.Transitions.end()) { ed::RejectDeletedItem(); continue; }
-            if (ed::AcceptDeletedItem()) { m_Draft.Transitions.erase(edge); m_SelectedEdge.clear(); changed = true; }
-        }
         ed::NodeId node;
         while (ed::QueryDeletedNode(&node))
         {
-            const auto found = std::find_if(m_Draft.States.begin(),m_Draft.States.end(),
+            const auto found = std::find_if(states.begin(),states.end(),
                 [&](const auto& state){return ed::NodeId(CanvasID('n',state.ID)) == node;});
-            if (found == m_Draft.States.end() || !m_Draft.LocomotionRoles.empty() || m_Draft.States.size() <= 1)
+            if (selected >= 0 || found == states.end() || !m_Draft.LocomotionRoles.empty() || states.size() <= 1)
             { ed::RejectDeletedItem(); continue; }
             m_SelectedState = found->ID;
             if (RemoveState()) { ed::AcceptDeletedItem(false); changed = true; }
             else ed::RejectDeletedItem();
         }
     }
-    if (editable) ed::EndDelete();
-    ed::Suspend();
-    if (editable && m_Draft.LocomotionRoles.empty() && ed::ShowBackgroundContextMenu())
-    {
-        const auto position = ed::ScreenToCanvas(ImGui::GetMousePos());
-        m_ContextPosition = {position.x,position.y};
-        m_NodeSearch[0] = 0;
-        ImGui::OpenPopup("Create state");
-    }
-    if (ImGui::BeginPopup("Create state"))
-    {
-        if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
-        ImGui::InputTextWithHint("##kind", "Find state type", m_NodeSearch, sizeof(m_NodeSearch));
-        for (const auto* kind : {"Clip state", "1D blend", "Directional blend"})
-            if (ImStristr(kind,nullptr,m_NodeSearch,nullptr) != nullptr &&
-                ImGui::MenuItem(kind, nullptr, false, editable && m_Draft.States.size() < 128))
-            {
-                InsertState(false);
-                auto& state = m_Draft.States[StateIndex()];
-                m_StatePositions[state.ID] = {m_ContextPosition.x, m_ContextPosition.y};
-                if (std::string_view(kind) == "1D blend") state.Blend.emplace();
-                if (std::string_view(kind) == "Directional blend") state.Directional.emplace();
-                if (state.HasBlend() && m_Draft.Poses)
-                    m_Draft.Poses->States[state.ID] = MigratePoseGraph(m_Draft).States.at(state.ID);
-                changed = true;
-            }
-        ImGui::EndPopup();
-    }
-    ed::Resume();
+    if (canEdit) ed::EndDelete();
     m_InspectorFocus = inspectorID();
-    if (first && !restoreView)
+    if ((first && !restoreView) || m_FrameGraph)
     {
-        ed::SelectNode(CanvasID('n',m_Draft.States[StateIndex()].ID));
-        ed::NavigateToSelection(false,0);
+        // Keep small machines at reading size. Include the full authored
+        // geometry on a crowded map; framing must preserve current selection.
+        std::vector<ed::NodeId> selectedNodes(ed::GetSelectedObjectCount());
+        const int selectedCount = ed::GetSelectedNodes(selectedNodes.data(),int(selectedNodes.size()));
+        ImRect bounds(FLT_MAX,FLT_MAX,-FLT_MAX,-FLT_MAX);
+        for (unsigned i=0; i<m_StateMap.Cards.size() && i<states.size(); ++i)
+        {
+            const auto& box = m_StateMap.Cards[i];
+            if (!box.Visible()) continue;
+            bounds.Add(box.Min);
+            bounds.Add(box.Max);
+            ed::SelectNode(CanvasID('n',states[i].ID),true);
+        }
+        const bool fit = bounds.GetWidth()>size.x*.9f || bounds.GetHeight()>(size.y-inset)*.84f;
+        ed::NavigateToSelection(fit,0);
+        ed::ClearSelection();
+        for (int i=0; i<selectedCount; ++i) ed::SelectNode(selectedNodes[i],true);
+        m_FrameGraph = false;
     }
-    if (frameAll) ed::NavigateToContent(0);
-    if (frameSelected) ed::NavigateToSelection();
+    if (frameSelected) ed::NavigateToSelection(false,0);
+    ImGui::PushStyleColor(ImGuiCol_Border,0u);
     ed::End();
-    const ImRect bounds(canvasOrigin,ImVec2(canvasOrigin.x+canvasSize.x,canvasOrigin.y+canvasSize.y));
-    if (editable && ImGui::BeginDragDropTargetCustom(bounds,ImGui::GetID("##clip-drop")))
+    ImGui::PopStyleColor();
+    if (canEdit && !changed && ImGui::BeginDragDropTargetCustom(area,ImGui::GetID("##clip-drop")))
     {
-        if (const auto* payload = ImGui::AcceptDragDropPayload("HZ_GRAPH_CLIP");
+        if (const auto* payload = ImGui::AcceptDragDropPayload("HZ_GRAPH_CLIP",ImGuiDragDropFlags_AcceptBeforeDelivery);
             payload && payload->DataSize == sizeof(m_Identity) &&
             std::memcmp(payload->Data,&m_Identity,sizeof(m_Identity)) == 0)
         {
-            const auto hovered = ed::GetHoveredNode();
-            const auto target = std::find_if(m_Draft.States.begin(),m_Draft.States.end(),
-                [&](const auto& state){return hovered == ed::NodeId(CanvasID('n',state.ID));});
-            if (target != m_Draft.States.end()) m_SelectedState = target->ID;
-            else if (m_Draft.LocomotionRoles.empty() && m_Draft.States.size() < 128)
+            const auto pos = ed::ScreenToCanvas(ImGui::GetMousePos());
+            const int target = m_StateMap.At(pos);
+            const bool pair = !m_ClipPair.second.empty();
+            if (target>=0)
             {
-                InsertState(false);
-                const auto pos = ed::ScreenToCanvas(ImGui::GetMousePos());
-                m_StatePositions[m_Draft.States[StateIndex()].ID] = {pos.x,pos.y};
-                changed = true;
+                if (pair) ImGui::SetTooltip("Drop both clips on empty space to create a blend.");
+                else if (payload->IsDelivery()) changed |= DropStateClip({},target);
+                else ImGui::SetTooltip("Replace the take in %s",states[target].Name.c_str());
             }
-            if (hovered || changed)
+            else if (payload->IsDelivery())
             {
-                auto& state = m_Draft.States[StateIndex()];
-                state.Clip = m_DragClip;
-                state.ClipMesh = m_DragClipSource;
-                m_SelectedEdge.clear();
-                changed = true;
+                const glm::vec2 at{pos.x-cardSize.x*.5f,pos.y-cardSize.y*.5f};
+                const auto collides = [&](const auto& b) {
+                    return b.Visible() && at.x < b.Max.x && at.y < b.Max.y &&
+                           at.x+cardSize.x > b.Min.x && at.y+cardSize.y > b.Min.y;
+                };
+                if (std::any_of(m_StateMap.Cards.begin(),m_StateMap.Cards.end(),collides))
+                    m_Error = "Leave space for the new state beside the existing cards.";
+                else if (pair)
+                {
+                    RequestBlendCreation(m_ClipPair.first,m_ClipPair.second,at);
+                }
+                else changed |= DropStateClip(at);
             }
         }
         ImGui::EndDragDropTarget();
     }
+    // Check actual projected bounds. A short detached window or a custom
+    // pan can place a card under the optional instructions.
+    const ImRect hint(origin,{origin.x+375*scale, origin.y+88*scale});
+    m_StateHintFits=std::none_of(m_StateMap.Cards.begin(),m_StateMap.Cards.end(),[&](const auto& box) {
+        return box.Visible() && hint.Overlaps(ImRect(ed::CanvasToScreen(box.Min),ed::CanvasToScreen(box.Max)));
+    });
     ed::SetCurrentEditor(nullptr);
     return changed;
 }

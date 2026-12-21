@@ -1,3 +1,4 @@
+#include "UI/PreviewPass.h"
 #include "Hazel/ImGui/ImGuiLayer.h"
 #include "AuthoringPanel.h"
 #include "UI/PropertyUI.h"
@@ -62,21 +63,12 @@ void AuthoringPanel::PrefabPreview() {
         }
         m_PrefabCamera.SetViewportSize(float(width), float(height));
         m_PrefabScene->OnViewportResize(width,height);
-        {
-            // Always release the offscreen target if scene rendering rejects a draft.
-            struct PreviewBinding {
-                Ref<Framebuffer> Buffer;
-                explicit PreviewBinding(Ref<Framebuffer> buffer) : Buffer(std::move(buffer)) {
-                    Buffer->Bind();
-                }
-                ~PreviewBinding() { Buffer->Unbind(); }
-            } binding(m_PrefabPreview);
+        RenderPreview(m_PrefabPreview,m_PrefabOutput,[&] {
             m_PrefabPreview->ClearEditor(m_PrefabScene->Presentation().Background);
             m_PrefabPreview->ClearAttachment(1, -1);
             auto selected=m_PrefabInspector.GetSelectedEntity();m_PrefabScene->SetUIPreviewTarget(selected?uint64_t(selected.GetUUID()):0);
             m_PrefabScene->OnUpdateEditor(0, m_PrefabCamera, nullptr, m_PrefabPreview);
-        }
-        m_PrefabPreview->EncodeOutput(m_PrefabOutput);
+        });
         ImGuiLayer::Image(m_PrefabOutput->GetEditorTexture(), float(width),  float(height));
         ImGui::TextWrapped("Independent static preview. Fit again after changing local transforms; "
                            "long text may extend beyond unit bounds.");

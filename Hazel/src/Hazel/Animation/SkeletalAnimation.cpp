@@ -1033,6 +1033,7 @@ ReachDiagnostics SkeletalPlayback::ApplyReach(SkeletalLocalPose& pose, const Two
         return debug;
     }
     pose.Transforms = m_Scratch->Blended;
+    debug.Applied = true;
     debug.Residual = residual;
     debug.Status = weight < 1 ? "Weighted" : residual > .002f ? "Limited" : "Reached";
     return debug;

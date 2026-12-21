@@ -1,5 +1,6 @@
 #pragma once
 #include "Renderer3DParity.h"
+#include "RectLightingQualification.h"
 #include "../migration/GeometricNormalReference.h"
 #include "Hazel/Scene/SceneSerializer.h"
 #include <iomanip>
@@ -55,6 +56,10 @@ inline void LocalLightingQualification(const std::filesystem::path &output,
         if(!result || !result->Completed || !result->Error.empty())throw std::runtime_error("Local lighting capture failed");
         return result;
     };
+    if (std::getenv("HAZEL_TEST_RECT_FORWARD")) {
+        RectLightingQualification(frame,draw,target,material.get(),render);
+        return;
+    }
     if(!FileSystem::GetEnvironmentPath("HAZEL_LOCAL_BENCHMARK").empty()) {
         std::ofstream timing(output/"benchmark.csv");
         timing<<std::setprecision(12)<<"width,height,count,sparse,culling,tileSize,sample,collectionCPUms,encodeCPUms,lightPrepCPUms,serializedFrameMs,cullGPUms,forwardGPUms,lightBytes,tileBytes,candidates,denseTiles\n";
@@ -356,7 +361,6 @@ inline void LocalLightingQualification(const std::filesystem::path &output,
         plane->Geometry.Primitives[0].IndexCount = 6;
         plane->Geometry.UpdateBounds();
         target->Resize(65, 49);
-        frame.Meshes[0].Geometry = plane;
         material->Metallic = 0;
         unsigned checked = 0;
         double maximumError = 0, maximumNormalError = 0;
@@ -364,12 +368,16 @@ inline void LocalLightingQualification(const std::filesystem::path &output,
         for (float mirror : {1.f, -1.f}) for (bool back : {false, true}) {
             const auto authored = smooth ? glm::normalize(glm::dvec3(.3, .4, 1)) : glm::dvec3(0, 0, 1);
             const auto tangent = glm::normalize(glm::dvec3(authored.z, 0, -authored.x));
-            ++plane->Generation;
-            for (auto &vertex : plane->Geometry.Vertices) {
+            // Static vertex streams are cached by mesh identity. Author a new
+            // mesh so smooth cases cannot reuse the flat plane's upload.
+            auto variant = CreateRef<MeshAsset>(*plane);
+            ++variant->Generation;
+            for (auto &vertex : variant->Geometry.Vertices) {
                 vertex.Normal = glm::vec3(authored);
                 vertex.Tangent = glm::vec4(glm::vec3(tangent), 1);
                 vertex.UV = {.25f, .25f}; // Uniform +Y region, away from the fixture seam.
             }
+            frame.Meshes[0].Geometry = variant;
             material->Textures[2].Image = mapping ? "Reference/Direct_v1/Surfaces/NormalPlusY.tga" : "";
             material->NormalScale = mapping;
             const auto world = glm::rotate(glm::mat4(1), back ? glm::pi<float>() : 0.f, glm::vec3(0,1,0)) *
@@ -395,16 +403,25 @@ inline void LocalLightingQualification(const std::filesystem::path &output,
                 material->DoubleSided = true;
                 const auto positionImage = render(SurfaceView::WorldPosition);
                 const auto V = glm::normalize(glm::dvec3(eye));
-                const auto resolved = GeometricNormalReference(mapped, surface, V);
                 auto geometric = glm::normalize(normalMatrix * glm::dvec3(0,0,1));
                 if (glm::dot(geometric,V) < 0) geometric = -geometric;
                 const auto indirect = GeometricNormalReference(mapped, geometric, V);
+                // Both the base and mapped normals must reflect above the face.
+                // A direct-only repair left R.G = -0.30953 for smooth scale 8.
+                const auto directFrame = GeometricNormalReference(surface, geometric, V);
+                const auto resolved = mapping ? GeometricNormalReference(indirect, directFrame, V) : directFrame;
+                if (glm::dot(glm::reflect(-V,resolved),geometric)<-1e-8 ||
+                    glm::dot(glm::reflect(-V,resolved),directFrame)<-1e-8)
+                    throw std::runtime_error("Invalid direct reflection in FP64 oracle");
                 const auto normalImage = render(SurfaceView::Normal);
                 const auto actualNormal = glm::dvec3(normalImage->Color[center])*2.-1.;
                 const double normalError = glm::length(actualNormal-indirect);
                 maximumNormalError = std::max(maximumNormalError,normalError);
                 if (normalError > 2e-5 || glm::dot(glm::reflect(-V,actualNormal),geometric) < -2e-5)
-                    throw std::runtime_error("Direct terminator changed indirect geometric normal repair");
+                    throw std::runtime_error("Indirect geometric normal repair failed smooth=" + std::to_string(smooth) +
+                        " mapping=" + std::to_string(mapping) + " mirror=" + std::to_string(mirror) +
+                        " back=" + std::to_string(back) + " camera=" + std::to_string(camera) +
+                        " error=" + std::to_string(normalError));
                 for (const auto direction : {glm::dvec3(1,0,.1), glm::dvec3(1,0,-.1), glm::dvec3(0,0,-1)}) {
                     const auto L = glm::normalize(direction);
                     frame.LocalLights.clear();

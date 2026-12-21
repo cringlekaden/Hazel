@@ -346,6 +346,10 @@ void ImportWorkflowUpdate()
                   owner.m_ImportError.find("Reimport conflict") != std::string::npos &&
                   Read(assets->Root() / m_NativeImportManifest) == m_NativeAcceptedManifest,
               "Native conflict feedback lost accepted generation");
+        const auto& conflict=owner.m_Problems.at({AuthoringPanel::Issue::Import,m_NativeImportManifest});
+        Check(conflict.Reason.find("Reimport conflict")!=std::string::npos &&
+              conflict.Import==m_NativeImportManifest && owner.RevealImport(conflict),
+              "Reimport conflict did not lead to the retained import");
         Check(owner.StartImport(true,m_NativeImportManifest),"Could not start reimport cancellation check");
         owner.m_Tools.Cancel();
         m_ImportPhase=150;
@@ -387,6 +391,7 @@ void ImportWorkflowUpdate()
         if (owner.m_Tools.Busy()) return;
         const auto original = ReadImportText(m_NativeAcceptedManifest);
         const auto located = ReadImport(assets->Root() / m_NativeImportManifest);
+        Check(!owner.m_Problems.count({AuthoringPanel::Issue::Import,m_NativeImportManifest}),"Successful retry kept the conflict active");
         Check(owner.m_Report.Success && original.Generation == located.Generation &&
               located.ProjectSource == "Native/Input/moved.glb",
               "Locate project source changed the accepted generation or failed to repair the original path");
@@ -429,7 +434,7 @@ void ImportWorkflowUpdate()
         owner.m_ImportError.clear();
         owner.m_Preferences = m_ImportPreferences;
         m_Editor.m_ActionError.clear();
-        Check(EditorGraphicsValid(), "Native import/material UI produced OpenGL errors");
+        Check(EditorGraphicsValid(), "Native import/material UI reported a Metal submission error");
         if (std::getenv("HAZEL_TEST_IMPORT_RECOVERY"))
         {
             std::cout << "PASS: native import recovery and open metadata replacement\n";

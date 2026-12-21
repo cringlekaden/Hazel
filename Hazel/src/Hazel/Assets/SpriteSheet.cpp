@@ -323,7 +323,9 @@ std::string WriteSpriteSheetText(const SpriteSheetDefinition& s) {
     out<<YAML::EndSeq<<YAML::Key<<"RetiredClipIDs"<<YAML::Value<<YAML::Flow<<YAML::BeginSeq;
     for(auto id:s.RetiredClipIDs) out<<YAML::DoubleQuoted<<SpriteIDText(id);
     out<<YAML::EndSeq<<YAML::EndMap<<YAML::EndMap;
-    if(!out.good()) throw std::runtime_error(out.GetLastError()); return out.c_str();
+    if(!out.good()) throw std::runtime_error(out.GetLastError());
+    FileDocument::Admit(out.size());
+    return out.c_str();
 }
 std::string ValidateSpriteSheetSave(const std::filesystem::path& root,const std::filesystem::path& reference,const SpriteSheetDefinition& s) {
     s.Validate(); auto file=Project::ResolveOwnedAsset(root,reference);

@@ -1,3 +1,4 @@
+#include "UI/PreviewPass.h"
 #include "Hazel/ImGui/ImGuiLayer.h"
 #include "FontFamilyPanel.h"
 #include "ContentBrowserPayload.h"
@@ -116,14 +117,8 @@ void FontFamilyPanel::PaintSpecimen()
         m_PreviewOutput = Framebuffer::CreateEditor(spec);
         m_PreviewTarget = std::move(target);
     }
-    {
-        struct Binding {
-            Ref<Framebuffer> Target;
-            RasterState State;
-            ~Binding() { Target->Unbind(); RenderCommand::SetRasterState(State); }
-        } binding{m_PreviewTarget, RenderCommand::GetRasterState()};
-        m_PreviewTarget->Bind();
-        auto raster = binding.State;
+    RenderPreview(m_PreviewTarget,m_PreviewOutput,[&] {
+        auto raster = RenderCommand::GetRasterState();
         raster.DepthTest = false;
         raster.ClipEnabled = false;
         raster.Viewport = {0, 0, 640, 96};
@@ -132,12 +127,11 @@ void FontFamilyPanel::PaintSpecimen()
         m_PreviewTarget->ClearAttachment(1, -1);
         Camera camera(glm::ortho(0.f, 640.f, 0.f, 96.f));
         Renderer2D::BeginOrderedScene(camera, glm::mat4(1));
-        struct Submit { ~Submit() { Renderer2D::EndScene(); } } submit;
         Renderer2D::DrawString(m_AcceptedPreview, m_PreviewFont,
             glm::translate(glm::mat4(1), {14, 37, 0}) * glm::scale(glm::mat4(1), {31, 31, 1}),
             {{1, 1, 1, 1}, 0, 0}, 0);
-    }
-    m_PreviewTarget->EncodeOutput(m_PreviewOutput);
+        Renderer2D::EndScene();
+    });
 }
 void FontFamilyPanel::Specimen()
 {
@@ -162,7 +156,7 @@ void FontFamilyPanel::Specimen()
     PropertyUI::ReadOnly("selected", "Rendered face", face.c_str());
     if (m_SpecimenStale || m_SpecimenEpoch != m_Assets->Epoch())
         UpdatePreview();
-    if (m_SpecimenNeedsPaint)
+    if (m_SpecimenNeedsPaint || (m_PreviewFont && m_PreviewOutput && !m_PreviewOutput->GetEditorTexture().Handle))
     {
         m_SpecimenNeedsPaint = false;
         try { PaintSpecimen(); }

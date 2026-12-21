@@ -235,7 +235,7 @@ bool ClipPicker(const char *label, AnimationReference &r, SpritePickerState &sta
     return Pick(label, r.Sheet, r.Clip, true, state, open, canEdit);
 }
 void SpriteSourceEditor(SpriteRendererComponent &component, SpritePickerState &state,
-                        const OpenAssetAction &open, const CanEditAction &canEdit)
+                        const OpenAssetAction &open, const CanEditAction &canEdit, bool worldSprite)
 {
     int type = static_cast<int>(component.Source.index());
     if (PropertyUI::Combo("source-type", "Source", type, "Color only\0Whole texture\0Sheet region\0") &&
@@ -307,9 +307,13 @@ void SpriteSourceEditor(SpriteRendererComponent &component, SpritePickerState &s
             {
                 state.Error = e.what();
             }
-        const float defaultTiling = 1;
-        PropertyUI::DragFloat("tiling", "Tiling", texture->TilingFactor, .1f, 0, 100, "%.2f",
-                              &defaultTiling);
+        // Runtime UI always draws a single image, including button states and styles.
+        if (worldSprite)
+        {
+            const float defaultTiling = 1;
+            PropertyUI::DragFloat("tiling", "Tiling", texture->TilingFactor, .1f, 0, 100, "%.2f",
+                                  &defaultTiling);
+        }
         if (!texture->Texture.empty() && ImGui::SmallButton("Reveal Asset"))
             try
             {

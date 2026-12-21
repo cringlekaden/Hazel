@@ -1,7 +1,9 @@
+// Modified in this fork from TheCherno/Hazel 1feb705.
 #pragma once
 
 #include "Hazel/Debug/Instrumentor.h"
 #include "Hazel/Core/ApplicationLaunch.h"
+#include "Hazel/Scripting/ScriptInitializationError.h"
 #include "Hazel/Core/FileSystem.h"
 #ifdef HZ_PLATFORM_WINDOWS
 #include "Platform/Windows/WindowsCommandLine.h"
@@ -36,6 +38,9 @@ int main(int argc, char** argv)
             HZ_CORE_INFO("SMOKE PASS: application teardown completed");
         } else if (app) app->Run();
         return 0;
+    } catch (const Hazel::ScriptInitializationError& error) {
+        HZ_CORE_ERROR("Script initialization stopped playback: {}", error.what());
+        return 2;
     } catch (const std::exception& error) {
         HZ_CORE_ERROR("{}", error.what());
         return 1;

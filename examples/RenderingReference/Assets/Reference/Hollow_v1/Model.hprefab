@@ -1,0 +1,48 @@
+PrefabVersion: 3
+PrefabRoot: 1184098750433537900
+SceneVersion: 3
+Scene: Imported model
+Presentation:
+  Mode: DisplayReferred
+  Background: [0.0100228256, 0.0100228256, 0.0100228256, 1]
+Entities:
+  - Entity: 1184098750433537900
+    Relationship:
+      Parent: 0
+      Order: 0
+    TagComponent:
+      Tag: Imported model
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+  - Entity: 10960015411791230247
+    Relationship:
+      Parent: 1184098750433537900
+      Order: 0
+    TagComponent:
+      Tag: Node 1
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Reference/Hollow_v1/meshes/a6a98b1c58f97878.hmesh
+      Materials:
+        []
+  - Entity: 16115575891461885789
+    Relationship:
+      Parent: 1184098750433537900
+      Order: 1
+    TagComponent:
+      Tag: Node 2
+    TransformComponent:
+      Translation: [2, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Reference/Hollow_v1/meshes/5c025eb10d343f7e.hmesh
+      Materials:
+        []

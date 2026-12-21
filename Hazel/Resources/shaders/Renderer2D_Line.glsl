@@ -1,3 +1,4 @@
+// Modified in this fork from TheCherno/Hazel 1feb705.
 // Shared deterministic Renderer2D lines. CPU clips/projects the centerline and
 // expands a conservative pixel bounding quad. Coverage is the exact intersection
 // of a unit pixel box with a butt-ended rectangle; connections are independent.

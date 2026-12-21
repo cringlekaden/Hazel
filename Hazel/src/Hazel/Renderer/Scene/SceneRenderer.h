@@ -47,7 +47,7 @@ struct ExposureViewState {
     uint64_t Scene = 0;
     glm::uvec2 Extent{0};
     unsigned Latest = 0;
-    std::shared_ptr<std::atomic<bool>> Submitted;
+    std::shared_ptr<ExposureSubmission> Submitted;
 };
 struct FocusViewState {
     DepthOfFieldPass Pass;
@@ -85,9 +85,21 @@ struct PlanarReflectionDiagnostic
     bool Reference = false;
 };
 
+// CPU allocation of a successfully encoded raster view. A map assignment
+// does not imply a visible shadow or successful GPU presentation.
+struct ShadowMapOwners
+{
+    uint64_t Scene = 0, Point = 0, Sun = 0;
+    bool Cascades = false;
+    glm::vec3 Travel{}, Incident{};
+    std::array<uint64_t, MaxSpotShadows> Spots{}, Panels{};
+    std::vector<std::pair<uint64_t, std::string>> RejectedPanels;
+};
+
 class SceneRenderView
 {
   public:
+    Ref<class PathView> Paths; // Explicit host opt-in, never serialized.
     SceneRenderView() = default;
     SceneRenderView(const SceneRenderView&) = delete;
     SceneRenderView& operator=(const SceneRenderView&) = delete;
@@ -95,6 +107,18 @@ class SceneRenderView
     SceneRenderView& operator=(SceneRenderView&&) noexcept = default;
     std::shared_ptr<AmbientOcclusionTiming> AmbientTiming=std::make_shared<AmbientOcclusionTiming>();
     bool WarnedUnsupportedAO=false, WarnedUnsupportedTAA=false;
+    // Host-local fit. Override only the projected frame and never the seal shared with other views.
+    Ref<ViewportRayFrame> Rays;
+    void ResetViewportRays();
+    bool CompatiblePreview = false;
+    void ApplyPreviewSampling(ScenePresentation& settings) const
+    {
+        if (!CompatiblePreview) return;
+        settings.RenderScalePercent = 100;
+        settings.OpaqueSamples = 1;
+        settings.TemporalAA = false;
+        settings.Reconstruction = ReconstructionMode::Basic;
+    }
     bool SpatialReconstruction = false; // Private Metal qualification setting.
     bool HalfResolutionSpatialAO = false;
     bool ProfileOpaqueVisibility = false;
@@ -116,14 +140,15 @@ class SceneRenderView
     Ref<Framebuffer> PlanarTarget;
     std::unique_ptr<SceneRenderView> PlanarView;
     unsigned AmbientOcclusionView = 0; // Transient, never authored.
+    ShadowMapOwners ShadowMaps;
     unsigned ShadowView = 0;
     unsigned LocalLightingView = 0;
     std::shared_ptr<LocalLightingMetrics> LocalMetrics=std::make_shared<LocalLightingMetrics>();
     SurfaceView Debug = SurfaceView::Shaded; // Private view inspection; never scene/history.
     ViewReflectionProbes ReflectionProbes;
     Ref<Framebuffer> ShadowDepth, SpotShadowDepth, PointShadowDepth;
-    Ref<Framebuffer> SharedShadowDepth;
-    Ref<Framebuffer> AmbientDepth; // Per-view masked mesh depth preparation.
+    Ref<Framebuffer> AmbientDepth; // Per-view masked base normals and matching depth.
+    uint64_t CameraCutSerial = 0;
     BloomPyramid Bloom;
     ExposureViewState Exposure;
     FocusViewState Focus;
@@ -135,20 +160,29 @@ class SceneRenderView
     std::shared_ptr<DepthOfFieldTiming> DefocusTiming; // Explicit qualification instrumentation.
     std::shared_ptr<ExposureMeterTiming> ExposureTiming; // Explicit qualification instrumentation.
     std::shared_ptr<BloomTiming> BloomMetrics;
+    // Gate replacement before any raster or hybrid encoder sees the new sun.
+    Ref<const RenderRevision> DaylightRevision;
+    Ref<class EnvironmentResources> DaylightResources;
     Ref<Framebuffer> Radiance; // Optional per-view world target, never authored/history.
     // Published geometry of the last active frame. An empty value forces a new generation.
     const std::optional<ViewResolution>& Resolution() const { return m_Resolution; }
     void Suspend()
     {
+        ShadowMaps = {};
+        DaylightRevision.reset();
+        DaylightResources.reset();
         if (!m_Resolution) return;
         ResetViewHistory();
         m_Resolution.reset();
     }
     void Reset()
     {
+        ShadowMaps = {};
         LocalMetrics=std::make_shared<LocalLightingMetrics>();
         ResetViewHistory();
         m_Resolution.reset();
+        DaylightRevision.reset();
+        DaylightResources.reset();
         Bloom = {};
         ColorGrade = {};
         ReflectionSurface.reset();
@@ -160,7 +194,6 @@ class SceneRenderView
         WarnedUnsupportedTAA=false;
         AmbientDepth.reset();
         ShadowDepth.reset();SpotShadowDepth.reset();PointShadowDepth.reset();
-        SharedShadowDepth.reset();
         AmbientTiming=std::make_shared<AmbientOcclusionTiming>();
         WarnedUnsupportedAO=false;
     }
@@ -194,10 +227,12 @@ class SceneRenderer
   public:
     static void ValidateMaterial(const MaterialDefinition &material,
                                  const ScenePresentation &presentation);
+    static SceneSubmission ProjectView(const Ref<const RenderRevision>& revision,
+                                       const SceneCameraView& camera, glm::uvec2 extent = {}, bool capture = false);
     static SceneSubmission Collect(Scene &scene, const SceneCameraView &camera, glm::uvec2 physicalExtent = glm::uvec2(0),
                                    bool captureRadiance = false, std::string *bindingErrors = nullptr);
     static void Render(const SceneSubmission &frame, SceneRenderView &view,
                        const Ref<Framebuffer> &display, const std::function<void()> &world2D,
-                       const std::function<void()> &screenUI, const ViewResolution* resolution = nullptr, Scene* planarScene = nullptr);
+                       const std::function<void()> &screenUI, const ViewResolution* resolution = nullptr);
 };
 } // namespace Hazel

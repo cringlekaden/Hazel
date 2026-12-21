@@ -61,11 +61,10 @@ inline void Run(const std::filesystem::path& output,
     draw.Materials = {material};
     draw.SetWorld(glm::scale(glm::mat4(1), {.95f,.95f,.05f}));
     frame.Meshes = {draw};
-    const bool metal = RendererAPI::GetAPI() == RendererAPI::API::Metal;
     FramebufferSpecification extent;
     extent.Width = extent.Height = 33;
     extent.Attachments = {FramebufferTextureFormat::RGBA32F, FramebufferTextureFormat::RED_INTEGER,
-        metal ? FramebufferTextureFormat::DEPTH32F : FramebufferTextureFormat::Depth};
+        FramebufferTextureFormat::DEPTH32F};
     const auto target = Framebuffer::Create(extent);
     SceneRenderView view;
     double maxError = 0;
@@ -82,12 +81,7 @@ inline void Run(const std::filesystem::path& output,
     };
     const auto check = [&](glm::dvec3 expected, const char* label, double tolerance) {
         target->Bind();
-        if (metal) target->Clear(glm::vec4(0));
-        else
-        {
-            RenderCommand::SetClearColor(glm::vec4(0));
-            RenderCommand::Clear();
-        }
+        target->Clear(glm::vec4(0));
         target->ClearAttachment(1, -1);
         SceneRenderer::Render(frame, view, target, []{}, []{});
         const auto image = capture(target);

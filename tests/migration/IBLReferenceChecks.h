@@ -1,7 +1,7 @@
 #pragma once
 #include "Hazel/Assets/ProjectAssets.h"
 // Saved additive IBL cases use the same editor/player scene submission. The
-// independent radiance oracle lives in Renderer2DSmoke, not a second renderer.
+// independent radiance oracle is available through the CPU reference CLI.
 static void IBLReferenceChecks()
 {
     const auto selected = FileSystem::GetEnvironmentPath("HAZEL_RENDERING_REFERENCE_PROJECT");
@@ -40,9 +40,9 @@ static void IBLReferenceChecks()
             FramebufferSpecification spec;
             spec.Width = 1280 * scale;
             spec.Height = 720 * scale;
-            spec.Attachments = {FramebufferTextureFormat::RGBA16F,
+            spec.Attachments = {FramebufferTextureFormat::RGBA32F,
                                 FramebufferTextureFormat::RED_INTEGER,
-                                FramebufferTextureFormat::Depth};
+                                FramebufferTextureFormat::DEPTH32F};
             auto target = Framebuffer::Create(spec);
             RuntimeSession runtime;
             runtime.Resize(1280, 720);
@@ -57,12 +57,12 @@ static void IBLReferenceChecks()
                 raster.DepthTest = raster.DepthWrite = true;
                 raster.PickingMask = raster.ColorMask = glm::bvec4(true);
                 RenderCommand::SetRasterState(raster);
-                RenderCommand::SetClearColor(authored->Presentation().Background);
-                RenderCommand::Clear();
+                target->Clear(authored->Presentation().Background);
                 target->ClearAttachment(1, -1);
             };
             prepare();
             runtime.Update(0);
+            const auto frame=FinishNativeTestFramebuffer(target);
             Check(runtime.GetError().empty(), "Saved IBL runtime rendering failed");
             double height = 20 * std::tan(std::acos(-1.) / 8);
             std::vector<glm::vec4> samples;
@@ -82,10 +82,7 @@ static void IBLReferenceChecks()
                 }
             auto capture=FileSystem::GetEnvironmentPath("HAZEL_IBL_CAPTURE");
             if(scale==1 && std::string(name)=="Photo" && !capture.empty()) {
-                auto outputSpec=spec;outputSpec.Attachments={FramebufferTextureFormat::RGBA8};auto output=Framebuffer::Create(outputSpec);target->EncodeOutput(output);output->Bind();
-                GLint alignment=0;glGetIntegerv(GL_PACK_ALIGNMENT,&alignment);glPixelStorei(GL_PACK_ALIGNMENT,1);
-                std::vector<unsigned char> rgb(size_t(spec.Width)*spec.Height*3);glReadBuffer(GL_COLOR_ATTACHMENT0);glReadPixels(0,0,spec.Width,spec.Height,GL_RGB,GL_UNSIGNED_BYTE,rgb.data());glPixelStorei(GL_PACK_ALIGNMENT,alignment);
-                std::ofstream file(capture,std::ios::binary);Check(bool(file),"Cannot open IBL inspection capture");file<<"P6\n"<<spec.Width<<' '<<spec.Height<<"\n255\n";for(int y=int(spec.Height)-1;y>=0;--y)file.write(reinterpret_cast<const char*>(rgb.data()+size_t(y)*spec.Width*3),spec.Width*3);Check(bool(file),"Cannot write IBL inspection capture");output->Unbind();
+                SaveNativeTestPPM(capture,*frame);
             }
             runtime.Stop();
             NavigationCamera camera(45, float(spec.Width) / spec.Height, .1f, 100);
@@ -95,6 +92,7 @@ static void IBLReferenceChecks()
             SceneRenderView view;
             prepare();
             authored->OnUpdateEditor(0, camera, &view, target);
+            FinishNativeTestFramebuffer(target);
             Check(authored->RenderError().empty(), "Saved IBL editor rendering failed");
             size_t i = 0;
             for (int row = 0; row < 3; ++row)
@@ -104,7 +102,6 @@ static void IBLReferenceChecks()
                     Check(glm::length(target->ReadColorPixel(0, p.x, p.y) - samples[i++]) < .002,
                           "Saved IBL editor/player divergence");
                 }
-            target->Unbind();
             Check(SceneSerializer(authored).CaptureAuthoredState() == state,
                   "IBL runtime/editor altered authored content");
         }
@@ -144,7 +141,6 @@ static void IBLReferenceChecks()
         Check(AuditEnvironment(relocated->GetAssetRoot(), env.Asset).size() == 6,
               "Source-free prepared environment closure failed");
     }
-    Check(glGetError() == GL_NO_ERROR, "IBL Reference OpenGL error");
     std::cout
         << "PASS: frozen IBL_v1 DirectOnly/IBLOnly/Combined/Photo/yaw saved content, editor/player "
            "equivalence, 2x picking and HDR/parser-free native dependency closure\n";

@@ -1,4 +1,5 @@
 #include "hzpch.h"
+#include "Hazel/Core/FileDocument.h"
 #include "Environment.h"
 #include "Hazel/Core/DocumentSchema.h"
 #include "Hazel/Project/Project.h"
@@ -83,17 +84,29 @@ void EnvironmentProfile::Validate() const
          "Preparation requires power-of-two background 4..512, specular 4..512, irradiance 4..64 "
          "and samples 64..65536");
 }
+bool CapturedDaylight::Matches(const std::string& model, glm::vec3 direction, float haze) const
+{
+    // Ignore sub-arcminute angular drift and the float round-trip of a scrub.
+    return Model == model && glm::length(ToSun - direction) < .00025f && std::abs(Haze - haze) < .0001f;
+}
 void EnvironmentDefinition::Validate() const
 {
     AssetName(Name);
     AssetNotice(Notice);
+    if (Daylight)
+    {
+        Need(SceneCapture, "Only scene captures can carry daylight provenance");
+        AssetName(Daylight->Model);
+        Need(std::abs(glm::length(Daylight->ToSun) - 1) < .00001f &&
+             Daylight->Haze >= .25f && Daylight->Haze <= 3, "Invalid captured daylight direction or haze");
+    }
     AssetPath(Image, SceneCapture ? ".hlight" : ".hdr");
     Profile.Validate();
 }
 bool EnvironmentDefinition::operator==(const EnvironmentDefinition &b) const
 {
     return Name == b.Name && Notice == b.Notice && Image == b.Image &&
-           Profile == b.Profile && SceneCapture == b.SceneCapture;
+           Profile == b.Profile && SceneCapture == b.SceneCapture && Daylight == b.Daylight;
 }
 EnvironmentDefinition ReadEnvironmentText(const std::string &bytes)
 {
@@ -106,7 +119,7 @@ EnvironmentDefinition ReadEnvironmentText(const std::string &bytes)
     d.Name = n["Name"].as<std::string>();
     d.Notice = n["Notice"].as<std::string>();
     auto s = n["Source"];
-    DocumentSchema::Keys(s, {"Kind", "Image", "Interpretation"}, "environment source");
+    DocumentSchema::Keys(s, {"Kind", "Image", "Interpretation", "Daylight"}, "environment source");
     const auto kind = s["Kind"].as<std::string>();
     const auto interpretation = s["Interpretation"].as<std::string>();
     d.SceneCapture = kind == "SceneCapture";
@@ -114,6 +127,15 @@ EnvironmentDefinition ReadEnvironmentText(const std::string &bytes)
          (d.SceneCapture && interpretation == "LinearRec709D65Cube"),
          "Unsupported environment source kind or orientation");
     d.Image = std::filesystem::u8path(s["Image"].as<std::string>());
+    if (auto record = s["Daylight"])
+    {
+        DocumentSchema::Keys(record, {"Version", "Model", "ToSun", "Haze"}, "captured daylight");
+        auto axis = record["ToSun"];
+        Need(record["Version"].as<unsigned>() == 1 && axis.IsSequence() && axis.size() == 3,
+             "Expected captured daylight v1 and a 3D direction");
+        d.Daylight = CapturedDaylight{record["Model"].as<std::string>(),
+            {axis[0].as<float>(), axis[1].as<float>(), axis[2].as<float>()}, record["Haze"].as<float>()};
+    }
     auto p = n["Preparation"];
     DocumentSchema::Keys(p, {"Recipe", "Background", "Specular", "Irradiance", "Samples"},
                          "Preparation");
@@ -135,6 +157,14 @@ std::string WriteEnvironmentText(const EnvironmentDefinition &d)
     n["Source"]["Image"] = d.Image.generic_u8string();
     n["Source"]["Interpretation"] = d.SceneCapture ? "LinearRec709D65Cube" : "LinearRec709D65TopDown";
     auto p = n["Preparation"];
+    if (d.Daylight)
+    {
+        auto record = n["Source"]["Daylight"];
+        record["Version"] = 1;
+        record["Model"] = d.Daylight->Model;
+        for (int i = 0; i < 3; ++i) record["ToSun"].push_back(d.Daylight->ToSun[i]);
+        record["Haze"] = d.Daylight->Haze;
+    }
     p["Recipe"] = IBLRecipe;
     p["Background"] = d.Profile.Background;
     p["Specular"] = d.Profile.Specular;
@@ -146,7 +176,7 @@ std::string WriteEnvironmentText(const EnvironmentDefinition &d)
     out.SetFloatPrecision(9);
     out << root;
     auto bytes = std::string(out.c_str()) + "\n";
-    Need(bytes.size() <= 65536, "Environment document exceeds 64 KiB; shorten attribution/name");
+    FileDocument::Admit(bytes.size(), 65536);
     return bytes;
 }
 std::string EnvironmentIntent(const EnvironmentDefinition &value)
@@ -192,20 +222,25 @@ void LightingImage::Validate() const
             ++count;
     Need(Mips.size() == count, "Lighting artifact requires its complete explicit mip chain");
     Need(Bytes() <= 32 * 1024 * 1024, "Prepared lighting exceeds 32 MiB per artifact");
-    if (Kind == LightingImageKind::BRDF)
-        for (size_t i = 0; i < Mips[0].size(); i += 2)
-            Need(Mips[0][i] + Mips[0][i + 1] <= 1.02f,
-                 "BRDF LUT exceeds the single-scattering furnace range");
+    const float ceiling = Kind == LightingImageKind::BRDF ? 4.f : 4e10f;
     uint32_t side = Side;
     for (auto &m : Mips)
     {
         Need(m.size() == size_t(side) * side * Faces() * Channels(),
              "Lighting mip/face/row length mismatch");
+        // Reduce a full range to one verdict so the compiler can vectorize
+        // both validation boundaries (CPU publication and device upload).
+        unsigned valid = 1;
         for (float f : m)
-            Need(std::isfinite(f) && f >= 0 && f <= (Kind == LightingImageKind::BRDF ? 4.f : 4e10f),
-                 "Prepared lighting contains nonfinite, negative or unrepresentable radiance/data");
+            valid &= unsigned(std::isfinite(f)) & unsigned(f >= 0) & unsigned(f <= ceiling);
+        Need(valid != 0, "Prepared lighting contains nonfinite, negative or unrepresentable radiance/data");
         side = std::max(1u, side / 2);
     }
+    // Check length before visiting pairs, including malformed odd-length LUTs.
+    if (Kind == LightingImageKind::BRDF)
+        for (size_t i = 0; i < Mips[0].size(); i += 2)
+            Need(Mips[0][i] + Mips[0][i + 1] <= 1.02f,
+                 "BRDF LUT exceeds the single-scattering furnace range");
 }
 std::string EncodeLightingImage(const LightingImage &d)
 {
@@ -299,6 +334,7 @@ PreparedEnvironment ReadPreparedEnvironmentCandidate(const std::filesystem::path
     auto n=ParseAcceptance(acceptedBytes);
     PreparedEnvironment e;
     e.SceneCapture = d.SceneCapture;
+    e.Daylight = d.Daylight;
     const std::string evaluation = d.SceneCapture ? CaptureRadianceEvaluation : RadianceEvaluation;
     Need(n["Evaluation"].as<std::string>() == evaluation, "Source evaluation differs from environment intent");
     e.Generation = ReadAssetKey(n["Generation"].as<std::string>());

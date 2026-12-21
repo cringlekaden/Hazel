@@ -1,7 +1,7 @@
+// Modified in this fork from TheCherno/Hazel 1feb705.
 #include "hzpch.h"
 
 #include "Hazel/Renderer/RendererAPI.h"
-#include "Platform/OpenGL/OpenGLRendererAPI.h"
 #include <stdexcept>
 #ifdef HZ_PLATFORM_MACOS
 #include "Platform/macOS/Metal/MetalRendererAPI.h"
@@ -10,7 +10,7 @@
 
 namespace Hazel {
 
-    RendererAPI::API RendererAPI::s_API = RendererAPI::API::OpenGL;
+    RendererAPI::API RendererAPI::s_API = RendererAPI::API::None;
 
     BackendAvailability RendererAPI::GetBackendAvailability() {
         BackendAvailability result;
@@ -27,7 +27,6 @@ namespace Hazel {
     Scope<RendererAPI> RendererAPI::Create()
     {
         switch (s_API) {
-            case API::OpenGL: return CreateScope<OpenGLRendererAPI>();
 #ifdef HZ_PLATFORM_MACOS
             case API::Metal: return CreateScope<MetalRendererAPI>();
 #endif

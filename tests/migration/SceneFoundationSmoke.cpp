@@ -6,6 +6,7 @@
 #include "Hazel/Renderer/Cameras/CameraDefocus.h"
 #include "Hazel/Renderer/Cameras/CameraShutter.h"
 #include "Hazel/Renderer/Scene/SceneRenderer.h"
+#include "Hazel/Renderer/Scene/RenderRevision.h"
 #include "Hazel/Project/RuntimeStorage.h"
 #include "Hazel/Core/FileSystem.h"
 #include <fstream>
@@ -439,6 +440,115 @@ static void LocalLightContracts() {
     Check(rejected,"Local capacity silently truncated lights");
     std::cout<<"PASS: point/spot schema, round trip, copy, duplicate, prefab, transforms and validation\n";
 }
+static void RectLightContracts()
+{
+    using namespace Hazel;
+    const auto rejects = [](auto check) {
+        try { check(); } catch (const std::exception &) { return true; }
+        return false;
+    };
+    const auto near = [](float a, float b) { return std::abs(a - b) < 1.e-4f; };
+    auto scene = CreateRef<Scene>();
+    scene->Presentation().SceneReferred = true;
+    auto parent = scene->CreateEntityWithUUID(1, "Rig");
+    auto pivot = scene->CreateEntityWithUUID(2, "Arm");
+    auto panel = scene->CreateEntityWithUUID(3, "Softbox");
+    scene->Reparent(pivot, parent, TransformPolicy::KeepLocal);
+    scene->Reparent(panel, pivot, TransformPolicy::KeepLocal);
+    auto &root = parent.GetComponent<TransformComponent>();
+    root.Translation = {4, 5, 6};
+    root.Rotation = {0, glm::radians(90.f), 0};
+    root.Scale = {-2, 3, 4};
+    pivot.GetComponent<TransformComponent>().Scale = {1, 2, .5f};
+    auto &light = panel.AddComponent<RectLightComponent>();
+    light.Color = {1, .5f, .25f};
+    light.Intensity = 4;
+    light.Width = 1.5f;
+    light.Height = .5f;
+    auto resolve = [&] { return ResolveRectLight(light, scene->GetWorldTransform(panel)); };
+    auto a = resolve();
+    Check(near(a.Area, 9) && near(a.X.z, 3) && near(a.Y.y, 3) && near(a.Normal.x, -1) &&
+          a.Position == root.Translation && a.Radiance == glm::vec3(4, 2, 1), "Mirrored nested rectangle frame");
+    root.Scale.z = -4;
+    Check(near(resolve().Normal.x, 1), "Mirrored Z did not change emission");
+    root.Scale.z = 4;
+    const auto old = scene->SealRenderScene();
+    Check(old->Instances.size() == 1 && old->RectLights.size() == 1, "One emitter per rectangle");
+    const auto &first = old->RectLights.front();
+    const auto *instance = old->Resolve(first.Handle);
+    Check(instance && instance->Draw.RectPanel && instance->Draw.Identity == first.Identity &&
+          first.Identity == 3 && instance->Draw.Materials.size() == 2 &&
+          instance->Draw.Materials.front()->EmissiveStrength == 4 &&
+          instance->Draw.Materials.back()->EmissiveStrength == 0, "Front/back panel identity");
+    light.Width *= 2;
+    Check(near(resolve().Area, 18) && near(resolve().Radiance.x, 4), "Constant radiance resize");
+    light.SetPowerMode(true, resolve().Area);
+    Check(near(light.Intensity, 72 * 3.14159265f) && near(resolve().Radiance.x, 4), "One-sided flux conversion");
+    root.Translation.x += 1;
+    light.Width *= 2;
+    const auto moved = scene->SealRenderScene();
+    const auto &second = moved->RectLights.at(0);
+    Check(second.Handle == first.Handle && near(second.Radiance.x, 2) && near(second.Area, 36) &&
+          second.Position.x == 5 && first.Position.x == 4 && near(first.Area, 9) && near(first.Radiance.x, 4) &&
+          old->Resolve(first.Handle) == instance, "Changed a retained light or lost motion correspondence");
+    light.SetPowerMode(false, resolve().Area);
+    Check(near(light.Intensity, 2), "Conversion back to radiance");
+    light.SetPowerMode(true, resolve().Area);
+    auto &rotation = panel.GetComponent<TransformComponent>().Rotation;
+    rotation.z = .35f;
+    Check(rejects([&] { scene->ValidateRendering(); }) && rejects([&] { scene->SealRenderScene(); }), "Accepted parent shear");
+    std::string diagnostic;
+    Check(scene->SealRenderScene(&diagnostic)->RectLights.empty() && !diagnostic.empty() &&
+          scene->PublishedRenderScene() == moved, "Invalid draft corrupted accepted root");
+    rotation.z = 0;
+    root.Scale.z = 0;
+    Check(rejects(resolve), "Accepted collapsed Z");
+    root.Scale.z = 4;
+    light.Enabled = false;
+    Check(scene->SealRenderScene()->Instances.empty(), "Disabled panel still blocks");
+    light.Enabled = true;
+    light.CastShadows = false;
+    const auto text = SceneSerializer(scene).SerializeText();
+    auto reopened = CreateRef<Scene>();
+    Check(SceneSerializer(reopened).DeserializeText(text), "Rectangle save/reopen");
+    const auto expected = SceneSerializer(scene).CaptureAuthoredState(panel);
+    auto checkPanel = [&](Entity e) {
+        const auto &l = e.GetComponent<RectLightComponent>();
+        Check(l.Width == 6 && l.Height == .5f && l.Color == glm::vec3(1, .5f, .25f) &&
+              near(l.Intensity, 72 * 3.14159265f) && l.NormalizePower && !l.CastShadows && l.Enabled,
+              "Rectangle authored state changed");
+    };
+    checkPanel(reopened->GetEntityByUUID(3));
+    checkPanel(Scene::Copy(scene)->GetEntityByUUID(3));
+    auto prefab = CreateRef<Scene>();
+    Check(SceneSerializer(prefab).DeserializeText(Prefab::Serialize({}, scene, parent, true), true), "Rectangle prefab");
+    auto source = Prefab::GetEntity(prefab);
+    auto instanceRoot = scene->InstantiateEntity(source, source.GetComponent<TransformComponent>());
+    auto ids = scene->GetSubtree(instanceRoot);
+    Check(ids.size() == 3 && ids.back() != panel.GetUUID(), "Instance identity reused");
+    checkPanel(scene->GetEntityByUUID(ids.back()));
+    checkPanel(scene->DuplicateEntity(panel));
+    Check(SceneSerializer(scene).CaptureAuthoredState(panel) == expected, "Duplication changed original light");
+    auto invalid = YAML::Load(text);
+    for (auto entity : invalid["Entities"])
+        if (auto l = entity["RectLightComponent"]) l["Width"] = 0;
+    Check(!SceneSerializer(reopened).DeserializeText(YAML::Dump(invalid)), "Zero width accepted");
+    checkPanel(reopened->GetEntityByUUID(3));
+    auto many = CreateRef<Scene>();
+    many->Presentation().SceneReferred = true;
+    for (unsigned i = MaxRectLights; i; --i)
+        many->CreateEntityWithUUID(i, "Panel").AddComponent<RectLightComponent>().CastShadows = false;
+    auto capacity = many->SealRenderScene();
+    Check(capacity->RectLights.size() == MaxRectLights && capacity->RectLights.front().Identity == 1,
+          "Panel capacity or ordering");
+    many->CreateEntity("Overflow").AddComponent<RectLightComponent>();
+    Check(rejects([&] { many->SealRenderScene(); }) && rejects([&] { many->ValidateRendering(); }),
+          "Panel overflow silently dropped");
+    ValidateRectCapacity(1, 0, 5);
+    ValidateRectCapacity(1, 1, 3);
+    Check(rejects([] { ValidateRectCapacity(1, 1, 4); }), "Shared shadow capacity ignored");
+    std::cout << "PASS rectangle frame, flux, revisions, history values, prefab, capacity and failure controls\n";
+}
 static void AuthoredComparisonContracts() {
     using namespace Hazel;
     auto scene=CreateRef<Scene>();auto e=scene->CreateEntity("Authored comparison");
@@ -602,6 +712,7 @@ Entities:
           "Moving the complete binary directory lost the managed module");
     Check(FileDocument::Read(file) == prefab, "Preparing references changed the source document");
 }
+#include "DocumentBudgetChecks.h"
 static void RecoveryContracts()
 {
     using namespace Hazel;
@@ -716,6 +827,7 @@ static void RecoveryContracts()
     std::filesystem::remove_all(root);
     std::cout<<"PASS: CPU production recovery load/round-trip, unknown/future/duplicate schema rejection, original backups, missing/external save conflicts and exclusive prefab publication\n";
 }
+#include "SaveStorageChecks.h"
 static void StorageChecks() {
     using namespace Hazel;
     auto root=std::filesystem::temp_directory_path()/("hazel-save-"+std::to_string(uint64_t(UUID())));
@@ -723,6 +835,7 @@ static void StorageChecks() {
     RuntimeStorage player;player.Configure(root,"Keeper",true);
     Check(player.Read("progress").empty(),"Missing save isn't empty");
     player.Write("progress","v1:harbor é");player.Write("progress","v1:relay é");
+    player.Clear();
     RuntimeStorage reopened;reopened.Configure(root,"Keeper",true);
     Check(reopened.Read("progress")=="v1:relay é","Atomic replace/UTF-8 reopen failed");
     RuntimeStorage editor;editor.Configure(root,"Keeper",false);
@@ -764,9 +877,51 @@ static void CPUFontFamilyDocument() {
 #include "RigidBodyChecks.h"
 #include "AnimationFoundationChecks.h"
 #include "ReachMarkerChecks.h"
+#include "DaylightChecks.h"
 int main(int argc, char **argv)
 {
     try {
+        if (argc == 2 && std::string_view(argv[1]) == "--storage-controls") {
+            Hazel::Log::Init();
+            StorageChecks();
+            return 0;
+        }
+        if (argc == 4 && (std::string_view(argv[1]) == "--save-storage" || std::string_view(argv[1]) == "--reopen-storage")) {
+            Hazel::Log::Init();
+            SaveStorage::Run(argv[2], std::filesystem::u8path(argv[3]), std::string_view(argv[1]) == "--reopen-storage");
+            return 0;
+        }
+        if (argc==4 && std::string_view(argv[1])=="--daylight") { Hazel::Log::Init(); DaylightChecks(argv[2],argv[3]); return 0; }
+        if (argc == 2 && std::string_view(argv[1]) == "--rect") {
+            Hazel::Log::Init();
+            LocalLightContracts();
+            RectLightContracts();
+            return 0;
+        }
+        if (argc == 2 && std::string_view(argv[1]) == "--camera") {
+            Hazel::Log::Init();
+            PresentationContracts();
+            PhysicalCameraContracts();
+            CameraDefocusContracts();
+            CameraShutterContracts();
+            CameraLensContracts();
+            CameraGradeContracts();
+            CameraExposureMigration();
+            return 0;
+        }
+        if (argc == 2 && std::string_view(argv[1]) == "--document-controls") {
+            Hazel::Log::Init();
+            RecoveryContracts();
+            Hazel::EditorDocumentChecks();
+            RelocationReferenceChecks();
+            return 0;
+        }
+        if (argc == 4 && std::string_view(argv[1]) == "--document-budget") {
+            Hazel::Log::Init();
+            if (std::string_view(argv[2]) == "imports") ImportPublicationChecks();
+            else DocumentBudget::Run(argv[2], std::filesystem::u8path(argv[3]));
+            return 0;
+        }
         if (argc == 5 && std::string_view(argv[1]) == "--relocate")
         {
             Hazel::Log::Init();
@@ -849,11 +1004,29 @@ int main(int argc, char **argv)
             Physics3DChecks(argc > 2 ? std::filesystem::path(argv[2]) : std::filesystem::path{});
             return 0;
         }
+        if (argc >= 2 && std::string_view(argv[1]) == "--render-revision") {
+            Hazel::Log::Init();
+            CameraDefocusContracts();
+            LocalLightContracts();
+            ImportPublicationChecks();
+            if (argc == 3) {
+                auto project = Hazel::Project::LoadCandidate(std::filesystem::absolute(argv[2]));
+                Check(bool(project), "Invalid inspection project");
+                auto scene = Hazel::CreateRef<Hazel::Scene>();
+                const auto root = project->GetAssetRoot();
+                Hazel::SceneSerializer reader(scene, root, false, project->GetAssets());
+                if (!reader.DeserializeText(Hazel::FileDocument::Read(root / project->GetConfig().StartScene),
+                                            false, Hazel::ResourceLoading::MetadataOnly))
+                    throw std::runtime_error(reader.Report().Error);
+                MeasureRevision(*scene, "inspection", 12, [](unsigned) {});
+            }
+            return 0;
+        }
         EnvironmentBakeChecks();
         StorageChecks();
         AssetCookingChecks();ImportCookingChecks();
         Hazel::Log::Init();
-        PresentationContracts();PhysicalCameraContracts();CameraDefocusContracts();CameraShutterContracts();CameraLensContracts();CameraGradeContracts();CameraExposureMigration();LocalLightContracts();AuthoredComparisonContracts();ImportPublicationChecks();
+        PresentationContracts();PhysicalCameraContracts();CameraDefocusContracts();CameraShutterContracts();CameraLensContracts();CameraGradeContracts();CameraExposureMigration();LocalLightContracts();RectLightContracts();AuthoredComparisonContracts();ImportPublicationChecks();
         CPUFontFamilyDocument();
         const std::filesystem::path course = "CapsuleCourse/Assets/CapsuleCourse.hazel";
         Physics3DChecks(std::filesystem::exists(course) ? course : std::filesystem::path{});

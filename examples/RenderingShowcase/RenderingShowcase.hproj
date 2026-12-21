@@ -8,16 +8,15 @@ Project:
       Exposure: 0
       Background: [0.0100228256, 0.0100228256, 0.0100228256, 1]
       Environment:
-        Asset: Pavilion/Sunset.henv
-        Yaw: 0.94
-        Gain: 0.55
+        Asset: Environments/Studio.henv
+        Yaw: 0.349999994
+        Gain: 1
         Lighting: true
         Background: true
     Content: DirectPBR
   ScriptProject: RenderingShowcase
   AuthoringVersion: 1
-  Name: The Pavilion / Ultra
-  StartScene: Scenes/Pavilion.hazel
-  CameraTour: Pavilion/NightFlight-Cinematic.hcam
+  Name: Rendering Showcase
+  StartScene: Scenes/Gallery.hazel
   AssetDirectory: Assets
   ScriptModulePath: Scripts/Binaries/RenderingShowcase.dll

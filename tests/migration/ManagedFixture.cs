@@ -1,6 +1,35 @@
 // Exercises the actual published Hazel managed API in native embedding tests.
 using System;
 namespace Migration {
+    public class SolarProbe : Hazel.Entity {
+        public int Result;
+        void OnCreate() {
+            try {
+                if (Hazel.Scene.SolarTime != 6.25 || !Hazel.Scene.DaylightPaused) return;
+            } catch (InvalidOperationException) { Result = -1; return; }
+
+            Hazel.Scene.SolarTime = -23.75;
+            Hazel.Scene.DaylightRate = -120;
+            Hazel.Scene.DaylightHaze = 1.75f;
+            Hazel.Scene.DaylightPaused = false;
+            try { Hazel.Scene.SolarTime = double.NaN; return; } catch (ArgumentException) { }
+            try { Hazel.Scene.DaylightHaze = 4; return; } catch (ArgumentException) { }
+            try { Hazel.Scene.DaylightRate = 241; return; } catch (ArgumentException) { }
+            if (Hazel.Scene.SolarTime == .25 && Hazel.Scene.DaylightRate == -120 &&
+                Hazel.Scene.DaylightHaze == 1.75f && !Hazel.Scene.DaylightPaused) Result = 1;
+        }
+        void OnUpdate(float dt) {
+            if (Result != 1) return;
+            Hazel.Scene.DaylightPaused = true;
+            Result = 2;
+        }
+    }
+    public class InitialAudioProbe : Hazel.Entity {
+        public int Starts;
+        void OnCreate() {
+            if (GetComponent<Hazel.AudioSourceComponent>().Play()) ++Starts;
+        }
+    }
     public class ScreenRetiringProbe : Hazel.Entity {
         public Hazel.Entity Target;
         void OnUpdate(float dt){Target.GetComponent<Hazel.UICanvasComponent>().Open();Destroy();}
@@ -504,7 +533,7 @@ namespace Migration {
                 Reject(() => Hazel.SaveData.Write("journey", payload));
                 if (Hazel.SaveData.Read("journey") != Payload) throw new System.Exception("Rejected replacement changed accepted save");
             }
-            var boundary = new string('é', 32768); // Exactly 65536 UTF-8 bytes, not UTF-16 units.
+            var boundary = new string('é', 32766) + "🚀"; // Exactly 65536 UTF-8 bytes, not UTF-16 units.
             Hazel.SaveData.Write("boundary", boundary);
             Reject(() => Hazel.SaveData.Write("boundary", boundary + "x"));
             if (Hazel.SaveData.Read("boundary") != boundary) throw new System.Exception("Payload byte limit changed accepted contents");
@@ -535,5 +564,102 @@ namespace Migration {
         public void PoisonSprite() { SnapshotSprite = new Hazel.Sprite("sheet\ud800.hsprites", 1); }
         public void PoisonClip() { SnapshotClip = new Hazel.SpriteAnimation("sheet\0suffix", 1); }
         public void ClearSnapshot() { SnapshotPrefab = null; SnapshotSprite = null; SnapshotClip = null; }
+    }
+}
+
+namespace Migration {
+    // A string survives a collectible reload without rooting a type in the old assembly.
+    public class FaultSibling : Hazel.Entity {
+        const string Key = "Migration.ScriptInitialization";
+        internal static string Mode => (string)AppContext.GetData(Key);
+        static string trace = "";
+        internal static void Record(string item) {
+            trace += item;
+            Console.WriteLine("SCRIPT TRACE " + trace);
+        }
+        public static void Configure(string mode) { AppContext.SetData(Key, mode); trace = ""; }
+        public static int Matches(string expected) => trace == expected ? 1 : 0;
+        bool spawned;
+        void OnCreate() { Record("S"); }
+        void OnUpdate(float dt) {
+            if (spawned) return;
+            spawned = true;
+            Record("U");
+            if (Mode != "initial" && Mode != "reload") {
+                Hazel.Entity.Instantiate(new Hazel.Prefab("Prefabs/Fault.hprefab"), Hazel.Vector3.Zero);
+                Record("P");
+            }
+        }
+        void OnDestroy() { Record("D"); }
+    }
+    public class FaultChild : Hazel.Entity {
+        public FaultChild() {
+            FaultSibling.Record("C");
+            if (FaultSibling.Mode is "initial" or "deferred" or "reload")
+                throw new InvalidOperationException("fixture constructor rejected");
+        }
+        void OnCreate() {
+            FaultSibling.Record("I");
+            if (FaultSibling.Mode == "create") throw new InvalidOperationException("fixture OnCreate rejected");
+        }
+        void OnUpdate(float dt) { FaultSibling.Record("U"); Destroy(); Destroy(); }
+        void OnDestroy() { FaultSibling.Record("X"); }
+    }
+}
+
+namespace Migration {
+    public class SaveStart : Hazel.Entity {
+        void OnCreate() {
+            string value = Hazel.SaveData.Read("score");
+            if (value != "" && value != "2") throw new InvalidOperationException("Unexpected launch score");
+            string expected = Hazel.SaveData.IsPersistent ? "default" : "";
+            foreach (var slot in new[] { "engine-ui-bindings", "Engine-UI-Bindings" }) {
+                bool refused = false;
+                try { Hazel.SaveData.Write(slot, "takeover"); }
+                catch (InvalidOperationException error) {
+                    refused = error.Message.Contains(slot) && error.Message.Contains("choose another slot");
+                }
+                if (!refused || Hazel.SaveData.Read("engine-ui-bindings") != expected ||
+                    Hazel.SaveData.Read("score") != value)
+                    throw new InvalidOperationException("Missing recovery diagnostic or progress changed");
+            }
+            Hazel.SaveData.Write("score", value == "" ? "1" : "3");
+            var binding = Hazel.GameUI.GetBinding(Hazel.UIAction.Accept);
+            if (binding.Key != (int)Hazel.KeyCode.Enter) throw new InvalidOperationException("Expected defaults");
+            binding.Key = (int)Hazel.KeyCode.V;
+            Hazel.GameUI.SetBinding(Hazel.UIAction.Accept, binding);
+            Hazel.Scene.LoadScene("Scenes/Next.hazel");
+        }
+    }
+    public class SaveNext : Hazel.Entity {
+        public bool Passed;
+        void OnCreate() {
+            var value = Hazel.SaveData.Read("score");
+            if ((value != "1" && value != "3") ||
+                Hazel.GameUI.GetBinding(Hazel.UIAction.Accept).Key != (int)Hazel.KeyCode.V)
+                throw new InvalidOperationException("Scene transition lost progress or controls");
+            Hazel.GameUI.ResetBindings();
+            if (Hazel.GameUI.GetBinding(Hazel.UIAction.Accept).Key != (int)Hazel.KeyCode.Enter)
+                throw new InvalidOperationException("Reset failed");
+            Hazel.SaveData.Write("score", value == "1" ? "2" : "4");
+            Passed = true;
+        }
+    }
+    public class LegacyReadProbe : Hazel.Entity {
+        public bool Passed;
+        void OnCreate() {
+            const string slot = "engine-ui-bindings";
+            try { Hazel.SaveData.Read(slot); }
+            catch (InvalidOperationException error) {
+                if (!error.Message.Contains(slot) || !error.Message.Contains("Preserve the file")) throw;
+                try { Hazel.SaveData.Write(slot, "reset"); }
+                catch (InvalidOperationException refused) {
+                    Passed = refused.Message.Contains("choose another slot");
+                }
+            }
+        }
+    }
+    public class SaveFailedStart : Hazel.Entity {
+        void OnCreate() { throw new InvalidOperationException("Intentional save fixture startup failure"); }
     }
 }

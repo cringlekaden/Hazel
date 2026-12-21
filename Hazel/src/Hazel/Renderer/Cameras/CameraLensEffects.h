@@ -4,6 +4,8 @@
 
 namespace Hazel
 {
+enum class FlareStyle : unsigned char { Classic = 0, Soft = 1, Aperture = 2 };
+
 struct LensEffectsSettings
 {
     float FlareStrength = 0;
@@ -15,11 +17,13 @@ struct LensEffectsSettings
     float DirtStrength = 0, DirtScale = 1;
     float Vignette = 0, ChromaticPixels = 0, Distortion = 0, Grain = 0;
 
+    FlareStyle Style = FlareStyle::Classic;
+
     void Validate() const;
 
     bool operator==(const LensEffectsSettings& rhs) const
     {
-        return FlareStrength == rhs.FlareStrength && GhostCount == rhs.GhostCount && GhostSpacing == rhs.GhostSpacing &&
+        return Style == rhs.Style && FlareStrength == rhs.FlareStrength && GhostCount == rhs.GhostCount && GhostSpacing == rhs.GhostSpacing &&
             HaloStrength == rhs.HaloStrength && HaloRadius == rhs.HaloRadius && Starburst == rhs.Starburst &&
             AnamorphicStreak == rhs.AnamorphicStreak && DirtTexture == rhs.DirtTexture &&
             DirtStrength == rhs.DirtStrength && DirtScale == rhs.DirtScale && Vignette == rhs.Vignette &&

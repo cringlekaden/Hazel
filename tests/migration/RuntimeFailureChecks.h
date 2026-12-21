@@ -84,7 +84,7 @@ static void TargetStartFailureChecks(const Ref<Project>& project,const std::file
     RuntimeSession session;session.Resize(400,400);session.Start(project,source);
     session.Storage().Configure(directory/"recovery-storage","recovery",false);
     session.Storage().Write("prior","accepted before transition");
-    session.SetAudioVolume(.25f);session.SetInput({390,390},true);session.Update(0);session.Update(0);
+    session.SetAudioVolume(.25f);session.SetInput({390,390},true);RunRuntimeTick(session, 0);RunRuntimeTick(session, 0);
     const auto identity=session.GetIdentity();auto previous=session.GetScene();
     const auto sceneIdentity=previous->GetIdentity();
     auto oldInstance=ScriptEngine::GetEntityScriptInstance(2);
@@ -94,12 +94,12 @@ static void TargetStartFailureChecks(const Ref<Project>& project,const std::file
         KeyPressedEvent down(Key::Enter,false);KeyReleasedEvent up(Key::Enter);
         session.SubmitUIEvent(down,{390,390},true);session.SubmitUIEvent(up,{390,390},true);
     };
-    queueActivation();session.Update(0);
+    queueActivation();RunRuntimeTick(session, 0);
     GameUI::Action action;
     Check(previous->ConsumeUIEvent(2,action),"Recovery fixture did not accept its buffered UI edge");
     queueActivation();
     Check(session.RequestSceneLoad("Scenes/RecoveryTarget.hazel"),"Startup failure request rejected before admission");
-    session.Update(0);
+    RunRuntimeTick(session, 0);
     auto restarted=ScriptEngine::GetEntityScriptInstance(2);
     Check(session.GetScene()==previous&&previous->GetIdentity()==sceneIdentity&&
           session.GetIdentity()==identity&&previous->IsRunning()&&
@@ -120,12 +120,12 @@ static void TargetStartFailureChecks(const Ref<Project>& project,const std::file
           "Partial target scripts/physics were not started/retired or teardown accepted session requests");
     Check(!session.ConsumeExitRequest(),"Failed target left an exit request for the recovered host");
     Check(!previous->ConsumeUIEvent(2,action),"Restart replayed input buffered for the retired runtime");
-    session.Update(0);
+    RunRuntimeTick(session, 0);
     Check(session.GetScene()==previous,"Failed target teardown queued a later transition");
     // Repair only the disposable target and prove a later transition succeeds.
     SceneSerializer(Make("Repaired target","Migration.SceneProbe"),project->GetAssetRoot())
         .Serialize(path.generic_u8string());
-    session.RequestSceneLoad("Scenes/RecoveryTarget.hazel");session.Update(0);
+    session.RequestSceneLoad("Scenes/RecoveryTarget.hazel");RunRuntimeTick(session, 0);
     Check(session.GetScene()!=previous&&!previous->IsRunning()&&
           !previous->GetEntityByUUID(2).GetComponent<Rigidbody2DComponent>().RuntimeBody&&
           !restarted->IsValid()&&session.GetError().empty(),
@@ -145,12 +145,68 @@ static void TargetStartFailureChecks(const Ref<Project>& project,const std::file
     unavailable.Clip="Audio/previous-missing.wav";unavailable.PlayOnStart=true;
     session.RequestSceneLoad("Scenes/RecoveryTarget.hazel");
     bool rejected=false;
-    try {session.Update(0);}catch(const std::runtime_error&){rejected=true;}
+    try {RunRuntimeTick(session, 0);}catch(const std::runtime_error&){rejected=true;}
     Check(rejected&&!session.GetScene()&&!session.GetIdentity()&&
           !ScriptEngine::GetRuntimeSession()&&!ScriptEngine::GetSceneContext()&&
           !unavailablePrevious->IsRunning()&&
           !unavailablePrevious->GetEntityByUUID(2).GetComponent<Rigidbody2DComponent>().RuntimeBody&&
           !session.ConsumeExitRequest(),"Failed fallback restart retained a partially running session");
-    session.Start(project,source);session.Update(0);session.Stop();
+    session.Start(project,source);RunRuntimeTick(session, 0);session.Stop();
     std::cout<<"PASS: native target-start failure, restarted scene identity/scripts/physics, retired requests/input, storage side effects, gain, repaired retry and failed-fallback cleanup\n";
+}
+
+// The fixture records sibling create/update, returned spawn, child constructor,
+// child create/update, child destroy and sibling destroy as S U P C I U X D.
+static void ScriptInitializationChecks(const Ref<Project>& project) {
+    auto source=Make("Sibling","Migration.FaultSibling");
+    source->CreateEntityWithUUID(3,"3D fixture").AddComponent<StaticCollider3DComponent>();
+    auto target=Make("Child","Migration.FaultChild");
+    auto root=project->GetAssetRoot();
+    Prefab::Save(root,"Prefabs/Fault.hprefab",target,target->GetEntityByUUID(2));
+    SceneSerializer(target,root).Serialize((root/"Scenes/Fault.hazel").generic_u8string());
+    const auto before=SceneSerializer(source).CaptureAuthoredState();
+    RuntimeSession session;
+    session.Resize(400,300);
+    auto probe=ScriptEngine::GetEntityClass("Migration.FaultSibling");
+    Check(bool(probe),"Missing script initialization fixture");
+    for (auto mode : {"deferred","create","transition","valid"}) {
+        const bool transition=std::string_view(mode)=="transition";
+        const bool valid=std::string_view(mode)=="valid";
+        const bool create=std::string_view(mode)=="create";
+        probe->InvokeStatic("Configure",transition ? "initial" : mode);
+        session.Start(project,source);
+        auto world=session.GetScene();
+        auto instance=ScriptEngine::GetEntityScriptInstance(2);
+        Check(!session.HasScriptFault() && session.GetError().empty() && world->GetPhysics3D() &&
+              world->GetEntityByUUID(2).GetComponent<Rigidbody2DComponent>().RuntimeBody,
+              "Session failed to start cleanly with both physics worlds");
+        if (transition) Check(session.RequestSceneLoad("Scenes/Fault.hazel"),"Fault target not accepted");
+        RunRuntimeTick(session,0.05f);
+        if (valid) {
+            Check(session.GetScene()==world && probe->InvokeStatic("Matches","SUPCI")==1,
+                  "Valid deferred startup or first update timing changed");
+            RunRuntimeTick(session,0.05f);
+            Check(probe->InvokeStatic("Matches","SUPCIUX")==1,"Callback destruction did not retire once");
+            session.Stop();
+        } else {
+            const auto error=session.GetError();
+            Check(session.HasScriptFault() && error.find("Migration.FaultChild")!=std::string::npos &&
+                  error.find("entity ")!=std::string::npos && error.find("generation ")!=std::string::npos &&
+                  error.find(create ? "fixture OnCreate rejected" : "fixture constructor rejected")!=std::string::npos,
+                  "Initialization fault lost phase, entity, class, generation or cause");
+            session.Update(0.1f);
+            Check(session.GetError()==error,"Fault was replaced after Stop");
+        }
+        Check(!session.GetScene() && !session.GetIdentity() && !world->IsRunning() && !world->GetPhysics3D() &&
+              !ScriptEngine::GetSceneContext() && !ScriptEngine::GetRuntimeSession() && instance && !instance->IsValid(),
+              "Failed to retire script, session or 3D world");
+        for (auto handle:world->GetAllEntitiesWith<Rigidbody2DComponent>())
+            Check(!Entity(handle,world.get()).GetComponent<Rigidbody2DComponent>().RuntimeBody,
+                  "Stopped world retained a 2D body");
+        session.Stop();
+        Check(probe->InvokeStatic("Matches",valid ? "SUPCIUXD" : transition ? "SDC" : create ? "SUPCID" : "SUPCD")==1,
+              "Unexpected update, restart or cleanup count");
+        Check(SceneSerializer(source).CaptureAuthoredState()==before,"Script failure mutated authoring");
+    }
+    std::cout<<"PASS: script initialization containment, callback order, transition, physics retirement and valid retry\n";
 }

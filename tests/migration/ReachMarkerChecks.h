@@ -1,5 +1,6 @@
 #pragma once
 #include "Hazel/Assets/ImportedAsset.h"
+#include "Hazel/Scene/Prefab.h"
 
 static void ReachMarkerChecks(const std::filesystem::path& assets)
 {
@@ -88,6 +89,33 @@ static void ReachMarkerChecks(const std::filesystem::path& assets)
     parentTransform.Scale.x = -1.6f;
     Check(!scenes->ResolveReachInputs(actor, worldReach).Target, "Mirrored world transform was accepted");
     parentTransform.Scale.x = 1.6f;
+    auto external = scenes->CreateEntity("Shared beacon");
+    external.GetComponent<TransformComponent>().Translation = {2,3,4};
+    worldReach.TargetEntity = external.GetUUID();
+    auto duplicate = scenes->DuplicateEntity(actor);
+    auto detached = Scene::ExtractSubtree(actor);
+    auto firstRig = scenes->InstantiateEntity(Prefab::GetEntity(detached), {});
+    TransformComponent offset;
+    offset.Translation.x = 2;
+    auto secondRig = scenes->InstantiateEntity(Prefab::GetEntity(detached), offset);
+    for (auto rig : {actor, duplicate, firstRig, secondRig}) {
+        auto input = scenes->ResolveReachInputs(rig, worldReach);
+        Check(input.Target && glm::distance(glm::vec3(scenes->GetWorldTransform(rig) * glm::vec4(*input.Target,1)),
+                                           glm::vec3(2,3,4)) < .0001f, "Shared external reach changed on instance");
+    }
+    auto alternate = scenes->CreateEntity("Other beacon");
+    auto independent = worldReach;
+    independent.TargetEntity = alternate.GetUUID();
+    scenes->DestroyEntity(external);
+    const auto missing = scenes->ResolveReachInputs(secondRig, worldReach);
+    Check(!missing.Target && missing.Error.find("Position") != std::string::npos &&
+          scenes->ResolveReachInputs(secondRig, independent).Target, "Stale shared target was retargeted");
+    auto restored = scenes->CreateEntityWithUUID(worldReach.TargetEntity, "Restored beacon");
+    restored.GetComponent<TransformComponent>().Translation = {2,3,4};
+    auto reopened = CreateRef<Scene>();
+    Check(SceneSerializer(reopened).DeserializeText(SceneSerializer(scenes).SerializeText()) &&
+          reopened->ResolveReachInputs(reopened->GetEntityByUUID(firstRig.GetUUID()), worldReach).Target,
+          "Restored world target lost after reopen");
     worldReach.TargetEntity = 9999;
     Check(!scenes->ResolveReachInputs(actor, worldReach).Target, "Missing entity resolved to an arbitrary point");
     std::cout << "PASS: rotated, translated and positively uniform parents; nonuniform, mirrored and missing target fallback\n";

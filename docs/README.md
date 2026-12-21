@@ -1,22 +1,28 @@
 # Hazel manual
 
-[Install or build Hazel](getting-started.md) → [Make your first game](first-game.md) → [Export it](packaging.md)
+[What’s new in Alpha v2](releases/alpha-v2.md) · [Build or open Hazelnut](getting-started.md) · [Upgrade a project](getting-started.md#opening-older-projects)
 
-| In Hazelnut | Guide |
+![Hazelnut shows a copper knot and round mirror between the scene hierarchy and camera properties, with an inset view and nine material previews.](images/v2/workspace.png)
+
+*The hierarchy, viewport, camera properties and Content Browser in Hazelnut. The Orbit study illustrates these tools throughout the manual.*
+
+## Your first game
+
+[Make a bouncing target](first-game.md), [export a game](packaging.md) and test the high score after moving it. For a larger example, follow a scene change in [Platformer](../examples/Platformer/README.md) or a character’s stride in [Endless Runner](../examples/EndlessRunner/README.md).
+
+## Working in Hazelnut
+
+| I want to… | Start here |
 | --- | --- |
-| Work with a scene | [Editor, viewport and Play](editor-guide.md) · [Preferences and recovery](settings-and-resources.md) |
-| Add artwork | [Assets and prefabs](assets.md) · [Rendering and materials](rendering.md) |
-| Move a character | [Physics](physics.md) · [Sprite and skeletal animation](animation.md) |
-| Write gameplay | [C# scripts](scripting.md) · [UI, audio and saves](runtime-game-ui.md) · [API reference](api.md) |
+| Lay out a scene, navigate or test gameplay | [Editor and Play](editor-guide.md) |
+| Import models, share materials or build a prefab | [Assets](assets.md) · [Rendering and materials](rendering.md) |
+| Frame a shot and capture a still | [Camera](editor-guide.md#frame-a-scene-camera) · [Render Studio](editor-guide.md#render-studio-on-metal-4) |
+| Make a character move | [Physics](physics.md) · [Sprite and skeletal animation](animation.md) |
+| Write and debug gameplay | [Scripts](scripting.md) · [C# API](api.md) |
+| Add menus, sounds and progress | [Runtime UI, audio and saves](runtime-game-ui.md) |
+| Recover a document or reset a workspace | [Settings and recovery](settings-and-resources.md) |
+| Decide what goes into the game | [Build Settings and packaging](packaging.md) |
 
-## Learn from a project
+## Working on the engine
 
-[Platformer](../examples/Platformer/README.md) has two small levels and an animated player prefab. [Endless Runner](../examples/EndlessRunner/README.md) builds a continuous road from seven blocks. Both come with their source and art.
-
-[![The upper gallery in daylight](images/Sponza-Day.png)](../examples/Sponza/README.md)
-
-[Prepare Sponza](../examples/Sponza/README.md) to study light and materials. [Intel Sample Library and artist credits](../examples/Sponza/NOTICE.md)
-
-## Work on Hazel
-
-[Engine development](development.md) · [Platform and license information](platforms-and-dependencies.md) · [Contributing](../CONTRIBUTING.md)
+[Development](development.md) · [Platforms, dependencies and licensing](platforms-and-dependencies.md) · [Contributing](../CONTRIBUTING.md) · [Changelog](../CHANGELOG.md)

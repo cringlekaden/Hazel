@@ -1,0 +1,49 @@
+Import:
+  Version: 1
+  Recipe: StaticMesh_v1
+  Producer: GLB2/TinyGLTF-0d9ce1a9561688c6c6e7471430d15a50a0b15f1a/Mikk-3e895b49d05ea07e4c2133156cfa94369e19e409
+  ID: 2ec0f6d56403cc30
+  Generation: 05a185ee2b0fa3aa
+  PrefabRoot: 6f55f960b0489264
+  Source: Reference/Optics_v1/Source.glb
+  SourceHash: 53c4319c75bcbbedfa194f049404120407d501f1f72f7b207bc54ecfd90b06b3
+  Scene: -1
+  Prefab: Reference/Optics_v1/Model.hprefab
+  PrefabSource: e7b3eb3385d71c6cdf3719163f7a8425b13cfbca1902299599303cdba3a5145c
+  PrefabAcceptedHash: 878c1803f77a45eeb9bef93d4f310134cb3cab19090ee4b40f840d11fcbb89e7
+  Materials:
+    - ID: e9036b4342dae1df
+      Source: 4ab83eefbc3e7c8e6419ab6428408536257a69c5444db84063bc9de8efcdbf25
+      Output: Reference/Optics_v1/materials/e9036b4342dae1df.hmat
+      AcceptedHash: 0df5e36131b3e1b860889d72b5edd97b7ac769e4d5cc07075403e171b7a0116d
+      SourceKey: material:0
+  Meshes:
+    - ID: 36cf08d21ddfdf3c
+      Source: e5667452af32d738211b8aea7c8e24ee7d12811d1d62ae0ac4f410367b8b9de3
+      Output: Reference/Optics_v1/meshes/36cf08d21ddfdf3c.hmesh
+      Geometry: Reference/Optics_v1/generations/05a185ee2b0fa3aa/36cf08d21ddfdf3c.hgeom
+      GeometryHash: 049c85c79ee9af69ed893928853e2b8a41fd7f0e92dd43740379727d2ecce21c
+      SourceKey: mesh:0
+      Slots:
+        - ID: fd888cbcb4a4f381
+          Source: 4c0423e12fcd70925706ff179ac261ca465f5f156a246e4538e7cf768ab03866
+          SourceKey: mesh:0/primitive:0
+          Material: Reference/Optics_v1/materials/e9036b4342dae1df.hmat
+    - ID: be450e97c67d5ac2
+      Source: 2280f5909115e3a390719eb2abf2958cf37f0de079e2a0a19e6740ed5389185d
+      Output: Reference/Optics_v1/meshes/be450e97c67d5ac2.hmesh
+      Geometry: Reference/Optics_v1/generations/05a185ee2b0fa3aa/be450e97c67d5ac2.hgeom
+      GeometryHash: 5b0afdd1c380d3f07c0fbe29c00d7e6465ce02580d0ea100ccd3edf8a2900a8e
+      SourceKey: mesh:1
+      Slots:
+        - ID: b9054a1c71f640c3
+          Source: 77abfeb865da24c9ec04e2e436d0921b9b7ad31b219585db106ac6cc582d85e3
+          SourceKey: mesh:1/primitive:0
+          Material: Reference/Optics_v1/materials/e9036b4342dae1df.hmat
+  Nodes:
+    - ID: 9a05384006309700
+      Source: cc79631f162382fb3ac68941697175b37b56129c3daf2ba750106f09cd533672
+      SourceKey: node:0
+    - ID: d646feddce9f90dd
+      Source: 28fd4a13b91fe30b290c3913fd65ca38a5ff4751ea803b656c29d67b214d5422
+      SourceKey: node:1

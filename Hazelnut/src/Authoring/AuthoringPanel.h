@@ -19,8 +19,10 @@
 #include "Hazel/Core/DocumentLoadReport.h"
 #include "EditorState.h"
 #include <deque>
+#include <map>
 #include <functional>
 #include <optional>
+#include <string_view>
 #include <unordered_map>
 namespace Hazel
 {
@@ -43,6 +45,12 @@ class AuthoringPanel
     void DrawAnimationOverlay(glm::vec2 origin,glm::vec2 size);
     void Tick(double timestep = 0);
     void PollTools(); // Main thread, including minimized frames.
+    enum class Issue { Daylight, Play, Simulation, Reload, Build, Export, SaveSelection, ExportPackage, Import };
+    void Report(Issue issue, std::string title, std::string reason, uint64_t entity = 0,
+                const std::string& component = {}, uint64_t operation = 0,
+                const std::filesystem::path& import = {});
+    void ResolveScriptFindings(const std::filesystem::path& module);
+    void Resolve(Issue issue) { m_Problems.erase(issue); }
     void ShowConsole() { m_Console.Show(); }
     bool CapturingUIBinding() const {return m_UIBindings.Capturing();}
     void BindProject(const ProjectWorkspace* relocatedWorkspace = nullptr);
@@ -85,8 +93,29 @@ class AuthoringPanel
 
 private:
     void Preferences();
-    void RecoveryControls();
+    // An unsuccessful candidate has its own operation, never the admitted scene's targets.
+    struct OpenRecord {
+        uint64_t Operation=0, Project=0, Scene=0;
+        bool IsProject=false;
+        std::filesystem::path Path;
+        DocumentLoadReport Report;
+        struct Target { uint64_t Lifetime=0, Component=0; bool Resolved=false; };
+        std::vector<Target> Targets;
+        size_t Resolved=0;
+        bool Pending() const { return Resolved<Report.Problems.size(); }
+    };
+    uint64_t m_OpenSequence=0;
+    OpenRecord m_AdmittedOpen, m_RejectedOpen;
+    std::deque<std::string> m_OpenHistory;
+    const OpenRecord* CurrentOpen(uint64_t operation) const;
+    bool HasOpenProblems() const;
+    bool CurrentTarget(uint64_t operation, size_t index) const;
+    bool LocateOpen(uint64_t operation, size_t index);
+    void OpenControls(const OpenRecord& record);
+    void RecoveryControls(bool problems=false);
+    void OpenHistory();
     void SaveConflictControls();
+    void SaveConflictCopy(const std::filesystem::path& target);
     void WorkspaceControls();
     void CaptureWorkspace();
     void ProjectSettings();
@@ -111,6 +140,9 @@ private:
     bool ApplicationValid() const;
     static void DrawSceneReconstruction(ScenePresentation& settings);
     void SceneSettings();
+    bool EditDaylight(ScenePresentation& settings);
+    bool CreateSun();
+    bool m_ArrangeDaylight=false;
     void EditPresentation(bool quick);
     void PublishPresentation(const ScenePresentation& settings, bool continuous = false);
     int m_SceneCategory = 0, m_ProjectCategory = 0;
@@ -131,15 +163,25 @@ private:
     bool StartImport(bool reimport,const std::filesystem::path& manifest={},bool projectSource=false,
                      const std::filesystem::path& locatedSource={});
     void Scripts();
+    struct CompilerLocation {
+        std::string File;
+        unsigned Line=0, Column=0;
+        static CompilerLocation Parse(std::string_view message, std::string_view project = {});
+        std::filesystem::path Read(const std::filesystem::path& assets, std::string& text) const;
+    };
+    std::string m_SourceLine;
     void Diagnostics();
     void Readiness();
     void DeviceDiagnostics();
     void ShowSetupOperation(SetupOperation operation);
-    bool StartSetup(SetupOperation operation, std::string packageName = {}, std::filesystem::path destination = {});
+    bool StartSetup(SetupOperation operation, std::string packageName = {}, std::filesystem::path destination = {},
+                    ReviewAction review = ReviewAction::None);
     const ToolReport *SetupReport(SetupOperation operation) const;
     void RecoverSetup(uint64_t id);
     bool CreateProject(const std::string& name,const std::string& identifier,const std::filesystem::path& destination);
     void Export();
+    void BuildContents();
+    BuildSettings m_BuildSettings;
     void Prefabs();
     void PrefabPreview();
     bool ToolStatus(SetupOperation operation, bool showingAttemptedInputs = true);
@@ -156,6 +198,14 @@ private:
     SceneTarget AssignmentTarget() const;
     DocumentHistory *ActiveHistory();
     Ref<Scene> ActiveHistoryScene() const;
+    struct HistoryRoute {
+        uint64_t Identity=0;
+        std::string Undo="Undo", Redo="Redo";
+        const char* Reason=nullptr;
+        bool CanUndo=false, CanRedo=false;
+    };
+    void SyncHistoryFocus();
+    HistoryRoute CurrentHistory();
     void HistoryMenu();
     void HistoryFeedback(DocumentHistory &history);
     Entity ResolveTarget(SceneTarget target);
@@ -191,6 +241,47 @@ private:
     Scope<ProbeBake> m_ProbeBake;
     ProjectTools m_Tools;
     ToolReport m_Report;
+    // One latest attempt per independent operation. Never retain registry pointers,
+    // runtime entities, review rows or log strings owned by the background worker.
+    struct ProblemKey {
+        Issue Kind;
+        std::filesystem::path Import;
+        ProblemKey(Issue kind, const std::filesystem::path& import = {}) : Kind(kind), Import(import) {}
+        bool operator<(const ProblemKey& other) const {
+            return Kind == other.Kind ? Import < other.Import : Kind < other.Kind;
+        }
+    };
+    struct Problem {
+        Issue Kind{};
+        uint64_t Serial=0;
+        std::string Title, Reason, Section;
+        std::filesystem::path Import;
+        uint64_t ImportID=0, Generation=0;
+        uint64_t Project=0, Scene=0, EntityID=0, Lifetime=0, Structure=0, Epoch=0, Operation=0;
+    };
+    std::map<ProblemKey, Problem> m_Problems;
+    uint64_t m_ProblemSequence=0;
+    // A setup result owns only the issues present when the user submitted it.
+    struct SetupAttempt {
+        uint64_t Operation=0, ThroughSerial=0, Scene=0;
+    } m_SetupAttempt;
+    // ProjectTools has one native job. Consume its token even on cancellation.
+    struct ImportAttempt {
+        uint64_t Operation=0, Project=0, ID=0, Generation=0;
+        std::filesystem::path Reference;
+    } m_Reimport;
+    bool OwnsReimport() const;
+    bool FocusProperties(uint64_t entity, const std::string& section);
+    bool m_ShowProblems=false, m_FocusProblems=false;
+    void ShowProblems();
+    bool Current(const Problem& problem) const;
+    bool Locate(const Problem& problem);
+    void DrawProblems();
+    uint64_t m_PlayConflict = 0;
+    void ContinuePlay(bool simulate);
+    void ApplyToolResult();
+    void UpdateToolProblems();
+    bool RevealImport(const Problem& problem);
     ConsolePanel m_Console;
     uint64_t m_ProjectGeneration=0;
     EditorDocuments m_Documents;

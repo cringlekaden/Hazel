@@ -1,0 +1,9 @@
+Mesh:
+  Version: 1
+  ID: 36cf08d21ddfdf3c
+  Name: Sphere
+  Import: Reference/Optics_v1/Import.himport
+  Slots:
+    - ID: fd888cbcb4a4f381
+      Name: Surface 1
+      Material: Reference/Optics_v1/materials/e9036b4342dae1df.hmat

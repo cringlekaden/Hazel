@@ -1,4 +1,5 @@
 #include "hzpch.h"
+#include "Hazel/Core/FileDocument.h"
 #include "UIStyle.h"
 #include "Hazel/Core/DocumentSchema.h"
 #include "Hazel/Core/Resources.h"
@@ -342,8 +343,7 @@ std::string WriteUIStyleText(const UIStyleDefinition &d)
     }
     o << YAML::EndSeq << YAML::EndMap << YAML::EndMap;
     std::string text = o.c_str();
-    if (text.size() > 65536)
-        throw std::invalid_argument("Style exceeds 64 KiB");
+    FileDocument::Admit(text.size(), 65536);
     return text;
 }
 const UIStyleDefinition &DefaultUIStyle()

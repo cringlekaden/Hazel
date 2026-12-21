@@ -16,7 +16,7 @@ Scene::SkeletalTransport &Scene::AnimationTransport(Entity entity)
     const auto owner = parent ? parent : entity.GetUUID();
     auto [it, inserted] = m_SkeletalClocks.try_emplace(owner);
     if (inserted)
-        it->second.Playing = m_IsRunning;
+        it->second.Playing = m_IsRunning || IsSimulating();
     return it->second;
 }
 
@@ -25,7 +25,7 @@ void Scene::AdvanceSkeletalAnimations(double timestep)
     if (!(std::isfinite(timestep) && timestep > 0))
         return;
     ++m_SkeletalFrame;
-    if (m_IsRunning)
+    if (m_IsRunning || IsSimulating())
         for (auto &[id, instance] : m_SkeletalInstances)
             if (instance.Graph && !instance.Graph->NeedsFixedPose() &&
                 !UsesCharacterAnimationClock(GetEntityByUUID(id)) && instance.Graph->Advance(timestep))
@@ -50,6 +50,23 @@ const std::string &Scene::AnimationGraphError(UUID entity) const
     static const std::string empty;
     const auto found = m_SkeletalInstances.find(entity);
     return found == m_SkeletalInstances.end() ? empty : found->second.GraphError;
+}
+
+SkeletalGraphPlayback* Scene::ObservedAnimationGraph(UUID rig, const GeometryData& geometry,
+                                                    const std::filesystem::path& reference) const
+{
+    if (!m_IsRunning || m_Stopping || !m_Assets || !IsEntityValid(rig) || reference.empty()) return nullptr;
+    const auto handle = m_EntityMap.at(rig);
+    if (!m_Registry.has<MeshRendererComponent>(handle) ||
+        m_Registry.get<MeshRendererComponent>(handle).SkeletalGraph != reference) return nullptr;
+    const auto found = m_SkeletalInstances.find(rig);
+    if (found == m_SkeletalInstances.end()) return nullptr;
+    const auto& instance = found->second;
+    // A failed reload can deliberately retain a previous graph for rendering.
+    if (instance.Asset != geometry.Skeleton.get() || instance.GraphEpoch != m_Assets->Epoch() ||
+        instance.GraphReference != reference || !instance.GraphError.empty() ||
+        !instance.Graph || !instance.Graph->HasEvaluated()) return nullptr;
+    return instance.Graph.get();
 }
 
 SkeletalGraphPlayback *Scene::AnimationGraph(Entity entity, const GeometryData &geometry)
@@ -258,7 +275,8 @@ ReachInputs Scene::ResolveReachInputs(Entity meshEntity,const TwoBoneReach& node
     {
         if (!IsEntityValid(node.TargetEntity))
         {
-            inputs.Error = "Reach target entity #" + std::to_string(node.TargetEntity) + " is missing";
+            inputs.Error = meshEntity.GetName() + ": shared reach target #" + std::to_string(node.TargetEntity) +
+                " is missing. Choose a live target or Position in the graph's Reach settings.";
             return inputs;
         }
         target = glm::vec3(GetWorldTransform(GetEntityByUUID(node.TargetEntity))[3]);
@@ -304,13 +322,15 @@ void Scene::ApplyFootPlacement(Entity rig,SkeletalGraphPlayback& graph)
     auto owner=rig.HasComponent<CharacterControllerComponent>() ? rig : parent ? GetEntityByUUID(parent) : Entity{};
     CharacterMotion motion;
     const float weight=graph.FootInfluence();
-    if (!weight || !m_Physics3D || !GetCharacterMotion(owner,motion) ||
-        motion.Ground!=CapsuleState3D::Support::Grounded)
-    {
+    const auto inactive = [&](FootState state) {
         instance.Feet={};
         instance.PelvisOffset=0;
-        return;
-    }
+        for (auto& foot : instance.Feet) foot.State=state;
+    };
+    if (!weight) return inactive(FootState::ZeroWeight);
+    if (!m_Physics3D) return inactive(FootState::NoPhysics);
+    if (!GetCharacterMotion(owner,motion)) return inactive(FootState::NoController);
+    if (motion.Ground!=CapsuleState3D::Support::Grounded) return inactive(FootState::Ungrounded);
     auto& solver=graph.PoseSolver();
     auto& pose=*instance.CurrentPose;
     const auto& cfg=*compiled.Definition.Feet;
@@ -321,11 +341,7 @@ void Scene::ApplyFootPlacement(Entity rig,SkeletalGraphPlayback& graph)
     if (!(scale>.0001f) || glm::dot(glm::cross(x,y),z)<=0 ||
         std::abs(glm::length(x)-scale)>scale*.001f || std::abs(glm::length(z)-scale)>scale*.001f ||
         std::abs(glm::dot(x,y))+std::abs(glm::dot(y,z))+std::abs(glm::dot(x,z))>scale*scale*.003f)
-    {
-        instance.Feet={};
-        instance.PelvisOffset=0;
-        return;
-    }
+        return inactive(FootState::InvalidScale);
     const auto inverse=glm::inverse(world);
     const glm::vec3 up(0,1,0);
     const auto& models=solver.SampleLocalPose(pose,nullptr,1);
@@ -348,6 +364,15 @@ void Scene::ApplyFootPlacement(Entity rig,SkeletalGraphPlayback& graph)
         auto supportEntity=hit && IsEntityValid(hit->Entity) ? GetEntityByUUID(hit->Entity) : Entity{};
         const bool surface=supportEntity && hit->Normal.y>.57f && supportEntity.HasComponent<StaticCollider3DComponent>() &&
             supportEntity.GetComponent<StaticCollider3DComponent>().Motion!=BodyMotion3D::Dynamic;
+        foot.Animated=position;
+        foot.AppliedWeight=0;
+        foot.Hit=hit ? hit->Entity : UUID(0);
+        if (surface) foot.State=FootState::Swing;
+        else if (!hit) foot.State=FootState::NoHit;
+        else if (!supportEntity) foot.State=FootState::InvalidHit;
+        else if (!(hit->Normal.y>.57f)) foot.State=FootState::Steep;
+        else if (!supportEntity.HasComponent<StaticCollider3DComponent>()) foot.State=FootState::NotCollider;
+        else foot.State=FootState::Dynamic;
         const glm::vec3 support=surface ? glm::vec3(GetWorldTransform(supportEntity)[3]) : glm::vec3(0);
         const glm::vec3 relativeAnkle=position-support;
         const float rise=foot.Sampled ? (ankle.y-foot.PreviousAnkle.y)*60.f : 0;
@@ -404,6 +429,13 @@ void Scene::ApplyFootPlacement(Entity rig,SkeletalGraphPlayback& graph)
         const auto pole=knees[i]+(knees[i]-(hip+glm::vec3(transforms[chain[2]][3]))*.5f)*2.f;
         const float influence=weight*foot.Influence;
         const auto solved=solver.ApplyReach(pose,cfg.Legs[i],influence,chain,{target,pole,scale,{}});
+        if (solved.Applied)
+        {
+            foot.AppliedWeight=influence;
+            foot.State=!foot.Planted ? FootState::Releasing :
+                foot.Influence<1 ? FootState::Acquiring : FootState::Planted;
+        }
+        else foot.State=solved.HasLimb ? FootState::SolveFailed : FootState::InvalidChain;
         foot.ContactError=solved.Residual;
         foot.LengthError=0;
         for (size_t j=0;j<3;++j)
@@ -430,7 +462,7 @@ void Scene::ClearAnimationMarkers(UUID source)
 
 void Scene::TickSkeletalOutputs(uint64_t tick)
 {
-    if (!m_IsRunning || !m_Assets) return;
+    if ((!m_IsRunning && !IsSimulating()) || !m_Assets) return;
     std::vector<UUID> rigs;
     for (auto handle : m_Registry.view<MeshRendererComponent>())
     {
@@ -478,6 +510,7 @@ void Scene::TickSkeletalOutputs(uint64_t tick)
             if (op==PoseOp::Feet) ApplyFootPlacement(rig,*graph);
             else solveHand();
         }
+        if (!m_IsRunning) continue; // Simulate evaluates the pose without delivering script events.
         if (graph->MarkerOverflow())
             HZ_CORE_WARN("Animation marker limit exceeded on entity {} at tick {}", uint64_t(id), tick);
         auto receiver = rig;
@@ -634,12 +667,38 @@ void Scene::UpdateJointAttachments()
             instance.CaptureJoints = true;
             instance.Posed.reset();
         }
-        PosedGeometry(parent,mesh.Accepted->Geometry);
+        PresentedSkin(parent,mesh.Accepted->Geometry);
         frame.Joint = instance.PresentedJoints.at(size_t(key - keys.begin()));
     }
 }
 
 Ref<const GeometryData> Scene::PosedGeometry(Entity entity, const GeometryData &source)
+{
+    auto pose=PresentedSkin(entity,source);
+    return pose ? pose->CPU(source) : nullptr;
+}
+
+Ref<const SkinPose> Scene::ShareSkin(const GeometryData& source,const std::vector<glm::mat4>& model)
+{
+    Ref<const SkinEnvelope> envelope;
+    for (auto it=m_PresentedSkins.begin();it!=m_PresentedSkins.end();)
+    {
+        auto pose=it->lock();
+        if (!pose) { it=m_PresentedSkins.erase(it); continue; }
+        if (pose->Envelope->Source==&source && pose->Envelope->Rig==source.Skeleton)
+            envelope=pose->Envelope;
+        ++it;
+    }
+    if (!envelope) envelope=CreateRef<SkinEnvelope>(source);
+    auto next=CreateRef<SkinPose>(envelope,model);
+    for (const auto& weak:m_PresentedSkins)
+        if (auto existing=weak.lock(); existing && existing->Envelope==envelope &&
+            existing->Palette==next->Palette) return existing;
+    m_PresentedSkins.push_back(next);
+    return next;
+}
+
+Ref<const SkinPose> Scene::PresentedSkin(Entity entity, const GeometryData &source)
 {
     if (!source.Skeleton)
     {
@@ -649,7 +708,9 @@ Ref<const GeometryData> Scene::PosedGeometry(Entity entity, const GeometryData &
     auto &clock = AnimationTransport(entity);
     auto *graph = AnimationGraph(entity, source);
     auto &instance = m_SkeletalInstances[entity.GetUUID()];
-    if (graph && m_IsRunning)
+    if (instance.Posed && (instance.Posed->Envelope->Source!=&source || instance.Posed->Envelope->Rig!=source.Skeleton))
+        instance.Posed.reset();
+    if (graph && (m_IsRunning || IsSimulating()))
     {
         if (instance.GraphFrame != m_SkeletalFrame || !instance.Posed)
         {
@@ -658,7 +719,7 @@ Ref<const GeometryData> Scene::PosedGeometry(Entity entity, const GeometryData &
                                          m_CharacterPresentationAlpha)
                 : graph->Sample();
             if (instance.CaptureJoints) instance.PresentedJoints = pose;
-            instance.Posed = CreateRef<GeometryData>(DeformGeometry(source, pose));
+            instance.Posed = ShareSkin(source,pose);
             instance.GraphFrame = m_SkeletalFrame;
         }
         return instance.Posed;
@@ -678,7 +739,7 @@ Ref<const GeometryData> Scene::PosedGeometry(Entity entity, const GeometryData &
         instance.Playback->Seek(time);
     const auto& pose = instance.Playback->Sample();
     if (instance.CaptureJoints) instance.PresentedJoints = pose;
-    auto posed = CreateRef<GeometryData>(DeformGeometry(source, pose));
+    auto posed = ShareSkin(source,pose);
     instance.Time = time;
     instance.Posed = std::move(posed);
     return instance.Posed;

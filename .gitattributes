@@ -45,6 +45,3 @@ Hazel/Hazel.ico binary
 Hazel/Resources/Brand/*.png binary
 
 examples/EndlessRunner/Assets/*/source/** -text
-examples/Sponza/Sponza.hproj -text
-examples/Sponza/Assets/** -text
-examples/Sponza/NOTICE-Intel.txt -text -whitespace

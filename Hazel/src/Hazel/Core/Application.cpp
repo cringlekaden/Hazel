@@ -15,6 +15,7 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <charconv>
 #include <thread>
 #ifdef HZ_PLATFORM_MACOS
 #include "Platform/macOS/Metal/MetalRendererAPI.h"
@@ -35,10 +36,18 @@ namespace Hazel {
 
 		s_Instance = this;
 		try {
+            // Embedded hosts can defer selection until startup. Resolve before creating a window.
+            if (m_Specification.GraphicsAPI == RendererAPI::API::None) {
+                const auto availability = RendererAPI::GetBackendAvailability();
+                const auto request = m_Specification.RequestedBackend;
+                if (RendererPolicy::SelectBackend(request, {}, availability) != RendererBackend::Metal)
+                    throw std::runtime_error(RendererPolicy::BackendFailure(request, availability));
+                m_Specification.GraphicsAPI = RendererAPI::API::Metal;
+            }
             HZ_CORE_INFO("Renderer launch: requested {}{}, active {} (selected before window initialization)",
                          RendererPolicy::BackendName(m_Specification.RequestedBackend),
                          m_Specification.BackendCLIOverride ? " (CLI override)" : "",
-                         m_Specification.GraphicsAPI == RendererAPI::API::Metal ? "Metal 4" : "OpenGL");
+                         m_Specification.GraphicsAPI == RendererAPI::API::Metal ? "Metal 4" : "Unavailable");
             RenderCommand::Configure(m_Specification.GraphicsAPI);
             if (m_Specification.RendererMode != RendererInitialization::Drawing && m_Specification.EnableImGui)
                 throw std::invalid_argument("Presentation-only startup does not initialize ImGui drawing services");
@@ -98,7 +107,7 @@ namespace Hazel {
 	void Application::ShutdownResources()
 	{
         m_ShuttingDown = true;
-        m_BackgroundTick={};m_CloseRequest={};
+        m_BackgroundTick={};m_CloseRequest={};m_SmokeReadiness={};
         // Cancel pending captures while their renderer/context resources remain valid.
         std::vector<std::function<void()>> cancelled;
         {
@@ -179,7 +188,14 @@ namespace Hazel {
     void Application::RunForSmokeTest() {
         const bool cycles = std::getenv("HAZEL_CAPTURE_TEMPORAL_CYCLES") &&
             std::getenv("HAZEL_CAPTURE_DRAWABLE_DIR") && std::getenv("HAZEL_CAPTURE_DRAWABLE_SEQUENCE");
-        RunLoop(cycles ? 192 : 60);
+        uint32_t frames = cycles ? 192 : 60;
+        if (const char* value = std::getenv("HAZEL_SMOKE_FRAMES")) {
+            const auto end = value + std::char_traits<char>::length(value);
+            const auto result = std::from_chars(value, end, frames);
+            if (result.ec != std::errc{} || result.ptr != end || frames < (cycles ? 192u : 60u) || frames > 1200)
+                throw std::invalid_argument("HAZEL_SMOKE_FRAMES must extend the normal smoke window up to 1200 frames");
+        }
+        RunLoop(frames);
     }
 
     void Application::RunLoop(uint32_t smokeFrames)
@@ -193,12 +209,23 @@ namespace Hazel {
 #ifdef HZ_PLATFORM_MACOS
         auto* captureBackend = fixedCaptureStep && smokeFrames && m_Specification.GraphicsAPI == RendererAPI::API::Metal
             ? &static_cast<MetalRendererAPI&>(RenderCommand::Backend()) : nullptr;
-        uint64_t captureSubmissions = captureBackend ? captureBackend->Observe()->Snapshot().Submitted : 0;
+        uint64_t captureSubmissions = captureBackend ? captureBackend->Observe()->Snapshot().DrawableSubmissions : 0;
 #endif
         const bool editorTrace = m_ImGuiLayer && m_Specification.GraphicsAPI == RendererAPI::API::Metal && std::getenv("HAZEL_METAL_TRACE");
         const auto initialDraws = RenderCommand::GetDrawSubmissionCount();
 #ifdef HZ_PLATFORM_MACOS
         const auto smokeStart = std::chrono::steady_clock::now();
+        const bool playerTrace = !m_ImGuiLayer && m_Specification.GraphicsAPI == RendererAPI::API::Metal &&
+            std::getenv("HAZEL_METAL_TRACE") && std::getenv("HAZEL_PAVILION_AUDIT");
+        const auto observer = (smokeFrames || playerTrace) && m_Specification.GraphicsAPI == RendererAPI::API::Metal
+            ? static_cast<MetalRendererAPI&>(RenderCommand::Backend()).Observe() : nullptr;
+        // Loading drawables can still present during the run. Discount all of them.
+        const auto initialDrawables = observer ? observer->Snapshot().DrawableSubmissions : 0;
+        const auto deadline = smokeStart + std::chrono::seconds(std::max(captureBackend ? 60u : 30u, smokeFrames / 15u));
+        // Optional longer native host runs. Repeated displays of a path image
+        // still count here. Qualification measures fresh frames separately.
+        const char* required=std::getenv("HAZEL_REQUIRE_PATH_PRESENT");
+        const auto pathPresentations=required ? std::max(1ul,std::strtoul(required,nullptr,10)) : 0ul;
 #endif
 
 		while (m_Running)
@@ -206,11 +233,20 @@ namespace Hazel {
 			HZ_PROFILE_SCOPE("RunLoop");
 
 #ifdef HZ_PLATFORM_MACOS
+            if (smokeFrames && observer && std::chrono::steady_clock::now() > deadline) {
+                const auto state = observer->Snapshot();
+                const auto pending = captureBackend && !captureBackend->CaptureSlotAvailable()
+                    ? std::string("waiting for a fixed-step capture slot")
+                    : m_SmokeReadiness ? m_SmokeReadiness() : std::string{};
+                throw std::runtime_error("Metal smoke timeout: " + (pending.empty() ?
+                    std::string("waiting for positive presentations on a visible desktop") : pending) +
+                    ", submitted " + std::to_string(state.Submitted) + ", completed " + std::to_string(state.Completed) +
+                    ", displayed " + std::to_string(state.CompletedPresented) + ", path " + std::to_string(state.PathPresentations) +
+                    ", zero timestamps " + std::to_string(state.ZeroPresentationTime));
+            }
             // Fixed-step footage advances simulation once per submitted frame. Ordinary
             // presentation can skip a busy slot and must remain nonblocking.
             if (captureBackend && !captureBackend->CaptureSlotAvailable()) {
-                if (std::chrono::steady_clock::now() - smokeStart > std::chrono::seconds(60))
-                    throw std::runtime_error("Timed out acquiring a frame slot for the fixed-step capture");
                 std::this_thread::sleep_for(std::chrono::milliseconds(1));
                 continue;
             }
@@ -219,7 +255,10 @@ namespace Hazel {
 			Timestep timestep = fixedCaptureStep ? 1.f/30.f : time - m_LastFrameTime;
 			m_LastFrameTime = time;
 
-			ExecuteMainThreadQueue();
+#ifdef HZ_PLATFORM_MACOS
+            const auto tickStart = playerTrace ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
+#endif
+            ExecuteMainThreadQueue();
             if(m_BackgroundTick)m_BackgroundTick();
             if(!m_Running)break;
 
@@ -254,7 +293,15 @@ namespace Hazel {
 
 			m_Window->OnUpdate();
 #ifdef HZ_PLATFORM_MACOS
-            if (captureBackend && captureBackend->Observe()->Snapshot().Submitted != ++captureSubmissions)
+            if (playerTrace) {
+                const auto state = observer->Snapshot();
+                std::printf("PLAYER_TICK tick=%u serial=%llu wall_ms=%.6f busy=%llu hidden=%llu unavailable=%llu native=%llu\n",
+                    renderedFrames, (unsigned long long)state.Submitted,
+                    std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-tickStart).count(),
+                    (unsigned long long)state.SkippedBusy, (unsigned long long)state.SkippedHidden,
+                    (unsigned long long)state.SkippedUnavailable, (unsigned long long)state.NativeBytes);
+            }
+            if (captureBackend && captureBackend->Observe()->Snapshot().DrawableSubmissions != ++captureSubmissions)
                 throw std::runtime_error("Fixed-step capture lost a presentation submission");
 #endif
             if (smokeFrames && renderedFrames >= smokeFrames) {
@@ -264,9 +311,9 @@ namespace Hazel {
                     if (proof.Errors) throw std::runtime_error("Metal smoke presentation failed: " + proof.Error);
                     // CPU layer ticks can outrun drawable admission. A smoke close
                     // must follow completed, positively presented GPU work.
-                    if (proof.CompletedPresented < smokeFrames) {
-                        if (std::chrono::steady_clock::now() - smokeStart > std::chrono::seconds(30))
-                            throw std::runtime_error("Metal smoke timed out waiting for completed positive presentations; keep the native desktop unlocked and visible");
+                    // A warmup UI or blank drawable is not path evidence.
+                    if (proof.CompletedPresented < initialDrawables + smokeFrames ||
+                        proof.PathPresentations < pathPresentations || (m_SmokeReadiness && !m_SmokeReadiness().empty())) {
                         std::this_thread::sleep_for(std::chrono::milliseconds(1));
                         continue;
                     }

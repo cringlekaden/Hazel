@@ -1,10 +1,13 @@
 #define IMGUI_DEFINE_MATH_OPERATORS
 #include "UI/MaterialPreview.h"
+#include "UI/PreviewPass.h"
 #ifdef HZ_PLATFORM_WINDOWS
 #include "Platform/Windows/WindowsCommandLine.h"
 #endif
 // Real pinned EditorLayer/panels in Application; files and layout are isolated.
 #include "EditorLayer.h"
+#include "Hazel/Renderer/Scene/StillJob.h"
+#include "Hazel/Events/ApplicationEvent.h"
 #include "Hazel/Events/MouseEvent.h"
 #include "UI/PropertyUI.h"
 #include "Hazel/Core/FileSystem.h"
@@ -20,6 +23,7 @@
 #include "Hazel/Utils/Toolchain.h"
 #include "Hazel/Utils/Process.h"
 #include "Hazel/Scene/Prefab.h"
+#include "Hazel/Physics/BodyAdmission.h"
 #include "Hazel/Project/ScriptSource.h"
 #include "Hazel/Project/ProjectCreation.h"
 #include "ContentBrowserPayload.h"
@@ -33,9 +37,7 @@
 #include <imgui_node_editor.h>
 #include <imgui_node_editor_internal.h>
 #include "Hazel/Debug/Instrumentor.h"
-#include <backends/imgui_impl_opengl3.h>
 #include <ImGuizmo.h>
-#include <glad/glad.h>
 #include "Hazel/Renderer/Renderer.h"
 #include "Hazel/Renderer/Drawing/MeshGeometry.h"
 #ifdef HZ_PLATFORM_MACOS
@@ -86,6 +88,7 @@ static std::string Read(const std::filesystem::path& file) {
 #include "EditorStateChecks.h"
 #include "EditorDocumentChecks.h"
 #include "EditorHistoryChecks.h"
+#include "EditorOwnershipChecks.h"
 #include "EditorStructuralChecks.h"
 #include "EditorLayoutChecks.h"
 #include "EditorConsoleChecks.h"
@@ -110,7 +113,7 @@ static bool EditorGraphicsValid() {
 #ifdef HZ_PLATFORM_MACOS
     if(MetalEditorTest())return static_cast<MetalRendererAPI&>(RenderCommand::Backend()).Observe()->Snapshot().Errors==0;
 #endif
-    return glGetError()==GL_NO_ERROR;
+    return false;
 }
 static Ref<Framebuffer> EditorTestTarget(FramebufferSpecification spec) {
     if(MetalEditorTest()) { spec.Attachments.Attachments[0].TextureFormat=FramebufferTextureFormat::RGBA16F; return Framebuffer::CreateEditor(spec); }
@@ -129,6 +132,7 @@ static void CompleteEditorTarget(const Ref<Framebuffer>& target) {
 }
 class EditorWorkflowSmoke : public Layer {
 public:
+#include "EditorBudgetChecks.h"
     EditorWorkflowSmoke(EditorLayer& editor, std::filesystem::path directory, bool& done,
                         bool closeFixture = false, bool relaunch = false)
         : m_Editor(editor), m_Directory(std::move(directory)), m_Done(done),
@@ -253,6 +257,8 @@ public:
             Check(capture && capture->Completed, "Actual native editor drawable capture did not complete");
             auto image=std::find_if(capture->Images.begin(),capture->Images.end(),[&](const auto& value){return value.Viewport==(viewport ? viewport : ImGui::GetMainViewport()->ID);});
             Check(image!=capture->Images.end(),"Main editor drawable was not captured");
+            if (std::getenv("HAZEL_TEST_RENDER_STUDIO"))
+                std::cout<<"STUDIO capture "<<path.filename()<<" serial="<<capture->Serial<<" alpha="<<unsigned(image->BGRA.at(3))<<std::endl;
             std::ofstream out(path,std::ios::binary);out<<"P6\n"<<image->Width<<' '<<image->Height<<"\n255\n";
             for(size_t pixel=0;pixel<image->BGRA.size();pixel+=4){const char rgb[]={char(image->BGRA[pixel+2]),char(image->BGRA[pixel+1]),char(image->BGRA[pixel])};out.write(rgb,3);}Check(bool(out),"Native editor capture write failed");
         };
@@ -274,11 +280,183 @@ public:
             for (const auto &capture : m_CloseCaptures)
                 if (capture->Completed)
                     save(capture, directory/("frame-" + std::to_string(index++) + ".ppm"));
-            Check(index > 1 || m_BrowserCaptures.size() >= ((std::getenv("HAZEL_TEST_SPRITE_AUTHORING") || std::getenv("HAZEL_TEST_BROWSER_PRESENTATION")) ? 1u : 5u), "Editor recording has fewer than two completed main-window frames");
+            Check(index > 1 || m_BrowserCaptures.size() >= ((std::getenv("HAZEL_TEST_SPRITE_AUTHORING") || std::getenv("HAZEL_TEST_BROWSER_PRESENTATION") || std::getenv("HAZEL_TEST_BUILD_BLOCKED")) ? 1u : 5u), "Editor recording has fewer than two completed main-window frames");
         }
 #endif
     }
+#ifdef HZ_PLATFORM_MACOS
+#include "RenderStudioChecks.h"
+#endif
+    #include "EditorScriptFaultChecks.h"
     void OnUpdate(Timestep) override {
+        if (auto mode=std::getenv("HAZEL_TEST_SCRIPT_FAULT")) {
+            if (!m_Frame && !ScriptEngine::IsInitialized()) Check(m_Editor.ReloadScripts(),"Load fault fixture");
+            return ScriptFaultChecks(mode);
+        }
+#ifdef HZ_PLATFORM_MACOS
+        if (m_CloseFixture && std::getenv("HAZEL_TEST_RENDER_STUDIO")) return;
+        if (m_CloseFixture && std::getenv("HAZEL_TEST_PATH_VIEW")) {
+            auto& e=m_Editor;
+            Check(++m_Frame<1500,"Path editor timeout");
+            Check(EditorGraphicsValid(),"Path viewport GPU error");
+            if (m_Frame<5) return;
+            if (m_Frame==5) {
+                e.m_NavigationCamera.SetNavigation(EditorNavigation::Orbit);
+                e.m_NavigationCamera.SetFieldOfView(45);
+                e.m_NavigationCamera.RestoreOrbit({0,1,0},0,0,3.55f);
+                e.m_PathEnabled=true;
+                if (std::getenv("HAZEL_TEST_PATH_FX")) {
+                    e.m_PathView->Options.Denoised=true;
+                    m_ImportPhase=20;
+                }
+                e.m_PathTarget=32;
+                e.m_PathResolution=256;
+                return;
+            }
+            Check(e.m_PathError.empty(),e.m_PathError);
+            if (m_ImportPhase==5) {
+                Check(!e.m_PathActive && !e.m_PathView->Selected && !e.m_PathView->Pending && !e.m_PathView->Completed,
+                      "Path mode retained on raster switch");
+                std::cout<<"PASS path editor frames="<<m_Frame<<" elapsed_ms="<<
+                    std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-m_ImportStarted).count()<<std::endl;
+                m_Done=true;
+                Application::Get().GetWindow().RequestClose();
+                return;
+            }
+            auto image=e.m_PathView->Completed;
+            Check(e.m_PathView->Displayed()<=(image ? image->Samples : 0u) &&
+                  e.m_PathView->Submitted()==(image ? image->Samples : 0u)+unsigned(bool(e.m_PathView->Pending)),
+                  "Stale path progress");
+            if (m_ImportPhase==20 && image && e.m_PathView->Displayed()>=2) {
+                Check(image->Settings.Denoised(),"Missing denoised view");
+                e.m_NavigationCamera.Orbit({2,0});
+                m_ImportPhase=21;
+                return;
+            }
+            if (m_ImportPhase==21) {
+                Check(image && image->Samples>=2,"Orbit reset MetalFX");
+                if (++m_PathMoves<24) e.m_NavigationCamera.Orbit({2,0});
+                else {
+                    Check(image->Samples>3 && e.m_PathView->Pending,"No fresh frames during orbit");
+                    std::cout<<"PASS MetalFX editor orbit "<<image->Samples<<std::endl;
+                    e.m_PathView->Options.Scale=1;
+                    m_ImportPhase=22;
+                }
+                return;
+            }
+            if (m_ImportPhase==22 && image) {
+                Check(image->Samples==1,"Scale change retained MetalFX history");
+                WindowResizeEvent minimize(0,0);
+                e.OnEvent(minimize);
+                Check(!e.m_PathView->Pending && !e.m_PathView->Completed,"Minimized MetalFX view retained");
+                WindowResizeEvent restore(1280,720);
+                e.OnEvent(restore);
+                m_ImportPhase=23;
+                return;
+            }
+            if (m_ImportPhase==23 && image) {
+                Check(image->Samples==1 && e.m_PathView->Pending,"MetalFX restore failed");
+                e.m_PathView->Options.Denoised=false;
+                m_ImportPhase=0;
+                m_PathMoves=0;
+                return;
+            }
+            if (m_ImportPhase==8) {
+                Check(!image,"Camera preview leaked into accumulation");
+                if (e.m_PathView->Selected) ++m_PathPreviews;
+                if (++m_PathMoves<24) e.m_NavigationCamera.Orbit({2,0});
+                else {
+                    Check(m_PathPreviews>0,"No path output while navigating");
+                    std::cout<<"PASS path navigation displayed="<<m_PathPreviews<<"/24"<<std::endl;
+                    m_ImportPhase=3;
+                }
+                return;
+            }
+            if (!image) return;
+            if (!m_ImportPhase && image->Samples>=3) {
+                m_ImportStarted=m_PathLast=std::chrono::steady_clock::now();
+                e.m_NavigationCamera.ExposurePreviewStops=.5f;
+                m_ImportPhase=1;
+            } else if (m_ImportPhase==1) {
+                Check(image->Samples>=3,"Display preview reset path history");
+                auto now=std::chrono::steady_clock::now();
+                m_PathTimes.push_back(std::chrono::duration<double,std::milli>(now-m_PathLast).count());
+                m_PathLast=now;
+                if (image->Samples>=32) {
+                    std::sort(m_PathTimes.begin(),m_PathTimes.end());
+                    std::cout<<"PATH editor intervals="<<m_PathTimes.size()<<" p50_ms="<<m_PathTimes[m_PathTimes.size()/2]
+                             <<" p95_ms="<<m_PathTimes[m_PathTimes.size()*95/100]<<" maximum_ms="<<m_PathTimes.back()<<std::endl;
+                    e.m_PathPaused=true;
+                    m_ImportPhase=2;
+                }
+            } else if (m_ImportPhase==2 && e.m_PathView->Displayed()==32 && (!std::getenv("HAZEL_EDITOR_CAPTURE") ||
+                       (m_NativeCapture && m_NativeCapture->Completed))) {
+                Check(image->Samples==32 && !e.m_PathView->Pending,"Pause or target failed");
+                e.m_PathTarget=34;
+                e.m_PathPaused=false;
+                if (std::getenv("HAZEL_TEST_EDITOR_STILL")) {
+                    StillSettings cfg;
+                    cfg.Extent={321,181};
+                    cfg.Samples=5;
+                    cfg.Camera=StillCamera::Capture(*e.m_ActiveScene,cfg.Extent);
+                    m_Still=CreateScope<StillJob>(RenderCommand::Backend(),e.m_ActiveScene->SealRenderScene(),cfg);
+                }
+                m_ImportPhase=9;
+            } else if (m_ImportPhase==9 && m_Still) {
+                auto& api=RenderCommand::Backend();
+                const auto& status=m_Still->Status();
+                if (status.Phase!=StillPhase::Exporting)
+                    Check(api.ViewportSuspended() && image->Samples==32 && !e.m_PathView->Pending,
+                          "Still failed to suspend viewport scheduling");
+                Check(!e.m_PathPaused && e.m_PathTarget==34 && e.m_PathResolution==256,"Still changed viewport settings");
+                ++m_StillFrames;
+                m_Still->Poll();
+                Check(status.Phase!=StillPhase::Failed,status.Error);
+                if (status.Phase==StillPhase::Completed) {
+                    Check(!api.ViewportSuspended(),"Viewport held after rendering");
+                    m_Still->Export(FileSystem::GetEnvironmentPath("HAZEL_TEST_EDITOR_STILL"),StillFormat::Both);
+                }
+                if (!status.Busy()) {
+                    Check(status.Phase==StillPhase::Published && m_StillFrames>=20,"Still failed during authoring");
+                    std::cout<<"PASS editor still frames="<<m_StillFrames<<" max_poll_s="<<status.MaxPoll<<std::endl;
+                    m_Still.reset();
+                }
+            } else if (m_ImportPhase==9 && image->Samples==34) {
+                Check(!e.m_PathView->Pending,"Resume missed target");
+                m_PathBackground=e.m_ActiveScene->Presentation().Background;
+                e.m_ActiveScene->Presentation().Background.r=.25f;
+                m_ImportPhase=10;
+            } else if (m_ImportPhase==10) {
+                Check(image->Samples==1 && e.m_PathView->Displayed()<=1,"Scene edit reused history");
+                e.m_NavigationCamera.Orbit({12,0});
+                m_ImportPhase=8;
+            } else if (m_ImportPhase==3) {
+                Check(image->Samples==1,"Navigation mixed path samples");
+                e.m_PathResolution=192;
+                m_ImportPhase=4;
+            } else if (m_ImportPhase==4) {
+                Check(image->Samples==1 && std::max(image->Settings.Extent.x,image->Settings.Extent.y)==192,
+                      "Resize reused old accumulation");
+                e.m_ActiveScene->Presentation().Background=m_PathBackground;
+                WindowResizeEvent minimize(0,0);
+                e.OnEvent(minimize);
+                Check(!e.m_PathActive && !e.m_PathView->Pending && !e.m_PathView->Completed,
+                      "Zero-sized view retained path state");
+                WindowResizeEvent restore(1280,720);
+                e.OnEvent(restore);
+                m_ImportPhase=6;
+            } else if (m_ImportPhase==6) {
+                Check(image->Samples==1,"Restored path view inherited samples");
+                e.m_PathView->Reset();
+                m_ImportPhase=7;
+            } else if (m_ImportPhase==7) {
+                Check(image->Samples==1 && e.m_PathView->Pending,"Manual reset or continuous progress failed");
+                e.m_PathEnabled=false;
+                m_ImportPhase=5;
+            }
+            return;
+        }
+#endif
         if (m_InstalledSetup || std::getenv("HAZEL_TEST_SPRITE_GRAPH") || std::getenv("HAZEL_TEST_BROWSER_PRESENTATION") ||
             std::getenv("HAZEL_TEST_BROWSER_JOURNEY")) return;
         if (m_CloseFixture && (std::getenv("HAZEL_TEST_GALLERY") || std::getenv("HAZEL_TEST_ASSET_BROWSER") || std::getenv("HAZEL_TEST_SPRITE_AUTHORING"))) return;
@@ -326,6 +504,8 @@ public:
                 Check(editor.m_ActiveScene && editor.m_ActiveScene->RenderError().empty(),
                       "The initial project did not render");
                 Check(editor.OpenProject(project), "Could not switch to the requested project");
+                if (lifecycle && std::getenv("HAZEL_TEST_PREVIEW_PUBLICATION"))
+                    CheckPreviewPublication();
             }
             if (m_Frame == 8) {
                 Check(std::filesystem::equivalent(editor.m_ProjectPath, project) && editor.m_ActiveScene &&
@@ -336,6 +516,22 @@ public:
                 if(lifecycle) {
                     Check(editor.SaveScene(),editor.m_ActionError);
                     m_GameBaseline=SceneSerializer(editor.m_EditorScene).CaptureAuthoredState();
+                    // A repairable configuration can pass document loading and
+                    // still fail strict Play validation with invalid_argument.
+                    auto scene=editor.m_EditorScene;
+                    for (auto handle : scene->GetAllEntitiesWith<UIButtonComponent>()) {
+                        auto& control=Entity(handle,scene.get()).GetComponent<UIButtonComponent>();
+                        if (control.Kind!=GameUI::ControlKind::Button) continue;
+                        control.Kind=GameUI::ControlKind::Slider;
+                        const auto draft=SceneSerializer(scene).CaptureAuthoredState();
+                        Check(!editor.OnScenePlay(true) && editor.m_SceneState==EditorLayer::SceneState::Edit &&
+                              editor.m_ActiveScene==scene && !editor.m_RuntimeSession.GetScene() &&
+                              editor.m_ActionError.find("Slider")!=std::string::npos &&
+                              SceneSerializer(scene).CaptureAuthoredState()==draft,
+                              "Invalid UI did not preserve the authored scene and report a Play error");
+                        control.Kind=GameUI::ControlKind::Button;
+                        break;
+                    }
                     Check(editor.OnScenePlay(true),editor.m_ActionError);
                     return;
                 }
@@ -352,6 +548,16 @@ public:
                 if(lifecycle) {
                     Check(editor.m_ActiveScene->RenderError().empty() && EditorGraphicsValid() &&
                           SceneSerializer(editor.m_EditorScene).CaptureAuthoredState()==m_GameBaseline,"Game reopen changed the saved scene");
+                    // The hierarchy has shown an authored scene, Play and a reopened
+                    // project. ImGui keeps inactive windows until context teardown.
+                    if (std::getenv("HAZEL_TEST_PREVIEW_PUBLICATION")) {
+                        auto* panel = ImGui::FindWindowByName("Scene Hierarchy");
+                        int lists = 0;
+                        for (auto* child : ImGui::GetCurrentContext()->Windows)
+                            if (panel && child->ParentWindow == panel && child->ChildId &&
+                                !(child->Flags & ImGuiWindowFlags_Popup)) ++lists;
+                        Check(lists == 2, "Expected one authoring and one runtime hierarchy list, got " + std::to_string(lists));
+                    }
                     std::cout<<"PASS: saved, played, stopped and reopened "<<project.filename()<<" in a private copy\n";
                 }
                 std::cout << "PASS: switched projects in the native editor and rendered the new scene\n";
@@ -379,6 +585,8 @@ public:
         if(m_ImportPhase){ImportWorkflowUpdate();return;}
         VerifyEditorPicks();
         auto& e = m_Editor;
+        if (!m_Frame && !ScriptEngine::IsInitialized())
+            Check(e.ReloadScripts(),"Explicitly load the managed regression fixture");
         if (m_Frame == 0)
             e.m_ShowStats = true; // The legacy Console docking fixture uses Stats as its reference tab.
         if (std::getenv("HAZEL_TEST_RETAINED_SCRIPTS")) {
@@ -430,8 +638,56 @@ public:
                 e.m_ViewportSize=logical;e.m_ViewportImageSize=image;e.m_ViewportPixelScale=scale;
                 std::cout<<"PASS: 2x editor target dimensions and logical-to-pixel integer picking (physical display transitions remain manual)\n";
             }
+            {
+                Check(!e.m_RayPreview && !e.m_RenderView.CompatiblePreview &&
+                      e.m_FittedExtent == glm::uvec2(0), "Viewport preview leaked into a fresh session");
+                const auto panel = e.m_ViewportPanelSize, origin = e.m_ViewportPanelOrigin;
+                const auto scale = e.m_ViewportPixelScale;
+                const auto gate = e.m_UIPreview;
+                const auto before = e.m_ActiveScene->Presentation();
+                e.m_RenderView.CompatiblePreview = true;
+                e.m_ViewportPanelSize = {721, 903};
+                e.m_ViewportPanelOrigin = {-620, 124};
+                e.m_ViewportPixelScale = {2, 2};
+                e.m_UIPreview = 4; // Square gate on a portrait panel
+                e.LayoutViewport();
+                Check(e.ViewportFramebufferExtent()==glm::uvec2(1442) && e.m_ViewportBounds[0]==glm::vec2(-620,215),
+                      "Docked native preview lost the gate or ignored display density");
+                for (const auto target : {glm::uvec2(1279,719), glm::uvec2(1081,1921), glm::uvec2(2560,1440), glm::uvec2(3840,2160)}) {
+                    e.m_FittedExtent = target;
+                    e.LayoutViewport();
+                    const auto size=e.m_ViewportSize;
+                    Check(e.ViewportFramebufferExtent()==target &&
+                          std::abs(size.x/size.y-float(target.x)/target.y)<.00001f &&
+                          glm::length(e.m_ViewportBounds[0]+size*.5f-(e.m_ViewportPanelOrigin+e.m_ViewportPanelSize*.5f))<.001f,
+                          "Explicit target was scaled, distorted or not centered");
+                    Check(glm::length(e.ViewportFramebufferPoint(size*.5f)-glm::vec2(target)*.5f)<.001f &&
+                          e.ViewportFramebufferPoint({0,0})==glm::vec2(0) &&
+                          e.ViewportFramebufferPoint({-.5f,0}).x<0 && e.ViewportFramebufferPoint({0,-.5f}).y<0 &&
+                          e.ViewportFramebufferPoint({size.x,0}).x<0 && e.ViewportFramebufferPoint({0,size.y}).y<0,
+                          "Fitted preview pick mapping included a bar or missed the active image");
+                }
+                auto sample = before;
+                sample.TemporalAA=true;sample.OpaqueSamples=4;
+                sample.RenderScalePercent=57;sample.Reconstruction=ReconstructionMode::MetalFXTemporal;
+                e.m_RenderView.ApplyPreviewSampling(sample);
+                Check(!sample.TemporalAA && sample.OpaqueSamples==1 && sample.RenderScalePercent==100 &&
+                      sample.Reconstruction==ReconstructionMode::Basic && e.m_UIPreview==4 &&
+                      before==e.m_ActiveScene->Presentation(), "Preview sampling changed a retained setting");
+                e.m_RenderView.CompatiblePreview=false;
+                e.m_FittedExtent={};
+                e.m_ViewportPanelSize=panel;e.m_ViewportPanelOrigin=origin;
+                e.m_ViewportPixelScale=scale;e.m_UIPreview=gate;
+                e.LayoutViewport();
+                std::cout<<"PASS: transient sampling, docked native and fixed preview gates, odd dimensions and bar rejection\n";
+            }
             EditorDocumentChecks();
             EditorHistoryChecks();
+            EditorOwnershipChecks();
+            StateLaneChecks();
+            EditorRuleChecks();
+            EditorBlendChecks();
+            FootAuthoringChecks();
             EditorStructuralChecks();
             EditorLayoutChecks();
             HistoryWorkflowChecks();
@@ -639,7 +895,7 @@ public:
             }
             break;
         case 10:
-            Check(EditorGraphicsValid(), "Editor/gizmo/panels OpenGL error");
+            Check(EditorGraphicsValid(), "Editor/gizmo/panels native graphics error");
             e.m_Authoring->SelectAsset(Project::GetAssetDirectory()/std::filesystem::u8path(u8"Prefabs/é independent.hprefab"));
             break;
         case 11: {
@@ -690,7 +946,7 @@ public:
         }
         case 16:
             Check(e.m_EditorScene->GetEntityByUUID(901).HasComponent<SpriteAnimationComponent>() && e.m_EditorScene->RenderedSprite(e.m_EditorScene->GetEntityByUUID(901)),"Sheet assignment did not resolve scene animation");
-            Check(EditorGraphicsValid(),"Sprite authoring panel OpenGL error");
+            Check(EditorGraphicsValid(),"Sprite authoring panel native graphics error");
             e.m_Authoring->m_Sprites.m_Selected=e.m_Authoring->m_Sprites.m_Document->Draft().Regions.front().ID;
             e.m_Authoring->m_Sprites.m_SelectedClip=e.m_Authoring->m_Sprites.m_Document->Draft().Clips.front().ID;
             m_PreviewBeforeReload=e.m_Authoring->m_Sprites.m_Texture;
@@ -713,9 +969,6 @@ public:
             for(int list=0;draw && list<draw->CmdListsCount;++list)
                 for(const auto& command:draw->CmdLists[list]->CmdBuffer)
                     if(command.TextureId==texture)visible=true;
-            // Optional evidence from this bounded render smoke; no clicks or image assertions.
-            if (const auto* capture=std::getenv("HAZEL_EDITOR_CAPTURE"); capture && !MetalEditorTest())
-                CaptureEditorOpenGLFrame(std::filesystem::u8path(capture));
             if(!visible) {
                 const auto* window=ImGui::FindWindowByName("Sprite Sheet: inspector.hsprites###Sprite Sheet");
                 std::cerr<<"Sprite preview draw evidence: expected texture="<<texture<<" main="<<ImGui::GetMainViewport()->ID;
@@ -822,7 +1075,7 @@ private:
         return true;
     }
     bool ActivateWorkflowProperty(ImGuiWindow* window, ImGuiID tableID) {
-        auto* table=ImGui::TableFindByID(tableID);
+        auto* table=WorkflowPropertyRow(window,tableID);
         Check(table && table->LastFrameActive==ImGui::GetFrameCount(),"Native property row was not laid out: phase="+std::to_string(m_ImportPhase)+" window="+window->Name);
         const auto scroll=ImGui::ScrollToRectEx(window,table->OuterRect,ImGuiScrollFlags_KeepVisibleEdgeY);
         if(std::abs(scroll.y)>1.0f)return false;
@@ -840,61 +1093,21 @@ private:
         ImGui::SetNextWindowPos({origin.x+10,origin.y+40});ImGui::SetNextWindowSize({1260,1050});
         ImGui::Begin("Project Settings - Rendering",nullptr,ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoDocking);
         ImGui::GetStateStorage()->SetInt(ImGui::GetID("Runtime rendering"),1);
-        if(mode=="restart") {
-            m_Editor.m_Authoring->m_RenderingDraft.Backend=DefaultRendererBackend==RendererBackend::OpenGL ? RendererBackend::Automatic : RendererBackend::OpenGL;
-            static bool saved=false;
-            if(!saved && m_CaptureTicks) {
-                const auto active=Renderer::GetAPI();
-                Check(m_Editor.m_Authoring->SaveRenderingRequests(m_Editor.m_Authoring->m_RenderingDraft) && Renderer::GetAPI()==active && !m_Editor.m_Authoring->RenderingRestartReason().empty(),"Native backend capture did not save a restart request while retaining the active GPU");
-                if(const auto destination=FileSystem::GetEnvironmentPath("HAZEL_BACKEND_RESTART_EXPORT"); !destination.empty()) {
-                    Check(!std::filesystem::exists(destination),"Use a fresh native restart evidence project");
-                    std::filesystem::copy(m_Editor.m_ProjectPath.parent_path(),destination,std::filesystem::copy_options::recursive);
-                    std::cout<<"PASS: native saved backend restart project "<<(destination/m_Editor.m_ProjectPath.filename()).generic_u8string()<<'\n';
-                }
-                saved=true;
-            }
-        }
         m_Editor.m_Authoring->ProjectRendering();ImGui::BringWindowToDisplayFront(ImGui::GetCurrentWindow());ImGui::End();
         return true;
-    }
-    void CaptureEditorOpenGLFrame(const std::filesystem::path& capture)
-    {
-        auto* window=static_cast<GLFWwindow*>(Application::Get().GetWindow().GetNativeWindow());
-        int width=0,height=0;glfwGetFramebufferSize(window,&width,&height);
-        std::vector<unsigned char> pixels(static_cast<size_t>(width)*height*3);
-        // Hidden native front buffers are not reliable screenshot targets.
-        // Replay the already-produced draw data into an owned capture framebuffer.
-        GLint buffer=0,alignment=0,readFramebuffer=0,drawFramebuffer=0,viewport[4]{};
-        GLfloat clear[4]{};
-        glGetIntegerv(GL_READ_BUFFER,&buffer);glGetIntegerv(GL_PACK_ALIGNMENT,&alignment);
-        glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING,&readFramebuffer);
-        glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING,&drawFramebuffer);
-        glGetIntegerv(GL_VIEWPORT,viewport);glGetFloatv(GL_COLOR_CLEAR_VALUE,clear);
-        FramebufferSpecification specification;specification.Width=width;specification.Height=height;
-        specification.Attachments={FramebufferTextureFormat::RGBA8};
-        auto target=Framebuffer::Create(specification);target->Bind();
-        glClearColor(.08f,.08f,.08f,1);glClear(GL_COLOR_BUFFER_BIT);
-        ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
-        glReadBuffer(GL_COLOR_ATTACHMENT0);glPixelStorei(GL_PACK_ALIGNMENT,1);
-        glReadPixels(0,0,width,height,GL_RGB,GL_UNSIGNED_BYTE,pixels.data());
-        glBindFramebuffer(GL_READ_FRAMEBUFFER,readFramebuffer);
-        glBindFramebuffer(GL_DRAW_FRAMEBUFFER,drawFramebuffer);
-        glReadBuffer(buffer);glPixelStorei(GL_PACK_ALIGNMENT,alignment);
-        glViewport(viewport[0],viewport[1],viewport[2],viewport[3]);
-        glClearColor(clear[0],clear[1],clear[2],clear[3]);
-        std::ofstream image(capture,std::ios::binary);
-        image<<"P6\n"<<width<<" "<<height<<"\n255\n";
-        for(int y=height-1;y>=0;--y)image.write(reinterpret_cast<const char*>(pixels.data()+static_cast<size_t>(y)*width*3),width*3);
-        Check(bool(image),"Editor screenshot write failed");
     }
     #include "EditorSpriteAuthoringChecks.h"
     #include "EditorSpriteGraphChecks.h"
     #include "EditorSkeletalGraphChecks.h"
+    #include "EditorStateLaneChecks.h"
+    #include "EditorRuleChecks.h"
+    #include "EditorFootChecks.h"
     #include "EditorPoseGraphChecks.h"
     #include "EditorCapsuleCourseChecks.h"
     #include "EditorCharacterCourseChecks.h"
     #include "EditorReachMarkerChecks.h"
     #include "EditorBrowserPresentationChecks.h"
+    #include "EditorBuildSettingsChecks.h"
 #ifdef HZ_PLATFORM_MACOS
     #include "EditorBrandingChecks.h"
     #include "EditorRefinementChecks.h"
@@ -902,14 +1115,28 @@ private:
     #include "EditorSurveyorChecks.h"
 #endif
     #include "EditorSetupWorkflowChecks.h"
+#ifdef HZ_PLATFORM_MACOS
+    #include "EditorReadinessChecks.h"
+#endif
 public:
     void UseInstalledSetup() { m_InstalledSetup = true; }
 private:
     bool m_InstalledSetup = false;
 public:
     void OnImGuiRender() override {
+        if (std::getenv("HAZEL_TEST_SCRIPT_FAULT")) return;
+#ifdef HZ_PLATFORM_MACOS
+        if (m_CloseFixture && std::getenv("HAZEL_TEST_RENDER_STUDIO")) { StudioWorkflow(); return; }
+        if (m_CloseFixture && std::getenv("HAZEL_TEST_PATH_VIEW")) {
+            if (m_ImportPhase==2 && std::getenv("HAZEL_EDITOR_CAPTURE") && !m_NativeCapture)
+                m_NativeCapture=static_cast<MetalRendererAPI&>(RenderCommand::Backend()).CaptureEditorFrameForTesting();
+            return;
+        }
+#endif
         if (m_InstalledSetup) {
 #ifdef HZ_PLATFORM_MACOS
+            if (std::getenv("HAZEL_TEST_READINESS")) { ReadinessWorkflow(); return; }
+            if (std::getenv("HAZEL_TEST_BUILD_SETTINGS")) { BuildSettingsWorkflow(); return; }
             if (std::getenv("HAZEL_TEST_REFINEMENT")) { RefinementWorkflow(); return; }
             if (std::getenv("HAZEL_TEST_BRANDING")) { BrandingWorkflow(); return; }
             if (std::getenv("HAZEL_TEST_ASSET_RELOCATION")) { RelocationWorkflow(); return; }
@@ -959,6 +1186,29 @@ public:
             std::cout<<"PASS: actual Play binding debugger / host gating and ImGui viewport navigation isolation\n";
         }
         if(m_Frame==3) {
+            {
+                auto document = CreateRef<Scene>();
+                auto box = document->CreateEntity("Small dynamic box");
+                auto& body = box.AddComponent<StaticCollider3DComponent>();
+                body.Motion = BodyMotion3D::Dynamic;
+                body.HalfExtents = {.02f, .5f, .5f};
+                SceneHierarchyPanel inspector(document);
+                Check(inspector.SetSelectedEntity(box), "Could not inspect dynamic box");
+                inspector.RestoreSections({{"Transform", false}, {"Collider 3D", true}});
+                const auto before = SceneSerializer(document).CaptureAuthoredState();
+                ImGui::SetNextWindowSize({420, 520});
+                ImGui::Begin("Collider inspection", nullptr, ImGuiWindowFlags_NoSavedSettings |
+                             ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoInputs);
+                inspector.DrawAssetProperties(box);
+                ImGui::End();
+                Check(inspector.Sections().at("Collider 3D") &&
+                      SceneSerializer(document).CaptureAuthoredState() == before &&
+                      !AssessBody(body, glm::mat4(1.f)).empty(),
+                      "Inspecting a dynamic box silently repaired its authored dimensions");
+                body.HalfExtents.x = .05f;
+                Check(AssessBody(body, glm::mat4(1.f)).empty(), "Explicit box repair was rejected");
+                std::cout << "PASS: Collider Properties preserved an undersized box until explicit repair\n";
+            }
             DrawContainerFixture();
             DrawUIScreenFixture();
             m_StylePanelFixture.Render(false);
@@ -1001,7 +1251,7 @@ public:
             auto& a=*m_Editor.m_Authoring;const auto priorScene=a.m_PrefabScene;const auto priorFramebuffer=a.m_PrefabPreview;const auto priorCamera=a.m_PrefabCamera;const auto priorFit=a.m_PrefabFit;
             a.m_PrefabScene=m_HierarchyCapture;a.m_PrefabFit=true;a.m_PrefabPreview=m_HierarchyPreviewCapture;
             ImGui::GetStateStorage()->SetInt(ImGui::GetID("Subtree preview"),1);a.PrefabPreview();
-            Check(a.m_PrefabPreview && (MetalEditorTest()?bool(a.m_PrefabPreview->GetEditorTexture().Owner):bool(glIsTexture(a.m_PrefabPreview->GetColorAttachmentRendererID()))) && EditorGraphicsValid(),"Actual detached subtree preview failed");
+            Check(a.m_PrefabPreview && a.m_PrefabPreview->GetEditorTexture().Owner && EditorGraphicsValid(),"Actual detached subtree preview failed");
             auto selected=m_HierarchyCapturePanel.GetSelectedEntity();auto projected=a.m_PrefabCamera.GetViewProjection()*m_HierarchyCapture->GetWorldTransform(selected)*glm::vec4(0,0,0,1);projected/=projected.w;
             const auto spec=a.m_PrefabPreview->GetSpecification();
             if(MetalEditorTest())m_EditorPicks.push_back({a.m_PrefabPreview,int((projected.x+1)*.5f*spec.Width),int((projected.y+1)*.5f*spec.Height),int(uint32_t(selected))});
@@ -1225,6 +1475,12 @@ public:
         Check(recovered.SDK.empty() && recovered.Python==fixture.Python && recovered.ScriptEditor==fixture.ScriptEditor &&
               a.m_Draft.ScriptEditor!=recovered.ScriptEditor && diagnostic.empty(),
               "Use Automatic lost another preference or persisted an unrelated draft");
+        a.m_Preferences.Python=(folder/"stale-interpreter").generic_u8string();
+        a.m_Preferences.Save();
+        Check(!Toolchain::DiscoverPython(std::filesystem::u8path(a.m_Preferences.Python)) &&
+              !Toolchain::SelectPythonCandidates({}),"Missing interpreter was accepted");
+        Check(a.UseAutomatic(ToolRecovery::AutomaticPython) && a.m_Preferences.Python.empty() &&
+              a.m_Draft.ScriptEditor!=recovered.ScriptEditor,"Automatic Python overwrote a preference draft");
         FileSystem::WriteFileAtomically(EditorPreferences::Location(),[&](auto& out){out<<saved;});
         a.m_Preferences=preferences;a.m_Draft=draft;
         float values[4]{3,4,5,6}, defaults[4]{1,2,3,4};
@@ -1472,6 +1728,7 @@ public:
     #include "EditorGalleryPerformanceChecks.h"
     #include "EditorGalleryWorkflowChecks.h"
     #include "EditorAssetBrowserChecks.h"
+#include "PreviewPublicationChecks.h"
     #include "EditorImportWorkflowChecks.h"
     #include "EditorEnvironmentWorkflowChecks.h"
     #include "EditorHistoryWorkflowChecks.h"
@@ -1599,7 +1856,13 @@ public:
         root.AddComponent<ScriptComponent>().ClassName="Unavailable.HierarchyAuthor";
         auto& external=ScriptEngine::GetScriptFieldMap(root)["External"];
         external.Field={ScriptFieldType::Entity,"External"};external.SetValue<uint64_t>(duplicate.GetUUID());
-        Check(panel.ClearStoredEntityReference(root,"External") && external.GetValue<uint64_t>()==0 && root.GetComponent<ScriptComponent>().ClassName=="Unavailable.HierarchyAuthor","Uncompiled stored reference Clear failed or changed class");
+        auto stored = UIEditValues::Capture(root, UIEditValues::Scope::Script);
+        UIEditCommand clearReference(*scene, root.GetUUID(), "Clear reference", stored);
+        std::string clearError;
+        Check(stored.Script->ClearStoredEntityReference("External") && clearReference.Preview(*scene, stored, clearError) &&
+              ScriptEngine::GetScriptFieldMap(root).at("External").GetValue<uint64_t>() == 0 &&
+              root.GetComponent<ScriptComponent>().ClassName == "Unavailable.HierarchyAuthor",
+              "Uncompiled stored reference Clear failed or changed class");
         root.RemoveComponent<ScriptComponent>();ScriptEngine::GetScriptFieldMap(root).clear();
         const auto reference=std::filesystem::path("Prefabs/hierarchy-authoring.hprefab");
         Prefab::Save(Project::GetAssetDirectory(),reference,scene,root,true,WriteMode::CreateNew);
@@ -1669,15 +1932,12 @@ public:
         const auto text=a.SceneText();const auto savedSnapshot=a.m_SceneHistory.SavedAuthored();
         const auto name=project->GetConfig().Name;const auto form=a.m_ProjectName;
         a.m_ProjectName="Unaccepted general settings draft";
-        RuntimeRendererRequests request=previous;request.TextureSlots=2;request.VSync=false;
+        RuntimeRendererRequests request=previous;request.VSync=false;
         Check(a.SaveRenderingRequests(request) && project->GetConfig().Name==name && a.m_ProjectName=="Unaccepted general settings draft" &&
               e.m_EditorScene==scene && e.m_EditorScenePath==path && a.SceneText()==text && a.m_SceneHistory.SavedAuthored()==savedSnapshot,
               "Renderer-only save replaced content or unrelated configuration/form draft");
-        Check(!a.Availability(EditorAction::Play) && !a.Availability(EditorAction::Simulate) && !e.OnScenePlay(true) && !e.OnSceneSimulate(true) &&
-              e.m_EditorScene==scene && a.SceneText()==text && e.m_SceneState==EditorLayer::SceneState::Edit,
-              "UI/apply-time policy accepted unapplied GPU requests or changed content");
         const auto accepted=Read(e.m_ProjectPath);FileSystem::WriteFileAtomically(e.m_ProjectPath,[](auto& out){out<<"External descriptor edit";});
-        Check(!a.SaveRenderingRequests(previous) && project->GetRendererRequests().TextureSlots==2 &&
+        Check(!a.SaveRenderingRequests(previous) && !project->GetRendererRequests().VSync &&
               Read(e.m_ProjectPath)=="External descriptor edit" && e.m_EditorScene==scene && a.SceneText()==text,
               "Conflicting renderer save changed accepted config, source or scene");
         FileSystem::WriteFileAtomically(e.m_ProjectPath,[&](auto& out){out<<accepted;});
@@ -1687,13 +1947,38 @@ public:
         e.OnSceneStop();Check(window.IsVSync()==a.m_Preferences.VSync && e.m_EditorScene==scene && a.SceneText()==text,"Stop did not restore editor interval/authored content");
         Check(e.OnSceneSimulate(true) && !window.IsVSync(),"Simulate did not use runtime interval");e.OnSceneStop();
         Check(window.IsVSync()==a.m_Preferences.VSync,"Simulation Stop lost editor interval");
-        auto backendRequest=runtime;backendRequest.Backend=runtime.Backend==RendererBackend::OpenGL ? RendererBackend::Automatic : RendererBackend::OpenGL;
-        const auto activeAPI=Renderer::GetAPI();
-        Check(a.SaveRenderingRequests(backendRequest) && Project::LoadCandidate(e.m_ProjectPath)->GetRendererRequests().Backend==backendRequest.Backend &&
-              !a.RenderingRestartReason().empty() && Renderer::GetAPI()==activeAPI,
-              "Backend request did not save/reload with restart pending and the original device retained");
+        auto legacy=runtime;
+        legacy.Version=1;
+        legacy.Backend=RendererBackend::OpenGL;
+        legacy.ShaderLoading=ShaderLoadingRequest::GLSLCompatibility;
+        auto legacyProject=CreateRef<Project>();
+        legacyProject->GetConfig()=project->GetConfig();
+        legacyProject->GetConfig().Rendering=legacy;
+        const auto legacyBytes=ProjectSerializer(legacyProject).SerializeText();
+        FileSystem::WriteFileAtomically(e.m_ProjectPath,[&](auto& out){out<<legacyBytes;});
+        auto readOnly=Project::LoadCandidate(e.m_ProjectPath);
+        Check(readOnly && readOnly->GetRendererRequests().Version==1 &&
+              readOnly->GetRendererRequests().Backend==legacy.Backend &&
+              readOnly->GetRendererRequests().ShaderLoading==legacy.ShaderLoading &&
+              Read(e.m_ProjectPath)==legacyBytes,
+              "Opening legacy renderer intent altered the descriptor");
+        project->GetConfig().Rendering=readOnly->GetRendererRequests();
+        e.m_ProjectFile.Open(e.m_ProjectPath);
+        const auto active=Renderer::GetAPI();
+        Check(!a.Availability(EditorAction::Play) && !e.OnScenePlay(true) &&
+              !a.RenderingRestartReason().empty() && Read(e.m_ProjectPath)==legacyBytes,
+              "Legacy policy allowed Play or rewrote a rejected descriptor");
+        Check(a.SaveRenderingRequests(runtime),"Explicit native migration save failed");
+        const auto migrated=Project::LoadCandidate(e.m_ProjectPath);
+        Check(migrated && Renderer::GetAPI()==active &&
+              migrated->GetRendererRequests().Version==2 &&
+              migrated->GetRendererRequests().Backend==runtime.Backend &&
+              migrated->GetRendererRequests().VSync==runtime.VSync &&
+              Read(e.m_ProjectFile.Backup())==legacyBytes &&
+              a.Availability(EditorAction::Play),
+              "Explicit native migration failed backup, publication or Play readiness");
         Check(a.SaveRenderingRequests(previous),"Renderer fixture restoration failed");a.m_ProjectName=form;
-        std::cout<<"PASS: production renderer-only save, unchanged content/general draft, conflict retention, shared pending/apply-time rejection, Play/Simulate interval and Stop restoration\n";
+        std::cout<<"PASS: production renderer-only save, unchanged content/general draft, conflict retention, legacy migration and backup, Play/Simulate interval and Stop restoration\n";
     }
     void NativeFoundationSettingsUI() {
         auto& e=m_Editor;auto& a=*e.m_Authoring;a.PrepareSave();
@@ -1768,13 +2053,73 @@ public:
         Check(!a.CreateProject("Existing","ContentFirst",destination)&&e.m_EditorScene==retained&&e.m_EditorScenePath==file,"Failed generation replaced valid session");
         const auto assembly=Project::GetAssetFileSystemPath(Project::GetActive()->GetConfig().ScriptModulePath);
         std::filesystem::copy_file(m_Directory/"AuthoringProject/Assets/Scripts/Binaries/Regression.dll",assembly);
-        Check(e.ReloadScripts()&&ScriptEngine::IsInitialized(),"Later valid assembly could not publish into fresh project");
+        DocumentLoadReport findings;
+        findings.State=DocumentLoadState::EditableWithProblems;
+        findings.Problems={{0,"Scripts","Missing game module",assembly},{0,"Scripts","Different module",assembly.parent_path()/"other.dll"}};
+        a.ReportOpen(e.m_ProjectPath,findings);
+        Check(e.ReloadScripts() && ScriptEngine::IsInitialized() && a.m_AdmittedOpen.Resolved==1 &&
+              a.m_AdmittedOpen.Targets[0].Resolved && !a.m_AdmittedOpen.Targets[1].Resolved,
+              "Later valid assembly failed to retire only its own missing module finding");
         entity=e.m_EditorScene->FindEntityByName("Content authoring without tools");entity.AddComponent<ScriptComponent>().ClassName="Migration.SceneProbe";
         Check(e.OnScenePlay(true),"Prepared project unnecessarily required source SDK for scripted Play");e.OnSceneStop();
         const auto acceptedClass=ScriptEngine::GetEntityClass("Migration.SceneProbe");const auto good=Read(assembly);
+        const auto candidatePath=m_Directory/"staged-game.dll";
+        std::filesystem::copy_file(assembly,candidatePath);
+        auto& assignment=entity.GetComponent<ScriptComponent>().ClassName;
+        assignment="Migration.Absent";
+        // Supply a completed compiler result with a real staged assembly. The
+        // editor must publish the outcome only once class validation has run.
+        const auto oldReport=a.m_Report;
+        const auto build=[&](uint64_t id) {
+            ConsoleOperation op;
+            op.ID=id;
+            op.Generation=a.m_ProjectGeneration;
+            op.Project=e.m_ProjectPath.generic_u8string();
+            op.Label="Build Scripts";
+            op.ClockStart=std::chrono::steady_clock::now();
+            op.Start=std::chrono::system_clock::now();
+            e.m_Console->Begin(op);
+            a.m_SetupAttempt={id,a.m_ProblemSequence,e.m_EditorScene->GetIdentity()};
+            auto& report=a.m_Report;
+            report={};
+            report.Success=true;
+            report.Outcome=ToolOutcome::Succeeded;
+            report.ExitCode=0;
+            report.Operation=id;
+            auto& request=report.Request;
+            request.Project=e.m_ProjectPath;
+            request.Generation=op.Generation;
+            request.Label=op.Label;
+            request.Setup=SetupOperation::BuildScripts;
+            request.Completion=ToolCompletion::ReloadScripts;
+            request.Arguments={"script-build"};
+            request.Artifact=Project::ResolveOwnedAsset(Project::GetAssetDirectory(),
+                                                        Project::GetActive()->GetConfig().ScriptModulePath);
+            request.StagedModule=candidatePath;
+            request.Cache=candidatePath.parent_path();
+            a.ApplyToolResult();
+        };
+        build(70001);
+        const auto failed=e.m_Console->LatestFailure();
+        Check(failed && failed->ID==70001 && failed->ExitCode==0 && failed->ActivationFailed &&
+              failed->Artifact.empty() && failed->Diagnostic.find(assignment)!=std::string::npos &&
+              a.m_Problems.at(AuthoringPanel::Issue::Build).Operation==70001 && !a.m_Report.Success &&
+              !std::filesystem::exists(candidatePath) &&
+              Read(assembly)==good && acceptedClass==ScriptEngine::GetEntityClass("Migration.SceneProbe") &&
+              e.m_EditorScene==retained,"Rejected class replaced the live module or draft");
+        assignment="Migration.SceneProbe";
         FileSystem::WriteFileAtomically(assembly,[](auto& out){out<<"invalid assembly";});
         Check(!e.ReloadScripts()&&ScriptEngine::GetEntityClass("Migration.SceneProbe")==acceptedClass,"Failed staged reload retired valid assembly/session");
-        FileSystem::WriteFileAtomically(assembly,[&](auto& out){out<<good;});
+        FileSystem::WriteNewFile(candidatePath,good);
+        build(70002);
+        const auto repaired=e.m_Console->LatestFailure();
+        Check(a.m_Report.Success && repaired && repaired->ID==70001 && repaired->ResolvedBy==70002 &&
+              repaired->Outcome==ToolOutcome::Failed && e.m_Console->Operations().back().Outcome==ToolOutcome::Succeeded &&
+              !a.m_Problems.count(AuthoringPanel::Issue::Build) && !a.m_Problems.count(AuthoringPanel::Issue::Reload) &&
+              Read(assembly)==good && e.OnScenePlay(true),"Corrected build did not activate or lost the failure");
+        a.m_Report=oldReport;
+        std::cout<<"PASS: compiler exit 0, rejected activation, preserved module and live class, corrected activation and pinned resolution\n";
+        e.OnSceneStop();
         a.m_NewStarter = 1;
         Check(a.CreateProject("Direct native content", "DirectContent",
                               m_Directory / "native direct content"),
@@ -1865,6 +2210,9 @@ public:
                   "Baked assignment did not survive scene reload");
             std::cout << "PASS: Editor capture, preparation, rebake, cancellation, reload and Undo/Redo\n";
         }
+        SlotOwnershipChecks();
+        SharedEditingChecks();
+        RepairOwnershipChecks();
         a.m_NewStarter = 0;
         a.m_Preferences=preferences;Check(e.OpenProject(previousProject),"Native creation fixture restore failed");e.m_ActionError.clear();
         std::cout<<"PASS: production native create/Open without Python/SDK, content save/script-free Play, failed creation retention, later staged reload and prepared scripted Play/failed reload preservation\n";
@@ -1912,6 +2260,426 @@ public:
         Check(e.OpenProject(project),"Workspace fixture could not restore original project");
         e.m_ActionError.clear();
         std::cout<<"PASS: production startup restores workspace, explicit failure retains session, missing remembered scene falls back safely, no-restore and reset preserve content\n";
+    }
+    void SlotOwnershipChecks() {
+        auto& e=m_Editor;
+        auto& a=*e.m_Authoring;
+        const auto project=e.m_ProjectPath;
+        e.NewScene(SceneDefaults::DirectDefaults());
+        auto scene=e.m_EditorScene;
+        auto assets=scene->GetAssets();
+        const auto root=assets->Root();
+        auto cube=scene->GetEntityByUUID(2);
+        const auto mesh=cube.GetComponent<MeshRendererComponent>().Mesh;
+        const auto resolved=assets->Mesh(mesh);
+        Check(resolved.Accepted && !resolved.Accepted->Definition.Slots.empty(),"Missing starter slot");
+        const auto slot=resolved.Accepted->Definition.Slots.front();
+        auto peer=scene->CreateEntity("Second material user");
+        peer.AddComponent<MeshRendererComponent>().Mesh=mesh;
+        const auto peerID=peer.GetUUID();
+        const auto original=Read(root/slot.Material);
+        const auto saved=ReadMaterialText(original);
+        const std::filesystem::path target="Materials/Slot copy.hmat";
+        const std::filesystem::path retained="Materials/Retained.hmat";
+        const auto before=a.SceneText();
+        auto& panel=e.m_SceneHierarchyPanel;
+        Check(panel.SetSelectedEntity(cube) && a.m_Materials.Open(slot.Material),"Cannot open shared starter material");
+        auto draft=saved;
+        draft.Metallic=.8125f;
+        a.m_Materials.m_Document->Edit(draft);
+        a.m_Materials.BeginCreate("Materials",true);
+        auto duplicate=draft;
+        duplicate.Name+=" copy";
+        Check(a.m_Materials.m_Create && a.m_Materials.m_CreateValues==duplicate &&
+              panel.HasMaterialDraft(slot.Material),"Duplicate ignored draft or slot hid draft state");
+        a.m_Materials.m_Create=false;
+        panel.BeginSlotCopy(slot.ID,slot.Material,false);
+        panel.m_SlotCopy.Destination=target.generic_u8string();
+        panel.CancelSlotCopy();
+        Check(!std::filesystem::exists(root/target) && before==a.SceneText(),"Cancel changed file or assignment");
+        panel.BeginSlotCopy(slot.ID,slot.Material,false);
+        panel.m_SlotCopy.Destination=target.generic_u8string();
+        assets->Reload(slot.Material);
+        Check(!panel.ApplySlotCopy() && !std::filesystem::exists(root/target),"Old copy action survived refresh");
+
+        // Force a rejection after create and preview. The file must survive
+        // and the live entity must return to inheritance without a transaction.
+        DocumentHistory blocked(0);
+        blocked.Bind(scene->GetIdentity());
+        SceneHierarchyPanel limited(scene);
+        limited.BindHistory(&blocked);
+        limited.SetSelectedEntity(cube);
+        limited.BeginSlotCopy(slot.ID,slot.Material,false);
+        limited.m_SlotCopy.Destination=retained.generic_u8string();
+        auto expected=saved;
+        expected.Name+=" copy";
+        Check(!limited.ApplySlotCopy() && limited.m_SlotCopy.Retained==retained &&
+              ReadMaterial(root/retained)==expected && before==a.SceneText() &&
+              !blocked.Active() && !blocked.Operations(),"Rejected assignment lost its file or changed the scene");
+
+        panel.BeginSlotCopy(slot.ID,slot.Material,false);
+        panel.m_SlotCopy.Destination=slot.Material.generic_u8string();
+        Check(!panel.ApplySlotCopy() && Read(root/slot.Material)==original && before==a.SceneText(),
+              "Copy overwrote source or changed the slot");
+        panel.m_SlotCopy.Destination=target.generic_u8string();
+        Check(panel.ApplySlotCopy(),panel.m_SlotCopy.Error);
+        auto assigned=[&](const Ref<Scene>& document) {
+            return document->GetEntityByUUID(2).GetComponent<MeshRendererComponent>().Materials.at(slot.ID)==target &&
+                   document->GetEntityByUUID(peerID).GetComponent<MeshRendererComponent>().Materials.empty();
+        };
+        Check(assigned(scene) && ReadMaterial(root/target)==expected && a.m_Materials.Dirty() &&
+              a.m_Materials.m_Document->Draft()==draft && Read(root/slot.Material)==original,
+              "Copy moved peer, used unsaved changes or lost shared draft");
+        a.m_ActiveDocument=EditorDocument::Scene;
+        Check(a.m_SceneHistory.Operations()==1 && a.UndoRedo(false) && a.SceneText()==before &&
+              ReadMaterial(root/target)==expected && a.UndoRedo(true) && assigned(scene),
+              "Undo did not restore inheritance or redo did not restore copy");
+        a.m_Materials.Close(); // discard only the isolated fixture draft
+        const auto path=root/"Slot ownership.hazel";
+        Check(e.SerializeScene(scene,path) && e.OpenScene(path) && assigned(e.m_EditorScene),
+              "Slot assignment changed on scene reopen");
+        Check(e.OnScenePlay(true),e.m_ActionError);
+        Check(assigned(e.m_ActiveScene),"Play changed the local assignment");
+        e.OnSceneStop();
+
+        // Give the copied file one shared source texture before copying a
+        // local override from the detached prefab inspector.
+        const std::filesystem::path image="Materials/Shared.tga";
+        unsigned char pixels[18+16]{};
+        pixels[2]=2;pixels[12]=pixels[14]=2;pixels[16]=32;pixels[17]=0x20;
+        FileSystem::WriteNewFile(root/image,std::string(reinterpret_cast<const char*>(pixels),sizeof(pixels)));
+        MaterialDocument textured(assets);
+        textured.Open(target);
+        expected.Textures[size_t(MaterialTexture::BaseColor)].Image=image;
+        textured.Edit(expected);
+        textured.Save();
+        const std::filesystem::path prefab="Slot user.hprefab", local="Materials/Prefab copy.hmat";
+        Prefab::Save(root,prefab,e.m_EditorScene,e.m_EditorScene->GetEntityByUUID(2),false,WriteMode::CreateNew);
+        a.SelectAsset(root/prefab);
+        Check(a.m_PrefabScene && a.m_ActiveDocument==EditorDocument::Prefab,"Prefab inspector did not open");
+        auto& inspector=a.m_PrefabInspector;
+        inspector.BeginSlotCopy(slot.ID,target,true);
+        inspector.m_SlotCopy.Destination=local.generic_u8string();
+        Check(inspector.ApplySlotCopy(),inspector.m_SlotCopy.Error);
+        auto slotPath=[&](const Ref<Scene>& doc) {
+            return Prefab::GetEntity(doc).GetComponent<MeshRendererComponent>().Materials.at(slot.ID);
+        };
+        Check(a.UndoRedo(false) && slotPath(a.m_PrefabScene)==target && a.UndoRedo(true) &&
+              slotPath(a.m_PrefabScene)==local && assigned(e.m_EditorScene) && a.SaveActive(),
+              "Prefab copy crossed owners or did not save");
+        auto reopened=Prefab::Load(root,prefab);
+        auto dependencies=AuditMeshBinding(root,Prefab::GetEntity(reopened).GetComponent<MeshRendererComponent>());
+        expected.Name+=" copy";
+        Check(slotPath(reopened)==local && ReadMaterial(root/local)==expected &&
+              std::find(dependencies.begin(),dependencies.end(),local)!=dependencies.end() &&
+              std::find(dependencies.begin(),dependencies.end(),image)!=dependencies.end(),
+              "Reopened prefab lost copied file or shared image dependency");
+        Check(e.OpenProject(project),"Could not restore the project after slot workflow");
+        std::cout<<"PASS: saved slot copy, shared draft, cancel, refresh, no overwrite, retained rejection, scene/prefab history, reopen, Play and shared dependencies\n";
+    }
+    void SharedEditingChecks() {
+        auto& editor=m_Editor;
+        auto& owner=*editor.m_Authoring;
+        const auto project=editor.m_ProjectPath;
+        editor.NewScene();
+        auto scene=editor.m_EditorScene;
+        auto& panel=editor.m_SceneHierarchyPanel;
+        Check(panel.AddUI(11),"Cannot create a UI slider for range history");
+        auto slider=panel.GetSelectedEntity();
+        auto& history=owner.m_SceneHistory;
+        const auto count=history.Operations();
+        const auto initial=owner.SceneText();
+        UIInspectorEditing gesture;
+        PropertyUI::EditActivity activity;
+        activity.Item=431;activity.Changed=true;activity.Label="Maximum";
+        auto move=[&](float maximum) {
+            const auto before=UIEditValues::Capture(slider);
+            auto next=before;
+            next.Slider->Maximum=maximum;
+            return gesture.Edit(*scene,&history,slider.GetUUID(),"UI Slider",before,next,activity,activity.Item);
+        };
+        Check(move(1.125f) && move(1.25f) && history.Operations()==count,"Range preview entered history");
+        gesture.Poll(*scene,&history,slider.GetUUID(),true,true,true,activity.Item);
+        Check(owner.SceneText()==initial && history.Operations()==count,"Escape changed range history");
+        constexpr float exact=1.015625f;
+        Check(move(1.25f) && move(exact),"Range edit rejected");
+        gesture.Poll(*scene,&history,slider.GetUUID(),true,true,false,0);
+        owner.m_ActiveDocument=EditorDocument::Scene;
+        Check(history.Operations()==count+1 && owner.CurrentHistory().CanUndo &&
+              owner.UndoRedo(false) && owner.SceneText()==initial && owner.UndoRedo(true) &&
+              slider.GetComponent<UISliderComponent>().Maximum==exact,"Range did not undo or retain precision");
+        const auto authored=owner.SceneText();
+        Check(!move(-1),"Invalid slider range published");
+        gesture.Finish(*scene,&history,true);
+        Check(authored==owner.SceneText(),"Rejected range damaged the accepted draft");
+
+        auto& graph=owner.m_SkeletalGraph;
+        const auto assets=Project::GetActive()->GetAssets();
+        const auto path=assets->Root()/"HistoryRoute.hskgraph";
+        SkeletalGraph fixture;
+        fixture.ID="history";
+        fixture.States.clear();
+        fixture.Poses.emplace().Root=EmptyPoseSubgraph();
+        fixture.Parameters.push_back({"Speed",GraphParameterType::Float,1});
+        const auto bytes=WriteSkeletalGraph(fixture);
+        FileSystem::WriteNewFile(path,bytes);
+        graph.Open(assets,path);
+        owner.m_ActiveDocument=EditorDocument::SkeletalGraph;
+        const auto document=graph.Identity();
+        Check(!owner.CurrentHistory().CanUndo && !graph.Dirty(),"Graph borrowed the scene history");
+        graph.m_Draft.Parameters.front().Default=.125;
+        graph.m_EditPending=graph.m_Dirty=true;
+        graph.CancelGesture();
+        Check(!graph.Dirty() && graph.m_Draft.Parameters.front().Default==1 &&
+              !graph.CanUndo(),"Cancelling an input edit changed the graph");
+        graph.m_Draft.Parameters.front().Default=.015625;
+        graph.m_Draft.Validate();
+        graph.m_EditPending=graph.m_Dirty=true;
+        graph.FinishEdit();
+        auto route=owner.CurrentHistory();
+        Check(!route.Reason && route.Identity==document && route.Undo=="Undo graph edit" &&
+              route.CanUndo && !route.CanRedo && owner.UndoRedo(false) && !graph.Dirty() &&
+              graph.m_Draft.Parameters.front().Default==1,"Graph undo did not follow the active document");
+        graph.m_StatePositions["output"]={50,30};
+        graph.m_Moving=graph.m_LayoutDirty=true;
+        owner.CancelEdits();
+        Check(!graph.Dirty() && graph.m_StatePositions.empty() && graph.CanRedo(),
+              "Cancelling a node drag lost the previous layout or redo");
+        owner.m_ActiveDocument=EditorDocument::UIStyle;
+        Check(owner.CurrentHistory().Reason && !owner.CurrentHistory().CanUndo,"UI Style offered scene history");
+        owner.m_ActiveDocument=EditorDocument::Scene;
+        Check(owner.CurrentHistory().Identity==scene->GetIdentity() && !owner.CurrentHistory().CanRedo,
+              "Scene borrowed graph history");
+        owner.m_ActiveDocument=EditorDocument::SkeletalGraph;
+        Check(owner.CurrentHistory().CanRedo && owner.UndoRedo(true) &&
+              graph.m_Draft.Parameters.front().Default==.015625 && owner.SceneText()==authored &&
+              Read(path)==bytes,"Graph redo touched the scene or saved the draft");
+        graph.Open(assets,path);
+        Check(graph.Identity()!=document && !graph.Dirty() && !graph.CanUndo() && !graph.CanRedo(),
+              "Graph replacement reused revision history");
+        graph.Close();
+        Check(editor.OpenProject(project),"Could not restore the project after shared editing");
+        std::cout<<"PASS: range precision, cancellation and invalid input, graph history route, cancel with redo, document isolation\n";
+    }
+    void RepairOwnershipChecks() {
+        auto& e=m_Editor;
+        auto& a=*e.m_Authoring;
+        // Cross the actual external panel transitions, including paths where the
+        // render-time "reset" local is false. Compare retained sequence IDs and copy.
+        ConsoleModel::Limits limits;
+        limits.RetainedEntries=3;
+        auto model=std::make_shared<ConsoleModel>(limits);
+        ConsolePanel panel(model);
+        auto append=[&](uint64_t operation) {
+            model->Append(ConsoleSource::Tool,spdlog::level::info,"row",operation);
+            model->Pump();
+        };
+        auto checkRows=[&] {
+            panel.RefreshRows(false);
+            std::vector<uint64_t> ids;
+            for (const auto* row:model->Filtered(panel.Filter())) ids.push_back(row->Sequence);
+            const auto copy=model->Copy(panel.Filter());
+            Check(ids==panel.m_Visible && std::count(copy.begin(),copy.end(),'\n')==static_cast<int>(ids.size()) &&
+                  copy==model->Copy(panel.Filter(),panel.m_Visible),"Console visible IDs disagree with Copy visible");
+        };
+        append(1);append(2);append(1);checkRows();
+        panel.ShowOperation(2);checkRows();
+        append(2);append(1);checkRows();
+        panel.ShowMessages();checkRows();
+        panel.ShowOperation(1);checkRows();
+        model->Clear();checkRows();
+        append(2);checkRows();
+        panel.ShowMessages();checkRows();
+        model->Clear();
+        append(5);append(5);append(5);checkRows();
+        Check(panel.m_Rows.size()==1 && panel.m_Rows.front().Last-panel.m_Rows.front().First==2 &&
+              panel.m_Counts[spdlog::level::info]==1,"Consecutive repeats did not form one group");
+        panel.m_Selected={panel.m_Visible[0],panel.m_Visible[1]};
+        panel.m_Detail=panel.m_Selected.back();
+        const auto selection=panel.m_Selected;
+        panel.BrowseOccurrence(selection.front());
+        Check(panel.m_Selected==selection && panel.m_Detail==selection.front() &&
+              model->Copy(panel.Filter(),panel.m_Selected)==model->Copy(panel.Filter(),selection),
+              "Browsing a selected duplicate dropped another selected occurrence");
+        panel.m_Detail=panel.m_Rows.front().First;
+        panel.m_Selected={panel.m_Detail};
+        append(5);checkRows();
+        Check(!panel.m_Detail && panel.m_Selected.empty() && panel.m_Rows.size()==1 &&
+              panel.m_Rows.front().First==panel.m_Visible.front(),"Partial eviction retained an old occurrence");
+        model->NextContext();
+        append(5);checkRows();
+        Check(panel.m_Rows.size()==2,"Identical messages from different documents collapsed");
+        model->Append(ConsoleSource::Managed,spdlog::level::warn,"row",5);
+        append(5);
+        panel.Restore(1u<<spdlog::level::info,0x7f,"ROW",true);
+        checkRows();
+        Check(panel.m_Rows.size()==2 && panel.m_Counts[spdlog::level::warn]==1,
+              "Hidden warning incorrectly joined two groups");
+        model->Clear();
+        model->Append(ConsoleSource::Tool,spdlog::level::info,"row",5);
+        model->Append(ConsoleSource::Tool,spdlog::level::info,"row",6);
+        model->Append(ConsoleSource::App,spdlog::level::info,"row",6);
+        model->Pump();
+        checkRows();
+        Check(panel.m_Rows.size()==3,"Operation or source identity lost");
+        model->Clear();
+        for (int i=0;i<3;++i) model->Append(ConsoleSource::App,spdlog::level::info,"row",6);
+        model->Pump();
+        panel.m_Group=false;
+        panel.m_RowsChanged=true;
+        checkRows();
+        Check(panel.m_Rows.size()==3,"Ungroup failed to restore each occurrence");
+        model->Clear();
+        panel.Restore(0x3f,0x7f,"",true);
+        panel.m_Group=true;
+        model->Receive({spdlog::level::info,{},"HAZEL","LoadingTime","timing"});
+        model->Receive({spdlog::level::info,{},"APP","Managed","timing"});
+        model->Pump();
+        checkRows();
+        Check(panel.m_Rows.size()==1 && panel.Find(panel.m_Rows.front().First)->Source==ConsoleSource::Managed,
+              "Diagnostic classification hid script Info");
+        panel.m_Filter.Diagnostics=true;
+        panel.m_RowsChanged=true;
+        checkRows();
+        Check(panel.m_Rows.size()==2,"Developer detail lost a load timing");
+        std::cout<<"PASS: Console runs, context, hidden boundaries, counts, partial eviction and copy parity\n";
+
+        const auto project=e.m_ProjectPath;
+        e.NewScene(SceneDefaults::DirectDefaults());
+        const auto path=m_Directory/"repair-targets.hazel";
+        auto cube=e.m_EditorScene->GetEntityByUUID(2);
+        const auto original=cube.GetComponent<MeshRendererComponent>().Mesh;
+        cube.GetComponent<MeshRendererComponent>().Mesh="Gone.hmesh";
+        e.m_EditorScene->CreateEntityWithUUID(64,"B").AddComponent<MeshRendererComponent>().Mesh="Other.hmesh";
+        FileSystem::WriteNewFile(path,SceneSerializer(e.m_EditorScene).SerializeText());
+        Check(e.OpenScene(path) && a.HasOpenProblems(),"A + B were not admitted with problems");
+        const auto finding=[&](uint64_t id) {
+            const auto& rows=a.m_AdmittedOpen.Report.Problems;
+            const auto it=std::find_if(rows.begin(),rows.end(),[&](const auto& p) {
+                return p.Entity==id && p.Property=="Mesh asset";
+            });
+            return size_t(it-rows.begin());
+        };
+        const auto first=a.m_AdmittedOpen.Operation;
+        const auto item=finding(2);
+        Check(a.LocateOpen(first,item) && e.m_SceneHierarchyPanel.GetSelectedEntity().GetUUID()==2,
+              "Missing mesh has no safe route");
+        auto camera=e.m_EditorScene->GetEntityByUUID(1);
+        camera.GetComponent<TagComponent>().Tag="Other edit";
+        e.m_SceneHierarchyPanel.SetSelectedEntity(camera);
+        const auto before=a.SceneText();
+        Check(!e.OpenScene(m_Directory/"rejected-absent.hazel") && a.CurrentOpen(a.m_RejectedOpen.Operation) &&
+              !a.LocateOpen(a.m_RejectedOpen.Operation,item) && a.SceneText()==before &&
+              e.m_SceneHierarchyPanel.GetSelectedEntity()==camera && a.LocateOpen(first,item),
+              "Rejected candidate took over the admitted targets, draft or selection");
+        e.m_EditorScene->GetEntityByUUID(64).GetComponent<MeshRendererComponent>().Mesh=original;
+        Check(e.SaveScene() && a.HasOpenProblems() && a.CurrentTarget(first,item),
+              "A save alone resolved an unresolved reference");
+        Check(e.OpenScene(path) && !a.LocateOpen(first,item) &&
+              finding(64)==a.m_AdmittedOpen.Report.Problems.size(),"Same path reused an operation or kept repaired B");
+        const auto second=a.m_AdmittedOpen.Operation;
+        const auto remaining=finding(2);
+        Check(a.LocateOpen(second,remaining),"Repair of B retired A");
+        camera=e.m_EditorScene->GetEntityByUUID(1);
+        e.m_SceneHierarchyPanel.SetSelectedEntity(camera);
+        e.m_EditorScene->DestroyEntity(e.m_EditorScene->GetEntityByUUID(2));
+        e.m_EditorScene->CreateEntityWithUUID(2,"Reused").AddComponent<MeshRendererComponent>().Mesh="Gone.hmesh";
+        Check(!a.LocateOpen(second,remaining) && e.m_SceneHierarchyPanel.GetSelectedEntity()==camera,
+              "Recreated entity inherited a repair action");
+        Check(e.OpenScene(path),"Failed to repeat missing mesh Open");
+        const auto third=a.m_AdmittedOpen.Operation;
+        e.NewScene(SceneDefaults::DirectDefaults());
+        camera=e.m_EditorScene->GetEntityByUUID(1);
+        e.m_SceneHierarchyPanel.SetSelectedEntity(camera);
+        Check(e.m_EditorScene->GetEntityByUUID(2).GetComponent<MeshRendererComponent>().Mesh==original &&
+              !a.HasOpenProblems() && !a.LocateOpen(third,remaining) && !a.CurrentOpen(third) &&
+              e.m_SceneHierarchyPanel.GetSelectedEntity()==camera,
+              "Healthy replacement with the same UUID inherited a repair action");
+
+        // Feed completed reports at the owner boundary, after process/manifest
+        // verification. Real native follow-up is covered by the import workflow.
+        const auto previous=a.m_Report;
+        const auto result=[&](const char* path, uint64_t id, uint64_t op, ToolOutcome outcome, bool issue=true) {
+            if (issue) a.m_Reimport={op,a.m_ProjectGeneration,id,1,path};
+            auto& report=a.m_Report;
+            report={};
+            report.Operation=op;
+            report.Request.Project=e.m_ProjectPath;
+            report.Request.Generation=a.m_ProjectGeneration;
+            report.Request.Completion=ToolCompletion::RefreshImportedAssets;
+            report.Request.Arguments={"reimport-glb",project.generic_u8string(),path};
+            report.Outcome=outcome;
+            report.Success=outcome==ToolOutcome::Succeeded;
+            a.UpdateToolProblems();
+        };
+        const auto kind=AuthoringPanel::Issue::Import;
+        result("A.himport",11,21,ToolOutcome::Failed);
+        const auto failedA=a.m_Problems.at({kind,"A.himport"});
+        result("B.himport",12,22,ToolOutcome::Failed);
+        result("A.himport",11,23,ToolOutcome::Cancelled);
+        result("B.himport",12,24,ToolOutcome::Succeeded);
+        result("A.himport",11,21,ToolOutcome::Succeeded,false);
+        Check(a.Current(failedA) && !a.m_Problems.count({kind,"B.himport"}),
+              "Late result, cancellation or unrelated import retired A");
+        using Issue=AuthoringPanel::Issue;
+        const auto setup=[&](uint64_t id, SetupOperation tool, ToolOutcome outcome, bool start=true) {
+            if (start) a.m_SetupAttempt={id,a.m_ProblemSequence,e.m_EditorScene->GetIdentity()};
+            auto& report=a.m_Report;
+            report={};
+            report.Operation=id;
+            report.Request.Project=e.m_ProjectPath;
+            report.Request.Generation=a.m_ProjectGeneration;
+            report.Request.Setup=tool;
+            if (tool==SetupOperation::BuildScripts) report.Request.Completion=ToolCompletion::ReloadScripts;
+            report.Outcome=outcome;
+            report.Success=outcome==ToolOutcome::Succeeded;
+            a.UpdateToolProblems();
+        };
+        const auto scripts=SetupOperation::BuildScripts;
+        setup(31,scripts,ToolOutcome::Failed);
+        const auto failure=a.m_Problems.at(Issue::Build);
+        setup(32,SetupOperation::Export,ToolOutcome::Failed);
+        const auto packaging=a.m_Problems.at(Issue::ExportPackage);
+        setup(33,scripts,ToolOutcome::Cancelled);
+        setup(33,scripts,ToolOutcome::Succeeded,false);
+        a.m_SetupAttempt={35,a.m_ProblemSequence,e.m_EditorScene->GetIdentity()};
+        setup(34,scripts,ToolOutcome::Succeeded,false);
+        Check(a.Current(failure) && a.Current(packaging) && a.Current(failedA),"Stale report retired a live issue");
+        a.Report(Issue::Reload,"Newer reload failed","Unrelated edit");
+        setup(35,scripts,ToolOutcome::Succeeded,false);
+        Check(!a.Current(failure) && a.Current(packaging) && a.Current(failedA) && a.m_Problems.count(Issue::Reload),
+              "Build retired an unrelated or newer problem");
+        setup(36,SetupOperation::Export,ToolOutcome::Succeeded);
+        Check(!a.Current(packaging) && a.Current(failedA),"Export retired an import");
+        const auto root=Project::GetAssetDirectory();
+        using Location=AuthoringPanel::CompilerLocation;
+        const auto location=Location::Parse("  Source/Example.cs(2,3): error CS0001: invalid expression");
+        std::string source;
+        Check(location.Line==2 && location.Column==3 &&
+              location.Read(root,source)==std::filesystem::canonical(root/"Scripts/Source/Example.cs"),
+              "Missing project-local compiler location");
+        const auto& buildIdentity=BuildIdentity::Current();
+        const auto cache=m_Directory/"projects"/AssetHash(e.m_ProjectPath.u8string()).substr(0,16)/
+            buildIdentity.OutputName(buildIdentity.ToolConfiguration())/"compile-bigk0bri"/"Scripts";
+        const auto diagnostic=(cache/"Source/Example.cs").generic_u8string()+"(2,7): error CS1001: Identifier expected";
+        const auto staged=Location::Parse(diagnostic,e.m_ProjectPath.generic_u8string());
+        Check(staged.File=="Source/Example.cs" && staged.Column==7 &&
+              staged.Read(root,source)==std::filesystem::canonical(root/"Scripts/Source/Example.cs"),
+              "Compiler snapshot did not navigate back to the project source");
+        bool refused=false;
+        try { Location::Parse(diagnostic,(root/"Different.hproj").generic_u8string()).Read(root,source); }
+        catch (const std::exception&) { refused=true; }
+        Check(refused,"Compiler snapshot from another project was remapped");
+        for (const auto& invalid:{"../../Example.cs(1,1): error CS0001","Source/Example.cs(999999,1): error CS0001",
+                                  "Source/Example.cs(0,1): error CS0001","Source/Example.cs(1,0): error CS0001"}) {
+            bool rejected=false;
+            try { Location::Parse(invalid).Read(root,source); }
+            catch (const std::exception&) { rejected=true; }
+            Check(rejected,"Invalid script location was admitted");
+        }
+        a.m_Report=previous;
+        Check(e.OpenProject(project) && !a.Current(failedA) && !a.CurrentOpen(third),"Project reused stale repair actions");
+        std::cout<<"PASS: Console operation filters/Clear/eviction, Gone.hmesh at 2, rejected and reopened scenes, repair B only, stale imports and lifetime reuse\n";
     }
     void RecoveryChecks() {
         auto& e=m_Editor;auto& a=*e.m_Authoring;
@@ -1992,6 +2760,12 @@ public:
         Check(ProjectSerializer(candidate).Serialize(noScripts),"Content-only fixture creation failed");
         Check(e.OpenProject(noScripts) && !ScriptEngine::IsInitialized() && !ScriptEngine::EntityClassExists("Migration.SceneProbe"),"Uncompiled Open borrowed the previous project's script classes");
         Check(!e.OnScenePlay(true),"Scripted Play accepted unavailable assembly");
+        using Issue = AuthoringPanel::Issue;
+        const auto scriptProblem=a.m_Problems.at(Issue::Play);
+        Check(scriptProblem.Section=="Script" && scriptProblem.Title=="Play could not start" &&
+              a.Locate(scriptProblem) && e.m_SceneHierarchyPanel.GetSelectedEntity().GetUUID()==scriptProblem.EntityID,
+              "Unavailable script has no safe Properties route");
+        Check(!e.OnScenePlay(true) && a.m_Problems.size()==1,"Repeated preflight was not deduplicated");
         Check(e.OnSceneSimulate(true),"Uncompiled content could not simulate");e.OnSceneStop();
         std::vector<std::pair<Entity,std::string>> bindings;
         for(auto handle:e.m_EditorScene->GetAllEntitiesWith<ScriptComponent>()) {
@@ -1999,8 +2773,29 @@ public:
             item.GetComponent<ScriptComponent>().ClassName.clear();
         }
         Check(e.OnScenePlay(true),"Unassigned script components unnecessarily required a project domain");e.OnSceneStop();
+        Check(!a.m_Problems.count(Issue::Play),"Script-free retry retained a stale problem");
+        auto ball=e.m_EditorScene->CreateEntity("Small dynamic ball");
+        auto& body=ball.AddComponent<StaticCollider3DComponent>();
+        body.Motion=BodyMotion3D::Dynamic;
+        body.Primitive=Primitive3D::Sphere;
+        body.Radius=.02f;
+        Check(!e.OnScenePlay(true) && !e.OnSceneSimulate(true),"Unready body started");
+        const auto bodyProblem=a.m_Problems.at(Issue::Play);
+        Check(bodyProblem.Section=="Collider 3D" && a.Locate(bodyProblem) &&
+              e.m_SceneHierarchyPanel.GetSelectedEntity()==ball,"Wrong collider navigation");
+        body.Radius=.05f;
+        Check(e.OnScenePlay(true) && a.m_Problems.count(Issue::Simulation) && !a.m_Problems.count(Issue::Play),
+              "Repair erased unrelated state or left Play blocked");
+        e.OnSceneStop();
+        Check(e.OnSceneSimulate(true) && !a.m_Problems.count(Issue::Simulation),"Simulation retry failed");
+        e.OnSceneStop();
+        const auto oldID=ball.GetUUID();
+        e.m_EditorScene->DestroyEntity(ball);
+        e.m_EditorScene->CreateEntityWithUUID(oldID,"Replacement");
+        Check(!a.Locate(bodyProblem),"Stale problem navigated to a new entity with the same UUID");
         for(auto& [item,name]:bindings)item.GetComponent<ScriptComponent>().ClassName=name;
-        Check(e.OpenProject(project) && ScriptEngine::IsInitialized(),"CoreCLR root could not accept later valid assembly");
+        Check(e.OpenProject(project) && !ScriptEngine::IsInitialized() && e.ReloadScripts(),"CoreCLR root could not accept later valid assembly");
+        Check(!a.Locate(scriptProblem),"Script problem survived a project switch");
         candidate->GetConfig()=Project::GetActive()->GetConfig();candidate->GetConfig().StartScene="Scenes/not found.hazel";
         const auto noScene=project.parent_path()/"workspace-only.hproj";
         Check(ProjectSerializer(candidate).Serialize(noScene),"Workspace fixture creation failed");
@@ -2119,6 +2914,14 @@ public:
     std::string m_NativeImportJSON,m_NativeImportBin,m_NativeImportAuthored,m_NativeAcceptedManifest;
     std::string m_GameBaseline;
     const std::filesystem::path m_SwitchProject = FileSystem::GetEnvironmentPath("HAZEL_TEST_EDITOR_SWITCH_PROJECT");
+#ifdef HZ_PLATFORM_MACOS
+    Scope<StillJob> m_Still;
+    unsigned m_StillFrames=0;
+    int m_PathMoves=0, m_PathPreviews=0;
+    glm::vec4 m_PathBackground{};
+    std::vector<double> m_PathTimes;
+    std::chrono::steady_clock::time_point m_PathLast;
+#endif
     int m_Frame = 0;
     bool m_Trickle = true;
     std::chrono::steady_clock::time_point m_MinimizedStart;
@@ -2165,6 +2968,10 @@ static int HierarchyCPU() {
 #include "../macos/PavilionEditorResize.h"
 #endif
 int main(int argc, char** argv) {
+    if (argc == 3 && std::string_view(argv[1]) == "--document-budget") {
+        try { return Hazel::EditorWorkflowSmoke::CheckDocumentBudget(std::filesystem::u8path(argv[2])); }
+        catch (const std::exception& error) { std::cerr << "FAIL " << error.what() << std::endl; return 1; }
+    }
 #ifdef HZ_PLATFORM_MACOS
     if (argc==5 && std::string_view(argv[1])=="--scaled-interaction") {
         try { return Hazel::EditorWorkflowSmoke::CheckScaledInteraction(argv[2],argv[3],argv[4]); }
@@ -2172,8 +2979,9 @@ int main(int argc, char** argv) {
     }
     if (argc == 6 && std::string_view(argv[1]) == "--pavilion-resize") {
         try {
+            Hazel::Check(std::string_view(argv[4]) == "metal", "Pavilion resize requires Metal");
             return Hazel::PavilionEditorResize(std::filesystem::absolute(argv[2]),
-                std::filesystem::absolute(argv[3]), std::string_view(argv[4]) == "metal",
+                std::filesystem::absolute(argv[3]),
                 std::filesystem::absolute(argv[5]));
         } catch (const std::exception& error) {
             std::cerr << "FAIL: " << error.what() << '\n';
@@ -2225,8 +3033,7 @@ int main(int argc, char** argv) {
             {
                 ApplicationSpecification spec;
                 spec.Name = "Hazelnut";
-                if (std::string_view(argv[3]) == "metal") spec.GraphicsAPI = RendererAPI::API::Metal;
-                else if (std::string_view(argv[3]) == "opengl") spec.GraphicsAPI = RendererAPI::API::OpenGL;
+                Check(std::string_view(argv[3]) == "metal", "Installed editor smoke requires Metal");
                 char noRestore[] = "--no-restore";
                 char *arguments[] = {argv[0], noRestore};
                 spec.CommandLineArgs = {(std::getenv("HAZEL_TEST_SKELETAL_RELAUNCH") || std::getenv("HAZEL_TEST_CAPSULE_RELAUNCH") || std::getenv("HAZEL_TEST_CHARACTER_RELAUNCH") ||
@@ -2333,32 +3140,50 @@ int main(int argc, char** argv) {
 #endif
         auto projectArgument = project.lexically_relative(directory).generic_u8string();
         char executable[] = "EditorSmoke"; char* arguments[] = { executable, projectArgument.data() };
+#ifdef HZ_PLATFORM_MACOS
+        std::shared_ptr<MetalProofObserver> studioProof;
+#endif
         bool done = false;
         ConsoleSession console;
         {
             ApplicationSpecification spec; spec.Name = "Migration Editor";
-            if(std::getenv("HAZEL_TEST_METAL_EDITOR"))spec.GraphicsAPI=RendererAPI::API::Metal;
             spec.Resources.Root = directory / "assets"; std::filesystem::current_path(directory); spec.CommandLineArgs = { 2, arguments };
             Application application(spec);
 #ifdef HZ_PLATFORM_MACOS
+            if (std::getenv("HAZEL_TEST_RENDER_STUDIO"))
+                studioProof=static_cast<MetalRendererAPI&>(RenderCommand::Backend()).Observe();
             if (MetalEditorTest() && (std::getenv("HAZEL_EDITOR_CAPTURE") || std::getenv("HAZEL_EDITOR_RECORD")))
                 static_cast<MetalRendererAPI&>(RenderCommand::Backend()).EnableEditorReadbackForTesting();
 #endif
             if(std::getenv("HAZEL_EDITOR_CAPTURE"))
                 glfwSetWindowSize(static_cast<GLFWwindow*>(application.GetWindow().GetNativeWindow()),
                                   std::getenv("HAZEL_BACKEND_CAPTURE")?1280:1024,std::getenv("HAZEL_BACKEND_CAPTURE")?1100:640);
-            if(!MetalEditorTest()){glfwHideWindow(static_cast<GLFWwindow*>(application.GetWindow().GetNativeWindow()));
-            std::cout << "Renderer: " << glGetString(GL_RENDERER) << "; Version: " << glGetString(GL_VERSION) << '\n';}
             auto editor = CreateScope<EditorLayer>(console.Model); auto* observer = editor.get();
             application.PushLayer(std::move(editor));
             auto workflow=CreateScope<EditorWorkflowSmoke>(*observer,directory,done,!closeFixture.empty());auto* workflowObserver=workflow.get();
             application.PushLayer(std::move(workflow));
             application.Run();workflowObserver->SaveNativeCapture();
         }
+#ifdef HZ_PLATFORM_MACOS
+        if (studioProof) {
+            const auto proof=studioProof->Snapshot();
+            std::cout<<"STUDIO shutdown errors="<<proof.Errors<<" in_flight="<<proof.InFlight
+                     <<" tracked="<<proof.TrackedBytes<<" UI="<<proof.ImGuiResourceBytes<<" detached="<<proof.SurfaceDetached
+                     <<" complete="<<proof.ShutdownComplete<<" device_released="<<proof.DeviceReleased<<std::endl;
+            Check(!proof.Errors && !proof.InFlight && !proof.TrackedBytes && !proof.ImGuiResourceBytes &&
+                  proof.ShutdownComplete && proof.SurfaceDetached && proof.DeviceReleased,"Studio retirement");
+            if (FileSystem::GetEnvironmentPath("HAZEL_TEST_RENDER_STUDIO")=="export") {
+                const auto out=FileSystem::GetEnvironmentPath("HAZEL_EDITOR_RECORD");
+                Check(!std::filesystem::exists(out/"during-close"),"Cancelled shutdown export published");
+                for (const auto& item:std::filesystem::directory_iterator(out))
+                    Check(item.path().filename().string().find(".hazel-still-")!=0,"Staging leaked on quit");
+            }
+        }
+#endif
         console.Model->Pump();
         Check(!console.Model->Entries().empty(),"Application logging was disconnected during its lifetime");
         Check(done && !ScriptEngine::IsInitialized() && !Application::TryGet(), "Editor workflow/shutdown failed");
-        if (!closeFixture.empty() && !std::getenv("HAZEL_TEST_SPRITE_BASELINE") &&
+        if (!closeFixture.empty() && !std::getenv("HAZEL_TEST_RENDER_STUDIO") && !std::getenv("HAZEL_TEST_PATH_VIEW") && !std::getenv("HAZEL_TEST_SPRITE_BASELINE") &&
             !std::getenv("HAZEL_TEST_BROWSER_PRESENTATION") && !std::getenv("HAZEL_TEST_BROWSER_JOURNEY"))
         {
             const auto child = Process::Run(FileSystem::GetExecutablePath(),
@@ -2387,7 +3212,7 @@ int main(int argc, char** argv) {
 #else
         std::filesystem::remove_all(directory);
 #endif
-        if (FileSystem::GetEnvironmentPath("HAZEL_TEST_EDITOR_SWITCH_PROJECT").empty() &&
+        if (!std::getenv("HAZEL_TEST_SCRIPT_FAULT") && FileSystem::GetEnvironmentPath("HAZEL_TEST_EDITOR_SWITCH_PROJECT").empty() &&
             !std::getenv("HAZEL_TEST_RETAINED_SCRIPTS") && !std::getenv("HAZEL_TEST_IMPORT_RECOVERY"))
             std::cout << "PASS: actual docked editor/panels, Unicode content paths, save/reopen/project, duplicate, gizmo shortcuts/drawing, play/pause/step/simulate/stop and shutdown\n";
         return 0;

@@ -36,6 +36,7 @@ struct ReachDiagnostics
     glm::vec3 Target{0}, Pole{0};
     float Residual = 0;
     bool HasLimb = false, HasTarget = false;
+    bool Applied = false; // True only after committing a validated pose.
     std::string Status;
 };
 }

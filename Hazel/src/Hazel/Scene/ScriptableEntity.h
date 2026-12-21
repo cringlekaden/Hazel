@@ -1,3 +1,4 @@
+// Modified in this fork (final whitespace) from TheCherno/Hazel 1feb705.
 #pragma once
 
 #include "Entity.h"

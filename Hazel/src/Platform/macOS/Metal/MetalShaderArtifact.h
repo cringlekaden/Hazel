@@ -16,6 +16,9 @@ struct MetalShaderStageData
 struct MetalShaderArtifact
 {
     std::string Name, SourceIdentity, Producer;
+    std::string Manifest, Dependencies;
+    bool Direct() const { return !Manifest.empty(); }
+    void CheckModules(const std::filesystem::path& directory) const;
     uint32_t TextureSlots = 32;
     std::array<MetalShaderStageData, 2> Stages; // vertex, fragment
 

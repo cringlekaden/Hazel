@@ -67,6 +67,7 @@ namespace Hazel {
 		}
 
         if (!out.good()) throw std::runtime_error(out.GetLastError());
+        FileDocument::Admit(out.size());
         return out.c_str();
     }
     bool ProjectSerializer::Serialize(const std::filesystem::path& filepath)
@@ -89,14 +90,23 @@ namespace Hazel {
             if (!projectNode["ScriptProject"]) m_Report.Problems.push_back({0,"Script project","Known legacy default: project Name; Save writes ScriptProject explicitly",{},true});
 			if (!projectNode) return false;
 			if(projectNode["Version"] && projectNode["Version"].as<int>()!=1) return false;
-            if(projectNode["Rendering"] && (!projectNode["Rendering"]["VSync"] || !projectNode["Rendering"]["TextureSlots"] || !projectNode["Rendering"]["ShaderLoading"]))
-                m_Report.Problems.push_back({0,"Runtime rendering","Known Rendering Version 1 defaults: VSync On, batch 32, automatic shaders. Save writes omitted defaults explicitly; original bytes are preserved first",{},true});
             // Commit only a complete parse; preserve the active config on failure.
 			ProjectConfig config;
             if (projectNode["CollisionLayers"]) config.CollisionLayers = projectNode["CollisionLayers"].as<std::vector<std::string>>();
             if(projectNode["NewSceneDefaults"])config.SceneDefaults=SceneDefaults::Read(projectNode["NewSceneDefaults"]);
             if(projectNode["UIBindings"])config.UIBindings=GameUI::ParseBindings(YAML::Dump(projectNode["UIBindings"]));
-            if(projectNode["Rendering"])config.Rendering=RendererRequestsSerializer::Read(projectNode["Rendering"]);
+            if (projectNode["Rendering"]) {
+                config.Rendering = RendererRequestsSerializer::Read(projectNode["Rendering"]);
+                if (RendererPolicy::RequiresMigration(*config.Rendering))
+                    m_Report.Problems.push_back({0, "Runtime rendering",
+                        "This project requests retired OpenGL rendering. In Project Settings, choose Migrate to Automatic, then Save.",
+                        {}});
+                auto rendering = projectNode["Rendering"];
+                if (config.Rendering->Version == 1 &&
+                    (!rendering["VSync"] || !rendering["TextureSlots"] || !rendering["ShaderLoading"]))
+                    m_Report.Problems.push_back({0, "Rendering defaults",
+                        "Save writes omitted Rendering Version 1 defaults explicitly.", {}, true});
+            }
 			config.Name = projectNode["Name"].as<std::string>();
             if(projectNode["SaveNamespace"])config.SaveNamespace=projectNode["SaveNamespace"].as<std::string>();
             if(projectNode["AuthoringVersion"])config.AuthoringVersion=projectNode["AuthoringVersion"].as<int>();

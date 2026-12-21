@@ -190,6 +190,11 @@ StructuralCommand::StructuralCommand(const Ref<Scene> &before, const Ref<Scene> 
     : m_Document(before->GetIdentity()), m_BeforeSelection(a), m_AfterSelection(b),
       m_Name(std::move(name))
 {
+    const auto &old = before->Presentation(), &next = after->Presentation();
+    if (!(old.Daylight == next.Daylight)) {
+        next.Validate();
+        m_Link = SunLink{old.Daylight, next.Daylight, old.SceneReferred, next.SceneReferred};
+    }
     auto left = Entities(Snapshot(*before)), right = Entities(Snapshot(*after));
     std::set<uint64_t> ids;
     for (auto &[id, n] : left)
@@ -313,6 +318,9 @@ void StructuralCommand::CheckSide(Scene &scene, bool after) const
     if (scene.GetIdentity() != m_Document || scene.IsRunning() || scene.IsSimulating() ||
         scene.IsStopping())
         throw std::runtime_error("Structural history belongs to another/still-running document");
+    if (m_Link && (!(scene.Presentation().Daylight == (after ? m_Link->After : m_Link->Before)) ||
+                   scene.Presentation().SceneReferred != (after ? m_Link->SceneAfter : m_Link->SceneBefore)))
+        throw std::runtime_error("Sun link changed outside structural history");
     for (auto &[id, g] : m_Guards)
     {
         const auto &expected = after ? g.After : g.Before;
@@ -410,6 +418,11 @@ void StructuralCommand::Apply(Scene &scene, bool undo)
             return false;
         });
     staged->PatchAuthoring(decoded, affected);
+    if (m_Link) {
+        staged->Presentation().Daylight = undo ? m_Link->Before : m_Link->After;
+        staged->Presentation().SceneReferred = undo ? m_Link->SceneBefore : m_Link->SceneAfter;
+        staged->Presentation().Validate();
+    }
     for (const auto &component : m_Components)
         if (ExactComponent(*staged, component.ID, component.Type) !=
             (undo ? component.Before : component.After))

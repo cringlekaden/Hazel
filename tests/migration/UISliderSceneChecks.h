@@ -375,19 +375,13 @@ static void UISliderSceneChecks(const std::filesystem::path &root)
     Check(scene->GetUIControlVisual(104, visual, visible) && visible &&
               std::abs(visual.Position.x - 114) < .001f,
           "Derived thumb used wrong travel");
-    auto target = Framebuffer::Create(
-        {400,
-         300,
-         {{FramebufferTextureFormat::RGBA8, FramebufferTextureFormat::RED_INTEGER,
-           FramebufferTextureFormat::Depth}}});
+    auto target = MakeNativeTestFramebuffer(400,300);
     target->Bind();
-    RenderCommand::SetClearColor({0, 0, 0, 1});
-    RenderCommand::Clear();
-    target->ClearAttachment(1, -1);
-    scene->OnUpdateRuntime(0);
+    target->Clear({0,0,0,1});
+    scene->OnUpdateRuntime(0,nullptr,target);
+    FinishNativeTestFramebuffer(target);
     Check(target->ReadPixel(1, 120, 300 - 45) == int(uint32_t(thumb)),
           "Derived thumb pixels/picking disagree");
-    target->Unbind();
     // Persist only authored defaults. Copy/duplicate/prefab references remain
     // local.
     scene->OnRuntimeStop();

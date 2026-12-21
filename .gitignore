@@ -2,12 +2,12 @@
 bin/
 bin-int/
 __pycache__/
+/docs/migration/evidence/*.log
 
 # Premake generated GNU Make files
 /Makefile
 /Hazel/Makefile
 /Nutella/Makefile
-/Hazel/vendor/Glad/Makefile
 /build/
 *.xcodeproj/
 *.xcworkspace/

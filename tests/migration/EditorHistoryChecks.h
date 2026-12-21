@@ -4,6 +4,8 @@
 #include "Hazel/Core/Resources.h"
 #include "Authoring/UIEditCommand.h"
 #include "Authoring/UIInspectorEditing.h"
+#include "UI/CameraProperties.h"
+#include "Hazel/Renderer/Scene/StillJob.h"
 namespace Hazel
 {
 struct HistoryFixture
@@ -26,8 +28,267 @@ struct HistoryFixture
         Check(history.Commit(*World),"History commit failed");
     }
 };
+// Layout slots are reusable. Locate the current row by its logical field scope.
+static ImGuiTable* WorkflowPropertyRow(ImGuiWindow* window, ImGuiID logical)
+{
+    auto& tables = ImGui::GetCurrentContext()->Tables;
+    for (int i = 0; i < tables.GetMapSize(); ++i)
+        if (auto* row = tables.TryGetMapData(i))
+            if (row->LastFrameActive == ImGui::GetFrameCount() && row->OuterWindow == window &&
+                row->ColumnsCount > 0 && row->Columns[row->ColumnsCount-1].UserID == logical)
+                return row;
+    return nullptr;
+}
+
+// Drive the real inspector and its history owner without advancing the host or
+// injecting input into its window. Use the same navigation activation as the
+// import workflow. This checks widget wiring, not physical pointer placement.
+static void CameraPropertyInteractionChecks()
+{
+    struct RestoreUI
+    {
+        ImGuiContext* Host = ImGui::GetCurrentContext();
+        ImGuiContext* Test = ImGui::CreateContext();
+        ~RestoreUI() { ImGui::DestroyContext(Test); ImGui::SetCurrentContext(Host); }
+    } ui;
+    ImGui::SetCurrentContext(ui.Test);
+    auto& io = ImGui::GetIO();
+    io.IniFilename = io.LogFilename = nullptr;
+    io.DisplaySize = {1280, 4096};
+    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+    io.Fonts->AddFontDefault();
+    io.Fonts->Build();
+
+    HistoryFixture fixture;
+    auto shot = fixture.World->CreateEntity("View2");
+    auto& c = shot.AddComponent<CameraComponent>();
+    c.Camera.SetPerspective(glm::radians(45.f), .01f, 1000.f);
+    const auto original = fixture.State();
+    DocumentHistory history;
+    history.Bind(fixture.World->GetIdentity());
+    SceneHierarchyPanel panel(fixture.World);
+    panel.BindHistory(&history);
+    panel.CameraViewport = [] { return CameraProperties::Viewport{{2020,751},0,nullptr,true,true}; };
+    unsigned picks = 0;
+    panel.PickCameraFocus = [&](Entity selected) { if (selected == shot) ++picks; };
+    panel.AlignCamera = [](Entity) {};
+    panel.SetViewportGate = [](int) {};
+    const char* window = "Camera property actions";
+    auto id = ImHashStr(window);
+    for (const auto& key : {std::to_string(fixture.World->GetIdentity()), std::to_string(uint64_t(shot.GetUUID())),
+                             std::string("Camera"), std::string("##component")})
+        id = ImHashStr(key.c_str(), 0, id);
+    auto widget = [id](const char* key) { return ImHashStr(key, 0, id); };
+    auto table = [&](const char* key) { return ImHashStr("##property", 0, widget(key)); };
+    auto section = [&](const char* title) { return ImHashStr(title, 0, widget("camera")); };
+    float width = 320;
+    auto frame = [&](ImGuiID activate = 0, bool type = false) {
+        if (activate) ImGui::ActivateItem(activate);
+        if (type) ui.Test->NavNextActivateFlags = ImGuiActivateFlags_PreferInput;
+        ImGui::NewFrame();
+        ImGui::SetNextWindowPos({10,10});
+        ImGui::SetNextWindowSize({width,3600});
+        ImGui::Begin(window, nullptr, ImGuiWindowFlags_NoSavedSettings);
+        panel.DrawAssetProperties(shot);
+        const bool fits = ImGui::GetCurrentWindow()->DC.CursorMaxPos.x <= ImGui::GetWindowPos().x + width + 1;
+        ImGui::End();
+        ImGui::EndFrame();
+        Check(fits, "Camera inspector exceeded the window width");
+    };
+    auto activate = [&](ImGuiID target) { frame(target); frame(); };
+    auto typeValue = [&](ImGuiID target, const char* value) {
+        frame(target, true);
+        io.AddInputCharactersUTF8(value);
+        frame();
+        io.AddKeyEvent(ImGuiKey_Enter, true);
+        frame();
+        io.AddKeyEvent(ImGuiKey_Enter, false);
+        frame();
+    };
+    auto choose = [&](const char* key, int index, const char* name) {
+        activate(ImHashStr("##value", 0, table(key)));
+        auto popup = ImGui::FindWindowByName("##Combo_00");
+        Check(popup && popup->Active, "Camera combo failed to open");
+        activate(ImHashStr(name, 0, ImHashData(&index, sizeof(index), popup->ID)));
+    };
+    PropertyUI::ApplyEditorStyle();
+    frame();
+    activate(section("Exposure"));
+    activate(section("Focus"));
+    activate(section("Lens effects"));
+    activate(widget("Find"));
+    io.AddInputCharactersUTF8("flare");
+    frame();
+    activate(widget("Find"));
+    for (float scale : {1.25f, 1.f})
+    {
+        io.FontGlobalScale = scale;
+        PropertyUI::ApplyEditorStyle();
+        for (float size : {520.f,400.f,320.f})
+        {
+            width = size;
+            frame();
+        }
+    }
+    Check(fixture.State() == original && !history.CanUndo(), "Disclosure or search changed camera data");
+    activate(widget("Pick focus"));
+    Check(picks == 1 && fixture.State() == original, "Manual pick failed with blur off");
+    activate(ImHashStr("+1", 0, table("compensation")));
+    Check(c.ExposureOverride && c.ExposureOverride->CompensationStops == 1 &&
+          history.Undo(*fixture.World) && fixture.State() == original, "One stop did not undo to inherited exposure");
+    typeValue(ImHashStr("##value", 0, widget("Vertical FOV")), "18.91234");
+    Check(std::abs(glm::degrees(c.Camera.GetPerspectiveVerticalFOV()) - 18.91234f) < .00001f &&
+          history.Undo(*fixture.World) && fixture.State() == original, "Precise FOV edit did not round-trip");
+    choose("flare-style", 2, "Aperture");
+    Check(c.LensEffects.Style == FlareStyle::Aperture && c.LensEffects.FlareStrength == 0,
+          "Aperture unavailable at zero strength");
+    typeValue(ImHashStr("##value", 0, table("flare-strength")), "0.42");
+    Check(c.LensEffects.FlareStrength == .42f && history.Undo(*fixture.World) && history.Undo(*fixture.World) &&
+          fixture.State() == original, "Flare strength or style undo failed");
+    c.Camera = CameraProperties::SwitchDriver(c.Camera, 2020./751., false);
+    c.DepthOfField.TrackedSubject = fixture.Control.GetUUID();
+    const auto tracked = fixture.State();
+    frame();
+    choose("glass", 3, "35 mm");
+    Check(c.Camera.GetPhysicalCamera()->FocalLengthMM == 35 && history.Undo(*fixture.World) &&
+          fixture.State() == tracked, "Prime change did not undo");
+    activate(widget("Clear tracking"));
+    Check(!c.DepthOfField.Enabled && !c.DepthOfField.TrackedSubject && history.Undo(*fixture.World) &&
+          fixture.State() == tracked, "Cannot clear and restore the tracked subject with blur off");
+    // Change the scene ID each frame and swap the row layouts.
+    // The pool and key index must stop growing once both orders have appeared.
+    int slots = 0, keys = 0, entries = 0;
+    for (int scene = 0; scene < 64; ++scene)
+    {
+        ImGui::NewFrame();
+        ImGui::SetNextWindowSize({420,360});
+        ImGui::Begin("Property owners", nullptr, ImGuiWindowFlags_NoSavedSettings);
+        ImGui::PushID(scene);
+        ImGuiID rows[2]{};
+        for (int entity = 0; entity < 2; ++entity)
+        {
+            ImGui::PushID(entity);
+            rows[entity] = ImHashStr("##property", 0, ImGui::GetID("strength"));
+            {
+                PropertyUI::Options options;
+                options.MinimumFieldWidth = entity == (scene & 1) ? 0.f : 600.f;
+                PropertyUI::Row row("strength", "Strength", options);
+                float strength = 0;
+                ImGui::DragFloat("##value", &strength);
+                Check(ImGui::GetItemID() == ImHashStr("##value", 0, rows[entity]) &&
+                      ImGui::GetID("picker") == ImHashStr("picker", 0, rows[entity]),
+                      "Layout slot replaced owner-specific edit or popup ID");
+            }
+            ImGui::PopID();
+        }
+        auto* first = WorkflowPropertyRow(ImGui::GetCurrentWindow(), rows[0]);
+        auto* second = WorkflowPropertyRow(ImGui::GetCurrentWindow(), rows[1]);
+        Check(first && second && first != second && first->ColumnsCount == 2 - (scene & 1) &&
+              second->ColumnsCount == 1 + (scene & 1) &&
+              first->OuterRect.Max.y <= second->OuterRect.Min.y, "Property owners lost distinct layout");
+        const int stored = ImGui::GetCurrentWindow()->StateStorage.Data.Size;
+        ImGui::PopID();
+        ImGui::End();
+        ImGui::EndFrame();
+        auto& pool = ui.Test->Tables;
+        if (scene < 2) { slots = pool.GetBufSize(); keys = pool.GetMapSize(); entries = stored; }
+        Check(pool.GetBufSize() == slots && pool.GetMapSize() == keys && stored == entries,
+              "Replacing the property owner retained a table or key");
+    }
+    std::cout << "PASS property IDs and bounded table storage across 64 owner changes\n";
+    std::cout << "PASS camera inspector simulated actions, disclosures and undo at 320/400/520 pt\n";
+}
+
+static void CameraPropertyChecks()
+{
+    using namespace CameraProperties;
+    Check(Shutter(.015625f) == "1/64 s" && ParseShutter("1/64 s") == .015625f &&
+          ParseShutter("0.015625") == .015625f && ParseShutter(" 1 / 64 ") == .015625f,
+          "Exact shutter fraction or decimal parsing failed");
+    for (auto invalid : {"", "1/0", "1/32001", "1/nan", "nan", "inf", "-2/-4", "60.1", "1/2sX", "1/2/3"})
+        Check(!ParseShutter(invalid), "Invalid shutter accepted");
+    for (float x : {1.f/32000, 1.f/1000, 1.f/60, 1.f/48, 1.f/24, .008123457f, .42000005f, 1.25f, 60.f})
+        Check(ParseShutter(Shutter(x)) == x, "Shutter label changed stored seconds");
+
+    HistoryFixture f;
+    auto entity = f.World->CreateEntity("Camera inspector");
+    auto& c = entity.AddComponent<CameraComponent>();
+    c.Camera.SetOrthographic(12, -4, 50);
+    c.Camera.SetPerspective(glm::radians(45.f), .2f, 1800);
+    const auto initial = f.State();
+    constexpr double wide = 16./9., portrait = 9./16.;
+    State state;
+    state.Search = "KelVin";
+    Check(state.Matches("color white kelvin") && !state.Matches("focus"), "Camera search case or section mismatch");
+    const auto keep = SwitchDriver(c.Camera, wide, true);
+    const auto stored = SwitchDriver(c.Camera, wide, false);
+    const auto tall = SwitchDriver(c.Camera, portrait, true);
+    Check(!c.Camera.GetPhysicalCamera() && initial == f.State(), "Framing preview authored a lens");
+    Check(std::abs(keep.GetPhysicalCamera()->FocalLengthMM - 24.444) < .01 &&
+          std::abs(tall.GetPhysicalCamera()->FocalLengthMM - 28.97) < .01 &&
+          std::abs(glm::degrees(stored.GetPhysicalCamera()->VerticalFOV(wide)) - 22.9) < .01,
+          "Sensor crop or stored lens preview changed");
+    auto revert = SwitchDriver(stored, wide, false);
+    auto preserve = SwitchDriver(stored, wide, true);
+    Check(revert.GetPerspectiveVerticalFOV() == c.Camera.GetPerspectiveVerticalFOV() &&
+          std::abs(glm::degrees(preserve.GetPerspectiveVerticalFOV()) - 22.9) < .01 &&
+          preserve.GetOrthographicNearClip() == -4 && preserve.GetOrthographicFarClip() == 50 &&
+          preserve.GetOrthographicSize() == 12 && preserve.GetPerspectiveNearClip() == .2f &&
+          preserve.GetPerspectiveFarClip() == 1800, "Framing switch lost dormant data");
+    auto conflict = c.Camera;
+    PhysicalCamera custom;
+    custom.FocalLengthMM = 10;
+    custom.FocusDistance = .02f;
+    conflict.SetPhysicalCamera(custom);
+    bool refused = false;
+    try { SwitchDriver(conflict, wide, true); } catch (const std::exception&) { refused = true; }
+    Check(refused && conflict.GetPhysicalCamera() == custom, "Invalid focal length silently overwrote focus");
+    conflict.SetProjectionType(SceneCamera::ProjectionType::Orthographic);
+    refused = false;
+    try { SwitchDriver(conflict, wide, false); } catch (const std::exception&) { refused = true; }
+    Check(refused && conflict.GetPhysicalCamera() == custom, "Orthographic camera accepted optical framing");
+
+    DocumentHistory history;
+    history.Bind(f.World->GetIdentity());
+    UIInspectorEditing inspector;
+    auto apply = [&](const CameraComponent& draft) {
+        auto before = UIEditValues::Capture(entity), proposed = before;
+        proposed.Set(draft);
+        Check(inspector.Edit(*f.World, &history, entity.GetUUID(), "Camera", before, proposed, {}, 0),
+              "Camera inspector transaction failed");
+    };
+    auto configured = c;
+    configured.Camera = keep;
+    configured.DepthOfField.TrackedSubject = f.Control.GetUUID();
+    configured.LensEffects.Style = FlareStyle::Aperture;
+    apply(configured);
+    Check(!c.DepthOfField.Enabled && c.DepthOfField.TrackedSubject && !c.ExposureOverride &&
+          c.LensEffects.Style == FlareStyle::Aperture && c.LensEffects.FlareStrength == 0,
+          "Tracking, exposure inheritance or zero-strength flare was lost");
+    const auto prior = f.State();
+    for (int preset = 0; preset < 5; ++preset)
+    {
+        auto draft = c;
+        ApplyCameraPreset(draft, CameraPreset(preset));
+        apply(draft);
+        Check(history.Operations() == 2 && history.Undo(*f.World) && f.State() == prior,
+              "Preset did not undo as a single change");
+    }
+    auto manual = c;
+    manual.DepthOfField.TrackedSubject = 0;
+    manual.ExposureOverride = CameraExposure{};
+    apply(manual);
+    const auto named = StillCamera::Capture(*f.World, {1600,900}, entity.GetUUID());
+    Check(named.ExposureOverride && !named.TrackedFocus && named.Physical && named.Physical->LensProjection &&
+          named.Physical->ShutterSeconds == .015625f && named.PupilRadius() > 0 &&
+          history.Undo(*f.World) && f.State() == prior && history.Undo(*f.World) && f.State() == initial,
+          "Named manual shot or exact optional restoration failed");
+    std::cout << "PASS Camera properties shutter and gate conversions, tracking, flare, presets and named shot\n";
+}
 static void EditorHistoryChecks()
 {
+    CameraPropertyChecks();
+    CameraPropertyInteractionChecks();
     {
         HistoryFixture fixture;
         DocumentHistory history;
@@ -56,6 +317,7 @@ static void EditorHistoryChecks()
         optics.DirtTexture = "CameraStudy/Glass.png";
         optics.DirtStrength = .2f;
         optics.FlareStrength = .15f;
+        optics.Style = FlareStyle::Aperture;
         proposed.Camera->LensEffects = optics;
         ColorGradeSettings grade;
         grade.WhiteKelvin = 4700;

@@ -1,0 +1,23 @@
+Hazel scene publication v1 - Windows x64 diagnostic
+Private, unsigned test build. Use only where your organization's policy permits.
+Extract the ZIP into a new writable folder. Open PowerShell in that folder.
+No administrator access, installation, project assets, SDK or RT required.
+The system Vulkan loader and a graphics driver must already be installed.
+
+.\HazelVulkan.exe 2>&1 | Tee-Object -FilePath .\HazelVulkan-results.txt
+$LASTEXITCODE
+
+The program prints graphics adapter, driver, API, memory heap and selected feature
+data. It tests four tiny buffer revisions on eligible devices. It opens no window,
+does not contact a server and makes no driver or settings changes. The command
+above writes the report. Return the text and exit code for review.
+0 = at least one device passed and none failed. 1 = failure. 2 = none eligible.
+Inspect each GPU line. A skipped device is not qualified. Extension presence
+does not prove ray or presentation support. The probe requires Vulkan 1.3,
+timeline semaphore, synchronization2 and nonuniform storage buffer indexing.
+A software adapter or translation layer cannot qualify physical native Vulkan.
+If blocked by policy, stop and record that limitation. Do not disable protections.
+
+Includes generated Vulkan header code. Copyright 2015-2026 The Khronos Group Inc.
+Licensed under Apache License 2.0 (see the Apache license in licenses/libcxx.txt).
+No Vulkan loader, driver, SDK or Hazel project content is bundled.

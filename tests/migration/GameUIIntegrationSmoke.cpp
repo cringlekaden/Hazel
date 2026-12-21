@@ -8,7 +8,7 @@
 #include <fstream>
 #include <GLFW/glfw3.h>
 #include <filesystem>
-#include <glad/glad.h>
+#include "NativeFramebufferChecks.h"
 #include <iostream>
 #include <random>
 #include <atomic>
@@ -163,9 +163,12 @@ int main(int argc,char** argv)
         ImageFitSceneChecks(root);
         RuntimeUIPaintChecks(root);
         TextOverflowSceneChecks(root);
+        auto layoutTarget=MakeNativeTestFramebuffer(128,128);
+        layoutTarget->Bind();
         FontReloadSceneChecks(root);
         FontFamilySceneChecks(root);
         TextEmphasisSceneChecks(root);
+        layoutTarget->Cancel();
         auto scene = CreateRef<Scene>();
         scene->SetAssets(CreateRef<ProjectAssets>(root));
         scene->OnViewportResize(320, 240);
@@ -206,20 +209,14 @@ int main(int argc,char** argv)
                   std::find(dependencies.begin(), dependencies.end(), "image.png") !=
                       dependencies.end(),
               "UI font/state image escaped asset closure");
-        FramebufferSpecification f;
-        f.Width = 320;
-        f.Height = 240;
-        f.Attachments = {FramebufferTextureFormat::RGBA8, FramebufferTextureFormat::RED_INTEGER,
-                         FramebufferTextureFormat::Depth};
-        auto target = Framebuffer::Create(f);
+        auto target=MakeNativeTestFramebuffer(320,240);
         target->Bind();
-        RenderCommand::SetClearColor({0, 0, 0, 1});
-        RenderCommand::Clear();
-        target->ClearAttachment(1, -1);
+        target->Clear({0,0,0,1});
         auto raster = RenderCommand::GetRasterState();
         RuntimeUI ui(*scene);
         ui.Resolve({320, 240});
         ui.Draw();
+        FinishNativeTestFramebuffer(target);
         Check(target->ReadPixel(1, 20, 240 - 65) == int(uint32_t(button)),
               "Draw/hit clip inside disagreement");
         Check(target->ReadPixel(1, 10, 240 - 65) == -1, "Parent clipping leaked");
@@ -297,6 +294,7 @@ int main(int argc,char** argv)
         Check(lines.size()==1&&lines[0].Text=="A"&&Renderer2D::MeasureText(bom,font)==Renderer2D::MeasureText("A",font),"BOM measurement/layout disagreement");
         Renderer2D::LayoutText(std::string("A\n\xef\xbb\xbf")+"B",font,10,true,0,lines);
         Check(lines.size()==2&&lines[1].Width==Renderer2D::MeasureText("B",font),"Nonleading BOM changed measurement after a line break");
+        target->Bind();target->Clear({0,0,0,0});
         Camera textCamera(glm::mat4(1));Renderer2D::ResetStats();Renderer2D::BeginScene(textCamera,glm::mat4(1));
         Renderer2D::DrawString(bom,font,glm::mat4(1),{});Renderer2D::EndScene();Check(Renderer2D::GetStats().QuadCount==1,"Drawing BOM emitted a fallback glyph");
         for(auto invalid:std::vector<std::string>{std::string("A\0B",3),"\xc0\xaf","\xed\xa0\x80","\xf4\x90\x80\x80","\xe2\x82"})
@@ -306,12 +304,11 @@ int main(int argc,char** argv)
             try{Renderer2D::DrawString(invalid,font,glm::mat4(1),{});}catch(const std::invalid_argument&){++rejected;}
             Check(rejected==3,"D3: measurement/layout/drawing accepted malformed text inconsistently");
         }
-        Check(glGetError() == GL_NO_ERROR, "UI OpenGL error");
+        FinishNativeTestFramebuffer(target);
         // Actual GPU coverage at 125% framebuffer scaling shares the input clip.
-        FramebufferSpecification scaledSpec=f;scaledSpec.Width=400;scaledSpec.Height=300;
-        auto scaledTarget=Framebuffer::Create(scaledSpec);scaledTarget->Bind();RenderCommand::Clear();scaledTarget->ClearAttachment(1,-1);
+        auto scaledTarget=MakeNativeTestFramebuffer(400,300);scaledTarget->Bind();scaledTarget->Clear({0,0,0,1});
         modalCanvas.Visible=false;panel.GetComponent<UIRectComponent>().Offset={20.1f,30.1f};
-        ui.ResolveSurface({{320,240},{400,300}});ui.Draw();
+        ui.ResolveSurface({{320,240},{400,300}});ui.Draw();FinishNativeTestFramebuffer(scaledTarget);
         Check(scaledTarget->ReadPixel(1,26,300-80)==int(uint32_t(button))&&scaledTarget->ReadPixel(1,25,300-80)==-1&&scaledTarget->ReadPixel(1,100,300-80)!=int(uint32_t(button)),"125% fractional framebuffer scissor/picking disagrees with clip");
         InputFrame scaledInput;scaledInput.Enabled=true;scaledInput.Mouse={20.4f,64};ui.UpdateInput(scaledInput);
         scaledInput.PointerPressed=scaledInput.PointerReleased=true;scaledInput.PressPosition=scaledInput.ReleasePosition=scaledInput.Mouse;scaledInput.HasReleasePosition=true;
@@ -320,14 +317,12 @@ int main(int argc,char** argv)
         ui.UpdateInput(scaledInput);Check(ui.Consume(button.GetUUID(),action),"Framebuffer-covered edge did not hit in viewport units");
         auto detached=Scene::ExtractSubtree(button);detached->OnViewportResize(320,240);detached->PrepareSprites(true);
         RuntimeUI preview(*detached);preview.ResolveSurface({{320,240},{400,300}},true);
-        RenderCommand::Clear();preview.Draw();GLint oldRead=0;glGetIntegerv(GL_READ_BUFFER,&oldRead);glReadBuffer(GL_COLOR_ATTACHMENT0);
-        uint8_t previewColor[4]{};glReadPixels(5,300-12,1,1,GL_RGBA,GL_UNSIGNED_BYTE,previewColor);glReadBuffer(oldRead);
-        Check(previewColor[0]>240&&previewColor[1]==0,"Detached authoring preview acquired disabled appearance from hit ineligibility");
+        scaledTarget->Bind();scaledTarget->Clear({0,0,0,1});preview.Draw();
+        FinishNativeTestFramebuffer(scaledTarget);
+        const auto previewColor=scaledTarget->ReadColorPixel(0,5,300-12);
+        Check(previewColor.r>240.f/255&&previewColor.g==0,"Detached authoring preview acquired disabled appearance from hit ineligibility");
         InputFrame previewInput;previewInput.Enabled=true;preview.UpdateInput(previewInput);previewInput.AcceptDown=true;preview.UpdateInput(previewInput);
         Check(!preview.Consume(0,action)&&!preview.Diagnostics().Focus,"Detached authoring preview gained runtime eligibility");
-        scaledTarget->Unbind();scaledTarget.reset();
-        target->Unbind();
-        target.reset();
         std::cout << "PASS: camera-free UI render/hit/clip agreement, raster "
                      "restoration, actions, modal gating, retirement, resize, "
                      "authored copy/roundtrip/prefab and text metrics\n";

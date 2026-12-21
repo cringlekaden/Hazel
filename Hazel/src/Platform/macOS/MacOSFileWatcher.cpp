@@ -51,12 +51,17 @@ public:
         struct kevent event;
         EV_SET(&event,m_Directory,EVFILT_VNODE,EV_ADD|EV_CLEAR,NOTE_WRITE|NOTE_RENAME|NOTE_DELETE,0,nullptr);
         if(kevent(m_Queue,&event,1,nullptr,0,nullptr)<0) {close(m_Directory);close(m_Queue);throw std::runtime_error("Register macOS watcher");}
+        // Wake an idle watcher when a script reload or project switch joins it.
+        // Registration is optional. The normal timed scan bounds a missed wake.
+        EV_SET(&event,1,EVFILT_USER,EV_ADD|EV_CLEAR,0,0,nullptr);
+        (void)kevent(m_Queue,&event,1,nullptr,0,nullptr);
         auto snapshot=Scan();
         m_Thread=std::thread([this,previous=std::move(snapshot)]() mutable {
             try { while(!m_Stop) {
                 struct kevent event; timespec timeout{0,100000000};
                 const int count=kevent(m_Queue,nullptr,0,&event,1,&timeout);
                 if(count<0) {if(errno==EINTR)continue;throw std::runtime_error("Wait for macOS file event");}
+                if(m_Stop) break;
                 // Directory notifications miss in-place child writes; bounded scans
                 // cover those as well as atomic replacement and rename publication.
                 auto current=Scan();
@@ -71,7 +76,15 @@ public:
             }} catch(const std::exception& error) { HZ_CORE_ERROR("File watcher: {}",error.what()); }
         });
     }
-    ~MacOSFileWatcher() override { m_Stop=true;if(m_Thread.joinable())m_Thread.join();close(m_Directory);close(m_Queue); }
+    ~MacOSFileWatcher() override {
+        m_Stop=true;
+        struct kevent wake;
+        EV_SET(&wake,1,EVFILT_USER,0,NOTE_TRIGGER,0,nullptr);
+        (void)kevent(m_Queue,&wake,1,nullptr,0,nullptr);
+        if(m_Thread.joinable())m_Thread.join();
+        close(m_Directory);
+        close(m_Queue);
+    }
 };
 }
 Scope<FileWatcher> CreateMacOSFileWatcher(const std::filesystem::path& path,FileWatcher::Callback callback) {return CreateScope<MacOSFileWatcher>(path,std::move(callback));}

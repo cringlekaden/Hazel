@@ -47,6 +47,14 @@ class StructuralCommand final : public DocumentCommand
         std::optional<SpriteSource> Before, After;
     };
     std::vector<PickerImage> m_PickerImages;
+    // A single Create and link sun edit owns both the new UUID and its
+    // scene-level link. Ordinary hierarchy commands own neither setting.
+    struct SunLink
+    {
+        DaylightSettings Before, After;
+        bool SceneBefore, SceneAfter;
+    };
+    std::optional<SunLink> m_Link;
     struct ComponentValue
     {
         uint64_t ID;

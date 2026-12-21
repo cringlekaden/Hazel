@@ -10,4 +10,4 @@ The banner is vector illustration. For an in-engine scene, extrude the two uprig
 
 The four SVG files here are the sources. After an approved artwork change, run `python3 scripts/internal/branding.py` on macOS from the checkout root. System WebKit rasterizes the paths for `Hazel/Resources/Brand` and `Hazel/Hazel.ico`. Review and commit those files with `derivatives.json`. The dispatcher checks both sides at build and package time. Regular builds and game exports need no SVG tools.
 
-The editor and macOS packager read the development version and build number from `Hazel/Resources/Version.txt`. The [Application tab](../editor-guide.md#set-the-game-identity) selects game artwork independently of the editor.
+The editor and macOS packager read the engine version and build number (0.2.0 and 2 for Alpha v2) from `Hazel/Resources/Version.txt`. Use [Application settings](../editor-guide.md#set-the-game-identity) to select game artwork independently of the editor.

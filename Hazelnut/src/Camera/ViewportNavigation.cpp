@@ -21,7 +21,7 @@ bool EditorLayer::NavigationBlocked() const
 }
 bool EditorLayer::RouteNavigationScroll(float steps,bool focused)
 {
-    if(m_SceneState==SceneState::Play||!focused||!m_ViewportHovered||NavigationBlocked())return false;
+    if((m_PreviewID && !m_BeforePilot)||m_SceneState==SceneState::Play||!focused||!m_ViewportHovered||NavigationBlocked())return false;
     m_NavigationCamera.Scroll(steps);return true;
 }
 void EditorLayer::UpdateNavigation(Timestep ts)
@@ -78,6 +78,7 @@ void EditorLayer::UpdateNavigation(Timestep ts)
 }
 void EditorLayer::FrameSelection()
 {
+    if (m_PreviewID && !m_BeforePilot) return;
     auto selected = m_SceneHierarchyPanel.GetSelectedEntity();
     if (!selected || !selected.BelongsTo(m_ActiveScene.get()))
         return;

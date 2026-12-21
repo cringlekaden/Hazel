@@ -8,7 +8,7 @@
 --   macOS  arm64  - Xcode / Apple Clang
 --
 -- Projects:
---   GLFW, Glad, ImGui - static dependencies
+--   GLFW, ImGui - static dependencies
 --   Hazel             - static engine library
 --   Nutella           - standalone project runtime
 --
@@ -70,6 +70,9 @@ workspace "Hazel"
     -- Merge only long-path awareness; GLFW retains its existing DPI contract.
     filter { "system:windows", "kind:ConsoleApp or WindowedApp", "language:C or C++" }
         files { workspaceRoot .. "/Hazel/src/Platform/Windows/NativeAssets.manifest" }
+    filter {}
+    filter { "system:macosx", "configurations:Release", "language:C or C++" }
+        buildoptions { '-ffile-prefix-map="' .. workspaceRoot .. '/=Hazel/"' }
     filter {}
     startproject "Hazelnut"
 
@@ -135,7 +138,6 @@ end
 
 group "Dependencies"
     include "Hazel/vendor/GLFW"
-    include "Hazel/vendor/Glad"
 group ""
 
 
@@ -169,9 +171,6 @@ project "ImGui"
         imguiDir .. "/backends/imgui_impl_glfw.h",
         imguiDir .. "/backends/imgui_impl_glfw.cpp",
 
-        imguiDir .. "/backends/imgui_impl_opengl3.h",
-        imguiDir .. "/backends/imgui_impl_opengl3.cpp",
-        imguiDir .. "/backends/imgui_impl_opengl3_loader.h"
     }
 
     includedirs
@@ -285,7 +284,6 @@ project "Hazel"
     {
         "Hazel/vendor/spdlog/include",
         "Hazel/vendor/GLFW/include",
-        "Hazel/vendor/Glad/include",
         "Hazel/vendor/imgui",
         "Hazel/vendor/imgui/backends",
         "Hazel/vendor/glm",
@@ -482,7 +480,6 @@ project "Nutella"
         "Hazel",
         "ImGui",
         "GLFW",
-        "Glad"
     }
 
 
@@ -509,10 +506,6 @@ project "Nutella"
             "HZ_PLATFORM_WINDOWS"
         }
 
-        links
-        {
-            "opengl32"
-        }
 
     --
     -- Windows Debug CRT -> /MDd
@@ -552,7 +545,7 @@ project "Nutella"
 
         links
         {
-            "GL",
+
             "X11",
             "Xrandr",
             "Xi",

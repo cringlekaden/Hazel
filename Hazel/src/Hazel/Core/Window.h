@@ -1,3 +1,4 @@
+// Modified in this independent fork of TheCherno/Hazel.
 #pragma once
 
 #include "Hazel/Core/Core.h"
@@ -30,6 +31,8 @@ namespace Hazel {
         virtual ~Window() = default;
 
         virtual void OnUpdate() = 0;
+        // Main-thread startup only. Preserve the splash and avoid a blank swap.
+        void PollStartupEvents();
 
         virtual unsigned int GetWidth() const = 0;
         virtual unsigned int GetHeight() const = 0;

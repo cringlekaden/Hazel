@@ -72,9 +72,9 @@ static void UIValueSessionChecks(const Ref<Project> &project)
         route();
         sample.Keys[Key::Enter] = true;
         route();
-        scene->OnUpdateRuntime(.016f);
+        RunNativeSceneTick(scene, .016f);
         route();
-        scene->OnUpdateRuntime(.016f);
+        RunNativeSceneTick(scene, .016f);
         Check(owner->GetFieldValue<int>("ToggleChanges") == 1 &&
                   owner->GetFieldValue<bool>("LastChecked") && scene->IsUIChecked(101),
               "Managed toggle payload/held activation failed");
@@ -83,7 +83,7 @@ static void UIValueSessionChecks(const Ref<Project> &project)
         Check(scene->FocusUI(202), "Managed radio focus failed");
         sample.Keys[Key::Enter] = true;
         route();
-        scene->OnUpdateRuntime(.016f);
+        RunNativeSceneTick(scene, .016f);
         Check(owner->GetFieldValue<int>("RadioChanges") == 1 &&
                   owner->GetFieldValue<uint64_t>("Previous") == 201 &&
                   owner->GetFieldValue<uint64_t>("Selected") == 202,
@@ -97,9 +97,9 @@ static void UIValueSessionChecks(const Ref<Project> &project)
         scene->FocusUI(101);
         sample.Pad.Buttons[0] = true;
         route();
-        scene->OnUpdateRuntime(.016f);
+        RunNativeSceneTick(scene, .016f);
         route();
-        scene->OnUpdateRuntime(.016f);
+        RunNativeSceneTick(scene, .016f);
         Check(owner->GetFieldValue<int>("ToggleChanges") == 2 && !scene->IsUIChecked(101),
               "Production gamepad Accept did not toggle once");
         sample.Keys.fill(false);
@@ -108,13 +108,13 @@ static void UIValueSessionChecks(const Ref<Project> &project)
         Check(scene->FocusUI(500), "Managed slider focus failed");
         sample.Pad.Buttons[0] = true;
         route();
-        scene->OnUpdateRuntime(.016f);
+        RunNativeSceneTick(scene, .016f);
         Check(scene->IsUISliderEditing(), "Controller Accept did not enter slider edit");
         sample.Pad.Buttons.fill(false);
         route();
         sample.Pad.Buttons[size_t(GamepadButton::Right)] = true;
         route();
-        scene->OnUpdateRuntime(.016f);
+        RunNativeSceneTick(scene, .016f);
         Check(scene->GetUISliderValue(500) == 6 &&
                   owner->GetFieldValue<int>("SliderChanges") == 1 &&
                   owner->GetFieldValue<float>("SliderPrevious") == 3 &&
@@ -127,7 +127,7 @@ static void UIValueSessionChecks(const Ref<Project> &project)
         route();
         sample.Pad.Buttons[1] = true;
         route();
-        scene->OnUpdateRuntime(.016f);
+        RunNativeSceneTick(scene, .016f);
         Check(!scene->IsUISliderEditing() && scene->GetUISliderValue(500) == 3 &&
                   owner->GetFieldValue<int>("SliderCancels") == 1 &&
                   owner->GetFieldValue<uint64_t>("SliderGesture") != 0,
@@ -144,7 +144,7 @@ static void UIValueSessionChecks(const Ref<Project> &project)
         route();
         sample.Pad.Buttons[0] = true;
         route();
-        scene->OnUpdateRuntime(.016f);
+        RunNativeSceneTick(scene, .016f);
         Check(owner->GetFieldValue<int>("SliderCommits") == 1 &&
                   owner->GetFieldValue<float>("SliderValue") == 6,
               "Managed commit signal missing");

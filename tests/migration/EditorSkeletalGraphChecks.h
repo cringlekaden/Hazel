@@ -190,6 +190,96 @@ void CheckSkeletalPlay(Entity authored, SkeletalGraphPanel &panel)
     std::cout << "PASS: matching Preview and C# Play matrices, separate actor state, script reload, bad graph retention and Play reset\n";
 }
 
+// Exercise both native canvases without touching a host project or desktop input.
+static void EditorBlendChecks()
+{
+    struct IsolatedUI
+    {
+        ImGuiContext* Host = ImGui::GetCurrentContext();
+        ImGuiContext* Test = ImGui::CreateContext();
+        ~IsolatedUI() { ImGui::DestroyContext(Test); ImGui::SetCurrentContext(Host); }
+    } ui;
+    ImGui::SetCurrentContext(ui.Test);
+    auto& io = ImGui::GetIO();
+    io.IniFilename = io.LogFilename = nullptr;
+    io.ConfigInputTrickleEventQueue = false;
+    io.DisplaySize = {1160,800};
+    io.Fonts->AddFontDefault();
+    io.Fonts->Build();
+    PropertyUI::ApplyEditorStyle();
+
+    SkeletalGraphPanel panel;
+    auto& graph = panel.m_Draft;
+    graph.ID = "blend-check";
+    graph.Parameters = {{"Speed",GraphParameterType::Float}, {"Side",GraphParameterType::Float}};
+    graph.States.resize(2);
+    graph.States[0].ID = panel.m_SelectedState = "movement";
+    graph.States[1].ID = "running";
+    graph.States[0].Blend = GraphBlend1D{"Speed",1.35,{{3.5,"running"}}};
+    panel.m_Reference = "BlendCheck.hskgraph";
+    panel.m_EditingBlend = true;
+    panel.m_Baseline = panel.Snapshot();
+    auto frame = [&](glm::vec2 mouse,bool pressed) {
+        io.AddMousePosEvent(mouse.x,mouse.y);
+        io.AddMouseButtonEvent(0,pressed);
+        ImGui::NewFrame();
+        ImGui::SetNextWindowPos({12,12});
+        ImGui::SetNextWindowSize({1040,740});
+        ImGui::Begin("Sample drag");
+        if (panel.DrawBlendSpace(graph.States[0],nullptr,true,nullptr,nullptr))
+        {
+            panel.m_EditPending = panel.m_Dirty = true;
+            panel.FinishEdit();
+        }
+        ImGui::End();
+        ImGui::EndFrame();
+    };
+    frame({},false);
+    Check(panel.m_AxisLow==0 && panel.m_AxisHigh==4 && panel.m_BlendScale>150,
+          "Expected a calibrated full-width speed axis");
+    const auto target=panel.m_BlendCenter+glm::vec2(3.5f*panel.m_BlendScale,0);
+    const auto moved=target-glm::vec2(40,0);
+    auto position=[&] { return graph.States[0].Blend->Points.front().Position; };
+    frame(target,false);
+    frame(target,true);
+    frame(moved,true);
+    Check(position()<3.5 && panel.m_Undo.empty(),"Sample did not move locally during the drag");
+    panel.CancelGesture();
+    frame(moved,false);
+    panel.m_WaitForRelease=false;
+    Check(position()==3.5 && panel.m_Undo.empty() && !panel.Dirty(),"Cancelled sample changed history");
+    frame(target,false);
+    frame(target,true);
+    frame(moved,true);
+    frame(moved,false);
+    const double edited=position();
+    Check(edited<3.5 && edited>1.35 && panel.m_Undo.size()==1 && panel.UndoRedo(false) &&
+          position()==3.5 && panel.UndoRedo(true) && position()==edited &&
+          graph.States[0].Blend->Points.front().ClipState=="running","1D one-drag history or clip identity failed");
+    auto& blend=*graph.States[0].Blend;
+    Check(!BlendAuthoring::Move(blend,1,blend.Position) && !BlendAuthoring::Move(blend,0,edited+1) &&
+          !BlendAuthoring::Move(blend,1,std::numeric_limits<double>::infinity()) && position()==edited &&
+          blend.Position==1.35,"A numeric edit crossed a neighbour or displaced the primary clip");
+
+    graph.States[0].Blend.reset();
+    graph.States[0].Directional=GraphBlend2D{"Side","Speed",{
+        {"outer","running",{.5f,.5f}}, {"left","running",{-.5f,.5f}},
+        {"back","running",{-.5f,-.5f}}, {"right","running",{.5f,-.5f}}}};
+    panel.m_Baseline=panel.Snapshot();
+    frame({},false);
+    const auto outer=panel.m_BlendCenter+glm::vec2(.5f,-.5f)*panel.m_BlendScale;
+    frame(outer,false);
+    frame(outer,true);
+    frame(outer+glm::vec2(20,20),true);
+    frame(outer+glm::vec2(20,20),false);
+    const auto& fan=*graph.States[0].Directional;
+    Check(fan.Points[0].ID=="outer" && fan.Points[0].Position.x>.5f && fan.Points[0].Position.y<.5f &&
+          fan.ParameterX=="Side" && fan.ParameterY=="Speed" && panel.m_Undo.size()==2 &&
+          panel.UndoRedo(false) && graph.States[0].Directional->Points.front().Position==glm::vec2(.5f,.5f),
+          "Independent 2D axes, identity or one-drag history failed");
+    std::cout<<"PASS: calibrated blend axis, cancel, ordered samples, 2D drag and one-step history\n";
+}
+
 void BlendSpaceWorkflow()
 {
     auto& run = m_SkeletalJourney;
@@ -696,12 +786,19 @@ void SkeletalGraphWorkflow()
                 {
                     panel.m_SelectedState = panel.m_Draft.States[0].ID;
                     panel.m_SelectedEdge.clear();
-                    panel.m_NewDestination = 1;
                     run.Stage = 71;
                 }
                 break;
             case 71:
-                if (panel.m_Draft.Transitions.size() == 5) activate("Add Transition");
+                if (panel.m_Draft.Transitions.size() == 5)
+                {
+                    // Set up a second parallel path for the pointer scan.
+                    panel.BeginTransition(0,1);
+                    panel.m_RuleAlways = true;
+                    Check(panel.CommitRule(),"Cannot add the parallel lane");
+                    panel.m_EditPending = panel.m_Dirty = true;
+                    panel.FinishEdit();
+                }
                 else
                 {
                     run.HitEdges = {panel.m_Draft.Transitions[0].ID, panel.m_Draft.Transitions[1].ID,
@@ -719,22 +816,27 @@ void SkeletalGraphWorkflow()
             {
                 namespace ed = ax::NodeEditor;
                 ed::SetCurrentEditor(panel.m_Canvas.get());
-                const auto node = panel.CanvasID('n', panel.m_Draft.States[0].ID);
-                const auto other = panel.CanvasID('n',panel.m_Draft.States[1].ID);
-                const auto origin = ed::GetNodePosition(node), dest = ed::GetNodePosition(other);
-                auto at = ed::CanvasToScreen({(origin.x+ed::GetNodeSize(node).x+dest.x)*.5f,
-                                              std::min(origin.y,dest.y)+float(run.Scan)*2});
-                const auto hovered = ed::GetHoveredLink();
-                const ed::LinkId wanted(panel.CanvasID('e',run.HitEdges[run.Link]));
+                const auto& edges = panel.m_Draft.Transitions;
+                const auto target = std::find_if(edges.begin(),edges.end(),[&](const auto& edge){
+                    return edge.ID==run.HitEdges[run.Link];
+                });
+                Check(target!=edges.end(),"Requested transition disappeared");
+                const auto index = int(target-edges.begin());
+                const auto& points = panel.m_StateMap.Paths.at(index).Points;
+                Check(points.size()>=2,"Requested transition has no visible path");
+                const auto segment = (run.Scan/6)%(points.size()-1);
+                const auto a = points[segment], b = points[segment+1];
+                const float fraction = .25f + .25f*float((run.Scan/2)%3);
+                const auto at = ed::CanvasToScreen({a.x+(b.x-a.x)*fraction,a.y+(b.y-a.y)*fraction});
                 ed::SetCurrentEditor(nullptr);
-                if (hovered == wanted)
+                if (run.Scan && panel.m_HoveredTransition==index)
                 {
                     QueueWorkflowPointer(window,run.Pointer,1);
                     ++run.Stage;
                 }
                 else
                 {
-                    Check(run.Scan < 160,"No hittable curve for "+run.HitEdges[run.Link]);
+                    Check(run.Scan < 54,"No hittable lane for "+run.HitEdges[run.Link]);
                     run.Pointer = {at.x,at.y};
                     QueueWorkflowPointer(window,run.Pointer);
                     ++run.Scan;
@@ -818,8 +920,11 @@ void SkeletalGraphWorkflow()
                     const auto last = unsigned(panel.m_Draft.States.size()-1);
                     panel.m_SelectedState = panel.m_Draft.States[last-1].ID;
                     panel.m_SelectedEdge.clear();
-                    panel.m_NewDestination = last;
-                    activate("Add Transition");
+                    panel.BeginTransition(last-1,last);
+                    panel.m_RuleAlways = true;
+                    Check(panel.CommitRule(),"Cannot add the scale fixture lane");
+                    panel.m_EditPending = panel.m_Dirty = true;
+                    panel.FinishEdit();
                 }
                 else if (panel.m_Draft.States.size() < 25) activate("Add clip state");
                 else
@@ -876,7 +981,10 @@ void SkeletalGraphWorkflow()
                     while (panel.m_Draft.States.size() < 96)
                     {
                         panel.InsertState(false);
-                        panel.AddTransition(panel.StateIndex() - 1, panel.StateIndex());
+                        panel.BeginTransition(panel.StateIndex() - 1, panel.StateIndex());
+                        panel.m_RuleAlways = true;
+                        Check(panel.CommitRule(),"Cannot add the scale fixture lane");
+                        panel.m_SelectedEdge.clear();
                     }
                     ++run.Stage;
                 }

@@ -9,9 +9,18 @@ int Translate(const std::filesystem::path& output)
 {
     std::vector<std::filesystem::path> paths;
     for (const auto& entry : std::filesystem::directory_iterator("Hazel/Resources/shaders"))
-        if (entry.path().extension() == ".glsl") paths.push_back(entry.path());
+        if (entry.path().extension() == ".glsl")
+            paths.push_back(entry.path());
     std::sort(paths.begin(), paths.end());
-    Check(paths.size() == 11, "Raster corpus changed: review qualification coverage");
+    const std::vector<std::string> expected{
+        "BloomFilter", "DefocusGather", "DefocusPrefilter", "DefocusTile", "DisplayOutput",
+        "EntityOutline", "EnvironmentSky", "LensFlare",
+        "Renderer2D_Circle", "Renderer2D_Line", "Renderer2D_Quad", "Renderer2D_Text",
+        "ScreenReflections", "ShutterFilter", "SkyMotion", "SpatialComposition",
+        "WorldPresentation"};
+    Check(std::equal(paths.begin(), paths.end(), expected.begin(), expected.end(),
+        [](const auto& path, const auto& name) { return path.stem() == name; }),
+        "Raster corpus changed: review qualification coverage");
     for (const auto& path : paths)
         for (const uint32_t slots : path.stem() == "Renderer2D_Quad" ? std::vector<uint32_t>{16, 32} : std::vector<uint32_t>{32})
         {

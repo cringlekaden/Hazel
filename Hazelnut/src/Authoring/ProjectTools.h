@@ -1,6 +1,7 @@
 #pragma once
 #include "Hazel/Utils/Toolchain.h"
 #include "ConsoleModel.h"
+#include "BuildSettings.h"
 #include "HazelSDK.h"
 #include <atomic>
 #include <future>
@@ -30,6 +31,8 @@ struct ToolRequest
     bool AutomaticSDK = false;
     SetupOperation Setup = SetupOperation::None;
     std::string PackageName{};
+    ReviewAction Review = ReviewAction::None;
+    std::filesystem::path StagedModule{};
 };
 struct ToolOwner
 {
@@ -48,7 +51,9 @@ struct ToolReport
     SDKSelection SDK;
     ToolRecovery Recovery = ToolRecovery::Retry;
     bool PrerequisitesReady = false;
+    bool ActivationFailed = false;
     std::string Stage;
+    std::shared_ptr<const BuildReview> Review;
 };
 // Owner polls immutable reports. Workers capture only request/data, never editor closures.
 class ProjectTools
@@ -90,7 +95,11 @@ class ProjectTools
     };
     static ToolReport Work(const ToolRequest &request, const std::shared_ptr<JobState> &state,
                            const std::function<void(const std::string &)> &output = {});
-    void Finish(ToolReport &report);
+    // Only the editor may separate process collection from publication. A
+    // compilation alone cannot publish a successful activation or its artifact.
+    friend class AuthoringPanel;
+    bool Collect(ToolReport &report, const ToolOwner *owner);
+    void Finish(const ToolReport &report);
     std::shared_ptr<ConsoleModel> m_Console;
     std::shared_ptr<JobState> m_State;
     ToolRequest m_Request;

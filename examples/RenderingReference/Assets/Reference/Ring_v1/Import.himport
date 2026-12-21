@@ -1,0 +1,35 @@
+Import:
+  Version: 1
+  Recipe: StaticMesh_v1
+  Producer: GLB2/TinyGLTF-0d9ce1a9561688c6c6e7471430d15a50a0b15f1a/Mikk-3e895b49d05ea07e4c2133156cfa94369e19e409
+  ID: ae22c5d72b2aec76
+  Generation: 085f3664dfeca544
+  PrefabRoot: 863de3d7f7a5d272
+  Source: Reference/Ring_v1/Source.glb
+  SourceHash: 5348f4e06130de2d9f21f12918225c8f554a4116e4c800e77560bf885a3b66a0
+  Scene: -1
+  Prefab: Reference/Ring_v1/Model.hprefab
+  PrefabSource: a02b708226068ef97e27f32ade08c7ecf432540cf71b526973ad61b4361b5ff1
+  PrefabAcceptedHash: 5dc9fa477b1ce3df5665d171d2ce3b7cd58039aa79ccbc1b451a24ae6a583426
+  Materials:
+    - ID: 1ea5c416c2237302
+      Source: b4c1abab755f2901dfc7785e7555176676708ee9410c8507218e735a75261770
+      Output: Reference/Ring_v1/materials/1ea5c416c2237302.hmat
+      AcceptedHash: 83dcf7de043ba84b0a523222321ea04ea4298dc16719791a818a307edec2071c
+      SourceKey: material:0
+  Meshes:
+    - ID: 3fc83490dd436277
+      Source: 68e31b37c779ab38b216ebd38ff07b4ff75edb29a1e3a49e5e3152c94a3a4d08
+      Output: Reference/Ring_v1/meshes/3fc83490dd436277.hmesh
+      Geometry: Reference/Ring_v1/generations/085f3664dfeca544/3fc83490dd436277.hgeom
+      GeometryHash: e31dee9d13b6f10ee5c5773e51972be136cd8c735b47ab669c87cfc25de4ae89
+      SourceKey: mesh:0
+      Slots:
+        - ID: 0360fa44f4a00ea2
+          Source: dd1a00f129f74996ab971291f30dc6986088b12627aacbaff206bb549ee689d4
+          SourceKey: mesh:0/primitive:0
+          Material: Reference/Ring_v1/materials/1ea5c416c2237302.hmat
+  Nodes:
+    - ID: 44d43536cedbc526
+      Source: c491fae05d3d4aef687b068675ff4afabc5a0f29e1a7f42e2b5e1d15183778ed
+      SourceKey: node:0

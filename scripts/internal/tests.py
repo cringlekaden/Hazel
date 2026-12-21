@@ -1,29 +1,16 @@
-"""Sequential regression runner, with isolated optional graphics test drivers."""
+"""Sequential regression runner, for CPU and Metal 4 suites."""
 import hashlib
 import json
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import tempfile
 import time
-import urllib.request
 import hazel as hz
 
 
 def launcher_checks():
-    """Normal F5 permits session restore; intentional runtime arguments stay explicit."""
-    for platform in ('linux', 'windows'):
-        data = json.loads((hz.ROOT/'scripts/internal/vscode'/platform/'launch.json').read_text(encoding='utf-8'))
-        configs = data['configurations']
-        editor = next(c for c in configs if c['name'].startswith('Hazelnut'))
-        runtime = next(c for c in configs if c['name'].startswith('Nutella'))
-        if editor['args']:
-            raise RuntimeError(platform + ' default Hazelnut F5 overrides the remembered project')
-        if runtime['args'] != ['--project', '${workspaceFolder}/examples/Platformer/Platformer.hproj']:
-            raise RuntimeError(platform + ' Nutella development example launch changed')
-    print('PASS: Linux/Windows F5 leaves editor project selection to session restore; runtime example remains explicit', flush=True)
-
+    """Exercise the dispatcher before staging or window creation."""
     from contextlib import nullcontext
     from unittest.mock import patch
     import sys
@@ -37,25 +24,24 @@ def launcher_checks():
         raise RuntimeError('Editor backend/restore arguments were not forwarded before startup')
     if '--metal' not in command(['Nutella','--metal']):raise RuntimeError('Runtime Metal selector was not forwarded')
     if '--metal' in command(['Hazelnut']):raise RuntimeError('Default editor backend changed')
-    for option in ('--opengl', '--automatic'):
-        for system in ('macos','windows','linux'):
-            if option not in command(['Hazelnut',option],system):raise RuntimeError('Backend override was not forwarded: '+option)
-    for options in (['--metal','--opengl'],['--opengl','--automatic'],['--metal','--metal-renderer2d']):
+    if '--automatic' not in command(['Hazelnut','--automatic']):
+        raise RuntimeError('Automatic override was not forwarded')
+    for options in (['--metal','--automatic'],['--metal','--metal-renderer2d']):
         try:command(['Nutella',*options])
         except RuntimeError as error:
             if 'one backend' not in str(error):raise
         else:raise RuntimeError('Conflicting backend overrides were accepted')
     for system in ('windows','linux'):
-        try:command(['Hazelnut','--metal'],system)
+        try:command(['Hazelnut'],system)
         except RuntimeError as error:
             if 'requires' not in str(error):raise
-        else:raise RuntimeError('Metal launch silently accepted on '+system)
-    print('PASS: launcher forwards explicit Metal/editor restoration policy, preserves default and rejects foreign-platform Metal (mocked command policy; not native platform execution)',flush=True)
+        else:raise RuntimeError('Graphics launch silently accepted on '+system)
+    print('PASS: launcher forwards explicit Metal/editor restoration policy, preserves default and rejects unsupported platform launches (mocked command policy; not native platform execution)',flush=True)
 
 
 def typography_inputs(working):
     """Pinned CPU-only fixtures never become application/game resources."""
-    from internal.packaging import licenses
+    from internal.packaging import FREETYPE, licenses
     expected={'DejaVuSans.ttf':'7da195a74c55bef988d0d48f9508bd5d849425c1770dba5d7bfc6ce9ed848954',
               'LICENSE-DejaVu.txt':'7a083b136e64d064794c3419751e5c7dd10d2f64c108fe5ba161eae5e5958a93'}
     for file, digest in expected.items():
@@ -77,6 +63,21 @@ def typography_inputs(working):
     unicode='scripts/dependencies/licenses/typography/LICENSE-Unicode.txt'
     if (package/'licenses/typography/LICENSE-Unicode.txt').read_bytes()!=(hz.ROOT/unicode).read_bytes():
         raise RuntimeError('Unicode notice closure mismatch')
+    ft = hz.ROOT/'Hazel/vendor'/FREETYPE
+    vendor = package/'licenses/vendor'
+    for path in ('LICENSE.TXT', 'docs/FTL.TXT', 'docs/GPLv2.TXT', 'src/bdf/README', 'src/pcf/README'):
+        if (vendor/FREETYPE/path).read_bytes() != (ft/path).read_bytes():
+            raise RuntimeError('FreeType notice mismatch: '+path)
+    if 'work of the FreeType Team' not in (package/'licenses/typography/NOTICE.md').read_text(encoding='utf-8'):
+        raise RuntimeError('Missing FreeType product credit')
+    for name, markers in (
+            ('stb_image', ('Sean Barrett', 'ALTERNATIVE A', 'ALTERNATIVE B')),
+            ('spdlog/fmt', ('Victor Zverovich', 'Optional exception')),
+            (FREETYPE+'/src/base', ('Computing Research Labs', 'Francesco Zappa Nardelli')),
+            (FREETYPE+'/src/gzip', ('Jean-loup Gailly', 'Mark Adler'))):
+        notice = (vendor/name/'HEADER-NOTICE.txt').read_text(encoding='utf-8')
+        if not all(marker in notice for marker in markers) or '#include' in notice:
+            raise RuntimeError('Bad inline notice: '+name)
     if any(file.name=='DejaVuSans.ttf' for file in package.rglob('*')):
         raise RuntimeError('Test-only face leaked into application closure')
     print('PASS: pinned test face/Unicode versions and linked typography notice closure; no fixture font shipped',flush=True)
@@ -138,24 +139,17 @@ def authoring_checks(working,configuration):
     print('PASS: canonical native creation without PATH, uncompiled editing contract, later build, existing destination and failed-build content retention',flush=True)
 
 
-def software_driver():
-    pin = json.loads((hz.ROOT/'scripts/internal/testing/windows-mesa.json').read_text())
-    archive = hz.ROOT/'build/testing/windows-mesa.7z'; archive.parent.mkdir(parents=True,exist_ok=True)
-    if not archive.exists(): urllib.request.urlretrieve(pin['url'],archive)
-    if hashlib.sha256(archive.read_bytes()).hexdigest()!=pin['sha256']: raise RuntimeError('Windows test driver checksum mismatch')
-    extracted=hz.ROOT/'build/testing/windows-mesa'
-    if not (extracted/'x64/opengl32.dll').is_file():
-        seven=shutil.which('7z') or str(Path(os.environ['ProgramFiles'])/'7-Zip/7z.exe')
-        hz.run([seven,'x','-y',archive,'-o'+str(extracted)])
-    return extracted/'x64'
-
-
 def test(configuration, profile='native', suite='all', only=None):
-    if hz.SYSTEM=='macos' and profile!='native':
-        raise RuntimeError('macOS qualification requires the native Apple driver; Mesa profiles are not supported')
     started = time.monotonic()
     records=json.loads((hz.ROOT/'scripts/internal/testing/native-tests.json').read_text())
-    names=[r['name'] for r in records if (suite=='all' or (suite=='cpu' and not r['graphics']) or (suite=='graphics' and r['graphics'])) and (not only or r['name'] in only)]
+    core_cpu = suite == 'cpu' or hz.SYSTEM != 'macos'
+    selected = [row for row in records
+                if (suite == 'all' or row['graphics'] == (suite == 'graphics') or
+                    (suite == 'cpu' and row['name'] == 'CoreSmoke'))
+                and (not only or row['name'] in only)]
+    names = [row['name'] for row in selected]
+    if hz.SYSTEM != 'macos' and any(row['graphics'] and row['name'] != 'CoreSmoke' for row in selected):
+        raise RuntimeError('Graphics tests require Apple Silicon macOS with Metal 4. Select --suite cpu for this host.')
     if not names:raise RuntimeError('Selected tests are absent from the requested suite')
     timings = {'configuration': configuration, 'suite': suite, 'selected': names, 'tests': {}, 'products': {}}
     global_checks = not only and suite != 'graphics'
@@ -168,18 +162,32 @@ def test(configuration, profile='native', suite='all', only=None):
         hz.yaml_tools()
         if global_checks:
             sdk_readiness_checks(working,configuration);authoring_checks(working,configuration)
-        hz.copy_tree(hz.ROOT/'Hazel/Resources',working/'assets')
-        if os.environ.get('HAZEL_TEST_METAL_EDITOR'):
-            hz.copy_tree(base/'Hazelnut/Resources/shaders/metal',working/'assets/shaders/metal')
-        hz.copy_tree(hz.ROOT/'Hazelnut/Resources/Icons',working/'assets/Icons')
-        hz.copy_changed(hz.ROOT/'Hazelnut/Resources/imgui.ini',working/'assets/imgui.ini')
+        graphics = hz.SYSTEM == 'macos' and any(row['graphics'] and
+            not (row['name'] == 'CoreSmoke' and core_cpu) for row in selected)
+        hz.copy_tree(hz.ROOT/'Hazel/Resources',working/'assets',exclude='shaders/metal' if graphics else None)
+        if graphics:
+            from macos.metal_shaders import stage_artifacts
+            stage_artifacts(configuration, working/'assets/shaders/metal')
+        if hz.SYSTEM == 'macos' and 'EditorSmoke' in names:
+            # Exercise the packaged editor selection, including preview lighting.
+            from internal.mac_inventory import Inputs
+            editor = Inputs()
+            editor.group('editor', remove='Hazelnut/Resources/')
+            editor.copy(working/'assets')
+        else:
+            hz.copy_tree(hz.ROOT/'Hazelnut/Resources/Icons',working/'assets/Icons')
+            hz.copy_changed(hz.ROOT/'Hazelnut/Resources/imgui.ini',working/'assets/imgui.ini')
+            if 'EditorSmoke' in names:
+                hz.copy_tree(hz.ROOT/'Hazelnut/Resources/MaterialStudio/v1',working/'assets/MaterialStudio/v1')
         hz.copy_tree(hz.ROOT/'tests/fixtures/assets',working/'assets')
         typography_inputs(working)
         hz.copy_tree(hz.ROOT/'tests/fixtures/AuthoringProject',working/'AuthoringProject')
         if 'SceneFoundationSmoke' in names:
             hz.copy_tree(hz.ROOT/'tests/fixtures/CapsuleCourse',working/'CapsuleCourse')
         hz.copy_changed(base/'MigrationManagedFixture/MigrationManagedFixture.dll',working/'AuthoringProject/Assets/Scripts/Binaries/Regression.dll')
-        focused_editor = (os.environ.get('HAZEL_TEST_RETAINED_SCRIPTS') or
+        focused_editor = (os.environ.get('HAZEL_TEST_SCRIPT_FAULT') or
+                          os.environ.get('HAZEL_TEST_RETAINED_SCRIPTS') or
+                          os.environ.get('HAZEL_TEST_IMPORT_RECOVERY') or
                           os.environ.get('HAZEL_TEST_EDITOR_CLOSE_PROJECT') or
                           os.environ.get('HAZEL_TEST_EDITOR_SWITCH_PROJECT'))
         if hz.SYSTEM=='macos' and 'EditorSmoke' in names and not focused_editor:
@@ -191,10 +199,6 @@ def test(configuration, profile='native', suite='all', only=None):
         reference=snapshot('RenderingReference',working/'rendering-reference','RenderingReference.hproj')
         env=os.environ.copy()
         env['HAZEL_RENDERING_REFERENCE_PROJECT']=str(reference)
-        for key in ('MESA_GL_VERSION_OVERRIDE','MESA_GLSL_VERSION_OVERRIDE','LIBGL_ALWAYS_SOFTWARE','GALLIUM_DRIVER','LP_NUM_THREADS'):
-            env.pop(key,None)
-        if profile=='gl41': env.update(MESA_GL_VERSION_OVERRIDE='4.1',MESA_GLSL_VERSION_OVERRIDE='410')
-        if profile=='software':env.update(LIBGL_ALWAYS_SOFTWARE='1',GALLIUM_DRIVER='llvmpipe',LP_NUM_THREADS='2')
         env['HAZEL_RESOURCES']=str(working/'assets')
         env['HAZEL_DOTNET']=str(hz.ROOT/'build/dependencies/dotnet')
         env['HAZEL_CORAL']=str(base/'Coral.Managed')
@@ -207,13 +211,10 @@ def test(configuration, profile='native', suite='all', only=None):
             from internal import dotnet
             host=dotnet.nethost_path(dotnet.sdk_path(hz.ROOT),hz.SYSTEM,hz.PINS['dotnet'])
             hz.copy_changed(host/'nethost.dll',private/'nethost.dll')
-        if hz.SYSTEM=='windows' and profile in ('software','gl41') and any(r['graphics'] and r['name'] in names for r in records):
-            for dll in software_driver().glob('*.dll'): hz.copy_changed(dll,private/dll.name)
-            env.update(GALLIUM_DRIVER='llvmpipe',LP_NUM_THREADS='2',MESA_SHADER_CACHE_DIR=str(working/'mesa-cache'))
         if 'SceneFoundationSmoke' in names:
             from internal.import_checks import reference_imports
             reference_imports(configuration, working, env)
-        if 'RuntimeSessionSmoke' in names or 'Renderer2DSmoke' in names:
+        if 'RuntimeSessionSmoke' in names:
             showcase=snapshot_studio(working/'rendering-showcase')
             env['HAZEL_RENDERING_SHOWCASE_PROJECT']=str(showcase)
         timings['setupSeconds'] = time.monotonic()-started
@@ -224,6 +225,8 @@ def test(configuration, profile='native', suite='all', only=None):
             if not executable.is_file():raise RuntimeError('Missing '+target+'; run build --tests first')
             if hz.SYSTEM=='windows': hz.copy_changed(executable,private/executable.name);executable=private/executable.name
             command=[executable]
+            if name == 'CoreSmoke' and core_cpu:
+                command.append('--cpu')
             if name in ('SpriteSmoke','CoralSmoke','SceneSmoke','SceneGPUSmoke','RuntimeSessionSmoke'):command += [base/'Hazel-ScriptCore/Hazel-ScriptCore.dll',base/'MigrationManagedFixture/MigrationManagedFixture.dll']
             if name=='SceneSmoke':
                 from internal.managed_tools import compile_project
@@ -239,49 +242,22 @@ def test(configuration, profile='native', suite='all', only=None):
             env['HAZEL_DATA']=str(working/'data'/name)
             log=logs/f'{hz.SYSTEM}-{configuration}-{profile}-{name}.log'
             print('TEST',name,flush=True)
-            # Each Renderer2D configuration owns its own GL context. The
-            # Debug software suite uses the existing deadline per context.
-            split_renderer = (configuration == 'Debug' and profile == 'software' and
-                              name == 'Renderer2DSmoke')
-            invocations = [(command, '')]
-            if split_renderer:
-                invocations = [([*command, setting], setting)
-                               for setting in ('--default-settings', '--reduced-settings')]
-            # The hosted Windows default lane reached the independent IBL
-            # references before 240s elapsed. Keep a bounded budget for
-            # each of its two unoptimized software renderer invocations.
-            slow_windows_renderer = split_renderer and hz.SYSTEM == 'windows'
-            debug_editor = name == 'EditorSmoke' and (configuration == 'Debug' or
-                                                       env.get('HAZEL_TEST_METAL_EDITOR'))
-            limit = 600 if slow_windows_renderer or debug_editor else 240
-            parts = {}
+            limit = 600 if name == 'EditorSmoke' and configuration == 'Debug' else 240
             with log.open('w', encoding='utf-8') as out:
-                for invocation, setting in invocations:
-                    if setting:
-                        print(name, setting, file=out, flush=True)
-                    part_started = time.monotonic()
-                    try:
-                        result = subprocess.run(list(map(str, invocation)), cwd=working, env=env,
-                                                stdout=out, stderr=subprocess.STDOUT, timeout=limit)
-                    except subprocess.TimeoutExpired as error:
-                        out.flush()
-                        print(log.read_text(errors='replace'), flush=True)
-                        raise RuntimeError(f'{name} {setting} timed out after {limit}s; log: {log}') from error
-                    if setting:
-                        parts[setting] = time.monotonic() - part_started
-                    if result.returncode:
-                        break
+                try:
+                    result = subprocess.run(list(map(str, command)), cwd=working, env=env,
+                                            stdout=out, stderr=subprocess.STDOUT, timeout=limit)
+                except subprocess.TimeoutExpired as error:
+                    out.flush()
+                    print(log.read_text(errors='replace'), flush=True)
+                    raise RuntimeError(f'{name} timed out after {limit}s; log: {log}') from error
             timings['tests'][name] = {'seconds': time.monotonic()-test_started, 'returncode': result.returncode}
-            if parts:
-                timings['tests'][name]['settingsSeconds'] = parts
             timings['wallSeconds'] = time.monotonic()-started
             (logs/f'{hz.SYSTEM}-{configuration}-{profile}-timings.json').write_text(json.dumps(timings, indent=2)+'\n')
             if result.returncode:
                 print(log.read_text(errors='replace'));raise RuntimeError(f'{name} failed ({result.returncode}); log: {log}')
             evidence=log.read_text(errors='replace')
             if 'PASS:' not in evidence:raise RuntimeError('Missing acceptance evidence: '+str(log))
-            if split_renderer and any('PASS: '+setting not in evidence for setting in ('default settings', 'two-slot/GLSL settings')):
-                raise RuntimeError('Missing a Renderer2D settings result: '+str(log))
             if name=='RuntimeSessionSmoke' and 'PASS: Rendering Reference Core_v1' not in evidence:raise RuntimeError('Rendering Reference check did not execute: '+str(log))
             if name=='RuntimeSessionSmoke':
                 # Exercise the real player CLI as well as RuntimeSession. The
@@ -296,12 +272,18 @@ def test(configuration, profile='native', suite='all', only=None):
                     product_log=logs/f'{hz.SYSTEM}-{configuration}-{profile}-RenderingReference-{case}-Player.log'
                     product_started=time.monotonic()
                     with product_log.open('w',encoding='utf-8') as out:
-                        product=subprocess.run(list(map(str,[player,'--smoke-test','--opengl','--project',descriptor])),cwd=working,env=product_env,stdout=out,stderr=subprocess.STDOUT,timeout=120)
+                        product=subprocess.run(list(map(str,[player,'--smoke-test','--metal','--project',descriptor])),cwd=working,env=product_env,stdout=out,stderr=subprocess.STDOUT,timeout=120)
                     timings['products'][case]={'seconds':time.monotonic()-product_started,'returncode':product.returncode}
                     product_text=product_log.read_text(errors='replace')
                     if product.returncode or 'SMOKE: 60 rendered frames' not in product_text or 'SMOKE PASS: application teardown completed' not in product_text:
                         raise RuntimeError('Rendering Reference content-only player failed: '+str(product_log)+'\n'+product_text)
                 print('PASS: actual Nutella Core_v1 orthographic/perspective startup, 60 rendered frames and teardown without a script module',flush=True)
+            if name=='EditorSmoke' and env.get('HAZEL_TEST_SCRIPT_FAULT'):
+                if 'PASS: script fault '+env['HAZEL_TEST_SCRIPT_FAULT']+',' not in evidence:
+                    raise RuntimeError('Script initialization recovery did not complete: '+str(log))
+            if name=='EditorSmoke' and env.get('HAZEL_TEST_IMPORT_RECOVERY'):
+                if 'PASS: native import recovery and open metadata replacement' not in evidence:
+                    raise RuntimeError('Import recovery did not complete: '+str(log))
             if name=='EditorSmoke' and env.get('HAZEL_TEST_RETAINED_SCRIPTS'):
                 if 'PASS: retained generation warning, refused switch and saved scene and project before close' not in evidence:
                     raise RuntimeError('Selected editor retention recovery did not complete: '+str(log))

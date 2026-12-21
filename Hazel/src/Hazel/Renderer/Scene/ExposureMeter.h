@@ -18,10 +18,27 @@ struct ExposureMeterTiming {
     double Milliseconds = 0;
     uint64_t WorkingBytes = 0;
 };
+// One logical gain version per attempt. Publish its expected queue writer
+// independently of the reusable gain attachment's last physical writer.
+namespace GPU { struct Receipt; }
+class ExposureSubmission {
+public:
+    void Publish(const std::shared_ptr<const GPU::Receipt>& writer) {
+        m_Writer = writer;
+        m_Submitted.store(true);
+    }
+    bool load() const { return m_Submitted.load(); }
+    const auto& Writer() const { return m_Writer; } // Read only after a successful load.
+private:
+    std::shared_ptr<const GPU::Receipt> m_Writer;
+    std::atomic<bool> m_Submitted{false};
+};
+
 struct ExposureMeterPass {
     Ref<Framebuffer> Histogram, Previous, Current;
     ExposureMeterParameters Parameters;
-    std::shared_ptr<std::atomic<bool>> Submitted;
+    std::shared_ptr<ExposureSubmission> Submitted;
     std::shared_ptr<ExposureMeterTiming> Timing;
+    std::shared_ptr<ExposureSubmission> Predecessor{};
 };
 }

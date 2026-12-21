@@ -1,5 +1,6 @@
 #include "hzpch.h"
 #include "ReflectionProbeCapture.h"
+#include "RenderRevision.h"
 #include "Hazel/Renderer/RenderCommand.h"
 #include "Hazel/Scene/Scene.h"
 #include <glm/gtc/matrix_transform.hpp>
@@ -7,20 +8,20 @@
 namespace Hazel
 {
 ReflectionProbeCapture::ReflectionProbeCapture(Ref<Scene> scene, const glm::vec3 &position, unsigned side)
-    : m_Scene(std::move(scene)), m_Position(position)
+    : m_Position(position)
 {
     ReflectionProbe settings;
     settings.BakeResolution = side;
     settings.Validate();
     settings.ValidatePosition(position);
-    if (!m_Scene || !m_Scene->GetAssets() || !m_Scene->Presentation().SceneReferred)
+    if (!scene || !scene->GetAssets() || !scene->Presentation().SceneReferred)
         throw std::runtime_error("Probe capture requires a project scene with scene-referred rendering");
 
-    const bool metal = RendererAPI::GetAPI() == RendererAPI::API::Metal;
+    m_Revision = scene->SealRenderScene(nullptr, true);
     FramebufferSpecification spec;
     spec.Width = spec.Height = side;
     spec.Attachments = {FramebufferTextureFormat::RGBA32F, FramebufferTextureFormat::RED_INTEGER,
-        metal ? FramebufferTextureFormat::DEPTH32F : FramebufferTextureFormat::Depth};
+        FramebufferTextureFormat::DEPTH32F};
     m_Target = Framebuffer::Create(spec);
     m_Image.Kind = LightingImageKind::Background;
     m_Image.Side = side;
@@ -34,6 +35,13 @@ ReflectionProbeCapture::~ReflectionProbeCapture()
         m_Target->Cancel();
 }
 
+std::optional<CapturedDaylight> ReflectionProbeCapture::Daylight() const
+{
+    if (!m_Revision->Environment || !m_Revision->Environment->GeneratedSky)
+        return std::nullopt;
+    return CapturedDaylight{m_Revision->Environment->Producer, m_Revision->SolarAxis, m_Revision->SolarHaze};
+}
+
 bool ReflectionProbeCapture::Advance()
 {
     if (m_Face == 6)
@@ -41,7 +49,6 @@ bool ReflectionProbeCapture::Advance()
     if (std::chrono::steady_clock::now() >= m_Deadline)
         throw std::runtime_error("Probe capture timed out waiting for a render face");
 
-    const bool metal = RendererAPI::GetAPI() == RendererAPI::API::Metal;
     if (!m_Recorded)
     {
         SceneCameraView camera;
@@ -54,48 +61,41 @@ bool ReflectionProbeCapture::Advance()
         camera.View = glm::translate(glm::lookAt(glm::vec3(0), forward, up), -m_Position);
         camera.Projection = glm::perspective(glm::radians(90.f), 1.f, .05f, 1000.f);
         camera.ViewProjection = camera.Projection * camera.View;
-        const auto frame = SceneRenderer::Collect(*m_Scene, camera, glm::uvec2(m_Image.Side), true);
+        const auto frame = SceneRenderer::ProjectView(m_Revision, camera, glm::uvec2(m_Image.Side), true);
         RenderCommand::StateScope state;
         m_Target->Bind();
         try
         {
-            if (metal)
-                m_Target->Clear(frame.Presentation.Background);
-            else
-            {
-                auto raster = RenderCommand::GetRasterState();
-                raster.SRGB = raster.ClipEnabled = false;
-                raster.ColorMask = raster.PickingMask = glm::bvec4(true);
-                raster.DepthWrite = true;
-                RenderCommand::SetRasterState(raster);
-                RenderCommand::SetClearColor(frame.Presentation.Background);
-                RenderCommand::Clear();
-            }
+            m_Target->Clear(frame.Presentation.Background);
             m_Target->ClearAttachment(1, -1);
             SceneRenderer::Render(frame, m_View, m_Target, [] {}, [] {});
         }
         catch (...)
         {
-            if (metal) m_Target->Cancel();
-            else m_Target->Unbind();
+            m_Target->Cancel();
             throw;
         }
         m_Target->Unbind();
-        if (!metal)
-        {
-            StoreFace(m_Target->ReadColorPixels());
-            return m_Face == 6;
-        }
         m_Recorded = true;
     }
 
     m_Target->Poll();
     if (!m_Pending)
-        m_Pending = m_Target->Submit();
-    if (!m_Pending || !m_Pending->Completed)
+    {
+        auto submitted = m_Target->Submit();
+        if (!submitted)
+            return false;
+        if (submitted->Serial <= m_FaceSerial)
+            throw std::runtime_error("Stale probe face submission");
+        m_FaceSerial = submitted->Serial;
+        m_Pending = std::move(submitted);
+    }
+    if (!m_Pending->Completed)
         return false;
     if (!m_Pending->Error.empty())
         throw std::runtime_error(m_Pending->Error);
+    if (m_Pending->Serial != m_FaceSerial || m_Pending->Width != m_Image.Side || m_Pending->Height != m_Image.Side)
+        throw std::runtime_error("Probe readback does not match the submitted face");
 
     StoreFace(m_Pending->Color);
     m_Pending.reset();
@@ -109,6 +109,7 @@ void ReflectionProbeCapture::StoreFace(const std::vector<glm::vec4> &pixels)
     if (pixels.size() != size_t(side) * side)
         throw std::runtime_error("Incomplete probe capture face");
     auto &cube = m_Image.Mips[0];
+    const auto faceStart = cube.size();
     // Framebuffers are bottom-up. Cube t=0 is at the camera's top and
     // increasing cube s points opposite the outward-looking camera's right.
     for (unsigned y = side; y > 0; --y)
@@ -119,7 +120,10 @@ void ReflectionProbeCapture::StoreFace(const std::vector<glm::vec4> &pixels)
             {
                 const float radiance = pixel[channel];
                 if (!std::isfinite(radiance) || radiance < 0 || radiance > 1e10f)
+                {
+                    cube.resize(faceStart);
                     throw std::runtime_error("Probe capture contains radiance outside the supported HDR range");
+                }
                 cube.push_back(radiance);
             }
         }

@@ -1,3 +1,4 @@
+#include "UI/PreviewPass.h"
 #include "Hazel/ImGui/ImGuiLayer.h"
 #include "UIStylePanel.h"
 #include "Hazel/Core/Resources.h"
@@ -178,29 +179,21 @@ void UIStylePanel::PaintSpecimen()
         m_Output = Framebuffer::CreateEditor(spec);
         m_Target = std::move(target);
     }
-    {
-        struct Binding
-        {
-            Ref<Framebuffer> Target;
-            RasterState State;
-            ~Binding() { Target->Unbind(); RenderCommand::SetRasterState(State); }
-        } binding{m_Target, RenderCommand::GetRasterState()};
-        m_Target->Bind();
+    RenderPreview(m_Target,m_Output,[&] {
         m_Target->ClearEditor(ColorSpace::FromSRGB({.08f, .09f, .11f, 1}));
         m_Target->ClearAttachment(1, -1);
         m_Camera.SetViewportSize(SpecimenWidth, SpecimenHeight);
         m_Preview->OnUpdateEditor(0, m_Camera, nullptr, m_Target);
-    }
-    if (!m_Preview->GetUIError().empty())
-        throw std::runtime_error(m_Preview->GetUIError());
-    m_Target->EncodeOutput(m_Output);
+        if (!m_Preview->GetUIError().empty())
+            throw std::runtime_error(m_Preview->GetUIError());
+    });
 }
 void UIStylePanel::Specimen()
 {
     ImGui::SeparatorText("Control specimen");
     if (m_SpecimenStale || m_SpecimenEpoch != m_Assets->Epoch())
         UpdatePreview();
-    if (m_SpecimenNeedsPaint)
+    if (m_SpecimenNeedsPaint || (m_Preview && m_Output && !m_Output->GetEditorTexture().Handle))
     {
         m_SpecimenNeedsPaint = false;
         try { PaintSpecimen(); }

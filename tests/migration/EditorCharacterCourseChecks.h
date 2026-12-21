@@ -819,7 +819,7 @@ void RecordCharacterDirections(const std::filesystem::path& path, const Ref<Fram
                         return (glm::vec2(clip) / clip.w * .5f + .5f) * glm::vec2(spec.Width, spec.Height);
                     };
                     const auto pixel = project({0, .84f, 0});
-                    const auto vertex = project(item->Posed->Vertices.front().Position);
+                    const auto vertex = project(item->GeometryForDraw().Vertices.front().Position);
                     const auto& feet = physics.Capsule(120)->Feet;
                     Scene::CharacterMotion motion;
                     Check(live->GetCharacterMotion(livePlayer, motion), "Course motion missing");

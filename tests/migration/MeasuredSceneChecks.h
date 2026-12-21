@@ -204,20 +204,13 @@ static void MeasuredSceneChecks(const std::filesystem::path &root)
     auto n = scene->GetUISnapshot().Find(label.GetUUID());
     Check(n->FramebufferClip.Size.x >= 0 && scene->GetUISnapshot().Valid,
           "Fractional restored surface failed measured layout");
-    FramebufferSpecification targetSpec;
-    targetSpec.Width = 800;
-    targetSpec.Height = 300;
-    targetSpec.Attachments = {FramebufferTextureFormat::RGBA8,
-                              FramebufferTextureFormat::RED_INTEGER,
-                              FramebufferTextureFormat::Depth};
-    auto target = Framebuffer::Create(targetSpec);
-    target->Bind();
-    RenderCommand::Clear();
-    target->ClearAttachment(1, -1);
+    auto target=MakeNativeTestFramebuffer(800,300);
+    target->Bind();target->Clear({0,0,0,1});
     scene->PrepareSprites(true);
     RuntimeUI rendered(*scene);
     rendered.ResolveSurface({{640, 240}, {800, 300}});
     rendered.Draw();
+    FinishNativeTestFramebuffer(target);
     Check(target->ReadPixel(1, 20, 300 - 25) == int(uint32_t(label)),
           "Measured arranged geometry did not reach actual GPU picking output");
     InputFrame point;
@@ -230,7 +223,6 @@ static void MeasuredSceneChecks(const std::filesystem::path &root)
     Action activated;
     Check(scene->ConsumeUIAction(label.GetUUID(), activated) && activated.Name == "measured",
           "Measured hit/routing disagreed with drawn geometry");
-    target->Unbind();
     target.reset();
     std::cout << "PASS: scene measured text/font/image/native reflow, cache/generation reuse, "
                  "disabled/hidden/zero surfaces, runtime sizing, copy/prefab/serialization and "

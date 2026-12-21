@@ -11,6 +11,19 @@ struct Spatial final : MetalSpatialScaler {
     id<MTL4FXSpatialScaler> scaler;
     id<MTLTexture> output;
     MTL::Texture* Output() const override { return (__bridge MTL::Texture*)output; }
+    bool Compatible(MTL::Texture* input) const override {
+        id<MTLTexture> color = (__bridge id<MTLTexture>)input;
+        return color && color.device==output.device && color!=output &&
+            color.textureType==MTLTextureType2D && color.sampleCount==1 && color.mipmapLevelCount==1 &&
+            color.width==scaler.inputWidth && color.height==scaler.inputHeight &&
+            color.width==scaler.inputContentWidth && color.height==scaler.inputContentHeight &&
+            color.pixelFormat==scaler.colorTextureFormat && color.pixelFormat==MTLPixelFormatRGBA32Float &&
+            (color.usage & scaler.colorTextureUsage)==scaler.colorTextureUsage &&
+            scaler.colorProcessingMode==MTLFXSpatialScalerColorProcessingModeLinear &&
+            output.width==scaler.outputWidth && output.height==scaler.outputHeight &&
+            output.pixelFormat==scaler.outputTextureFormat && output.pixelFormat==MTLPixelFormatRGBA16Float &&
+            (output.usage & scaler.outputTextureUsage)==scaler.outputTextureUsage;
+    }
     void Encode(MTL4::CommandBuffer* commands, MTL::Texture* input) override {
         scaler.colorTexture = (__bridge id<MTLTexture>)input;
         scaler.outputTexture = output;

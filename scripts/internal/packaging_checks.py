@@ -68,7 +68,11 @@ def reimport_inventory_contract(working):
     text = yaml.safe_load(scene.read_text(encoding='utf-8'))
     text['Entities'][0]['SpriteRendererComponent']['TexturePath'] = 'Artist/Model/col0.png'
     scene.write_text(yaml.safe_dump(text,sort_keys=False),encoding='utf-8')
-    files, _ = project_inventory(assets,False,descriptor)
+    from internal.export_plan import project_selection
+    # This import isn't bound to Example. Only the explicit manifest selects it.
+    assert geometry.isdisjoint(project_inventory(assets,False,descriptor)[0])
+    selected = project_selection(descriptor, ['Assets/Imported/Cube/Import.himport'])
+    files = [project/name for name in selected.reasons if name.startswith('Assets/')]
     destination = working/'RelocatedSidecars'
     copy_project(descriptor,assets,destination,files)
     copied = {assets/p.relative_to(destination/'Assets') for p in (destination/'Assets').rglob('*') if p.is_file()}
@@ -114,7 +118,7 @@ def linux_closure_contract(working):
                 raise AssertionError('Conflicting sonames were accepted')
 
 
-def content_only_contracts(profile):
+def content_only_contracts():
     from internal.packaging import load_project, validate_project, package
     from internal.testing.projects import snapshot
     from internal.authoring import create_project
@@ -140,6 +144,17 @@ def content_only_contracts(profile):
         artist_input = assets/'Unimported.fbx'
         artist_input.write_bytes(b'private source control')
         output=working/'packages'
+        # This fixture intentionally exercises all reference scenes, including
+        # assets outside the startup closure. Save decisions on its private copy.
+        from internal.export_plan import export_game, project_selection
+        import json
+        selected = [p.relative_to(descriptor.parent).as_posix() for p in assets.rglob('*.hazel')]
+        selection = project_selection(descriptor, selected)
+        dropped = [r['source'] for r in selection.excluded if r['ambiguous']]
+        review = working/'review.json'
+        export_game(descriptor, output, 'ContentOnly', review=review, include=selected, exclude=dropped)
+        export_game(descriptor, output, 'ContentOnly', review=review, include=selected, exclude=dropped,
+                    save=json.loads(review.read_bytes())['id'])
         package('Nutella',descriptor,output,'ContentOnly')
         archive=next(output.glob('ContentOnly-*'+('.zip' if hz.SYSTEM in ('windows','macos') else '.tar.gz')))
         accepted=hashlib.sha256(archive.read_bytes()).digest()
@@ -151,12 +166,30 @@ def content_only_contracts(profile):
             document['Entities'][0]['ScriptComponent']={'ClassName':name}
             scene.write_text(yaml.safe_dump(document,sort_keys=False,allow_unicode=True),encoding='utf-8')
         def reject(needle):
-            try:package('Nutella',descriptor,output,'ContentOnly')
+            # The no-overwrite guard now precedes any compile. Exercise the
+            # original full audit and the independent publication guard.
+            try:validate_project(*load_project(descriptor, 'Release'))
             except RuntimeError as error:
                 if needle.lower() not in str(error).lower():raise
-            else:raise RuntimeError('Invalid required module/class/dependency was packaged')
+            else:raise RuntimeError('Invalid project passed full audit')
+            try:package('Nutella',descriptor,output,'ContentOnly')
+            except RuntimeError as error:
+                if 'already exists' not in str(error): raise
+            else:raise RuntimeError('Existing package was overwritten')
             assert hashlib.sha256(archive.read_bytes()).digest()==accepted
             assert archive.with_name(archive.name+'.sha256').read_bytes()==checksum
+
+        saved_descriptor=descriptor.read_bytes()
+        try:
+            for legacy in ({'Backend':'OpenGL'}, {'ShaderLoading':'GLSLCompatibility'}):
+                old_project=yaml.safe_load(saved_descriptor)
+                old_project['Project']['Rendering']={'Version':1,**legacy}
+                old_bytes=yaml.safe_dump(old_project,sort_keys=False,allow_unicode=True).encode('utf-8')
+                descriptor.write_bytes(old_bytes)
+                reject('Migrate to Automatic')
+                assert descriptor.read_bytes()==old_bytes
+        finally:
+            descriptor.write_bytes(saved_descriptor)
 
         # Imported CPU resources are required even when their scene is not the
         # runtime start scene. Rejected replacements must preserve the archive.
@@ -200,10 +233,20 @@ def content_only_contracts(profile):
     </Reference>
   </ItemGroup>
 '''
-        recipe.write_text(recipe.read_text(encoding='utf-8').replace('</Project>', references+'</Project>'),encoding='utf-8')
-        hz.script_build(descriptor,'Release')
-        selected,config,root=load_project(descriptor);validate_project(selected,config,root)
+        original=recipe.read_text(encoding='utf-8')
+        for private in ('true','false'):
+            reference=references.replace('<Private>false</Private>',f'<Private>{private}</Private>')
+            recipe.write_text(original.replace('</Project>',reference+'</Project>'),encoding='utf-8')
+            hz.script_build(descriptor,'Release')
+            assert staged_dependency.read_bytes()==dependency_file.read_bytes()
+            selected,config,root=load_project(descriptor);validate_project(selected,config,root)
+        last_good=module.read_bytes()
         staged_dependency.unlink()
+        try:hz.script_build(descriptor,'Release')
+        except RuntimeError as error:
+            if 'Provide a referenced DLL' not in str(error):raise
+        else:raise RuntimeError('Missing sibling was accepted')
+        assert module.read_bytes()==last_good
         reject('Dependency is absent')
         hz.copy_changed(dependency_file,staged_dependency)
         assign('Unavailable.AssignedClass');reject('Unavailable compiled script class')
@@ -222,18 +265,5 @@ def content_only_contracts(profile):
             logs=hz.ROOT/'build/testing/packages/macos';logs.mkdir(parents=True,exist_ok=True)
             cwd=working/'unrelated cwd';cwd.mkdir()
             product_acceptance('Nutella',extracted/'Nutella.app',cwd,logs,sdk_root())
-        else:
-            from internal.package_tests import graphics_environment
-            if hz.SYSTEM=='windows' and profile!='native':
-                from internal.tests import software_driver
-                for dll in software_driver().glob('*.dll'):hz.copy_changed(dll,extracted/dll.name)
-            env=graphics_environment(profile)
-            env.update(HAZEL_DATA=str(working/'player-profile'),HAZEL_SAVE_ROOT=str(working/'player-saves'))
-            cwd=working/'unrelated cwd';cwd.mkdir()
-            result=subprocess.run([str(extracted/('Nutella'+hz.EXECUTABLE_SUFFIX)),'--smoke-test'],cwd=cwd,env=env,capture_output=True,text=True,encoding='utf-8',timeout=120)
-            logs=hz.ROOT/'build/testing/packages';logs.mkdir(parents=True,exist_ok=True)
-            (logs/(hz.SYSTEM+'-content-only-player.log')).write_text(result.stdout+result.stderr,encoding='utf-8')
-            if result.returncode or 'SMOKE: 60 rendered frames' not in result.stdout or 'SMOKE PASS: application teardown completed' not in result.stdout:
-                raise RuntimeError('Relocated content-only player failed: '+result.stdout+result.stderr)
         print('PASS: native content-only packaging without a script stub, assigned module/class and managed dependency rejection, accepted archive preservation'+
               ('; source/SDK-denied relocated content-only player' if hz.SYSTEM=='macos' else ''),flush=True)

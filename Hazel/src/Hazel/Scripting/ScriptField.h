@@ -1,3 +1,4 @@
+// Split and modified in this fork from TheCherno/Hazel 1feb705, ScriptEngine.h.
 #pragma once
 #include <cstdint>
 #include <cstring>

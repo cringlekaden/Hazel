@@ -1,5 +1,17 @@
 # CPU typography dependency notices
 
+This software is based in part on the work of the FreeType Team.
+Portions of this software are copyright © 1996–2021 The FreeType Project
+(www.freetype.org). All rights reserved.
+
+MSDFgen uses FreeType revision `2d57b0592805c76d676b51fbf9553de71c5a5c78`
+(header version 2.11.0). The distribution includes its original license
+selector and both referenced alternatives in
+`licenses/vendor/msdf-atlas-gen/msdfgen/freetype`. See `docs/FTL.TXT` and
+`docs/GPLv2.TXT`. The BDF and PCF driver notices are in `src/bdf/README`
+and `src/pcf/README`. The hash and compression notices accompany them in
+`src/base` and `src/gzip`.
+
 Pristine source pins (Git submodules; no build-time downloads/generators):
 
 - HarfBuzz 12.3.2, `b42511e071162fe76102f613a6ccc009726c99af`:

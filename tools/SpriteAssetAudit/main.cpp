@@ -2,14 +2,115 @@
 #include "Hazel/Assets/ImportedAssetAudit.h"
 #include "Hazel/Project/Project.h"
 #include "Hazel/Project/ApplicationImage.h"
+#include "Hazel/Core/FileSystem.h"
 #include "Hazel/Core/Log.h"
 #include "Hazel/Core/Resources.h"
 #include <iostream>
 #include <fstream>
 #include <chrono>
+#include <iomanip>
+#include <map>
+#include <set>
 #ifdef HZ_PLATFORM_WINDOWS
 #include "Platform/Windows/WindowsCommandLine.h"
 #endif
+
+namespace
+{
+namespace fs = std::filesystem;
+using Names = std::set<std::string>;
+using Table = std::map<std::string, Names>;
+
+void WriteTable(std::ostream& output, const Table& table)
+{
+    const auto writeName = [&](const std::string& name) {
+        for (unsigned char c : name)
+            if (c < 32)
+                throw std::runtime_error("Control character in asset reference or script name");
+        output << std::quoted(name);
+    };
+    output << '{';
+    bool first = true;
+    for (const auto& [key, values] : table)
+    {
+        if (!first) output << ',';
+        first = false;
+        writeName(key);
+        output << ":[";
+        for (auto it = values.begin(); it != values.end(); ++it)
+        {
+            if (it != values.begin()) output << ',';
+            writeName(*it);
+        }
+        output << ']';
+    }
+    output << '}';
+}
+
+// The normal audit consumes a complete inventory. Selection starts with only
+// the requested roots. Keep their reasons separate even when they share data.
+void WriteClosure(const fs::path& assets, const std::vector<fs::path>& roots,
+                  const Names& application, const fs::path& destination)
+{
+    struct Audit
+    {
+        Names Scripts;
+        std::vector<fs::path> Dependencies;
+    };
+    std::map<fs::path, Audit> cache;
+    Table dependencies, scripts;
+    dependencies["$project"] = application;
+    for (const auto& root : roots)
+    {
+        const auto name = root.generic_u8string();
+        if (name == "$project")
+            throw std::runtime_error("Reserved asset inventory key: " + name);
+        auto& files = dependencies[name];
+        auto& classes = scripts[name];
+        std::set<fs::path> pending{root}, visited;
+        while (!pending.empty())
+        {
+            const auto file = *pending.begin();
+            pending.erase(pending.begin());
+            if (!visited.insert(file).second)
+                continue;
+            auto [entry, fresh] = cache.try_emplace(file);
+            auto& audit = entry->second;
+            if (fresh)
+            {
+                try
+                {
+                    if (!fs::is_regular_file(Hazel::Project::ResolveOwnedAsset(assets, file)))
+                        throw std::runtime_error("Missing asset or expected a regular file");
+                    audit.Dependencies = Hazel::AuditSpriteAssets(assets, {file}, &audit.Scripts);
+                }
+                catch (const std::exception& error)
+                {
+                    throw std::runtime_error(name + " requires " + file.generic_u8string() + ": " + error.what());
+                }
+            }
+            classes.insert(audit.Scripts.begin(), audit.Scripts.end());
+            for (const auto& dependency : audit.Dependencies)
+            {
+                if (dependency != root)
+                    files.insert(dependency.generic_u8string());
+                // Resource audits resolve their own files. A prefab introduces
+                // another scene document, an import its whole accepted set.
+                if (dependency.extension() == ".hprefab" || dependency.extension() == ".himport")
+                    pending.insert(dependency);
+            }
+        }
+    }
+    Hazel::FileSystem::WriteFileAtomically(destination, [&](std::ostream& output) {
+        output << "{\"version\":1,\"dependencies\":";
+        WriteTable(output, dependencies);
+        output << ",\"scripts\":";
+        WriteTable(output, scripts);
+        output << "}\n";
+    }, Hazel::WriteMode::CreateNew);
+}
+}
+
 int main(int argc,char** argv) {
     try {
         Hazel::Log::Init();
@@ -45,7 +146,15 @@ int main(int argc,char** argv) {
         if (stats)
             arguments.pop_back();
         const auto started = std::chrono::steady_clock::now();
-        if(arguments.size()!=3 && arguments.size()!=5)throw std::runtime_error("Usage: SpriteAssetAudit Assets-root inventory.txt [--project descriptor.hproj] [--stats]");
+        std::filesystem::path closure;
+        if (arguments.size() >= 5 && arguments[arguments.size() - 2] == "--closure")
+        {
+            closure = std::filesystem::u8path(arguments.back());
+            if (closure.empty()) throw std::runtime_error("Missing closure output path");
+            arguments.resize(arguments.size() - 2);
+        }
+        Names application;
+        if(arguments.size()!=3 && arguments.size()!=5)throw std::runtime_error("Usage: SpriteAssetAudit Assets-root inventory.txt [--project descriptor.hproj] [--closure output.json] [--stats]");
         if(arguments.size()==5) {
             if(arguments[3]!="--project")throw std::runtime_error("Expected --project descriptor.hproj");
             Hazel::DocumentLoadReport report;
@@ -57,7 +166,10 @@ int main(int argc,char** argv) {
             auto require = [&](const std::filesystem::path& reference, bool icon) {
                 if (reference.empty()) return;
                 Hazel::ReadApplicationImage(project->GetAssetRoot(), reference, icon);
-                std::cout << "DEPENDENCY " << reference.generic_u8string() << '\n';
+                if (closure.empty())
+                    std::cout << "DEPENDENCY " << reference.generic_u8string() << '\n';
+                else
+                    application.insert(reference.generic_u8string());
             };
             require(app.Icon, true);
             require(app.SplashImage, false);
@@ -76,6 +188,11 @@ int main(int argc,char** argv) {
             std::cerr << "AUDIT setup " << files.size() << " inventory files in "
                       << std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count()
                       << " s" << std::endl;
+        if (!closure.empty())
+        {
+            WriteClosure(root, files, application, closure);
+            return 0;
+        }
         std::set<std::string> scripts;
         for(auto& dependency:Hazel::AuditSpriteAssets(root,files,&scripts,stats ? &std::cerr : nullptr))std::cout<<"DEPENDENCY "<<dependency.generic_u8string()<<'\n';
         for(const auto& name:scripts)std::cout<<"SCRIPT_REQUIRED "<<name<<'\n';

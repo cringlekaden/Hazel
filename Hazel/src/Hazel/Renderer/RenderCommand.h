@@ -1,3 +1,4 @@
+// Modified in this fork from TheCherno/Hazel 1feb705.
 #pragma once
 
 #include "Hazel/Renderer/RendererAPI.h"
@@ -34,9 +35,6 @@ namespace Hazel {
         static RasterState GetRasterState() {return s_RendererAPI->GetRasterState();}
         static void SetRasterState(const RasterState& state) {s_RendererAPI->SetRasterState(state);}
 
-        static void BeginTextCompositing(){s_RendererAPI->BeginTextCompositing();}
-        static void SetTextCompositing(bool text){s_RendererAPI->SetTextCompositing(text);}
-        static void EndTextCompositing(){s_RendererAPI->EndTextCompositing();}
         static void SetViewport(uint32_t x, uint32_t y, uint32_t width, uint32_t height)
         {
             s_RendererAPI->SetViewport(x, y, width, height);
@@ -57,12 +55,6 @@ namespace Hazel {
             s_RendererAPI->DrawIndexed(vertexArray, indexCount, firstIndex);
             ++s_DrawSubmissionCount;
         }
-        static void DrawLines(const Ref<VertexArray>& vertexArray, std::uint32_t vertexCount, std::uint32_t firstVertex = 0)
-        {
-            s_RendererAPI->DrawLines(vertexArray, vertexCount, firstVertex);
-            ++s_DrawSubmissionCount;
-        }
-        static void SetLineWidth(float width) { s_RendererAPI->SetLineWidth(width); }
         static std::uint32_t GetMaxTextureSlots() { return s_RendererAPI->GetMaxTextureSlots(); }
         // Monotonic within the current renderer lifetime; counts engine API
         // submissions, independently of Renderer2D's primitive/batch statistics.

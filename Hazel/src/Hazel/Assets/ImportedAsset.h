@@ -25,6 +25,10 @@ struct MeshDefinition
     std::string Name;
     std::filesystem::path Import;
     std::vector<MeshSlot> Slots;
+    // Optional single-section placed sheets. Later indexed triangles win.
+    // Bind membership to the exact accepted topology, never a mesh name.
+    std::string StampGeometry{};
+    std::vector<std::vector<uint32_t>> StampGroups{};
     void Validate() const;
 };
 // Source keys are scoped provenance only. IDs survive accepted reimports.

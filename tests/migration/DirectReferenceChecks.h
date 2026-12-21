@@ -1,5 +1,4 @@
 #pragma once
-#include <glad/glad.h>
 #include <algorithm>
 #include "Hazel/Assets/AssetData.h"
 #include "Hazel/Assets/Geometry.h"
@@ -46,9 +45,9 @@ static void DirectReferenceChecks()
             FramebufferSpecification spec;
             spec.Width = width;
             spec.Height = height;
-            spec.Attachments = {FramebufferTextureFormat::RGBA16F,
+            spec.Attachments = {FramebufferTextureFormat::RGBA32F,
                                 FramebufferTextureFormat::RED_INTEGER,
-                                FramebufferTextureFormat::Depth};
+                                FramebufferTextureFormat::DEPTH32F};
             auto composite = Framebuffer::Create(spec);
             SceneRenderView editorView;
             auto prepare = [&] {
@@ -59,8 +58,7 @@ static void DirectReferenceChecks()
                 raster.ClipEnabled = false;
                 raster.ColorMask = raster.PickingMask = glm::bvec4(true);
                 RenderCommand::SetRasterState(raster);
-                RenderCommand::SetClearColor(authored->Presentation().Background);
-                RenderCommand::Clear();
+                composite->Clear(authored->Presentation().Background);
                 composite->ClearAttachment(1, -1);
             };
             RuntimeSession runtime;
@@ -71,6 +69,7 @@ static void DirectReferenceChecks()
             runtime.SetInput({-100, -100}, false);
             prepare();
             runtime.Update(0);
+            const auto frame=FinishNativeTestFramebuffer(composite);
             Check(runtime.GetError().empty(), "Direct Reference runtime failed");
             bool ortho = std::string(name) == "OrthographicPBR";
             double h = ortho ? 10. : 20 * std::tan(std::acos(-1.) / 8);
@@ -93,18 +92,7 @@ static void DirectReferenceChecks()
                 auto path = FileSystem::GetEnvironmentPath("HAZEL_DIRECT_CAPTURE");
                 if (!path.empty())
                 {
-                    spec.Attachments = {FramebufferTextureFormat::RGBA8};
-                    auto output = Framebuffer::Create(spec);
-                    composite->EncodeOutput(output);
-                    output->Bind();
-                    std::vector<unsigned char> rgb(width * height * 3);
-                    glPixelStorei(GL_PACK_ALIGNMENT, 1);
-                    glReadBuffer(GL_COLOR_ATTACHMENT0);
-                    glReadPixels(0, 0, width, height, GL_RGB, GL_UNSIGNED_BYTE, rgb.data());
-                    std::ofstream file(path, std::ios::binary);
-                    file << "P6\n" << width << ' ' << height << "\n255\n";
-                    for (int y = int(height) - 1; y >= 0; --y)
-                        file.write(reinterpret_cast<char *>(rgb.data() + y * width * 3), width * 3);
+                    SaveNativeTestPPM(path,*frame);
                 }
             }
             runtime.Stop();
@@ -119,6 +107,7 @@ static void DirectReferenceChecks()
             }
             prepare();
             authored->OnUpdateEditor(0, camera, &editorView, composite);
+            FinishNativeTestFramebuffer(composite);
             Check(authored->RenderError().empty(), "Direct Reference editor draw failed");
             unsigned i = 0;
             for (int row = 0; row < 3; ++row)
@@ -129,7 +118,6 @@ static void DirectReferenceChecks()
                     Check(glm::length(color - samples[i++]) < .002f,
                           "Editor/player saved direct content diverged");
                 }
-            composite->Unbind();
             Check(SceneSerializer(authored).CaptureAuthoredState() == before,
                   "Direct Reference Play/editor modified authored state");
         }
@@ -147,8 +135,8 @@ static void DirectReferenceChecks()
         FramebufferSpecification spec;
         spec.Width = 1280 * scale;
         spec.Height = 720 * scale;
-        spec.Attachments = {FramebufferTextureFormat::RGBA16F,
-                            FramebufferTextureFormat::RED_INTEGER, FramebufferTextureFormat::Depth};
+        spec.Attachments = {FramebufferTextureFormat::RGBA32F,
+                            FramebufferTextureFormat::RED_INTEGER, FramebufferTextureFormat::DEPTH32F};
         auto target = Framebuffer::Create(spec);
         RuntimeSession runtime;
         runtime.Resize(1280, 720);
@@ -156,13 +144,11 @@ static void DirectReferenceChecks()
         runtime.SetRenderTarget(target);
         runtime.Start(project, authored);
         target->Bind();
-        RenderCommand::SetClearColor(authored->Presentation().Background);
-        RenderCommand::Clear();
+        target->Clear(authored->Presentation().Background);
         target->ClearAttachment(1, -1);
         runtime.Update(0);
-        std::vector<int> ids(size_t(spec.Width) * spec.Height);
-        glReadBuffer(GL_COLOR_ATTACHMENT1);
-        glReadPixels(0, 0, spec.Width, spec.Height, GL_RED_INTEGER, GL_INT, ids.data());
+        const auto frame=FinishNativeTestFramebuffer(target);
+        const auto& ids=frame->Entity;
         for (uint64_t id : {10, 11, 12, 13, 14, 15, 40})
         {
             auto entity = runtime.GetScene()->GetEntityByUUID(id);
@@ -170,11 +156,9 @@ static void DirectReferenceChecks()
                   "Surface reference instance missing / unpickable");
         }
         runtime.Stop();
-        target->Unbind();
         Check(SceneSerializer(authored).CaptureAuthoredState() == state,
               "Surface Play modified authored state");
     }
-    Check(glGetError() == GL_NO_ERROR, "Direct Reference OpenGL error");
     std::cout << "PASS: frozen Direct_v1 saved orthographic PBR/perspective PBR/unlit, same "
                  "editor/player submissions, sphere grid, mapped/mirrored/masked/COLOR0 surface "
                  "cases and 2x picking\n";

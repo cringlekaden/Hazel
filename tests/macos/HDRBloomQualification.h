@@ -4,7 +4,6 @@
 #include "Hazel/Core/FileDocument.h"
 #include "Hazel/Renderer/RenderCommand.h"
 #include "Hazel/Scene/SceneSerializer.h"
-#include <glad/glad.h>
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -46,25 +45,18 @@ inline void HDRBloomQualification(const std::filesystem::path& output,
     spec.Width = 640;
     spec.Height = 360;
     spec.Attachments = {FramebufferTextureFormat::RGBA32F, FramebufferTextureFormat::RED_INTEGER,
-        metal ? FramebufferTextureFormat::DEPTH32F : FramebufferTextureFormat::Depth};
+        FramebufferTextureFormat::DEPTH32F};
     auto target = Framebuffer::Create(spec);
-    auto draw = [&](const SceneSubmission& frame, SceneRenderView& view, GLuint query = 0,
+    auto draw = [&](const SceneSubmission& frame, SceneRenderView& view,
                     const std::function<void()>& ui = [] {}) {
         target->Bind();
-        if (metal)
-            target->Clear({0, 0, 0, 1});
-        else {
-            RenderCommand::SetClearColor({0, 0, 0, 1});
-            RenderCommand::Clear();
-        }
+        target->Clear({0, 0, 0, 1});
         target->ClearAttachment(1, -1);
-        if (query) glBeginQuery(GL_TIME_ELAPSED, query);
         SceneRenderer::Render(frame, view, target, [] {}, ui);
-        if (query) glEndQuery(GL_TIME_ELAPSED);
     };
-    auto render = [&](const SceneSubmission& frame, SceneRenderView& view, GLuint query = 0,
+    auto render = [&](const SceneSubmission& frame, SceneRenderView& view,
                       const std::function<void()>& ui = [] {}) {
-        draw(frame, view, query, ui);
+        draw(frame, view, ui);
         auto result = capture(target);
         if (!result || !result->Completed || !result->Error.empty())
             throw std::runtime_error("Incomplete HDR bloom readback");
@@ -104,13 +96,9 @@ inline void HDRBloomQualification(const std::filesystem::path& output,
         if (!primary) throw std::runtime_error("Timing study needs a runtime camera");
         const auto& authored = primary.GetComponent<CameraComponent>();
         constexpr int samples = 31;
-        struct FrameQuery {
-            GLuint ID = 0;
-            ~FrameQuery() { if (ID) glDeleteQueries(1, &ID); }
-        } query;
-        if (!metal) glGenQueries(1, &query.ID);
-        const auto measure = [&](const SceneSubmission& frame, SceneRenderView& view, GLuint elapsed = 0) {
-            draw(frame, view, elapsed);
+
+        const auto measure = [&](const SceneSubmission& frame, SceneRenderView& view) {
+            draw(frame, view);
 #if defined(HZ_PLATFORM_MACOS) && __has_include(<Metal/Metal.hpp>)
             if (metal) {
                 target->Unbind();
@@ -127,8 +115,7 @@ inline void HDRBloomQualification(const std::filesystem::path& output,
                 return completed->Serial;
             }
 #endif
-            if (!elapsed) glFinish();
-            return uint64_t(0);
+            throw std::runtime_error("Native camera timing unavailable");
         };
         for (const auto extent : {glm::uvec2(1280,720), glm::uvec2(1920,1080), glm::uvec2(3840,2160)}) {
             target->Resize(extent.x, extent.y);
@@ -183,9 +170,9 @@ inline void HDRBloomQualification(const std::filesystem::path& output,
             std::array<SceneRenderView, 2> views;
             for (int i = -4; i < samples; ++i) {
                 for (bool enabled : {i % 2 != 0, i % 2 == 0}) {
-                    const auto serial = measure(shot(i, enabled && !control, true), views[enabled], query.ID);
-                    GLuint64 ns = 0;
-                    if (query.ID) glGetQueryObjectui64v(query.ID, GL_QUERY_RESULT, &ns);
+                    const auto serial = measure(shot(i, enabled && !control, true), views[enabled]);
+                    constexpr uint64_t ns = 0;
+
                     if (i >= 0)
                         std::cout << "GRADE_FRAME_TIMING " << extent.x << ' ' << extent.y << ' ' << enabled << ' '
                                   << i << ' ' << serial << ' ' << ns << '\n';
@@ -323,9 +310,9 @@ inline void HDRBloomQualification(const std::filesystem::path& output,
             Renderer2D::EndScene();
         };
         gallery.CameraDiscontinuity = true;
-        const auto gradeUI = render(gallery, gradedView, 0, ui);
+        const auto gradeUI = render(gallery, gradedView, ui);
         gallery.Camera.ColorGrade = {};
-        const auto plainUI = render(gallery, plainView, 0, ui);
+        const auto plainUI = render(gallery, plainView, ui);
         if (gradeUI->Color[center] != plainUI->Color[center] || gradeUI->Color[center] == combined->Color[center])
             throw std::runtime_error("Grading changed screen UI");
         gallery.Camera.LensEffects = {};
@@ -597,9 +584,9 @@ inline void HDRBloomQualification(const std::filesystem::path& output,
             Renderer2D::EndScene();
         };
         gallery.CameraDiscontinuity = true;
-        const auto withUI = render(gallery, view, 0, ui);
+        const auto withUI = render(gallery, view, ui);
         gallery.Camera.LensEffects = {};
-        const auto withoutLens = render(gallery, view, 0, ui);
+        const auto withoutLens = render(gallery, view, ui);
         const auto midpoint = (height / 2) * width + width / 2;
         if (withUI->Color[midpoint] != withoutLens->Color[midpoint] ||
             withUI->Color[midpoint] == combined->Color[midpoint])
@@ -687,11 +674,7 @@ inline void HDRBloomQualification(const std::filesystem::path& output,
     if (!FileSystem::GetEnvironmentPath("HAZEL_CAMERA_LENS_BENCHMARK").empty()) {
         const bool full = FileSystem::GetEnvironmentPath("HAZEL_CAMERA_LENS_BENCHMARK") == "full";
         constexpr int samples = 31;
-        struct FrameQuery {
-            GLuint ID = 0;
-            ~FrameQuery() { if (ID) glDeleteQueries(1, &ID); }
-        } query;
-        if (!metal) glGenQueries(1, &query.ID);
+
         for (const auto extent : {glm::uvec2(1280, 720), glm::uvec2(1920, 1080), glm::uvec2(3840, 2160)}) {
             target->Resize(extent.x, extent.y);
             const auto shot = [&](int i, bool enabled) {
@@ -739,9 +722,9 @@ inline void HDRBloomQualification(const std::filesystem::path& output,
             std::array<SceneRenderView, 2> views;
             for (int i = -4; i < samples; ++i) {
                 for (bool enabled : {i % 2 != 0, i % 2 == 0}) {
-                    const auto result = render(shot(i, enabled), views[enabled], query.ID);
-                    GLuint64 ns = 0;
-                    if (query.ID) glGetQueryObjectui64v(query.ID, GL_QUERY_RESULT, &ns);
+                    const auto result = render(shot(i, enabled), views[enabled]);
+                    constexpr uint64_t ns = 0;
+
                     if (i >= 0)
                         std::cout << "LENS_FRAME_TIMING " << extent.x << ' ' << extent.y << ' ' << enabled << ' '
                                   << i << ' ' << result->Serial << ' ' << ns << '\n';
@@ -753,11 +736,7 @@ inline void HDRBloomQualification(const std::filesystem::path& output,
 
     if (!FileSystem::GetEnvironmentPath("HAZEL_CAMERA_SHUTTER_BENCHMARK").empty()) {
         constexpr int samples = 31;
-        struct FrameQuery {
-            GLuint ID = 0;
-            ~FrameQuery() { if (ID) glDeleteQueries(1, &ID); }
-        } query;
-        if (!metal) glGenQueries(1, &query.ID);
+
         for (const auto extent : {glm::uvec2(1280,720), glm::uvec2(1920,1080), glm::uvec2(3840,2160)}) {
             target->Resize(extent.x, extent.y);
             const auto shot = [&](int i, bool enabled) {
@@ -794,9 +773,9 @@ inline void HDRBloomQualification(const std::filesystem::path& output,
             std::array<SceneRenderView, 2> views;
             for (int i = -4; i < samples; ++i) {
                 for (bool enabled : {i % 2 != 0, i % 2 == 0}) {
-                    const auto result = render(shot(i, enabled), views[enabled], query.ID);
-                    GLuint64 ns = 0;
-                    if (query.ID) glGetQueryObjectui64v(query.ID, GL_QUERY_RESULT, &ns);
+                    const auto result = render(shot(i, enabled), views[enabled]);
+                    constexpr uint64_t ns = 0;
+
                     if (i >= 0)
                         std::cout << "SHUTTER_FRAME_TIMING " << extent.x << ' ' << extent.y << ' ' << enabled << ' '
                                   << i << ' ' << result->Serial << ' ' << ns << '\n';
@@ -943,7 +922,7 @@ inline void HDRBloomQualification(const std::filesystem::path& output,
             move(-16);
             render(frame, view);
             move(0);
-            return enabled ? render(frame, view, 0, ui) : render(frame, view);
+            return enabled ? render(frame, view, ui) : render(frame, view);
         };
         const auto clean = showUI(false);
         const auto composed = showUI(true);
@@ -1100,11 +1079,7 @@ inline void HDRBloomQualification(const std::filesystem::path& output,
     }
 
     if (!FileSystem::GetEnvironmentPath("HAZEL_CAMERA_DEFOCUS_BENCHMARK").empty()) {
-        struct FrameQuery {
-            GLuint ID = 0;
-            ~FrameQuery() { if (ID) glDeleteQueries(1, &ID); }
-        } query;
-        if (!metal) glGenQueries(1, &query.ID);
+
         PhysicalCamera lens;
         lens.FocalLengthMM = 85;
         lens.Aperture = 1.4f;
@@ -1146,9 +1121,9 @@ inline void HDRBloomQualification(const std::filesystem::path& output,
                 // pairs to limit queue and thermal drift in the frame delta.
                 for (bool enabled : {i % 2 != 0, i % 2 == 0}) {
                     frame.Camera.DepthOfField.Enabled = enabled;
-                    const auto result = render(frame, views[enabled], query.ID);
-                    GLuint64 ns = 0;
-                    if (query.ID) glGetQueryObjectui64v(query.ID, GL_QUERY_RESULT, &ns);
+                    const auto result = render(frame, views[enabled]);
+                    constexpr uint64_t ns = 0;
+
                     if (i >= 0)
                         std::cout << "DEFOCUS_FRAME_TIMING " << extent.x << ' ' << extent.y << ' ' << enabled << ' '
                                   << i << ' ' << result->Serial << ' ' << ns << '\n';
@@ -1408,8 +1383,13 @@ inline void HDRBloomQualification(const std::filesystem::path& output,
         const glm::uvec2 extent = hd ? glm::uvec2(1920, 1080) : glm::uvec2(3840, 2160);
         auto& backend = static_cast<MetalRendererAPI&>(RenderCommand::Backend());
         auto device = backend.Device();
-        auto layer = NS::RetainPtr(CA::MetalLayer::layer());
-        layer->setDevice(device->NativeDevice());
+        auto* surface = CA::MetalLayer::layer();
+        surface->setDevice(device->NativeDevice());
+        surface->residencySet()->requestResidency();
+        std::shared_ptr<CA::MetalLayer> layer(surface->retain(), [](CA::MetalLayer* value) {
+            value->residencySet()->endResidency();
+            value->release();
+        });
         layer->setPixelFormat(MTL::PixelFormatBGRA8Unorm);
         layer->setDrawableSize({double(extent.x), double(extent.y)});
         target->Resize(extent.x, extent.y);
@@ -1435,7 +1415,7 @@ inline void HDRBloomQualification(const std::filesystem::path& output,
                 step = "output";
                 target->EncodeOutput();
                 step = "admission";
-                device->Present(layer.get(), extent.x, extent.y, extent.x / 2, extent.y / 2, 2., true);
+                device->Present(layer, extent.x, extent.y, extent.x / 2, extent.y / 2, 2., true);
                 const auto state = observer->Snapshot();
                 std::cout << "CAMERA_ADMISSION case=" << admission << " submitted=" << state.Submitted
                           << " inFlight=" << state.InFlight
@@ -1492,7 +1472,7 @@ inline void HDRBloomQualification(const std::filesystem::path& output,
                     throw std::runtime_error("4K camera cut reused temporal history");
                 target->Unbind();
                 target->EncodeOutput();
-                device->Present(layer.get(), extent.x, extent.y, extent.x / 2, extent.y / 2, 2., true);
+                device->Present(layer, extent.x, extent.y, extent.x / 2, extent.y / 2, 2., true);
                 if (observer->Snapshot().Submitted != i + 1)
                     throw std::runtime_error("Sustained camera admission skipped a frame");
                 if (i % 3 == 2) waitForCompletion();
@@ -1520,16 +1500,6 @@ inline void HDRBloomQualification(const std::filesystem::path& output,
 #endif
 
     if (!FileSystem::GetEnvironmentPath("HAZEL_BLOOM_BENCHMARK").empty()) {
-        struct Query {
-            GLuint ID = 0;
-            ~Query() { if (ID) glDeleteQueries(1, &ID); }
-        } query;
-        if (!metal) {
-            GLint bits = 0;
-            glGetQueryiv(GL_TIME_ELAPSED, GL_QUERY_COUNTER_BITS, &bits);
-            if (!bits) throw std::runtime_error("OpenGL has no elapsed GPU query");
-            glGenQueries(1, &query.ID);
-        }
         for (const auto extent : {glm::uvec2(1280, 720), glm::uvec2(1920, 1080), glm::uvec2(3840, 2160)}) {
             target->Resize(extent.x, extent.y);
             auto frame = study(0, extent);
@@ -1542,9 +1512,9 @@ inline void HDRBloomQualification(const std::filesystem::path& output,
                 if (enabled && metal) view.BloomMetrics = std::make_shared<BloomTiming>();
                 frame.Presentation.Bloom.Enabled = enabled != 0;
                 for (int sample = -4; sample < 15; ++sample) {
-                    const auto result = render(frame, view, query.ID);
-                    GLuint64 ns = 0;
-                    if (query.ID) glGetQueryObjectui64v(query.ID, GL_QUERY_RESULT, &ns);
+                    const auto result = render(frame, view);
+                    constexpr uint64_t ns = 0;
+
                     if (sample < 0) continue;
                     if (view.BloomMetrics && !view.BloomMetrics->Valid)
                         throw std::runtime_error("Bloom GPU phase sample unavailable");
@@ -1557,33 +1527,13 @@ inline void HDRBloomQualification(const std::filesystem::path& output,
                     }
                     std::cout << '\n';
                 }
-                if (!metal && enabled) {
-                    // Apple GL 4.1 supports elapsed queries. They cannot nest
-                    // in the whole-frame elapsed query, so time passes separately.
-                    view.BloomMetrics = std::make_shared<BloomTiming>();
-                    for (int sample = -4; sample < 15; ++sample) {
-                        render(frame, view);
-                        if (sample < 0) continue;
-                        const auto& timing = *view.BloomMetrics;
-                        if (!timing.Valid)
-                            throw std::runtime_error("OpenGL bloom elapsed query unavailable");
-                        std::cout << "BLOOM_PHASES " << extent.x << ' ' << extent.y << ' ' << sample;
-                        for (auto ms : timing.Milliseconds) std::cout << ' ' << ms;
-                        std::cout << ' ' << timing.WorkingBytes << '\n';
-                    }
-                }
             }
         }
         return;
     }
 
     if (!FileSystem::GetEnvironmentPath("HAZEL_CAMERA_EXPOSURE_BENCHMARK").empty()) {
-        struct FrameQuery {
-            GLuint ID = 0;
-            ~FrameQuery() { if (ID) glDeleteQueries(1, &ID); }
-        } frameQuery;
-        if (!metal)
-            glGenQueries(1, &frameQuery.ID);
+
         // Measure only the incremental meter; use full-resolution HDR input
         // with representative scene color and a single camera pass.
         for (const auto extent : {glm::uvec2(1280, 720), glm::uvec2(1920, 1080), glm::uvec2(3840, 2160)}) {
@@ -1611,8 +1561,7 @@ inline void HDRBloomQualification(const std::filesystem::path& output,
                 }
             }
         }
-        // Time the complete scene separately. Apple GL cannot nest elapsed
-        // queries, and the production path must run without diagnostics.
+        // Time the complete scene without pass diagnostics.
         for (const auto extent : {glm::uvec2(1280, 720), glm::uvec2(1920, 1080), glm::uvec2(3840, 2160)}) {
             target->Resize(extent.x, extent.y);
             auto frame = study(0, extent);
@@ -1621,9 +1570,9 @@ inline void HDRBloomQualification(const std::filesystem::path& output,
                 SceneRenderView camera;
                 frame.Presentation.Exposure.Mode = automatic ? ExposureMode::Automatic : ExposureMode::ManualPhysical;
                 for (int sample = -4; sample < 15; ++sample) {
-                    const auto result = render(frame, camera, frameQuery.ID);
-                    GLuint64 ns = 0;
-                    if (frameQuery.ID) glGetQueryObjectui64v(frameQuery.ID, GL_QUERY_RESULT, &ns);
+                    const auto result = render(frame, camera);
+                    constexpr uint64_t ns = 0;
+
                     if (sample >= 0)
                         std::cout << "CAMERA_FRAME_TIMING " << extent.x << ' ' << extent.y << ' '
                                   << automatic << ' ' << sample << ' ' << result->Serial << ' ' << ns << '\n';
@@ -1966,7 +1915,7 @@ inline void HDRBloomQualification(const std::filesystem::path& output,
     };
     frame.Presentation.Bloom = {true, .12f, .6f};
     const auto noUI = render(frame, reference);
-    const auto withUI = render(frame, reference, 0, ui);
+    const auto withUI = render(frame, reference, ui);
     size_t changed = 0;
     for (unsigned y = 0; y < noUI->Height; ++y)
         for (unsigned x = 0; x < noUI->Width; ++x) {

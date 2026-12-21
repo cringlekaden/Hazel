@@ -1222,7 +1222,7 @@ Entities:
     SpriteRendererComponent: {"Color": [0.055, 0.083, 0.179, 1], "Source": {"Type": "Texture", "Texture": "Art/Panel.png", "TilingFactor": 1}}
     UINineSliceComponent: {"Borders": [24, 24, 24, 32], "BorderScale": 2}
   - Entity: 331
-    TagComponent: {"Tag": "Settings"}
+    TagComponent: {"Tag": "Settings title"}
     Relationship: {"Parent": 12, "Order": 2}
     TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
     UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [550, 89], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-282, -123.0]}
@@ -1292,7 +1292,7 @@ Entities:
     SpriteRendererComponent: {"Color": [0.055, 0.083, 0.179, 1], "Source": {"Type": "Texture", "Texture": "Art/Panel.png", "TilingFactor": 1}}
     UINineSliceComponent: {"Borders": [24, 24, 24, 32], "BorderScale": 2}
   - Entity: 341
-    TagComponent: {"Tag": "Controls"}
+    TagComponent: {"Tag": "Controls title"}
     Relationship: {"Parent": 13, "Order": 2}
     TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
     UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [550, 89], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-282, -160.0]}

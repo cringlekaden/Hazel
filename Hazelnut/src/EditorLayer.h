@@ -1,12 +1,16 @@
+// Modified in this fork from TheCherno/Hazel 1feb705.
 #pragma once
 #include "Authoring/UIInspectorEditing.h"
 #include "Hazel/Renderer/Scene/SceneRenderer.h"
+#include "Hazel/Renderer/Scene/PathTrace.h"
 #include <optional>
+#include <deque>
 
 #include "Hazel.h"
 #include "Hazel/Events/KeyEvent.h"
 #include "Hazel/Events/MouseEvent.h"
 #include "Panels/SceneHierarchyPanel.h"
+#include "Panels/RenderStudio.h"
 #include "Panels/ContentBrowserPanel.h"
 #include "Authoring/UIRectEditing.h"
 #include "UI/UIBindingEditor.h"
@@ -31,6 +35,9 @@ namespace Hazel {
 	{
         friend class EditorWorkflowSmoke;
         friend class AuthoringPanel;
+        friend class RenderStudio;
+        RenderStudio m_Studio;
+        bool m_CloseAfterStill=false;
 	public:
 		explicit EditorLayer(std::shared_ptr<ConsoleModel> console = {});
 		virtual ~EditorLayer();
@@ -50,6 +57,8 @@ namespace Hazel {
         void FrameSelection();
         bool NavigationBlocked() const;
         bool RouteNavigationScroll(float steps,bool focused);
+        bool CanFitRayPreview() const;
+        void LayoutViewport();
         glm::vec2 ViewportMouse() const;
         glm::vec2 ViewportFramebufferPoint(glm::vec2 logical) const;
         glm::uvec2 ViewportFramebufferExtent() const;
@@ -95,6 +104,40 @@ namespace Hazel {
 
 
         SceneRenderView m_RenderView;
+        uint64_t m_LightingRevision = 0;
+        Scope<SceneRenderView> m_ShotView;
+        SceneCameraView m_LastShot;
+        std::optional<NavigationCamera> m_BeforePilot;
+        struct PilotStart
+        {
+            glm::mat4 View{1}, World{1};
+            uint64_t Scene = 0, Lifetime = 0, Component = 0;
+        } m_PilotStart;
+        struct Inset;
+        Ref<Inset> m_Inset;
+        bool m_InsetVisible = false, m_InsetControl = false;
+        float m_PrePilotSpeed = 3;
+        void UpdateInset(Timestep dt);
+        void InsetInput();
+        void DrawInset();
+        bool ArmInsetFocus(Entity camera);
+        void RetireInset();
+        std::string m_InsetHint;
+        uint64_t m_PreviewID = 0;
+        bool m_Thirds = false, m_PickingFocus = false;
+        std::string m_ShotHint;
+        void ExitCamera();
+        void InspectCamera(uint64_t id, bool pilot);
+        bool WriteCamera(uint64_t id, float focus = 0);
+        void CameraMenu();
+        void DrawCameraGate();
+        void PickCameraFocus(glm::vec2 pixel);
+        void DrawPathView(glm::uvec2 pixels);
+        void ReleasePathView();
+        Ref<PathView> m_PathView=CreateRef<PathView>();
+        bool m_PathEnabled=false, m_PathPaused=false, m_PathActive=false;
+        int m_PathResolution=320, m_PathTarget=256, m_PathDepth=4;
+        std::string m_PathError, m_PathStatus;
         Ref<Framebuffer> m_Framebuffer;
         std::string m_ViewportMemoryError;
         Ref<Framebuffer> m_ViewportOutput, m_OutputComposition;
@@ -112,6 +155,7 @@ namespace Hazel {
         Ref<Font> m_Font;
 
 		Entity m_HoveredEntity;
+        uint64_t m_PickingScene = 0, m_PickingEpoch = 0;
 
 
 		NavigationCamera m_NavigationCamera;
@@ -120,6 +164,17 @@ namespace Hazel {
 
 		bool m_ViewportFocused = false, m_ViewportHovered = false;
 		bool m_PresentationViewport = false;
+        ViewportRayRequest m_RayRequest;
+        std::deque<Ref<ViewportRayFrame>> m_RayFrames;
+        Ref<ViewportRayFrame> m_DisplayedRays, m_RaySample;
+        double m_NextRaySample=0;
+        void ResetRayEvidence();
+        void BeginViewportRays(glm::uvec2 extent);
+        void RayMenu();
+        bool m_RayPreview = false;
+        // Zero keeps the docked viewport's ordinary gate and native display density.
+        glm::uvec2 m_RayExtent{}, m_FittedExtent{};
+        glm::vec2 m_ViewportPanelSize{}, m_ViewportPanelOrigin{};
         glm::vec2 m_ViewportImageSize{}, m_ViewportImageOrigin{};
         glm::vec2 m_ViewportSize = { 0.0f, 0.0f };
         glm::vec2 m_ViewportPixelScale{1.0f};
@@ -145,8 +200,13 @@ namespace Hazel {
         bool m_ShowGrid = true, m_ObjectIcons = true, m_SelectionDetails = true, m_GameView = false;
         float m_CameraSpeed = 3;
         int m_ViewportPage = 0;
+        int m_CameraGuide = 0;
         void ViewportMenu();
         void DrawObjectIcons();
+        uint32_t m_LightGrip = 0;
+        void CancelLightGrip();
+        bool DrawLightGizmos();
+        bool DrawRectLight();
         void ViewportStatus(ImVec2 at, float width);
         ImVec2 m_ToolbarMin{}, m_ToolbarMax{};
         bool m_ShowPhysicsColliders = false;

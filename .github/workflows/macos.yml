@@ -1,7 +1,7 @@
 name: macOS ARM64 CI
 on:
   push:
-    branches: [master, feature/3d-foundations]
+    branches: [master]
   pull_request:
   workflow_dispatch:
     inputs:

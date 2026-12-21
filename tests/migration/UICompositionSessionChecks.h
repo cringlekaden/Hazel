@@ -32,21 +32,21 @@ static void UICompositionSessionChecks(const Ref<Project> &project)
         else
             sample.Keys[Key::Enter] = true;
         route();
-        scene->OnUpdateRuntime(.016f);
+        RunNativeSceneTick(scene, .016f);
         sample.Keys.fill(false);
         sample.Pad.Buttons.fill(false);
         route();
         route();
-        scene->OnUpdateRuntime(.016f);
+        RunNativeSceneTick(scene, .016f);
         Check(owner->GetFieldValue<int>("Events") == 1 && owner->GetFieldValue<uint64_t>("Selected") == 211 &&
                   scene->GetUISelection(200) == 211 && !scene->GetUISnapshot().Find(220)->LayoutResolved,
               "Managed tab activation delivery or page gating failed");
         Check(scene->EnsureUIVisible(232, 231, true), "Managed page reveal failed");
         owner->SetFieldValue<uint64_t>("Requested", 210);
-        scene->OnUpdateRuntime(.016f);
+        RunNativeSceneTick(scene, .016f);
         route();
         route();
-        scene->OnUpdateRuntime(0);
+        RunNativeSceneTick(scene, 0);
         Check(scene->GetUISelection(200) == 210 && owner->GetFieldValue<int>("Events") == 1 &&
                   scene->GetUIDiagnostics().Focus == 221,
               "Managed silent deferred selection/focus emitted an event or failed");

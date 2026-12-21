@@ -36,7 +36,7 @@ bool Failed(ToolOutcome state)
 } // namespace
 bool ConsoleFilter::Matches(const ConsoleEntry &entry) const
 {
-    return (Severities & (1u << entry.Level)) && (Sources & (1u << static_cast<unsigned>(entry.Source))) &&
+    return (Diagnostics || !entry.Diagnostic) && (Severities & (1u << entry.Level)) && (Sources & (1u << static_cast<unsigned>(entry.Source))) &&
            (!Operation || entry.Operation == Operation) &&
            (Search.empty() || Lower(entry.Message).find(Lower(Search)) != std::string::npos);
 }
@@ -58,10 +58,12 @@ void ConsoleModel::Receive(const LogRecord &record)
         source = ConsoleSource::Managed;
     if (record.Origin == "Authoring")
         source = ConsoleSource::Authoring;
-    Append(source, record.Level, record.Message, 0, record.Time, record.Truncated);
+    Append(source, record.Level, record.Message, 0, record.Time, record.Truncated,
+           record.Origin == "LoadingTime" && record.Level == spdlog::level::info);
 }
 void ConsoleModel::Append(ConsoleSource source, spdlog::level::level_enum level, std::string text,
-                          uint64_t operation, std::chrono::system_clock::time_point time, bool truncated)
+                          uint64_t operation, std::chrono::system_clock::time_point time, bool truncated,
+                          bool diagnostic)
 {
     text = Bounded(std::move(text), m_Limits.MessageBytes, &truncated);
     std::lock_guard<std::mutex> lock(m_Mutex);
@@ -75,6 +77,9 @@ void ConsoleModel::Append(ConsoleSource source, spdlog::level::level_enum level,
         source,
         std::move(text),
         std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - m_Epoch)};
+    entry.Context = m_Context.load();
+    entry.Truncated = truncated;
+    entry.Diagnostic = diagnostic;
     if (truncated)
         ++m_Truncated;
     if (level >= spdlog::level::err)
@@ -149,15 +154,16 @@ std::vector<const ConsoleEntry *> ConsoleModel::Filtered(const ConsoleFilter &fi
 std::string ConsoleModel::Copy(const ConsoleFilter &filter, const std::vector<uint64_t> &selected) const
 {
     std::string text;
+    auto ids = selected;
+    std::sort(ids.begin(), ids.end());
     for (const auto &entry : m_Retained)
-        if (filter.Matches(entry) && (selected.empty() || std::find(selected.begin(), selected.end(),
-                                                                    entry.Sequence) != selected.end()))
+        if ((ids.empty() || std::binary_search(ids.begin(), ids.end(), entry.Sequence)) && filter.Matches(entry))
         {
             text += "[" + Timestamp(entry.Time, true) + "] [" + SourceName(entry.Source) + "] [" +
                     std::string(spdlog::level::to_string_view(entry.Level).data()) + "]";
             if (entry.Operation)
                 text += " [operation " + std::to_string(entry.Operation) + "]";
-            text += " [+" + std::to_string(entry.Elapsed.count()) + " ms] " + entry.Message + "\n";
+            text += " [#" + std::to_string(entry.Sequence) + "] [+" + std::to_string(entry.Elapsed.count()) + " ms] " + entry.Message + "\n";
         }
     return text;
 }
@@ -229,7 +235,7 @@ void ConsoleModel::SetPython(uint64_t id, std::string executable, std::string so
         }
 }
 void ConsoleModel::Finish(uint64_t id, ToolOutcome outcome, int code, const std::string &diagnostic,
-                          std::string artifact)
+                          std::string artifact, bool activationFailed)
 {
     // Compiler failures commonly arrive at the end. Copy only the bounded tail,
     // not the complete process report, on the main thread.
@@ -255,14 +261,33 @@ void ConsoleModel::Finish(uint64_t id, ToolOutcome outcome, int code, const std:
             op.Elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
                 std::chrono::steady_clock::now() - op.ClockStart);
             op.Diagnostic = std::move(bounded);
-            if (!artifact.empty())
-                op.Artifact = std::move(artifact);
-            op.Stage = OutcomeName(outcome);
+            op.Artifact = std::move(artifact);
+            op.ActivationFailed = activationFailed;
+            op.Stage = activationFailed ? "Build finished · activation failed" : OutcomeName(outcome);
             if (Failed(outcome))
                 m_LatestFailure = op;
             ++m_Revision;
             return;
         }
+}
+void ConsoleModel::MarkResolved(uint64_t previous, uint64_t success)
+{
+    if (!previous || success <= previous) return;
+    std::lock_guard<std::mutex> lock(m_Mutex);
+    const auto retry = std::find_if(m_Operations.begin(), m_Operations.end(),
+                                    [success](const auto& op) { return op.ID == success; });
+    if (retry == m_Operations.end() || retry->Outcome != ToolOutcome::Succeeded) return;
+    // The issue owner matched the specific repair target. The independent pin
+    // can outlive the result deque, and dismissal must never recreate it.
+    const auto mark = [&](ConsoleOperation& op) {
+        if (op.ID == previous && !op.ResolvedBy && op.Generation == retry->Generation &&
+            op.Project == retry->Project && (op.Outcome == ToolOutcome::Failed || op.Outcome == ToolOutcome::TimedOut)) {
+            op.ResolvedBy = success;
+            ++m_Revision;
+        }
+    };
+    for (auto& op : m_Operations) mark(op);
+    if (m_LatestFailure) mark(*m_LatestFailure);
 }
 std::vector<ConsoleOperation> ConsoleModel::Operations() const
 {
@@ -296,7 +321,7 @@ std::string ConsoleModel::Status(uint64_t generation) const
     if (m_Operations.empty() || m_Operations.back().Generation != generation)
         return {};
     const auto &op = m_Operations.back();
-    return op.Label + ": " + (op.Outcome == ToolOutcome::Running ? op.Stage : OutcomeName(op.Outcome));
+    return op.Label + ": " + (op.Outcome == ToolOutcome::Running || op.ActivationFailed ? op.Stage : OutcomeName(op.Outcome));
 }
 const char *ConsoleModel::SourceName(ConsoleSource source)
 {

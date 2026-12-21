@@ -73,8 +73,9 @@ namespace Hazel {
         config.AuthoringVersion = 1;
         const auto descriptor = staging / (r.Identifier + ".hproj");
         FileSystem::WriteNewFile(descriptor, ProjectSerializer(project).SerializeText());
-        FileSystem::WriteNewFile(staging / "Assets/Scenes/Start.hazel",
-                                 SceneDefaults::CreateDocument(r.Name, config.SceneDefaults));
+        const auto scene = SceneDefaults::CreateDocument(r.Name, config.SceneDefaults);
+        FileDocument::Admit(scene.size());
+        FileSystem::WriteNewFile(staging / "Assets/Scenes/Start.hazel", scene);
         auto build = FileDocument::Read(r.Templates / "HazelScripts.csproj");
         const std::string token = "@IDENTIFIER@";
         for (size_t at = 0; (at = build.find(token, at)) != std::string::npos;

@@ -100,7 +100,7 @@ inline void SpotShadowQualification(const std::filesystem::path& output,
     spec.Width = 321;
     spec.Height = 239;
     spec.Attachments = {FramebufferTextureFormat::RGBA32F, FramebufferTextureFormat::RED_INTEGER,
-        metal ? FramebufferTextureFormat::DEPTH32F : FramebufferTextureFormat::Depth};
+        FramebufferTextureFormat::DEPTH32F};
     auto target = Framebuffer::Create(spec);
     SceneRenderView view;
     SceneSubmission frame;
@@ -139,8 +139,7 @@ inline void SpotShadowQualification(const std::filesystem::path& output,
         frame.Debug = debug;
         frame.LinearLightingInspection = debug != SurfaceView::Shaded;
         target->Bind();
-        if (metal) target->Clear({0, 0, 0, 1});
-        else { RenderCommand::SetClearColor({0, 0, 0, 1}); RenderCommand::Clear(); }
+        target->Clear({0, 0, 0, 1});
         target->ClearAttachment(1, -1);
         frame.LocalMetrics->Valid = false;
         SceneRenderer::Render(frame, view, target, [] {}, [] {});
@@ -352,7 +351,7 @@ inline void SpotShadowQualification(const std::filesystem::path& output,
             view.Temporal.Submitted->load() && view.Temporal.Phase == (phase == 1 ? 2u : 1u),
             "Spot AO/TAA composition or history reuse/reset failed");
         if (phase == 3)
-            SpotCheck(!(metal ? view.SpotShadowDepth : view.SharedShadowDepth),
+            SpotCheck(!(view.SpotShadowDepth),
                 "Disabled spot atlas retained by view");
         save(("motion-" + std::to_string(phase)).c_str(), moved);
     }
@@ -384,13 +383,13 @@ inline void SpotShadowQualification(const std::filesystem::path& output,
         frame.Presentation.AmbientOcclusion.Enabled = false;
     }
     // Both shadow types contribute in one consumer, with separate Metal
-    // attachments and regions in the shared OpenGL attachment.
+    // attachments.
     frame.Presentation.Shadows.Enabled = true;
     frame.Presentation.Shadows.Distance = 20;
     frame.Presentation.Shadows.Resolution = 256;
     frame.Light = SubmittedDirectional{glm::normalize(glm::vec3(.5f, -.4f, 1)), glm::vec3(.25f)};
     const auto combined = render(SurfaceView::Shaded);
-    SpotCheck(metal ? bool(view.SpotShadowDepth && view.ShadowDepth) : bool(view.SharedShadowDepth),
+    SpotCheck(bool(view.SpotShadowDepth && view.ShadowDepth),
         "Spot and directional shadow storage did not coexist");
     if (metal) SpotCheck(frame.LocalMetrics->Valid && frame.LocalMetrics->SpotShadowMilliseconds > 0 &&
         frame.LocalMetrics->ShadowMilliseconds > 0, "Combined GPU shadow timing failed");

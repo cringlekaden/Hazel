@@ -137,7 +137,8 @@ bool AssetPicker(const char *key, const char *label, std::filesystem::path &valu
                 }
             if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
             ImGui::InputTextWithHint("##filter", "Search names or paths", &state.Search);
-            if (ImGui::Selectable(empty, value.empty()))
+            // A mesh slot has its own explicit Restore inheritance action.
+            if (!materialPicker && ImGui::Selectable(empty, value.empty()))
             {
                 value.clear();
                 changed = true;
@@ -158,13 +159,19 @@ bool AssetPicker(const char *key, const char *label, std::filesystem::path &valu
                     if (illustrated && ImGui::IsItemVisible())
                     {
                         const auto* end = choice.Label.c_str() + choice.Label.find(" — ");
-                        const auto preview = MaterialPreview::Request(assets,choice.Path,1);
+                        const auto preview = MaterialPreview::Request(assets,choice.Path,
+                            choice.Path == value || ImGui::IsItemFocused() ? 2 : 1);
                         auto* draw = ImGui::GetWindowDrawList();
                         if (preview.Image.Handle)
                             draw->AddImage(ImGuiLayer::Texture(preview.Image),origin,{origin.x+side,origin.y+side},
                                            {0,preview.Image.FlipY?1.f:0.f},{1,preview.Image.FlipY?0.f:1.f});
                         else draw->AddText(origin,ImGui::GetColorU32(ImGuiCol_TextDisabled),
+                                           preview.Status == MaterialPreview::OnSelection ? "Select" :
                                            preview.Status == "Loading" ? "..." : "!");
+                        if (preview.DirectLights && ImGui::IsItemHovered())
+                            ImGui::SetTooltip("Studio unavailable · Direct lights");
+                        if (preview.Status == MaterialPreview::OnSelection && ImGui::IsItemHovered())
+                            ImGui::SetTooltip("%s", MaterialPreview::OnSelection);
                         draw->AddText({origin.x+side+8,origin.y+2},ImGui::GetColorU32(ImGuiCol_Text),choice.Label.c_str(),end);
                         draw->AddText({origin.x+side+8,origin.y+ImGui::GetTextLineHeight()+4},
                                       ImGui::GetColorU32(ImGuiCol_TextDisabled),choice.Path.generic_u8string().c_str());

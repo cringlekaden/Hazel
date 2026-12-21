@@ -90,9 +90,10 @@ void MetalDevice::PrepareExposure(const std::shared_ptr<MetalRenderer2DFrame>& f
         arguments->setAddress(uniform->gpuAddress(), 0);
     }
     const auto bind = [&](size_t pass, MTL::Texture* first, MTL::Texture* second, MTL::Texture* output) {
-        exposure.Arguments[pass]->setTexture(first->gpuResourceID(), 0);
-        exposure.Arguments[pass]->setTexture(second->gpuResourceID(), 1);
-        exposure.Arguments[pass]->setTexture(output->gpuResourceID(), 2);
+        const auto& step = frame->CameraProgram->Steps[pass];
+        exposure.Arguments[pass]->setTexture(step.Binding(0,first), 0);
+        exposure.Arguments[pass]->setTexture(step.Binding(1,second), 1);
+        exposure.Arguments[pass]->setTexture(step.Binding(2,output), 2);
     };
     bind(0, world->Targets[0].get(), world->Targets[2].get(), exposure.Histogram->Targets[0].get());
     bind(1, exposure.Histogram->Targets[0].get(), exposure.Previous->Targets[0].get(), exposure.Current->Targets[0].get());
@@ -113,10 +114,13 @@ void MetalDevice::EncodeExposure(const std::shared_ptr<MetalRenderer2DFrame>& fr
     compute->barrierAfterQueueStages(MTL::StageAll, MTL::StageDispatch, MTL4::VisibilityOptionDevice);
     auto* counters = frame->ExposureMeter->Counters.get();
     if (counters) compute->writeTimestamp(MTL4::TimestampGranularityPrecise, counters, 0);
-    for (size_t pass = 0; pass < 2; ++pass) {
+    const auto& camera = *frame->CameraProgram;
+    for (size_t i=0; i<camera.ShutterStart; ++i) {
+        const auto& step = camera.Steps[i];
+        const auto pass = step.Index;
         compute->setComputePipelineState(m_ExposurePipelines->State[pass].get());
         compute->setArgumentTable(frame->ExposureMeter->Arguments[pass].get());
-        compute->dispatchThreadgroups({pass == 0 ? 72u : 1u, 1, 1}, {128, 1, 1});
+        compute->dispatchThreadgroups({step.Groups, 1, 1}, {128, 1, 1});
         compute->barrierAfterEncoderStages(MTL::StageDispatch, MTL::StageDispatch, MTL4::VisibilityOptionDevice);
     }
     if (counters) compute->writeTimestamp(MTL4::TimestampGranularityPrecise, counters, 1);

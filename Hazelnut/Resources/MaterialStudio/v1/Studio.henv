@@ -1,0 +1,14 @@
+Environment:
+  Version: 1
+  Name: Hazelnut Material Studio
+  Notice: Analytic studio illumination generated for material previews
+  Source:
+    Kind: RadianceHDR
+    Image: Studio.hdr
+    Interpretation: LinearRec709D65TopDown
+  Preparation:
+    Recipe: Hazel.IBL_v1.GGX-correlated-single.r045.E-pi.AB-NoV-r.cube-top
+    Background: 64
+    Specular: 64
+    Irradiance: 16
+    Samples: 1024

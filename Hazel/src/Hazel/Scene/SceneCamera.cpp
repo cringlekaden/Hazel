@@ -1,3 +1,4 @@
+// Modified in this fork from TheCherno/Hazel 1feb705.
 #include "hzpch.h"
 #include "SceneCamera.h"
 #include "Hazel/Renderer/Cameras/PerspectiveProjection.h"

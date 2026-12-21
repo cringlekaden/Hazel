@@ -1,0 +1,33 @@
+PrefabVersion: 3
+PrefabRoot: 13269922989029071308
+SceneVersion: 3
+Scene: Imported model
+Presentation:
+  Mode: DisplayReferred
+  Background: [0.0100228256, 0.0100228256, 0.0100228256, 1]
+Entities:
+  - Entity: 13269922989029071308
+    Relationship:
+      Parent: 0
+      Order: 0
+    TagComponent:
+      Tag: Imported model
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+  - Entity: 5230996757046703142
+    Relationship:
+      Parent: 13269922989029071308
+      Order: 0
+    TagComponent:
+      Tag: Pane
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    MeshRendererComponent:
+      Version: 1
+      Mesh: Reference/Optics_v2/Pane/meshes/a3c7022ee8061d45.hmesh
+      Materials:
+        []

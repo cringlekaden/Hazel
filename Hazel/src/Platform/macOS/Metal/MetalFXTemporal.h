@@ -8,6 +8,9 @@ namespace Hazel {
 // The view owns one ordered history. A packet retains the scaler until retirement.
 struct MetalFramebufferAttachments;
 struct MetalFXTemporal {
+    MetalFXTemporal(unsigned width, unsigned height) : InputWidth(width), InputHeight(height) {}
+    // The native descriptor fixes both the content extent and motion scale.
+    const unsigned InputWidth, InputHeight;
     std::shared_ptr<const MetalFramebufferAttachments> Attachment;
     std::weak_ptr<std::atomic<bool>> LastSubmitted;
     virtual ~MetalFXTemporal() = default;

@@ -1,3 +1,4 @@
+// Modified in this fork from TheCherno/Hazel 1feb705.
 #include "hzpch.h"
 #include "Hazel/Animation/SkeletalGraph.h"
 #include "Hazel/Core/Application.h"
@@ -463,6 +464,25 @@ namespace Hazel {
         HZ_CORE_ASSERT(entity);
         entity.GetComponent<CameraComponent>().Camera.SetOrthographicSize(size);
     }
+    static bool CameraComponent_Activate(uint64_t entityID, float seconds)
+    {
+        auto* scene = ScriptEngine::GetSceneContext();
+        return scene && scene->SwitchCamera(entityID, seconds);
+    }
+    static void CameraComponent_Flare(uint64_t entityID, float strength, bool soft)
+    {
+        auto entity = ScriptEngine::GetSceneContext()->GetEntityByUUID(entityID);
+        if (!entity || !entity.HasComponent<CameraComponent>() || !(strength >= 0 && strength <= 1))
+            throw std::invalid_argument("Set flare on a camera with a strength from zero to one");
+        auto& lens = entity.GetComponent<CameraComponent>().LensEffects;
+        lens.FlareStrength = strength;
+        lens.Style = soft ? FlareStyle::Soft : FlareStyle::Classic;
+    }
+    static bool Input_CapturePointer(bool capture)
+    {
+        auto* session = ScriptEngine::GetRuntimeSession();
+        return session && session->CaptureGameplayPointer(capture);
+    }
     static float CameraComponent_GetAspectRatio(uint64_t entityID) {
         auto entity = ScriptEngine::GetSceneContext()->GetEntityByUUID(entityID);
         HZ_CORE_ASSERT(entity);
@@ -649,6 +669,48 @@ namespace Hazel {
                 if (!std::isfinite(lineSpacing))
                     throw ArgumentError("lineSpacing", "Text spacing must be finite");
                 tc.LineSpacing = lineSpacing;
+    }
+
+    static Scene& DaylightScene(bool requireClock) {
+        auto* scene=ScriptEngine::GetSceneContext();
+        if (!scene || !scene->Presentation().Daylight.Linked)
+            throw std::logic_error("Daylight controls require a linked runtime scene");
+        if (requireClock && scene->Presentation().Daylight.Manual)
+            throw std::logic_error("Solar time requires local solar time mode");
+        return *scene;
+    }
+
+    static double Scene_SolarTime(double value,bool write) {
+        auto& scene=DaylightScene(true);
+        if (write) {
+            try { scene.SetSolarTime(value); }
+            catch (const std::invalid_argument& error) { throw ArgumentError("value",error.what()); }
+        }
+        return scene.SolarTime();
+    }
+
+    static bool Scene_DaylightPaused(bool value,bool write) {
+        auto& scene=DaylightScene(true);
+        if (write) scene.SetDaylightPlaying(!value);
+        return !scene.DaylightPlaying();
+    }
+
+    static float Scene_DaylightRate(float value,bool write) {
+        auto& scene=DaylightScene(true);
+        if (write) {
+            try { scene.SetDaylightRate(value); }
+            catch (const std::invalid_argument& error) { throw ArgumentError("value",error.what()); }
+        }
+        return scene.DaylightRate();
+    }
+
+    static float Scene_DaylightHaze(float value,bool write) {
+        auto& scene=DaylightScene(false);
+        if (write) {
+            try { scene.SetDaylightHaze(value); }
+            catch (const std::invalid_argument& error) { throw ArgumentError("value",error.what()); }
+        }
+        return scene.DaylightHaze();
     }
 
     static void Scene_LoadScene(StringInput path) {
@@ -1204,7 +1266,7 @@ namespace Hazel {
         *forward = {0, 0, -1};
         *right = {1, 0, 0};
         auto* scene = ScriptEngine::GetSceneContext();
-        auto camera = scene ? scene->GetPrimaryCameraEntity() : Entity{};
+        auto camera = scene ? scene->GetActiveCameraEntity() : Entity{};
         if (!camera) return false;
         const auto world = scene->GetWorldTransform(camera);
         const glm::vec3 projected(-world[2].x, 0, -world[2].z);
@@ -1334,6 +1396,9 @@ namespace Hazel {
         HZ_ADD_INTERNAL_CALL(CameraComponent_GetOrthographicSize);
         HZ_ADD_INTERNAL_CALL(CameraComponent_SetOrthographicSize);
         HZ_ADD_INTERNAL_CALL(CameraComponent_GetAspectRatio);
+        HZ_ADD_INTERNAL_CALL(CameraComponent_Activate);
+        HZ_ADD_INTERNAL_CALL(CameraComponent_Flare);
+        HZ_ADD_INTERNAL_CALL(Input_CapturePointer);
 		HZ_ADD_INTERNAL_CALL(Rigidbody2DComponent_GetType);
 		HZ_ADD_INTERNAL_CALL(Rigidbody2DComponent_SetType);
 
@@ -1356,6 +1421,10 @@ namespace Hazel {
         HZ_ADD_INTERNAL_CALL(Input_IsMouseButtonDown);
         HZ_ADD_INTERNAL_CALL(Input_GetMousePosition);
         HZ_ADD_INTERNAL_CALL(Input_GetMouseWorldPosition);
+        HZ_ADD_INTERNAL_CALL(Scene_SolarTime);
+        HZ_ADD_INTERNAL_CALL(Scene_DaylightPaused);
+        HZ_ADD_INTERNAL_CALL(Scene_DaylightRate);
+        HZ_ADD_INTERNAL_CALL(Scene_DaylightHaze);
         HZ_ADD_INTERNAL_CALL(Scene_LoadScene);
 #undef HZ_ADD_INTERNAL_CALL
         core.UploadInternalCalls();

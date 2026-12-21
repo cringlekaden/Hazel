@@ -1,3 +1,4 @@
+// Modified in this fork from TheCherno/Hazel 1feb705.
 using System;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -223,6 +224,9 @@ namespace Hazel
         private static delegate* unmanaged[Cdecl]<ulong, float, NativeError*,
             void> s_CameraComponent_SetOrthographicSize;
         private static delegate* unmanaged[Cdecl]<ulong, NativeError*, float> s_CameraComponent_GetAspectRatio;
+        private static delegate* unmanaged[Cdecl]<ulong, float, NativeError*, byte> s_CameraComponent_Activate;
+        private static delegate* unmanaged[Cdecl]<ulong, float, byte, NativeError*, void> s_CameraComponent_Flare;
+        private static delegate* unmanaged[Cdecl]<byte, NativeError*, byte> s_Input_CapturePointer;
         private static delegate* unmanaged[Cdecl]<ulong, Vector2*, Vector2*, byte, NativeError*,
             void> s_Rigidbody2DComponent_ApplyLinearImpulse;
         private static delegate* unmanaged[Cdecl]<ulong, Vector2*, NativeError*,
@@ -251,6 +255,10 @@ namespace Hazel
         private static delegate* unmanaged[Cdecl]<ushort, NativeError*, byte> s_Input_IsKeyDown;
         private static delegate* unmanaged[Cdecl]<ushort, NativeError*, byte> s_Input_IsMouseButtonDown;
         private static delegate* unmanaged[Cdecl]<Vector2*, NativeError*, byte> s_Input_GetMouseWorldPosition;
+        private static delegate* unmanaged[Cdecl]<double, byte, NativeError*, double> s_Scene_SolarTime;
+        private static delegate* unmanaged[Cdecl]<byte, byte, NativeError*, byte> s_Scene_DaylightPaused;
+        private static delegate* unmanaged[Cdecl]<float, byte, NativeError*, float> s_Scene_DaylightRate;
+        private static delegate* unmanaged[Cdecl]<float, byte, NativeError*, float> s_Scene_DaylightHaze;
         private static delegate* unmanaged[Cdecl]<StringInput, NativeError*, void> s_Scene_LoadScene;
 #pragma warning restore CS0649
 
@@ -1241,6 +1249,29 @@ namespace Hazel
             error.ThrowIfSet();
         }
 
+        internal static bool CameraComponent_Activate(ulong id, float seconds)
+        {
+            NativeError error = new();
+            var result = s_CameraComponent_Activate(id, seconds, &error);
+            error.ThrowIfSet();
+            return result != 0;
+        }
+
+        internal static void CameraComponent_Flare(ulong id, float strength, bool soft)
+        {
+            NativeError error = new();
+            s_CameraComponent_Flare(id, strength, soft ? (byte)1 : (byte)0, &error);
+            error.ThrowIfSet();
+        }
+
+        internal static bool Input_CapturePointer(bool capture)
+        {
+            NativeError error = new();
+            var result = s_Input_CapturePointer(capture ? (byte)1 : (byte)0, &error);
+            error.ThrowIfSet();
+            return result != 0;
+        }
+
         internal static float CameraComponent_GetAspectRatio(ulong entityID)
         {
             NativeError error = new();
@@ -1458,6 +1489,38 @@ namespace Hazel
                 result = s_Input_GetMouseWorldPosition(positionData, &error);
             error.ThrowIfSet();
             return result != 0;
+        }
+
+        internal static double Scene_SolarTime(double value, bool write)
+        {
+            NativeError error = new();
+            var result = s_Scene_SolarTime(value, write ? (byte)1 : (byte)0, &error);
+            error.ThrowIfSet();
+            return result;
+        }
+
+        internal static bool Scene_DaylightPaused(bool value, bool write)
+        {
+            NativeError error = new();
+            var result = s_Scene_DaylightPaused(value ? (byte)1 : (byte)0, write ? (byte)1 : (byte)0, &error);
+            error.ThrowIfSet();
+            return result != 0;
+        }
+
+        internal static float Scene_DaylightRate(float value, bool write)
+        {
+            NativeError error = new();
+            var result = s_Scene_DaylightRate(value, write ? (byte)1 : (byte)0, &error);
+            error.ThrowIfSet();
+            return result;
+        }
+
+        internal static float Scene_DaylightHaze(float value, bool write)
+        {
+            NativeError error = new();
+            var result = s_Scene_DaylightHaze(value, write ? (byte)1 : (byte)0, &error);
+            error.ThrowIfSet();
+            return result;
         }
 
         internal static void Scene_LoadScene(string assetPath)

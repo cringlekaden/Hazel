@@ -44,3 +44,12 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+The Content Browser uses two standalone icons from the same Lucide package.
+Both use white strokes on transparency at 512 × 512 pixels. Their original SVG
+paths and stroke widths are unchanged. The license texts above apply.
+
+ContentBrowser/DirectoryIcon.png from icons/folder.svg
+SVG SHA-256 d2708a4727b3d2e5640bce703b3362994e482a3080bbcbca7940efe0b88b7167
+ContentBrowser/FileIcon.png from icons/file.svg
+SVG SHA-256 47e1272ef82f8788bf548e8cbf168eeda0da9122993584198fdb40c98e131080

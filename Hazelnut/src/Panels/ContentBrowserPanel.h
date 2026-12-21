@@ -1,3 +1,4 @@
+// Modified in this fork from TheCherno/Hazel 1feb705.
 #pragma once
 
 #include "Hazel/Renderer/Resources/Texture.h"
@@ -55,6 +56,7 @@ class ContentBrowserPanel
         bool NeedsImport = false;
         bool NeedsLighting = false;
         std::filesystem::path Manifest{};
+        std::filesystem::path ImportOwner{};
         std::filesystem::path MissingSource{};
     };
     struct Result

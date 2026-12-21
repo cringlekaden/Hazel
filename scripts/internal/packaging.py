@@ -1,5 +1,4 @@
 """Relocatable Release distributions and descriptor-based project validation."""
-from contextlib import contextmanager
 import hashlib
 import json
 import os
@@ -26,13 +25,17 @@ def load_project(path, configuration=None):
     try:
         text = descriptor.read_text(encoding='utf-8')
         data = yaml.safe_load(text)
+        # Match yaml-cpp and the upgrade reviewer for project identity. Values
+        # such as On and 001 are names, even without quotes in a saved project.
+        if isinstance(data, dict) and isinstance(data.get('Project'), dict):
+            original = yaml.load(text, Loader=yaml.BaseLoader)['Project']
+            for key in ('Name', 'ScriptProject', 'SaveNamespace', 'Application'):
+                if key in original:
+                    data['Project'][key] = original[key]
     except yaml.YAMLError as error: raise RuntimeError('Cannot parse project ' + str(descriptor) + ': ' + str(error)) from error
     config = data.get('Project') if isinstance(data, dict) else None
     if not isinstance(config, dict) or any(not isinstance(config.get(k), str) or not config[k] for k in ('Name', 'StartScene', 'AssetDirectory', 'ScriptModulePath')):
         raise RuntimeError('Project requires Name, StartScene, AssetDirectory and ScriptModulePath')
-    if 'Application' in config:
-        # yaml-cpp treats these as strings, including display names like "On" or "2026".
-        config['Application'] = yaml.load(text, Loader=yaml.BaseLoader)['Project']['Application']
     assets = resolve_owned(descriptor.parent, config['AssetDirectory'])
     if not assets.is_dir(): raise RuntimeError('Missing asset root: ' + str(assets))
     for key in ('StartScene', 'ScriptModulePath'):
@@ -46,6 +49,16 @@ def load_project(path, configuration=None):
     return descriptor, config, assets
 
 
+def validate_export_renderer(config):
+    rendering = config.get('Rendering', {})
+    if not isinstance(rendering, dict):
+        raise RuntimeError('Project Rendering must be a mapping')
+    if rendering.get('Backend', 'Automatic') not in ('Automatic', 'Metal', 'OpenGL'):
+        raise RuntimeError('Unsupported Rendering Backend. Choose Automatic or Metal.')
+    if rendering.get('Backend') == 'OpenGL' or rendering.get('ShaderLoading') == 'GLSLCompatibility':
+        raise RuntimeError('This project requests retired OpenGL rendering. In Hazelnut, choose Project Settings → Migrate to Automatic, then Save before exporting.')
+
+
 def resolve_owned(root, reference, exists=True):
     reference = reference.replace('\\', '/')
     path = Path(reference)
@@ -57,8 +70,12 @@ def resolve_owned(root, reference, exists=True):
     return resolved
 
 
-def validate_project(descriptor, config, assets, include_import_sources=True):
-    files, required_scripts = project_inventory(assets, include_import_sources, descriptor)
+def validate_project(descriptor, config, assets, include_import_sources=True, *, exact_game=False):
+    validate_export_renderer(config)
+    if exact_game:
+        files, required_scripts = audit_inventory(assets, sorted(p for p in assets.rglob('*') if p.is_file()), descriptor)
+    else:
+        files, required_scripts = project_inventory(assets, include_import_sources, descriptor)
     included = {file.resolve() for file in files}
     module = resolve_owned(assets, config['ScriptModulePath'], exists=False)
     module_present = module.is_file()
@@ -88,7 +105,8 @@ def validate_project(descriptor, config, assets, include_import_sources=True):
             raise RuntimeError('Portable assembly paths cannot contain line breaks')
         inventory.write_text(''.join(str(file)+'\n' for file in assembly_files), encoding='utf-8')
         result = metadata_audit('Release', core, module if module_present else '-', inventory,
-                                framework(runtime), scripts/'Coral.Managed.dll')
+                                framework(runtime), scripts/'Coral.Managed.dll',
+                                *(['--require-reachable'] if exact_game else []))
     if result.returncode: raise RuntimeError(result.stderr.strip() or 'Managed dependency audit failed')
     known = {line.removeprefix('SCRIPT ') for line in result.stdout.splitlines() if line.startswith('SCRIPT ')}
     for name in sorted(required_scripts):
@@ -145,11 +163,11 @@ def validate_engine_fonts(resources):
     print(result.stdout,end='')
 
 
-# The dynamic loader, libc and the graphics-driver dispatch remain OS supplied.
+# The dynamic loader and C runtime remain OS supplied.
 # Everything else in the linked dependency closure is copied and accounted for.
 LINUX_SYSTEM = {'libc.so.6', 'libm.so.6', 'libdl.so.2', 'libpthread.so.0', 'librt.so.1',
-                'ld-linux-x86-64.so.2', 'libresolv.so.2', 'libutil.so.1', 'libanl.so.1', 'libGL.so.1', 'libGLX.so.0', 'libGLdispatch.so.0'}
-WINDOWS_SYSTEM = {name.lower() + '.dll' for name in ('KERNEL32', 'USER32', 'GDI32', 'ADVAPI32', 'WINMM', 'WS2_32', 'BCRYPT', 'CRYPT32', 'OLE32', 'OLEAUT32', 'SHELL32', 'PSAPI', 'VERSION', 'COMBASE', 'SHLWAPI', 'COMDLG32', 'RPCRT4', 'UCRTBASE', 'NTDLL', 'SECUR32', 'IMM32', 'SETUPAPI', 'MSWSOCK', 'IPHLPAPI', 'WINHTTP', 'NORMALIZ', 'OPENGL32', 'DWMAPI', 'USERENV', 'MSCOREE', 'SSPICLI')}
+                'ld-linux-x86-64.so.2', 'libresolv.so.2', 'libutil.so.1', 'libanl.so.1'}
+WINDOWS_SYSTEM = {name.lower() + '.dll' for name in ('KERNEL32', 'USER32', 'GDI32', 'ADVAPI32', 'WINMM', 'WS2_32', 'BCRYPT', 'CRYPT32', 'OLE32', 'OLEAUT32', 'SHELL32', 'PSAPI', 'VERSION', 'COMBASE', 'SHLWAPI', 'COMDLG32', 'RPCRT4', 'UCRTBASE', 'NTDLL', 'SECUR32', 'IMM32', 'SETUPAPI', 'MSWSOCK', 'IPHLPAPI', 'WINHTTP', 'NORMALIZ', 'DWMAPI', 'USERENV', 'MSCOREE', 'SSPICLI')}
 
 
 def linux_dependencies(binary):
@@ -289,6 +307,40 @@ def native_closure(executables, package, runtime):
     return records
 
 
+FREETYPE = 'msdf-atlas-gen/msdfgen/freetype'
+
+
+def header_notices(package):
+    """Extract only the vendored notice blocks. Return their archive names."""
+    names = []
+    for source, folder in (
+            ('filewatch/FileWatch.h', 'filewatch'),
+            ('mikktspace/mikktspace.h', 'mikktspace'),
+            ('stb_image/stb_image.h', 'stb_image'),
+            ('spdlog/include/spdlog/fmt/bundled/format.h', 'spdlog/fmt'),
+            (FREETYPE+'/src/base/fthash.c', FREETYPE+'/src/base'),
+            (FREETYPE+'/src/gzip/zlib.h', FREETYPE+'/src/gzip')):
+        text = (hz.ROOT/'Hazel/vendor'/source).read_text(encoding='utf-8')
+        if folder == 'filewatch':
+            notice = text[:text.index('#')]
+        elif folder == 'stb_image':
+            notice = text[text.rindex('/*'):]
+            if not all(marker in notice for marker in ('ALTERNATIVE A', 'ALTERNATIVE B')):
+                raise RuntimeError('Incomplete stb_image notice')
+        else:
+            start = text.index('Copyright')
+            # Preserve MikkTSpace's original file identification. For fthash,
+            # skip the unrelated file banner preceding the license.
+            begin = 0 if folder == 'mikktspace' else text.rindex('/*', 0, start)
+            notice = text[begin:text.index('*/', start)+2]
+        name = 'licenses/vendor/'+folder+'/HEADER-NOTICE.txt'
+        output = package/name
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(notice.strip()+'\n', encoding='utf-8')
+        names.append(name)
+    return names
+
+
 def licenses(package):
     for name, file in (('harfbuzz','COPYING'),('libunibreak','LICENCE'),('SheenBidi','LICENSE')):
         if not (hz.ROOT/'Hazel/vendor'/name/file).is_file():
@@ -300,17 +352,10 @@ def licenses(package):
     hz.copy_changed(coral_path(hz.ROOT)/'LICENSE', package/'licenses/Coral/LICENSE')
     for notice in ('LICENSE.txt', 'ThirdPartyNotices.txt'):
         hz.copy_changed(sdk_root()/notice, package/'licenses/dotnet'/notice)
-    # These vendored headers carry their notices inline.
-    for name, header in (('filewatch', 'FileWatch.h'), ('mikktspace', 'mikktspace.h'),
-                         ('Glad', 'include/KHR/khrplatform.h')):
-        text = (hz.ROOT/'Hazel/vendor'/name/header).read_text()
-        if name == 'filewatch':
-            notice = text.split('#', 1)[0]
-        else:
-            notice = text[:text.index('*/', text.index('Copyright')) + 2]
-        output = package/'licenses/vendor'/name/'HEADER-NOTICE.txt'
-        output.parent.mkdir(parents=True, exist_ok=True)
-        output.write_text(notice.strip()+'\n')
+    header_notices(package)
+    # The FreeType selector refers to terms outside the filename scan.
+    for name in ('docs/FTL.TXT', 'docs/GPLv2.TXT', 'src/bdf/README', 'src/pcf/README'):
+        hz.copy_changed(hz.ROOT/'Hazel/vendor'/FREETYPE/name, package/'licenses/vendor'/FREETYPE/name)
     for source in (hz.ROOT/'Hazel/vendor').iterdir():
         if source.is_dir():
             for notice in source.rglob('*'):
@@ -341,50 +386,15 @@ def authored_files(assets, *, include_script_recipe=False):
         yield source
 
 
-def project_inventory(assets, include_import_sources, descriptor=None, *, build_scripts=False):
-    files = list(authored_files(assets, include_script_recipe=include_import_sources or build_scripts))
+def project_inventory(assets, include_import_sources, descriptor=None):
     if include_import_sources:
-        return audit_inventory(assets, files, descriptor)
-
-    import yaml
-    reserved = set()
-    original_sidecars = set()
-    # The importer owns the initial snapshot and every generation directory.
-    # The native audit resolves the exact accepted geometry and any independently
-    # bound image inside those directories from the authored runtime documents.
-    manifests = sorted((path for path in files if path.name == 'Import.himport'), key=lambda path: len(path.parts))
-    for manifest in manifests:
-        if any(parent in reserved for parent in manifest.parents):
-            continue
-        if manifest.stat().st_size > 4 * 1024 * 1024:
-            raise RuntimeError('Import manifest exceeds size limit: '+str(manifest))
-        document = yaml.safe_load(manifest.read_text(encoding='utf-8'))
-        entry = document.get('Import') if isinstance(document, dict) else None
-        if not isinstance(entry, dict):
-            raise RuntimeError('Missing Import mapping: '+str(manifest))
-        base = manifest.parent
-        reserved.update((base/'source', base/'generations'))
-        if entry.get('ProjectSource'):
-            original = resolve_owned(assets,entry['ProjectSource'],exists=False)
-            original = assets / original.relative_to(assets.resolve())
-            bundles = [base/'source', *(base/'generations').glob('*/source')]
-            for bundle in bundles:
-                for sidecar in bundle.rglob('*'):
-                    if sidecar.is_file():
-                        original_sidecars.add(original.parent / sidecar.relative_to(bundle))
-
-    roots = []
-    dependency_only = set()
-    for file in files:
-        if file.suffix.lower() in ('.glb', '.gltf', '.fbx'):
-            continue
-        if not build_scripts and file.suffix.lower() == '.cs':
-            continue
-        if file in original_sidecars or any(parent in reserved for parent in file.parents):
-            dependency_only.add(file)
-        else:
-            roots.append(file)
-    return audit_inventory(assets, roots, descriptor, dependency_only)
+        return audit_inventory(assets, list(authored_files(assets, include_script_recipe=True)), descriptor)
+    if descriptor is None:
+        raise RuntimeError('Game selection requires a project descriptor')
+    from internal.export_plan import project_selection
+    selection = project_selection(descriptor)
+    return [descriptor.parent/name for name in selection.reasons
+            if (descriptor.parent/name).is_relative_to(assets)], selection.scripts
 
 
 def project_files(assets, include_import_sources=True):
@@ -393,8 +403,10 @@ def project_files(assets, include_import_sources=True):
     return iter(project_inventory(assets, False)[0])
 
 
-def copy_engine_resources(destination, app):
+def copy_engine_resources(destination, app, *, exclude_shaders=False):
     for item in (hz.ROOT/'Hazel/Resources').iterdir():
+        if exclude_shaders and item.name == 'shaders':
+            continue
         if app == 'Nutella' and item.name == 'Templates':
             continue
         if item.is_dir():
@@ -405,8 +417,9 @@ def copy_engine_resources(destination, app):
 
 def copy_project(descriptor, assets, destination, files):
     hz.copy_changed(descriptor, destination/descriptor.name)
+    from internal.export_plan import attribution
     for notice in descriptor.parent.iterdir():
-        if notice.is_file() and (notice.name.lower().startswith(('license', 'copying', 'copyright', 'notice')) or notice.name=='README.md'):
+        if notice.is_file() and attribution(notice.name):
             hz.copy_changed(notice, destination/notice.name)
     relative_root = assets.relative_to(descriptor.parent)
     for source in files:
@@ -414,34 +427,6 @@ def copy_project(descriptor, assets, destination, files):
         hz.copy_changed(source, destination/relative_root/relative)
     relocated = destination/relative_root
     validate_sprites(relocated, list(project_files(relocated)), destination/descriptor.name)
-
-
-@contextmanager
-def prepared_export_project(project, destination, include_import_sources=False):
-    from internal.authoring import stage, tools_ready, validate_build_tools
-    stage('Checking saved project')
-    descriptor, _, assets = load_project(project, 'Release')
-    if destination.resolve().is_relative_to(assets):
-        raise RuntimeError('Export destination must be outside the project Assets folder')
-    for entry in assets.rglob('*'):
-        if entry.is_symlink() and not entry.resolve().is_relative_to(assets):
-            raise RuntimeError('External asset symlink: ' + str(entry))
-    destination.mkdir(parents=True, exist_ok=True)
-    files, required = project_inventory(assets, include_import_sources, descriptor, build_scripts=True)
-    if not required:
-        tools_ready()
-        yield descriptor
-        return
-    validate_build_tools('Release')
-    tools_ready()
-    stage('Preparing a copy of the saved project')
-    with tempfile.TemporaryDirectory(prefix='.export-project-', dir=destination) as temporary:
-        snapshot = Path(temporary)/'Project'
-        copy_project(descriptor, assets, snapshot, files)
-        staged = snapshot/descriptor.name
-        stage('Building release scripts for the package')
-        hz.script_build(staged, 'Release', intermediate=Path(temporary)/'Build')
-        yield staged
 
 
 def authoring_identity():
@@ -469,6 +454,16 @@ def package(app, project, output, archive_name=None):
         raise RuntimeError('Export/package support is not yet implemented for '+hz.SYSTEM)
     if archive_name and (app=='all' or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]*',archive_name)):
         raise RuntimeError('--name requires one application and a portable archive name')
+    if project is not None and app in ('Nutella', 'all'):
+        from internal.export_plan import export_game
+        game = export_game(project, output, archive_name or 'Nutella')
+        if app == 'all':
+            try:
+                package('Hazelnut', None, output)
+            except (Exception, KeyboardInterrupt) as error:
+                raise RuntimeError(f'Partial package. Game published at {game}. Hazelnut failed ({error}). '
+                                   'Retry --app Hazelnut separately.') from error
+        return game
     from internal.branding import apply_identity, check_art
     check_art(hz.ROOT)
     if hz.SYSTEM=='macos':
@@ -516,7 +511,7 @@ def package(app, project, output, archive_name=None):
             (path/'build.json').write_text(json.dumps(metadata, indent=2)+'\n')
             (path/'LAUNCH.txt').write_text(f'{name} Release {hz.ARCHITECTURE}\n'+
                 ('Run Nutella (Nutella.exe on Windows) from any working directory. It discovers the root .hproj. --help and --list-projects need no graphics/.NET initialization.\n' if name=='Nutella' else 'Run Hazelnut (Hazelnut.exe on Windows). The bundled Example opens automatically; File > Open Project selects other projects.\n')+
-                'OpenGL 4.1 core or newer hardware/driver is required. No bundled software driver.\nWindows: Windows 10 x64 or newer; Release CRT is app-local.\nLinux: compatibility is determined by the build host; official CI archives target Ubuntu 24.04 (glibc 2.39) and newer, X11/GLX display and system OpenGL driver. Local Arch builds require the local glibc baseline.\nThe private .NET runtime is included. Linux uses operating-system ICU, OpenSSL and time zone data.\n'+
+                'Graphics are temporarily unavailable on this platform.\nWindows: Windows 10 x64 or newer; Release CRT is app-local.\nLinux: compatibility is determined by the build host; the source build baseline is Ubuntu 24.04 (glibc 2.39) and newer. Local Arch builds require the local glibc baseline.\nThe private .NET runtime is included. Linux uses operating-system ICU, OpenSSL and time zone data.\n'+
                 ('For Build Scripts or Export, place the matching HazelAuthoringTools directory beside Hazelnut.\n' if name=='Hazelnut' else '')+
                 'Writable cache/settings: platform user-data/Hazel/'+name+'. HAZEL_DATA can select a writable directory.\n', encoding='utf-8')
             target = write_archive(path, output)

@@ -161,6 +161,10 @@ void Scene::ValidateUIControls(uint64_t target) const {m_UI->ValidateControls(ta
 bool Scene::GetUIControlVisual(uint64_t id,GameUI::Rect &bounds,bool &visible) const {CheckThread();return m_UI->ControlVisual(id,bounds,visible);}
 void Scene::ValidateUI(bool resources,bool controls)
 {
+    ValidateUIImpl(resources, controls, false);
+}
+void Scene::ValidateUIImpl(bool resources, bool controls, bool configurationValidated)
+{
     // Partial document staging retains repairable presentation references.
     // Full Play/export validation requires all declared style resources.
     m_UI->ValidateStyles(resources && controls);
@@ -180,7 +184,11 @@ void Scene::ValidateUI(bool resources,bool controls)
             continue;
         if(e.HasComponent<UICanvasComponent>()&&e.HasComponent<UIRectComponent>())
             throw std::invalid_argument("Canvas owns its surface; measured sizing belongs on a child Rect");
-        ValidateUIConfiguration(YAML::Load(UIAuthoredState(e)));
+        // DocumentSchema checks each node with these same component readers.
+        // Only the runtime's unpublished decode may reuse that check. Mutable
+        // scenes need a fresh configuration check, even with unchanged paths.
+        if (!configurationValidated)
+            ValidateUIConfiguration(YAML::Load(UIAuthoredState(e)));
         if(e.HasComponent<TextComponent>() && e.HasComponent<UIRectComponent>())
         {
             const auto& text=e.GetComponent<TextComponent>().TextString;

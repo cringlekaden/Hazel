@@ -20,6 +20,5 @@ namespace Hazel {
         static void Configure(const ApplicationResourceSpecification& specification);
         static const ApplicationResourceSpecification& Get();
         static std::filesystem::path Resolve(const std::filesystem::path& relative);
-        static std::filesystem::path CacheDirectory();
     };
 }

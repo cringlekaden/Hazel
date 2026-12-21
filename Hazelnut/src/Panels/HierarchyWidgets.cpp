@@ -1,7 +1,6 @@
 #include "UI/EditorIcons.h"
 #include "SceneHierarchyPanel.h"
 #include "UI/PropertyUI.h"
-#include "Hazel/Scripting/ScriptEngine.h"
 #include <imgui.h>
 #include <imgui_internal.h>
 #include <misc/cpp/imgui_stdlib.h>
@@ -42,6 +41,8 @@ std::string Types(Entity e) {
         result += " point light";
     if (e.HasComponent<SpotLightComponent>())
         result += " spot light";
+    if (e.HasComponent<RectLightComponent>())
+        result += " rectangle light softbox";
     if (e.HasComponent<CharacterControllerComponent>())
         result += " character controller";
     if (e.HasComponent<StaticCollider3DComponent>())
@@ -158,18 +159,6 @@ bool SceneHierarchyPanel::DuplicateSelected() {
         return HierarchyFailed(error.what());
     }
 }
-bool SceneHierarchyPanel::ClearStoredEntityReference(Entity entity, const std::string &name) {
-    if (!m_Context || !CanEdit(true) || !entity.BelongsTo(m_Context.get()) || !entity ||
-        !m_Context->IsEntityValid(entity.GetUUID()))
-        return false;
-    auto &fields = ScriptEngine::GetScriptFieldMap(entity);
-    auto found = fields.find(name);
-    if (found == fields.end() || found->second.Field.Type != ScriptFieldType::Entity)
-        return HierarchyFailed("Stored entity reference is no longer available");
-    found->second.SetValue<uint64_t>(0);
-    m_HierarchyError.clear();
-    return true;
-}
 void SceneHierarchyPanel::RequestDelete() {
     auto e = GetSelectedEntity();
     if (!e || !CanEdit(true))
@@ -205,7 +194,7 @@ bool SceneHierarchyPanel::ConfirmDelete(uint64_t scene, uint64_t id, size_t expe
         FinishUIEdit();
         m_Context->DestroyEntity(e, policy, mode);
         if (!GetSelectedEntity()) {
-            m_SelectionContext = {};
+            AssignSelection({});
             m_Pickers.clear();
         }
         m_HierarchyError.clear();
@@ -256,7 +245,14 @@ void SceneHierarchyPanel::DrawDeleteDialog() {
 void SceneHierarchyPanel::DrawHierarchy() {
     if (!m_Context)
         return;
-    ImGui::PushID(std::to_string(m_Context->GetIdentity()).c_str());
+    // ImGui retains child windows for the entire context. Reuse one list
+    // per role so Play and Simulate leave the authored expansion/scroll intact.
+    const bool runtime = m_Context->IsRunning() || m_Context->IsSimulating();
+    const auto list = ImGui::GetID(runtime ? "Runtime entity list" : "Entity list");
+    auto& lastScene = runtime ? m_RuntimeListScene : m_AuthoredListScene;
+    const auto scene = m_Context->GetIdentity();
+    const auto scope = std::to_string(scene);
+    ImGui::PushID(scope.c_str());
     ImGui::SetNextItemWidth(-ImGui::GetFrameHeightWithSpacing());
     ImGui::InputTextWithHint("##search", "Search entities", &m_Search);
     ImGui::SameLine();
@@ -303,7 +299,19 @@ void SceneHierarchyPanel::DrawHierarchy() {
                 }
             }
         }
-    ImGui::BeginChild("Entity list", {0, 0}, false);
+    if (lastScene != scene) ImGui::SetNextWindowScroll({0, 0});
+    ImGui::BeginChild(list, {0, 0}, false);
+    if (lastScene != scene) {
+        ImGui::GetStateStorage()->Clear();
+        // Keyboard navigation remembers its row separately from tree storage.
+        auto* child = ImGui::GetCurrentWindow();
+        child->NavLastIds[ImGuiNavLayer_Main] = 0;
+        if (ImGui::GetCurrentContext()->NavWindow == child)
+            ImGui::NavInitWindow(child, true);
+        lastScene = scene;
+    }
+    // Even when two scenes contain the same UUID, a gesture belongs to one.
+    ImGui::PushID(scope.c_str());
     for (auto root : roots)
         if (query.empty() || m_Matches.count(root))
             DrawEntityNode(m_Context->GetEntityByUUID(root));
@@ -345,6 +353,7 @@ void SceneHierarchyPanel::DrawHierarchy() {
     }
     if (!payload || !payload->IsDataType("HAZEL_HIERARCHY_ENTITY"))
         m_DragHover = 0;
+    ImGui::PopID();
     ImGui::EndChild();
     DrawDeleteDialog();
     ImGui::PopID();

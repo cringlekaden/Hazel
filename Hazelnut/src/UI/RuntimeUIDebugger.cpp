@@ -255,8 +255,6 @@ void EditorLayer::UI_Debugger()
         ImGui::Text("Upload groups %u | clip changes %u",d.UploadGroups,d.ClipTransitions);
         ImGui::Text("CPU source/layout %.3f / %.3f ms",d.LastSourceMilliseconds,d.LastLayoutMilliseconds);
         ImGui::Text("CPU preparation/submission %.3f / %.3f ms",d.LastPrepareMilliseconds,d.LastSubmitMilliseconds);
-        if(d.GPUAvailable)ImGui::Text("GPU interval %.3f ms (%llu submissions old)",d.LastGPUMilliseconds,(unsigned long long)(d.PaintSubmission-d.GPUSubmission));
-        else ImGui::TextDisabled("GPU interval pending/unavailable");
         ImGui::Text("Text prep rebuild/reuse %llu / %llu | %.1f KiB",(unsigned long long)d.PreparedRebuilds,(unsigned long long)d.PreparedReuses,double(d.PreparedBytes)/1024);
         ImGui::Text("Run changes: primitive %u | font %u",d.PrimitiveTransitions,d.FontTransitions);
         ImGui::Text("Flush: end %u | slots %u | capacity %u | external %u",d.FlushReasons[0],d.FlushReasons[3],d.FlushReasons[4],d.FlushReasons[5]);

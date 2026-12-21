@@ -15,7 +15,7 @@ from qualify_editor_setup import extract, private_profile, sandbox, verify_archi
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('archive', type=Path)
-    parser.add_argument('--backend', choices=('metal', 'opengl'), default='metal')
+    parser.add_argument('--backend', choices=('metal',), default='metal')
     args = parser.parse_args()
     archive = args.archive.resolve()
     with tempfile.TemporaryDirectory(prefix='Relocated Surveyor ') as scratch:

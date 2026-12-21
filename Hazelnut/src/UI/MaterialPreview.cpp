@@ -1,3 +1,6 @@
+#include "UI/PreviewPass.h"
+#include "Hazel/Core/Resources.h"
+#include "Hazel/Core/Log.h"
 #include "Hazel/Project/Project.h"
 #include "MaterialPreview.h"
 #include "Hazel/ImGui/ImGuiLayer.h"
@@ -15,7 +18,9 @@ namespace Hazel::MaterialPreview
 {
 namespace
 {
-constexpr size_t Capacity = 48;
+// One producer surface (RGBA32F, ID and depth on Metal), no per-entry scratch.
+static_assert(Capacity && size_t(Resolution) * Resolution * 24 <= 8 * 1024 * 1024);
+constexpr size_t VersionLimit = Capacity + (2u * 1024 * 1024) / ImageBytes;
 struct Entry
 {
     Ref<const MaterialDefinition> Material;
@@ -25,10 +30,12 @@ struct Entry
     SpriteID Region = 0;
     unsigned Width=Resolution,Height=Resolution;
     uint64_t PixelHash=0;
+    bool BitmapReady=false, DirectLights=false;
     std::vector<uint64_t> Dependencies;
-    uint64_t Epoch = 0, Access = 0;
+    uint64_t Epoch = 0, Access = 0, WaitingSince = 0;
+    uint64_t DecodeTicket = 0;
     int Priority = 0;
-    bool Pending = false;
+    bool Pending = true, Unresolved = true;
     std::string Error;
 };
 using PreviewKey = std::tuple<std::filesystem::path,bool,SpriteID>;
@@ -44,14 +51,130 @@ struct Cache
     Ref<MaterialDefinition> Clay;
     Ref<Framebuffer> Surface;
     SceneRenderView View;
-    std::map<PreviewKey,Entry> Entries;
-    std::future<BitmapPixels> Decode;
-    PreviewKey DecodeKey;
-    uint64_t DecodeEpoch=0;
+    std::map<PreviewKey,Entry> Entries, Candidates;
+    uint64_t ScanStart = 0;
+    int Frame = -1;
+    bool Full = false, StudioUnavailable = false;
     uint64_t Clock = 0, DependencyEpoch = 0;
     std::map<std::filesystem::path,uint64_t> Digests;
 };
 Scope<Cache> cache;
+
+// These can outlive a project switch. The worker captures only paths and a
+// region. Never destroy a running async future on the project switch path.
+struct Decoder
+{
+    std::future<BitmapPixels> Work;
+    PreviewKey Key;
+    uint64_t Ticket = 0;
+};
+Decoder decoder;
+std::vector<std::weak_ptr<const void>> versions;
+
+bool VersionAvailable()
+{
+    versions.erase(std::remove_if(versions.begin(), versions.end(),
+        [](const auto& owner) { return owner.expired(); }), versions.end());
+    return versions.size() < VersionLimit;
+}
+
+template<class T>
+void TrackVersion(const Ref<T>& resource)
+{
+    auto image = resource->GetEditorTexture();
+    if (!image.Owner) image.Owner = resource;
+    versions.emplace_back(image.Owner);
+}
+
+void BeginScan()
+{
+    const int frame = ImGui::GetCurrentContext() ? ImGui::GetFrameCount() : 0;
+    if (cache->Frame == frame) return;
+    // The previous scan may have been suspended for a still.
+    cache->Frame = frame;
+    cache->ScanStart = cache->Clock;
+    cache->Candidates.clear();
+}
+
+void Forget(const PreviewKey& key)
+{
+    cache->Entries.erase(key);
+    cache->Candidates.erase(key);
+}
+
+// Editor-owned immutable data. Never resolve Studio.henv from a project's
+// asset root. Keep GPU realization and retirement on the normal renderer path.
+bool LightWithStudio(SceneSubmission& frame)
+{
+    if (cache->StudioUnavailable) return false;
+    try
+    {
+        static const auto studio = [] {
+            auto prepared = ReadPreparedEnvironment(Resources::Resolve("MaterialStudio/v1"), "Studio.henv");
+            if (prepared.Identity != "a4bcbd72a607baa41770dbae25e7e885a6d942b5ee169287296b2ad2c8206432" ||
+                prepared.Artifacts != "6465695f89038f6121d653b8752e6fbf8ecbb88c38e37532f6f009c4224098de")
+                throw std::runtime_error("Unexpected material studio version");
+            return CreateRef<const PreparedEnvironment>(std::move(prepared));
+        }();
+        // Check admission before recording the pass. Do not pin a project GPU
+        // cache slot between draws or retry a failed admission on every tile.
+        frame.Assets->RealizeEnvironment(studio);
+        frame.Environment = studio;
+        frame.Presentation.Environment.Asset = "MaterialStudio/v1/Studio.henv";
+        frame.Presentation.Environment.Background = false;
+        return true;
+    }
+    catch (const std::exception& error)
+    {
+        cache->StudioUnavailable = true;
+        HZ_CORE_WARN("Material studio unavailable, using direct lights: {}", error.what());
+        return false;
+    }
+}
+
+// Sky rays are parallel in the orthographic preview. An unlit card behind
+// the sphere also covers alpha-test holes. Blur only the camera background,
+// never the lighting mips. No external texture or per-frame filter pass.
+SubmittedMesh MakeStudioBackdrop(const LightingImage& background)
+{
+    auto card = CreateRef<MeshAsset>();
+    card->Definition.ID = ReadAssetKey(AssetHash("Hazelnut material studio backdrop v1").substr(0,16));
+    auto& geometry = card->Geometry;
+    geometry.Mesh = 1;
+    constexpr unsigned cells = 16;
+    constexpr double weights[] = {1, 6, 15, 20, 15, 6, 1};
+    for (unsigned y = 0; y <= cells; ++y)
+        for (unsigned x = 0; x <= cells; ++x)
+        {
+            const double u = 2.0 * x / cells - 1, v = 2.0 * y / cells - 1;
+            glm::dvec3 sum(0);
+            for (int j = -3; j <= 3; ++j)
+                for (int i = -3; i <= 3; ++i)
+                {
+                    const auto direction = glm::normalize(glm::dvec3(u + .24*i, v + .24*j, 1));
+                    sum += weights[i+3] * weights[j+3] * SampleBackgroundCube(background,direction);
+                }
+            MeshVertex vertex;
+            vertex.Position = {float(1.17*u), float(1.17*v), -1.25f};
+            const glm::vec3 base(.024f,.031f,.044f);
+            vertex.Color = glm::vec4(base + glm::vec3(sum * (.014 / 4096.0)), 1.f);
+            geometry.Vertices.push_back(vertex);
+            if (x && y)
+            {
+                const unsigned c = unsigned(geometry.Vertices.size()-1), a = c-cells-2;
+                geometry.Indices.insert(geometry.Indices.end(), {a,a+1,c,a,c,c-1});
+            }
+        }
+    geometry.Primitives.push_back({1,0,uint32_t(geometry.Indices.size()),MeshColor0,{}});
+    geometry.UpdateBounds();
+    card->Generation = ReadAssetKey(AssetHash(EncodeGeometry(geometry)).substr(0,16));
+    auto unlit = CreateRef<MaterialDefinition>();
+    unlit->Model = MaterialModel::Unlit;
+    SubmittedMesh draw;
+    draw.Geometry = card;
+    draw.Materials = {unlit};
+    return draw;
+}
 
 Ref<MeshAsset> MakeSphere()
 {
@@ -147,7 +270,12 @@ BitmapPixels Bitmap(const std::filesystem::path& root, std::filesystem::path ref
         image.Height = level->Height;
         image.Pixels = ReadCookedTextureLevel(input, level->RGBA8);
     }
-    else image = Texture2D::ReadImage(file, ImageFormat::RGBA8);
+    else
+    {
+        auto bytes = ReadAssetBytes(file, 64 * 1024 * 1024);
+        image = Texture2D::ReadImageBytes(reinterpret_cast<const uint8_t*>(bytes.data()), bytes.size(),
+                                          ImageFormat::RGBA8, 64u * 1024 * 1024, false);
+    }
     if (!cropped) crop = {0,0,image.Width,image.Height};
     if (!crop.Width || !crop.Height || uint64_t(crop.X)+crop.Width > image.Width ||
         uint64_t(crop.Y)+crop.Height > image.Height) throw std::runtime_error("Invalid preview crop");
@@ -208,17 +336,18 @@ void Bind(const Ref<ProjectAssets>& assets)
 
 void ForgetDraft(const Ref<ProjectAssets>& assets,const std::filesystem::path& path)
 {
-    if (cache && cache->Assets == assets) cache->Entries.erase({path,true,0});
+    if (cache && cache->Assets == assets) Forget({path,true,0});
 }
 
 Result Cached(const Ref<ProjectAssets>& assets,const std::filesystem::path& path)
 {
     if (!cache || cache->Assets!=assets) return {{},"Loading"};
     auto found = cache->Entries.find({path,false,0});
-    if (found==cache->Entries.end()) return {{},"Loading"};
+    if (found == cache->Entries.end()) return {{},cache->Full ? OnSelection : "Loading"};
+    if (found->second.Epoch != assets->Epoch()) return {{},"Loading"};
     auto& entry=found->second;
     EditorTexture texture;
-    if (entry.Bitmap)
+    if (entry.BitmapReady)
     {
         texture=entry.Bitmap->GetEditorTexture();
         if (!texture.Owner) texture.Owner=entry.Bitmap;
@@ -228,24 +357,14 @@ Result Cached(const Ref<ProjectAssets>& assets,const std::filesystem::path& path
         texture=entry.Output->GetEditorTexture();
         if (!texture.Owner) texture.Owner=entry.Output;
     }
-    return {texture,texture.Handle ? "" : entry.Error.empty() ? "Loading" : entry.Error};
+    return {texture,texture.Handle ? "" : entry.Error.empty() ? "Loading" : entry.Error,
+            entry.Width,entry.Height,entry.DirectLights};
 }
 
-static Result RequestPreview(const Ref<ProjectAssets>& assets, const std::filesystem::path& path, int priority,
-                             const MaterialDefinition* draft, SpriteID region, bool external)
-try
+static void Resolve(Entry& entry, const std::filesystem::path& path, SpriteID region,
+                    const MaterialDefinition* draft)
 {
-    if (!assets || !cache || assets != cache->Assets || path.empty()) return {{}, "Missing"};
-    if (path.is_absolute() != external) return {{},"Invalid preview source"};
-    auto key = std::make_tuple(path, draft != nullptr, region);
-    if (!cache->Entries.count(key) && cache->Entries.size() >= Capacity)
-    {
-        auto oldest = std::min_element(cache->Entries.begin(),cache->Entries.end(),
-            [](const auto& a,const auto& b){return a.second.Access < b.second.Access;});
-        cache->Entries.erase(oldest);
-    }
-    auto& entry = cache->Entries[key];
-    entry.Access = ++cache->Clock;
+    auto& assets = cache->Assets;
     if (!draft && path.extension() != ".hmat")
     {
         if (entry.Path.empty() || assets->Epoch() != entry.Epoch)
@@ -256,10 +375,12 @@ try
             entry.Pending = true;
             entry.Error.clear();
             entry.Output.reset();
-            // Keep the previous bitmap available during a replacement decode.
+            // Keep storage for identical pixels, but publish only after the
+            // replacement has actually decoded in this project epoch.
+            entry.BitmapReady = false;
         }
     }
-    else if (!entry.Material || assets->Epoch() != entry.Epoch || (draft && !(*draft == *entry.Material)))
+    else if (entry.Unresolved || !entry.Material || assets->Epoch() != entry.Epoch || (draft && !(*draft == *entry.Material)))
     {
         auto accepted = assets->Material(path);
         if (!draft && (!accepted.Accepted || !accepted.Error.empty()))
@@ -267,7 +388,7 @@ try
             std::error_code ec;
             const bool regular = std::filesystem::is_regular_file(assets->Root() / path, ec);
             const bool missing = !regular && (!ec || ec == std::errc::no_such_file_or_directory);
-            return {{}, missing ? "Missing" : accepted.Error};
+            throw std::runtime_error(missing ? "Missing" : accepted.Error);
         }
         auto material = draft ? CreateRef<MaterialDefinition>(*draft) : accepted.Accepted;
         if (cache->DependencyEpoch != assets->Epoch())
@@ -293,11 +414,14 @@ try
                         for (std::streamsize i=0;i<file.gcount();++i)
                             hash=(hash^static_cast<unsigned char>(buffer[size_t(i)]))*1099511628211ULL;
                     }
-                    found=cache->Digests.emplace(map.Image,file.eof()?hash:0).first;
+                    if (!file.eof()) throw std::runtime_error("Cannot read " + map.Image.generic_u8string());
+                    if (cache->Digests.size() >= Capacity * MaterialTextureCount) cache->Digests.clear();
+                    found=cache->Digests.emplace(map.Image,hash).first;
                 }
                 dependencies.push_back(found->second);
             }
-        if (!entry.Material || !(*entry.Material == *material) || dependencies != entry.Dependencies)
+        if (entry.Unresolved || !entry.Material || !entry.Error.empty() ||
+            !(*entry.Material == *material) || dependencies != entry.Dependencies)
         {
             entry.Output.reset();
             entry.Error.clear();
@@ -307,16 +431,84 @@ try
         entry.Material = std::move(material);
         entry.Epoch = assets->Epoch();
     }
-    entry.Priority = std::max(entry.Priority,priority);
-    if (entry.Bitmap)
+    entry.Unresolved = false;
+}
+
+static Result RequestPreview(const Ref<ProjectAssets>& assets, const std::filesystem::path& path, int priority,
+                             const MaterialDefinition* draft, SpriteID region, bool external)
+try
+{
+    if (!assets || !cache || assets != cache->Assets || path.empty()) return {{}, "Missing"};
+    if (path.is_absolute() != external) return {{},"Invalid preview source"};
+    BeginScan();
+    auto key = std::make_tuple(path, draft != nullptr, region);
+    priority = draft ? 4 : std::clamp(priority, 1, 3);
+    const auto access = ++cache->Clock;
+    auto resident = cache->Entries.find(key);
+    if (resident == cache->Entries.end())
+    {
+        // Cold demand carries no resolved assets, work or output. Keep up to
+        // one cache worth, even if a large list scans thousands of tiles.
+        auto& candidates = cache->Candidates;
+        if (candidates.size() == Capacity && !candidates.count(key))
+        {
+            if (priority == 1) return {{}, OnSelection};
+            auto lowest = std::min_element(candidates.begin(), candidates.end(),
+                [](const auto& a, const auto& b) {
+                    if (a.second.Priority != b.second.Priority) return a.second.Priority < b.second.Priority;
+                    return a.second.Access > b.second.Access;
+                });
+            if (priority <= lowest->second.Priority && !draft) return {{}, OnSelection};
+            candidates.erase(lowest);
+        }
+        auto& candidate = candidates[key];
+        candidate.Epoch = assets->Epoch();
+        candidate.Priority = std::max(candidate.Priority,priority);
+        if (!candidate.Access || draft) candidate.Access = access;
+        candidate.WaitingSince = candidate.Access;
+        if (draft) candidate.Material = CreateRef<MaterialDefinition>(*draft);
+        return {{}, cache->Full && priority == 1 ? OnSelection : "Loading"};
+    }
+    auto& entry = resident->second;
+    entry.Priority = entry.Access > cache->ScanStart ? std::max(entry.Priority,priority) : priority;
+    entry.Access = access;
+    if (entry.Unresolved)
+    {
+        entry.Epoch = assets->Epoch();
+        if (draft && !(*entry.Material == *draft)) entry.Material = CreateRef<MaterialDefinition>(*draft);
+        return {{}, "Loading"};
+    }
+    if (entry.Epoch != assets->Epoch() || (draft && (!entry.Material || !(*draft == *entry.Material))))
+    {
+        entry.DecodeTicket = 0;
+        try { Resolve(entry,path,region,draft); }
+        catch (const std::exception& error)
+        {
+            entry.Material = draft ? CreateRef<MaterialDefinition>(*draft) : nullptr;
+            entry.Output.reset();
+            entry.Epoch = assets->Epoch();
+            entry.Pending = false;
+            entry.Error = error.what();
+        }
+        if (entry.Pending) entry.WaitingSince = access;
+    }
+    if (entry.BitmapReady)
     {
         auto texture = entry.Bitmap->GetEditorTexture();
         if (!texture.Owner) texture.Owner = entry.Bitmap;
         return {texture,{},entry.Width,entry.Height};
     }
-    if (!entry.Output) return {{},entry.Error.empty() ? "Loading" : entry.Error};
+    if (!entry.Output) return {{},entry.Error.empty() ? "Loading" : entry.Error,entry.Width,entry.Height};
     auto texture = entry.Output->GetEditorTexture();
+    if (!texture.Handle) {
+        // The editor may have dropped the whole producer batch.
+        if (!entry.Pending) entry.WaitingSince = access;
+        entry.Output.reset();
+        entry.Pending = true;
+        return {{}, "Loading"};
+    }
     if (!texture.Owner) texture.Owner = entry.Output;
+    if (entry.DirectLights) return {texture,{},entry.Width,entry.Height,true};
     return {texture,{}};
 }
 catch (const std::exception& error) { return {{},error.what()}; }
@@ -334,46 +526,115 @@ size_t ResidentImageBytes()
         [](const auto& item){return bool(item.second.Output || item.second.Bitmap);})) * Resolution * Resolution * 4;
 }
 
+// Called after the UI demand scan. Active residents win ties to keep the
+// visible subset stable. Inactive residents occupy only otherwise free space.
+static void Admit()
+{
+    auto& entries = cache->Entries;
+    auto& candidates = cache->Candidates;
+    if (entries.size() + candidates.size() > Capacity)
+    {
+        struct Choice
+        {
+            const PreviewKey* Key;
+            int Priority;
+            bool Resident;
+            uint64_t Access;
+        };
+        std::vector<Choice> choices;
+        choices.reserve(entries.size() + candidates.size());
+        for (const auto& [key,entry] : entries)
+            choices.push_back({&key, entry.Access > cache->ScanStart ? entry.Priority : 0, true, entry.Access});
+        for (const auto& [key,entry] : candidates)
+            choices.push_back({&key, entry.Priority, false, entry.Access});
+        std::sort(choices.begin(),choices.end(),[](const Choice& a, const Choice& b) {
+            if (a.Priority != b.Priority) return a.Priority > b.Priority;
+            if (a.Priority == 4) return a.Access > b.Access;
+            if (a.Resident != b.Resident) return a.Resident;
+            return a.Resident ? a.Access > b.Access : a.Access < b.Access;
+        });
+        for (size_t i = Capacity; i < choices.size(); ++i)
+        {
+            if (choices[i].Resident) entries.erase(*choices[i].Key);
+            else candidates.erase(*choices[i].Key);
+        }
+    }
+    entries.merge(candidates);
+}
+
+static void PollBitmap(uint64_t start)
+{
+    if (!decoder.Work.valid() || decoder.Work.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
+    auto found = cache->Entries.find(decoder.Key);
+    Entry* entry = found != cache->Entries.end() && found->second.DecodeTicket == decoder.Ticket ?
+        &found->second : nullptr;
+    if (entry && (entry->Access <= start || entry->Epoch != cache->Assets->Epoch()))
+    {
+        entry->Pending = true;
+        entry = nullptr;
+    }
+    if (entry && !VersionAvailable()) return;
+    try
+    {
+        auto image = decoder.Work.get();
+        if (entry)
+        {
+            uint64_t hash = 14695981039346656037ULL;
+            for (auto byte : image.RGBA) hash = (hash^byte)*1099511628211ULL;
+            if (!entry->Bitmap || entry->PixelHash != hash)
+            {
+                entry->Bitmap = Upload(image.RGBA);
+                TrackVersion(entry->Bitmap);
+            }
+            entry->Width = image.Width;
+            entry->Height = image.Height;
+            entry->PixelHash = hash;
+            entry->BitmapReady = true;
+            entry->Error.clear();
+        }
+    }
+    catch (const std::exception& e) { if (entry) { entry->Bitmap.reset(); entry->Error = e.what(); } }
+}
+
 void RenderNext()
 {
     if (!cache) return;
-    if (cache->Decode.valid())
-    {
-        if (cache->Decode.wait_for(std::chrono::seconds(0))!=std::future_status::ready) return;
-        auto found=cache->Entries.find(cache->DecodeKey);
-        Entry* entry=found!=cache->Entries.end() && found->second.Epoch==cache->DecodeEpoch &&
-            cache->Assets->Epoch()==cache->DecodeEpoch ? &found->second : nullptr;
-        try
-        {
-            auto image=cache->Decode.get();
-            if (entry)
-            {
-                uint64_t hash=14695981039346656037ULL;
-                for (auto byte : image.RGBA) hash=(hash^byte)*1099511628211ULL;
-                if (!entry->Bitmap || entry->PixelHash!=hash) entry->Bitmap=Upload(image.RGBA);
-                entry->Width=image.Width;
-                entry->Height=image.Height;
-                entry->PixelHash=hash;
-                entry->Error.clear();
-            }
-        }
-        catch (const std::exception& e) { if (entry) entry->Error=e.what(); }
-        return;
-    }
+    BeginScan();
+    Admit();
+    const auto start = cache->ScanStart;
+    cache->ScanStart = cache->Clock;
+    PollBitmap(start);
+
     Entry* next = nullptr;
-    for (auto& item : cache->Entries)
-        if (item.second.Pending && (!next || item.second.Priority > next->Priority)) next = &item.second;
-    if (!next) return;
-    next->Pending = false;
-    next->Priority = 0;
+    const PreviewKey* nextKey = nullptr;
+    size_t visible = 0;
+    for (auto& [key,entry] : cache->Entries)
+    {
+        if (entry.Access <= start || entry.Epoch != cache->Assets->Epoch()) continue;
+        ++visible;
+        if (!entry.Pending) continue;
+        const auto& path = std::get<0>(key);
+        if (decoder.Work.valid() && !std::get<1>(key) && path.extension() != ".hmat" && path.extension() != ".hmesh") continue;
+        const bool preferred = next && entry.Priority == next->Priority &&
+            (entry.Priority == 4 ? entry.Access > next->Access : entry.WaitingSince < next->WaitingSince);
+        if (!next || entry.Priority > next->Priority || preferred)
+        {
+            next = &entry;
+            nextKey = &key;
+        }
+    }
+    cache->Full = visible == Capacity;
+    if (!next || !VersionAvailable()) return;
     try
     {
+        if (next->Unresolved) Resolve(*next,std::get<0>(*nextKey),std::get<2>(*nextKey),next->Material.get());
+        next->Pending = false;
         if (!next->Path.empty() && next->Path.extension() != ".hmesh")
         {
-            cache->DecodeKey={next->Path,false,next->Region};
-            cache->DecodeEpoch=next->Epoch;
+            decoder.Key = *nextKey;
+            next->DecodeTicket = ++decoder.Ticket;
             const auto root=next->Path.is_absolute() ? std::filesystem::path{} : cache->Assets->Root();
-            cache->Decode=std::async(std::launch::async,Bitmap,root,next->Path,next->Region);
+            decoder.Work = std::async(std::launch::async,Bitmap,root,next->Path,next->Region);
             return;
         }
         if (!cache->Sphere) cache->Sphere = MakeSphere();
@@ -387,19 +648,23 @@ void RenderNext()
         frame.Camera.View = glm::lookAt(frame.Camera.Position,glm::vec3(0),glm::vec3(0,1,0));
         frame.Camera.Projection = glm::ortho(-1.16f,1.16f,-1.16f,1.16f,.1f,10.f);
         frame.Camera.ViewProjection = frame.Camera.Projection * frame.Camera.View;
-        frame.Light = SubmittedDirectional{glm::normalize(glm::vec3(-.45f,.6f,1)),glm::vec3(3.5f)};
-        SubmittedLocalLight fill;
-        fill.Position = {2.f,.7f,2.f};
-        fill.Range = 8;
-        fill.Incident = {4.f,4.3f,5.f};
-        frame.LocalLights.push_back(fill);
+        next->DirectLights = next->Material && !LightWithStudio(frame);
+        if (!next->Material || next->DirectLights)
+        {
+            frame.Light = SubmittedDirectional{glm::normalize(glm::vec3(-.45f,.6f,1)),glm::vec3(3.5f)};
+            SubmittedLocalLight fill;
+            fill.Position = {2.f,.7f,2.f};
+            fill.Range = 8;
+            fill.Incident = {4.f,4.3f,5.f};
+            frame.LocalLights.push_back(fill);
+        }
         SubmittedMesh draw;
         draw.Geometry = cache->Sphere;
         draw.Materials = {next->Material};
         if (next->Path.extension() == ".hmesh")
         {
             auto mesh = cache->Assets->Mesh(next->Path);
-            if (!mesh.Accepted) throw std::runtime_error(mesh.Error);
+            if (!mesh.Accepted || !mesh.Error.empty()) throw std::runtime_error(mesh.Error);
             draw.Geometry = mesh.Accepted;
             const auto bounds = mesh.Accepted->Geometry.Bounds;
             const auto center = .5f*(bounds.Min+bounds.Max);
@@ -416,21 +681,26 @@ void RenderNext()
             }
             draw.Materials.assign(mesh.Accepted->Geometry.Primitives.size(),cache->Clay);
         }
+        if (frame.Environment)
+        {
+            static const auto backdrop = MakeStudioBackdrop(frame.Environment->Background);
+            frame.Meshes.push_back(backdrop);
+        }
         frame.Meshes.push_back(std::move(draw));
         auto output = Target(true);
-        cache->Surface->Bind();
-        try
-        {
+        RenderPreview(cache->Surface,output,[&] {
             cache->Surface->ClearEditor(frame.Presentation.Background);
             cache->Surface->ClearAttachment(1,-1);
             SceneRenderer::Render(frame,cache->View,cache->Surface,[]{},[]{});
-        }
-        catch (...) {cache->Surface->Unbind();throw;}
-        cache->Surface->Unbind();
-        cache->Surface->EncodeOutput(output);
+        });
+        TrackVersion(output);
         next->Output = std::move(output);
     }
-    catch (const std::exception& error) {next->Error = error.what();}
+    catch (const std::exception& error)
+    {
+        next->Unresolved = next->Pending = false;
+        next->Error = error.what();
+    }
 }
 
 static void DrawImage(const Result& result)
@@ -454,6 +724,12 @@ void Panorama(const Ref<ProjectAssets>& assets,const std::filesystem::path& path
 {
     DrawImage(Request(assets,path,3));
 }
+void SelectSource(const Ref<ProjectAssets>& assets,const std::filesystem::path& chosenFile)
+{
+    if (cache && cache->Assets==assets && chosenFile.is_absolute())
+        Forget({chosenFile,false,0});
+}
+
 void SourceReview(const Ref<ProjectAssets>& assets,const std::filesystem::path& chosenFile)
 {
     const auto ext=chosenFile.extension();
@@ -466,10 +742,15 @@ void Tile(const Ref<ProjectAssets>& assets,const std::filesystem::path& path,flo
 {
     if (!ImGui::IsRectVisible({size,size})) { ImGui::Dummy({size,size}); return; }
     auto result = Request(assets,path,priority,draft,region);
-    if (result.Image.Handle) ImGuiLayer::Image(result.Image,size,size);
+    if (result.Image.Handle)
+    {
+        ImGuiLayer::Image(result.Image,size,size);
+        if (result.DirectLights) ImGui::TextWrapped("Studio unavailable · Direct lights");
+    }
     else
     {
-        ImGui::Button(result.Status == "Loading" ? "Loading" : result.Status == "Missing" ? "Missing" : "Unavailable",{size,size});
+        ImGui::Button(result.Status == OnSelection ? "Select" :
+            result.Status == "Loading" ? "Loading" : result.Status == "Missing" ? "Missing" : "Unavailable",{size,size});
         if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s",result.Status.c_str());
     }
 }

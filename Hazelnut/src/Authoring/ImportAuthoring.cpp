@@ -9,6 +9,23 @@
 #include <algorithm>
 namespace Hazel
 {
+bool AuthoringPanel::RevealImport(const Problem& problem)
+{
+    if (!Current(problem) || !Project::GetActive() || problem.Import.empty() ||
+        !Availability(EditorAction::OpenAsset)) return false;
+    try {
+        const auto file = Project::ResolveOwnedAsset(Project::GetAssetDirectory(), problem.Import);
+        const auto manifest = ReadImport(file);
+        if (manifest.ID!=problem.ImportID || manifest.Generation!=problem.Generation)
+            throw std::runtime_error("This import changed. Refresh the Content Browser and select its current Import.himport.");
+        SelectAsset(file);
+        ImGui::SetWindowFocus("Mesh / Import metadata");
+        return true;
+    } catch (const std::exception& error) {
+        return m_Editor.ActionFailed(error.what());
+    }
+}
+
 void AuthoringPanel::ImportDroppedSource(const std::filesystem::path& source)
 {
     if (!Require(EditorAction::EditAsset) || !Project::GetActive()) return;
@@ -120,8 +137,20 @@ bool AuthoringPanel::StartImport(bool reimport, const std::filesystem::path &man
                 request.Artifact = Project::GetAssetDirectory() / destination / "Import.himport";
             }
         }
+        ImportAttempt attempt;
+        if (reimport) {
+            attempt.Project=m_ProjectGeneration;
+            attempt.Reference=manifest;
+            const auto accepted=ReadImport(Project::ResolveOwnedAsset(Project::GetAssetDirectory(),manifest));
+            attempt.ID=accepted.ID;
+            attempt.Generation=accepted.Generation;
+        }
         if (!m_Tools.Start(std::move(request)))
             throw std::runtime_error("A tool operation is already running");
+        if (reimport) {
+            attempt.Operation=m_Tools.Operation();
+            m_Reimport=std::move(attempt);
+        }
         m_ImportError.clear();
         ShowConsole();
         return true;
@@ -233,8 +262,13 @@ void AuthoringPanel::ImportAssets()
                 ImGui::TextWrapped("%s", manifest.SourceNotice.c_str());
                 ImGui::TreePop();
             }
-            ImGui::TextWrapped("Instances share accepted geometry resources. Slot bindings are "
-                               "independent of source array order.");
+            ImGui::TextWrapped("The owned source is Hazel's project copy. Reimport the original to pick up edits, or locate it if it moved.");
+            if (auto it=m_Problems.find({Issue::Import,m_MetadataImport}); it!=m_Problems.end() &&
+                it->second.Import==m_MetadataImport && it->second.ImportID==manifest.ID &&
+                it->second.Generation==manifest.Generation) {
+                PropertyUI::Validation(it->second.Reason.c_str());
+                ImGui::TextWrapped("Your existing materials and slot overrides stay assigned. For incompatible changes, import the revised model into a new folder and compare it before replacing anything.");
+            }
             ImGui::BeginDisabled(!Availability(EditorAction::StartTool) || m_Tools.Busy() ||
                                  !m_MetadataError.empty());
             if (!manifest.ProjectSource.empty() && ImGui::Button("Reimport original project source"))
@@ -320,7 +354,9 @@ void AuthoringPanel::ImportAssets()
             if (m_Tools.Busy() && !m_Tools.Request().NativeExecutable.empty() &&
                 ImGui::Button("Cancel import"))
                 m_Tools.Cancel();
-            PropertyUI::Validation(m_ImportError.c_str());
+            if (m_Report.Request.Artifact == assets->Root()/m_MetadataImport &&
+                m_Report.Outcome==ToolOutcome::Cancelled)
+                ImGui::TextWrapped("Reimport cancelled. Check the current generation before retrying.");
         }
         catch (const std::exception &e)
         {

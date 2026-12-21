@@ -92,16 +92,12 @@ static void UITextEntrySceneChecks(const std::filesystem::path &directory)
     command(C::End, {}, false, true);
     command(C::Enter);
     command(C::Insert, "more");
-    auto target =
-        Framebuffer::Create({400,
-                             300,
-                             {{FramebufferTextureFormat::RGBA8, FramebufferTextureFormat::RED_INTEGER,
-                               FramebufferTextureFormat::Depth}}});
-    target->Bind();
-    RenderCommand::SetClearColor({0, 0, 0, 1});
-    RenderCommand::Clear();
-    target->ClearAttachment(1, -1);
-    s->OnUpdateRuntime(0);
+    auto target=MakeNativeTestFramebuffer(400,300);
+    auto paint=[&](float dt=0.f){
+        target->Bind();target->Clear({0,0,0,1});s->OnUpdateRuntime(dt,nullptr,target);
+        FinishNativeTestFramebuffer(target);
+    };
+    paint();
     auto layout = s->GetUITextLayout(501);
     Check(layout && layout->Lines.size() >= 5, "Notes did not consume shared wrapped layout");
     Check(target->ReadPixel(1, 40, 300 - 190) == int(uint32_t(s->GetEntityByUUID(501))),
@@ -109,10 +105,10 @@ static void UITextEntrySceneChecks(const std::filesystem::path &directory)
     auto builds = Font::Resources().LayoutBuilds;
     auto generation = s->GetUISnapshot().Generation;
     command(C::Left);
-    s->OnUpdateRuntime(.25f);
+    paint(.25f);
     Check(Font::Resources().LayoutBuilds == builds && s->GetUISnapshot().Generation == generation,
           "Caret movement/blink reshaped or republished text");
-    target->Unbind();
+
     command(C::Submit);
     Check(!s->IsUITextEditing(), "Multiline Submit did not finish");
     bool terminal = false;
@@ -121,12 +117,11 @@ static void UITextEntrySceneChecks(const std::filesystem::path &directory)
     Check(terminal, "Text completion event disappeared");
     neutral();
     s->SetUITextEntry(500,"          ");enter(500);
-    auto pixels=[&](int x,int y){std::array<uint8_t,4> result{};GLint saved=0;glGetIntegerv(GL_READ_BUFFER,&saved);glReadBuffer(GL_COLOR_ATTACHMENT0);glReadPixels(x,300-y,1,1,GL_RGBA,GL_UNSIGNED_BYTE,result.data());glReadBuffer(saved);return result;};
-    auto paint=[&]{target->Bind();RenderCommand::SetClearColor({0,0,0,1});RenderCommand::Clear();target->ClearAttachment(1,-1);s->OnUpdateRuntime(0);};
+    const auto pixels=[&](int x,int y){return NativeTestColorBytes(target->ReadColorPixel(0,x,300-y));};
     paint();auto base=pixels(46,148),paddingBefore=pixels(30,148),caret=pixels(36,148);Check(caret[0]>250&&caret[1]>250&&caret[2]>250,"Caret did not paint at the shaped start position");
     command(C::All);paint();auto selected=pixels(46,148),paddingAfter=pixels(30,148);auto selectionColor=s->GetEntityByUUID(500).GetComponent<UITextEntryComponent>().SelectionColor;
-    for(int i=0;i<3;++i)Check(std::abs(float(selected[i])-(selectionColor[i]*selectionColor.a*255+float(base[i])*(1-selectionColor.a)))<=2,"Selection compositing disagrees with independent straight-alpha reference");Check(paddingBefore==paddingAfter,"Selection escaped padded clipping");Check(target->ReadPixel(1,46,300-148)==int(uint32_t(s->GetEntityByUUID(500))),"Selection/caret picking targeted a decorative entity");target->Unbind();command(C::Cancel);while(s->ConsumeUIEvent(900,event)){}neutral();
-    s->SetUITextEntry(500,u8"漢");Check(!s->GetUITextLayout(500),"Silent text replacement exposed a stale painted layout");paint();Check(s->GetUITextEntry(500)==u8"漢"&&!s->GetUITextLayout(500),"Unsupported layout corrupted editable content or published a stale layout");auto failedBuilds=Font::Resources().LayoutBuilds;s->OnUpdateRuntime(0);Check(Font::Resources().LayoutBuilds==failedBuilds,"Failed text layout retried every warm draw");target->Unbind();enter(500);command(C::All);command(C::Copy);Check(clip->Value==u8"漢","Unavailable glyphs prevented copying accepted text");command(C::Backspace);command(C::Submit);while(s->ConsumeUIEvent(900,event)){}neutral();
+    for(int i=0;i<3;++i)Check(std::abs(float(selected[i])-(selectionColor[i]*selectionColor.a*255+float(base[i])*(1-selectionColor.a)))<=2,"Selection compositing disagrees with independent straight-alpha reference");Check(paddingBefore==paddingAfter,"Selection escaped padded clipping");Check(target->ReadPixel(1,46,300-148)==int(uint32_t(s->GetEntityByUUID(500))),"Selection/caret picking targeted a decorative entity");command(C::Cancel);while(s->ConsumeUIEvent(900,event)){}neutral();
+    s->SetUITextEntry(500,u8"漢");Check(!s->GetUITextLayout(500),"Silent text replacement exposed a stale painted layout");paint();Check(s->GetUITextEntry(500)==u8"漢"&&!s->GetUITextLayout(500),"Unsupported layout corrupted editable content or published a stale layout");auto failedBuilds=Font::Resources().LayoutBuilds;paint();Check(Font::Resources().LayoutBuilds==failedBuilds,"Failed text layout retried every warm draw");enter(500);command(C::All);command(C::Copy);Check(clip->Value==u8"漢","Unavailable glyphs prevented copying accepted text");command(C::Backspace);command(C::Submit);while(s->ConsumeUIEvent(900,event)){}neutral();
     enter(500);
     command(C::Insert, "x");
     f.Enabled = false;

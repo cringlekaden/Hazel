@@ -3,6 +3,7 @@
 #include "Hazel/Animation/SkeletalAnimation.h"
 #include <glm/glm.hpp>
 #include <vector>
+#include <mutex>
 namespace Hazel
 {
 // CPU-only mesh-local, right handed, +Y up, metres. UV origin is top left.
@@ -48,6 +49,28 @@ struct GeometryData
     void LoadSkeletalPayload();
     void UpdateBounds();
     void Validate() const;
+};
+// Immutable, mesh-local presentation data. CPU geometry is materialized only
+// for exact placement proofs, CPU consumers and independent diagnostics.
+struct SkinEnvelope
+{
+    explicit SkinEnvelope(const GeometryData& source);
+    const GeometryData* Source;
+    std::shared_ptr<const SkeletalAnimation> Rig;
+    std::vector<std::vector<std::pair<unsigned, MeshBounds>>> Sections;
+    float WeightError = 0;
+};
+struct SkinPose
+{
+    SkinPose(std::shared_ptr<const SkinEnvelope> envelope, const std::vector<glm::mat4>& model);
+    std::shared_ptr<const SkinEnvelope> Envelope;
+    std::vector<glm::mat4> Palette;
+    std::vector<MeshBounds> Sections;
+    MeshBounds Bounds;
+    std::shared_ptr<const GeometryData> CPU(const GeometryData& source) const;
+private:
+    mutable std::once_flag m_Once;
+    mutable std::shared_ptr<const GeometryData> m_CPU;
 };
 constexpr size_t GeometryByteLimit = 116 * 1024 * 1024;
 // Checked little-endian scalar fields. Version 2 appends secondary UVs to each vertex.

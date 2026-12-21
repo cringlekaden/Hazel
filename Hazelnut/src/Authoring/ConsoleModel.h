@@ -27,11 +27,14 @@ struct ConsoleEntry
     ConsoleSource Source = ConsoleSource::App;
     std::string Message;
     std::chrono::milliseconds Elapsed{0};
+    uint64_t Context = 0;
+    bool Truncated = false, Diagnostic = false;
 };
 struct ConsoleFilter
 {
     unsigned Severities = 0x3f, Sources = 0x7f;
     std::string Search;
+    bool Diagnostics = false;
     uint64_t Operation = 0;
     bool Matches(const ConsoleEntry &entry) const;
     bool Active() const
@@ -51,6 +54,8 @@ enum class ToolOutcome
 struct ConsoleOperation
 {
     uint64_t ID = 0, Generation = 0;
+    uint64_t ResolvedBy = 0; // Keep the original result, even after its replacement succeeds.
+    bool ActivationFailed = false;
     std::string Label, Project, SDK, Python, Command, Stage, Diagnostic, Artifact, EffectivePython,
         PythonSource;
     ToolOutcome Outcome = ToolOutcome::Running;
@@ -75,11 +80,13 @@ class ConsoleModel : public LogReceiver
     void Append(ConsoleSource source, spdlog::level::level_enum level, std::string text,
                 uint64_t operation = 0,
                 std::chrono::system_clock::time_point time = std::chrono::system_clock::now(),
-                bool truncated = false);
+                bool truncated = false, bool diagnostic = false);
     void Pump(size_t entries = 256, size_t bytes = 256 * 1024);
     void Clear(); // Includes queued messages and log-error badge; never resets operation results or sequence
                   // IDs.
     void Stop();
+    // A project, scene or play-session transition breaks a run of identical messages.
+    void NextContext() { ++m_Context; }
     const std::deque<ConsoleEntry> &Entries() const
     {
         return m_Retained;
@@ -94,7 +101,8 @@ class ConsoleModel : public LogReceiver
     std::string OperationStage(uint64_t id) const;
     void SetPython(uint64_t id, std::string executable, std::string source);
     void Finish(uint64_t id, ToolOutcome outcome, int exitCode, const std::string &diagnostic = {},
-                std::string artifact = {});
+                std::string artifact = {}, bool activationFailed = false);
+    void MarkResolved(uint64_t previous, uint64_t success);
     std::vector<ConsoleOperation> Operations() const;
     std::optional<ConsoleOperation> LatestFailure() const;
     bool HasFailure() const;
@@ -125,7 +133,7 @@ class ConsoleModel : public LogReceiver
     std::deque<ConsoleEntry> m_Retained;
     std::deque<ConsoleOperation> m_Operations;
     std::optional<ConsoleOperation> m_LatestFailure;
-    std::atomic<uint64_t> m_Revision{0};
+    std::atomic<uint64_t> m_Context{0}, m_Revision{0};
 };
 // Construct before Application, destroy after Application's base shutdown. No UI
 // references in the observer; Reset completes before releasing the data model.

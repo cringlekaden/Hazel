@@ -1,3 +1,4 @@
+// Modified in this fork from TheCherno/Hazel 1feb705.
 #include "hzpch.h"
 #include "Hazel/Core/Core.h"
 #include "Hazel/Events/Event.h"
@@ -17,7 +18,6 @@
 #include "Hazel/Core/FileDocument.h"
 #include "Hazel/Core/UUID.h"
 #include <imgui_impl_glfw.h>
-#include <imgui_impl_opengl3.h>
 
 #include <GLFW/glfw3.h>
 #include "Hazel/Renderer/Renderer.h"
@@ -102,6 +102,7 @@ namespace Hazel {
     }
     void ImGuiLayer::ReleasePlatformWindow(void* native) { if (m_PointerWindow == native) CapturePointer(false); }
     void ImGuiLayer::Image(const EditorTexture& texture, float width, float height) {
+        if (!texture.Handle) { ImGui::Dummy({width,height}); return; }
         ImGui::Image(Texture(texture), {width,height}, {0,texture.FlipY ? 1.f : 0.f}, {1,texture.FlipY ? 0.f : 1.f});
     }
     void* ImGuiLayer::Texture(const EditorTexture& texture) {
@@ -129,21 +130,23 @@ namespace Hazel {
         io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
         io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
         io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;
-        const float fontSize = 18.0f;
+        constexpr float fontSize = 18.0f;
         m_IniPath = (Resources::Get().UserData / "imgui.ini").generic_u8string();
         m_InstanceToken=std::to_string(static_cast<uint64_t>(UUID()));
         try {m_SettingsLease=FileLease::Try(Resources::Get().UserData/"editor-session.lock");}
         catch(const std::exception& error){HZ_CORE_WARN("Editor state ownership: {}. Using an instance snapshot",error.what());}
         io.IniFilename = nullptr; // Native filesystem I/O preserves Unicode paths on Windows.
-        auto loadFont = [&](const char* name) {
+        auto loadFont = [&](const char* name, float size) {
             ScopedBuffer bytes(FileSystem::ReadFileBinary(Resources::Resolve(name)));
             if (!bytes || bytes.Size() > INT_MAX) throw std::runtime_error("Missing ImGui font");
             void* memory = IM_ALLOC(static_cast<size_t>(bytes.Size()));
             std::memcpy(memory, bytes.Data(), static_cast<size_t>(bytes.Size()));
-            return io.Fonts->AddFontFromMemoryTTF(memory, static_cast<int>(bytes.Size()), fontSize);
+            return io.Fonts->AddFontFromMemoryTTF(memory, static_cast<int>(bytes.Size()), size);
         };
-        loadFont("fonts/opensans/OpenSans-Bold.ttf");
-        io.FontDefault = loadFont("fonts/opensans/OpenSans-Regular.ttf");
+        loadFont("fonts/opensans/OpenSans-Bold.ttf",fontSize);
+        io.FontDefault = loadFont("fonts/opensans/OpenSans-Regular.ttf",fontSize);
+        // Bake the editor heading at its display size to keep breadcrumb text crisp.
+        loadFont("fonts/opensans/OpenSans-Regular.ttf",25.f);
         const auto settings = std::filesystem::u8path(m_IniPath);
         const auto initial = std::filesystem::is_regular_file(settings) ? settings : Resources::Resolve("imgui.ini");
         ScopedBuffer ini(FileSystem::ReadFileBinary(initial));
@@ -180,11 +183,7 @@ namespace Hazel {
             return;
         }
 #endif
-        m_GLFWInitialized = ImGui_ImplGlfw_InitForOpenGL(window, true);
-        if (!m_GLFWInitialized) throw std::runtime_error("Failed to initialize ImGui GLFW backend");
-        ForwardPlatformEvents();
-        m_OpenGLInitialized = ImGui_ImplOpenGL3_Init("#version 410 core");
-        if (!m_OpenGLInitialized) throw std::runtime_error("Failed to initialize ImGui OpenGL backend");
+        throw std::runtime_error("Editor graphics backend unavailable");
     }
 
     void ImGuiLayer::OnDetach()
@@ -196,6 +195,7 @@ namespace Hazel {
                 size_t size = 0;
                 const auto* ini = ImGui::SaveIniSettingsToMemory(&size);
                 try {
+                    FileDocument::Admit(size);
                     auto path=std::filesystem::u8path(m_IniPath);
                     bool unchanged=std::filesystem::exists(path)==m_IniExisted;
                     if(unchanged && m_IniExisted)unchanged=FileDocument::Read(path)==m_IniOriginal;
@@ -212,18 +212,16 @@ namespace Hazel {
             if (Renderer::GetAPI() == RendererAPI::API::Metal)
                 static_cast<MetalRendererAPI&>(RenderCommand::Backend()).Device()->ShutdownEditor();
 #endif
-            if (m_OpenGLInitialized) ImGui_ImplOpenGL3_Shutdown();
             if (m_GLFWInitialized) ImGui_ImplGlfw_Shutdown();
             ImGui::DestroyContext();
         }
-        m_OpenGLInitialized = m_GLFWInitialized = false;
+        m_GLFWInitialized = false;
     }
 
     void ImGuiLayer::Begin()
     {
         HZ_PROFILE_FUNCTION();
         m_Textures.clear();
-        if (m_OpenGLInitialized) ImGui_ImplOpenGL3_NewFrame();
         ImGui_ImplGlfw_NewFrame();
         ImGui::NewFrame();
     }
@@ -234,20 +232,14 @@ namespace Hazel {
         ImGuiIO& io = ImGui::GetIO();
         ImGui::Render();
         ImGui::GetDrawData()->FramebufferScale=FramebufferScale(ImGui::GetMainViewport());
-        if (m_OpenGLInitialized) ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
         if(io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable)
         {
-            GLFWwindow* backupCurrentContext = glfwGetCurrentContext();
             ImGui::UpdatePlatformWindows();
             // The pinned ImGui core inherits the main window's scale for every
             // draw list. Resolve each native host here, at the GLFW integration
             // boundary, so detached windows can move between unlike displays.
             for(auto* viewport:ImGui::GetPlatformIO().Viewports)
                 if(viewport->DrawData)viewport->DrawData->FramebufferScale=FramebufferScale(viewport);
-            if (m_OpenGLInitialized) {
-                ImGui::RenderPlatformWindowsDefault();
-                glfwMakeContextCurrent(backupCurrentContext);
-            }
         }
 #ifdef HZ_PLATFORM_MACOS
         if (Renderer::GetAPI() == RendererAPI::API::Metal)

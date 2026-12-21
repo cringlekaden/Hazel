@@ -1,5 +1,6 @@
 #include "Hazel/Renderer/Drawing/Renderer2DQuad.h"
 #include "MetalM2A.h"
+#include "MetalPublication.h"
 #include "Hazel/Core/Log.h"
 #include "Platform/macOS/Metal/MetalDevice.h"
 #include "Platform/macOS/Metal/MetalShader.h"
@@ -215,15 +216,21 @@ int main(int argc, char** argv)
 {
     try
     {
-        Check(argc == 3, "Usage: MetalM2ASmoke --translate|--native artifact-directory");
+        Check(argc == 3, "Usage: MetalM2ASmoke --translate|--native artifact-directory or --publication file.metallib");
         if (std::string(argv[1]) == "--translate") return MetalM2A::Translate(argv[2]);
-        Check(std::string(argv[1]) == "--native", "Unknown mode");
+        const bool graph = std::string(argv[1]) == "--graph";
+        const bool publication = graph || std::string(argv[1]) == "--publication";
+        Check(publication || std::string(argv[1]) == "--native", "Unknown mode");
         auto pool = NS::TransferPtr(NS::AutoreleasePool::alloc()->init());
         Hazel::Log::Init();
         auto owner = std::make_shared<Hazel::MetalDevice>();
+        if (publication) {
+            Publication::MetalProof(*owner, argv[2], graph);
+            return 0;
+        }
         const auto artifacts = std::filesystem::absolute(argv[2]);
         Hazel::Resources::Configure({artifacts / "Resources", artifacts, artifacts / "user-data"});
-        for (const auto& name : {"DisplayOutput", "EntityOutline", "EnvironmentSky", "ForwardPBR", "DepthPBR", "Renderer2D_Circle", "Renderer2D_Line", "Renderer2D_Quad-16", "Renderer2D_Quad-32", "Renderer2D_Text", "WorldPresentation"})
+        for (const auto& name : {"DisplayOutput", "EntityOutline", "EnvironmentSky", "ForwardPBR", "TransmissionResolve", "MotionPBR", "DepthPBR", "AmbientPBR", "Renderer2D_Circle", "Renderer2D_Line", "Renderer2D_Quad-16", "Renderer2D_Quad-32", "Renderer2D_Text", "WorldPresentation"})
             Compile(owner, argv[2], name);
         // The former line shader was a generic triangle passthrough proof.
         // Preserve its depth/clip assertions with the authoritative quad stream;

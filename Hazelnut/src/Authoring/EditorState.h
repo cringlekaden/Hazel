@@ -3,12 +3,17 @@
 #include "Hazel/Core/WindowPlacement.h"
 #include <glm/glm.hpp>
 #include "Hazel/Scene/SceneDefaults.h"
+#include "Hazel/Renderer/RendererPolicy.h"
+#include "Hazel/Renderer/Scene/PathOptions.h"
 #include <map>
 #include <set>
 namespace Hazel {
     struct EditorLaunch {
         std::filesystem::path Project, Scene;
-        bool Explicit = false, Restore = true;
+        std::optional<RendererBackend> BackendOverride;
+        bool Explicit = false, Restore = true, PathTrace = false, PresentationViewport = false;
+        bool DaylightReview = false;
+        PathOptions Paths;
         std::string Error;
         static EditorLaunch Parse(const std::vector<std::string> &args);
         static std::filesystem::path DefaultProject();
@@ -39,7 +44,7 @@ namespace Hazel {
         float FieldOfView = 30, CameraSpeed = 3;
         bool ObjectIcons = true, SelectionDetails = true;
         bool Grid=true, HasNavigation=false;
-        bool SheetVisible = false, PrefabVisible = false;
+        bool SheetVisible = false, PrefabVisible = false, BuildSettingsVisible = false;
         std::map<std::string, bool> Sections;
     };
     // Machine-local DTO persistence. No active project, ImGui, asset loads or runtime state.

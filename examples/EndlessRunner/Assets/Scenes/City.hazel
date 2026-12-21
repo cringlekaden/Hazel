@@ -1320,7 +1320,7 @@ Entities:
     TextComponent: {"TextString": "Settings", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
     UITextStyleComponent: {"Size": 68, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
   - Entity: 357
-    TagComponent: {"Tag": "Settings"}
+    TagComponent: {"Tag": "Settings title"}
     Relationship: {"Parent": 11, "Order": 9}
     TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
     UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [550, 99], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [0, -180]}
@@ -1395,7 +1395,7 @@ Entities:
     TextComponent: {"TextString": "Controls", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
     UITextStyleComponent: {"Size": 68, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
   - Entity: 368
-    TagComponent: {"Tag": "Controls"}
+    TagComponent: {"Tag": "Controls title"}
     Relationship: {"Parent": 12, "Order": 9}
     TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
     UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [550, 99], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [0, -180]}
@@ -1470,7 +1470,7 @@ Entities:
     TextComponent: {"TextString": "Paused", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
     UITextStyleComponent: {"Size": 68, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
   - Entity: 379
-    TagComponent: {"Tag": "Paused"}
+    TagComponent: {"Tag": "Paused title"}
     Relationship: {"Parent": 13, "Order": 9}
     TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
     UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [550, 99], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [0, -180]}
@@ -1545,7 +1545,7 @@ Entities:
     TextComponent: {"TextString": "Game Over", "Color": [0.021, 0.027, 0.077, 1], "Kerning": 0, "LineSpacing": 0, "FontFamily": "Fonts/Lilita.hfont", "FontStyle": 0}
     UITextStyleComponent: {"Size": 68, "Horizontal": 1, "Vertical": 1, "Wrap": false, "Overflow": "Clip", "MaxLines": 1}
   - Entity: 390
-    TagComponent: {"Tag": "Game Over"}
+    TagComponent: {"Tag": "Game Over title"}
     Relationship: {"Parent": 14, "Order": 9}
     TransformComponent: {"Translation": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}
     UIRectComponent: {"LayoutVersion": 3, "WidthMode": 0, "HeightMode": 0, "FixedSize": [550, 99], "Anchor": [0.5, 0.5], "Pivot": [0.5, 0.5], "Offset": [-271, -180]}

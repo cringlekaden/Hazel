@@ -1,6 +1,7 @@
 #pragma once
 #include "DocumentHistory.h"
 #include "Hazel/Scene/Entity.h"
+#include "Hazel/Scripting/ScriptField.h"
 #include <optional>
 namespace Hazel
 {
@@ -30,14 +31,36 @@ struct CameraEditValue {
     ColorGradeSettings ColorGrade;
     std::optional<bool> BloomOverride;
 };
+// Class and overrides belong to one authored value. A class change may
+// invalidate every field, including ones absent from the compiled assembly.
+struct ScriptEditValue
+{
+    std::string ClassName;
+    ScriptFieldMap Fields;
+    bool operator==(const ScriptEditValue& other) const;
+    bool ChangeClass(const std::string& name, bool confirmed);
+    bool ClearStoredEntityReference(const std::string& name);
+};
+struct ColliderFilterEditValue
+{
+    uint32_t Category, Mask;
+};
 struct UIEditValues
 {
+    // Keep these captures independent. Editing a transform must never copy
+    // or retain a script map, and script repair can coexist with broken assets.
+    enum class Scope { Standard, Script, Controller, ColliderFilter };
+    Scope Target = Scope::Standard;
+    std::optional<ScriptEditValue> Script;
+    std::optional<CharacterControllerComponent> Controller;
+    std::optional<ColliderFilterEditValue> ColliderFilter;
     std::optional<TransformComponent> Transform;
     std::optional<CircleRendererComponent> Circle;
     std::optional<MeshBinding> Mesh;
     std::optional<DirectionalLight> Light;
     std::optional<PointLight> Point;
     std::optional<SpotLight> Spot;
+    std::optional<RectLight> Panel;
     std::optional<ReflectionProbe> Probe;
     std::optional<CameraEditValue> Camera;
     std::optional<UICanvasComponent> Canvas;
@@ -58,7 +81,7 @@ struct UIEditValues
     std::optional<UIDropdownComponent> Dropdown;
     std::optional<UITextValue> Text;
     std::optional<UIImageValue> Image;
-    static UIEditValues Capture(Entity entity);
+    static UIEditValues Capture(Entity entity, Scope scope = Scope::Standard);
     void StripResources();
     size_t Bytes() const;
     bool Same(const UIEditValues &other) const;
@@ -69,6 +92,8 @@ struct UIEditValues
             Point = static_cast<const PointLight &>(value);
         else if constexpr (std::is_same_v<T, SpotLightComponent>)
             Spot = static_cast<const SpotLight &>(value);
+        else if constexpr (std::is_same_v<T, RectLightComponent>)
+            Panel = static_cast<const RectLight &>(value);
         else if constexpr (std::is_same_v<T, ReflectionProbeComponent>)
             Probe = static_cast<const ReflectionProbe &>(value);
         else if constexpr (std::is_same_v<T, DirectionalLightComponent>)
@@ -138,7 +163,7 @@ class UIEditCommand final : public DocumentCommand
                  bool cancelling = false) const;
     uint64_t m_Document, m_Entity;
     std::vector<std::pair<uint64_t, uint64_t>> m_Guards;
-    std::array<uint64_t, 26> m_ComponentVersions{};
+    std::array<uint64_t, 30> m_ComponentVersions{};
     std::string m_Name;
     UIEditValues m_Before, m_After;
 };

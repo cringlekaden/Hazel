@@ -29,6 +29,12 @@ namespace Hazel {
             m_Editor.ActionFailed(launch.Error);
             return;
         }
+        m_Editor.m_PresentationViewport = launch.PresentationViewport;
+        if (launch.PathTrace) {
+            m_Editor.m_PathEnabled=true;
+            m_Editor.m_PathView->Options=launch.Paths;
+            m_Editor.m_PathDepth=launch.Paths.Depth;
+        }
         const auto project =
             launch.ProjectToOpen(m_Preferences.RestoreSession, m_State->Session.LastProject);
         if (!project.empty()) {
@@ -47,6 +53,27 @@ namespace Hazel {
             RestoreWorkspace(false);
         } else if (Project::GetActive() && m_StartupRestore)
             RestoreWorkspace(true);
+        if (launch.DaylightReview && !launch.PathTrace && m_Editor.m_EditorScene &&
+            m_Editor.m_EditorScene->Presentation().Daylight.Linked) {
+            if (auto camera=m_Editor.m_EditorScene->GetPrimaryCameraEntity())
+                m_Editor.InspectCamera(camera.GetUUID(),false);
+            m_SceneCategory=1;
+            m_ShowSceneSettings=true;
+            m_ArrangeDaylight=true;
+        }
+        if (launch.PathTrace) {
+            auto& scene=*m_Editor.m_ActiveScene;
+            if (auto entity=scene.GetPrimaryCameraEntity()) {
+                const auto& camera=entity.GetComponent<CameraComponent>().Camera;
+                if (camera.GetProjectionType()==SceneCamera::ProjectionType::Perspective) {
+                    const auto world=scene.GetWorldTransform(entity);
+                    auto& navigation=m_Editor.m_NavigationCamera;
+                    navigation.SetNavigation(EditorNavigation::Orbit);
+                    navigation.SetFieldOfView(glm::degrees(camera.GetEffectivePerspectiveVerticalFOV()));
+                    navigation.RestoreWorldPose(glm::vec3(world[3]),glm::quat_cast(world));
+                }
+            }
+        }
     }
     void AuthoringPanel::SceneOpened() {
         if (m_WorkspaceProject != m_Editor.m_ProjectPath)
@@ -99,6 +126,7 @@ namespace Hazel {
         if (m_Editor.m_ContentBrowserPanel) m_Editor.m_ContentBrowserPanel->RestoreFailures(saved.ImportFailures);
         m_ExportPath = saved.ExportFolder;
         m_PackageName = saved.ExportName;
+        m_ShowExport = saved.BuildSettingsVisible;
         if (m_Documents.Pending()) {
             m_RestoreAssetsPending = true;
             return;
@@ -141,7 +169,8 @@ namespace Hazel {
             try
             {
                 m_SkeletalGraph.Open(Project::GetActive()->GetAssets(), std::filesystem::u8path(saved.SkeletalGraph));
-                if (saved.ActiveAsset == "SkeletalGraph")
+                if (saved.ActiveAsset == "SkeletalMachine") m_SkeletalGraph.OpenMachine();
+                if (saved.ActiveAsset == "SkeletalGraph" || saved.ActiveAsset == "SkeletalMachine")
                     m_DocumentFocus = m_ActiveDocument = EditorDocument::SkeletalGraph;
             }
             catch (const std::exception &error)
@@ -179,7 +208,7 @@ namespace Hazel {
             (m_Editor.m_SceneHierarchyPanel.HierarchyVisible ? 1 : 0) |
             (m_Editor.m_SceneHierarchyPanel.PropertiesVisible ? 2 : 0) |
             (!m_Editor.m_ContentBrowserPanel || m_Editor.m_ContentBrowserPanel->Visible ? 4 : 0) |
-            (m_Editor.m_ShowStats ? 8 : 0) | (m_Console.Visible ? 16 : 0);
+            (m_Editor.m_ShowStats ? 8 : 0) | (m_Console.Visible ? 16 : 0) | (m_Editor.m_Studio.Visible ? 32 : 0);
         auto filter = m_Console.Filter();
         session.Severities = filter.Severities;
         session.Sources = filter.Sources;
@@ -227,7 +256,7 @@ namespace Hazel {
         m_Workspace.ActiveAsset = m_ActiveDocument == EditorDocument::Material ? "Material" :
                                   m_ActiveDocument == EditorDocument::Environment ? "Environment" :
                                   m_ActiveDocument == EditorDocument::SpriteGraph ? "SpriteGraph" :
-                                  m_ActiveDocument == EditorDocument::SkeletalGraph ? "SkeletalGraph" : "";
+                                  m_ActiveDocument == EditorDocument::SkeletalGraph ? (m_SkeletalGraph.InMachine() ? "SkeletalMachine" : "SkeletalGraph") : "";
         m_Workspace.Sheet = m_Sprites.HasDocument() ? m_Sprites.Name() : "";
         m_Workspace.SheetVisible = m_Sprites.Visible();
         m_Workspace.SpriteGraph = m_SpriteGraph.HasDocument() ? m_SpriteGraph.Name() : "";
@@ -236,6 +265,7 @@ namespace Hazel {
         m_Workspace.Clip = m_Sprites.SelectedClip();
         m_Workspace.ExportFolder = m_ExportPath;
         m_Workspace.ExportName = m_PackageName;
+        m_Workspace.BuildSettingsVisible = m_ShowExport;
     }
     void AuthoringPanel::RequestAssetRelocation(const std::filesystem::path& from, const std::filesystem::path& to)
     {

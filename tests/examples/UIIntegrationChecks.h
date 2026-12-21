@@ -24,10 +24,16 @@ static void TutorialIntegrationChecks(const std::filesystem::path& source,
     auto authored=project->LoadScene("Scenes/UI Tutorial.hazel");
     const auto baseline=SceneSerializer(authored).CaptureAuthoredState();
     RuntimeSession session;session.Resize(1024,600);session.ResizeFramebuffer(1024,600);
-    framebuffer->Unbind();framebuffer->Resize(1024,600);framebuffer->Bind();
+    framebuffer->Resize(1024,600);
     session.Start(project,authored);
     GameUI::DeviceSample sample;sample.Point={1000,590};session.SetInput(sample.Point,true);
-    auto update=[&]{RenderCommand::SetClearColor({.025f,.04f,.055f,1});RenderCommand::Clear();session.GetScene()->OnUpdateRuntime(.016f);Check(session.GetScene()->GetUIError().empty(),"Tutorial published a layout/resource error");};
+    auto update=[&](bool capture=false){
+        framebuffer->Bind();framebuffer->Clear({.025f,.04f,.055f,1});
+        session.GetScene()->OnUpdateRuntime(.016f,nullptr,framebuffer);
+        Check(session.GetScene()->GetUIError().empty() && session.GetScene()->RenderError().empty(),
+              "Tutorial published a layout/resource error");
+        if (!capture) {framebuffer->Unbind();framebuffer->Cancel();}
+    };
     auto neutral=[&]{sample.Keys.fill(false);sample.Mouse.fill(false);session.RouteUIInput(sample,.016f,true);update();};
     neutral();neutral();
     auto scene=session.GetScene();
@@ -47,8 +53,8 @@ static void TutorialIntegrationChecks(const std::filesystem::path& source,
         accept(named(tab));
         Check(scene->GetUISelection(pages)==named(tab),"Tutorial tab did not commit through shared selection");
         for(auto size:{glm::uvec2(1024,600),glm::uvec2(1280,720)}) {
-            framebuffer->Unbind();framebuffer->Resize(size.x,size.y);framebuffer->Bind();
-            session.Resize(size.x,size.y);session.ResizeFramebuffer(size.x,size.y);update();
+            framebuffer->Resize(size.x,size.y);
+            session.Resize(size.x,size.y);session.ResizeFramebuffer(size.x,size.y);update(true);
             const auto path=captures/(std::string("UI-Tutorial-")+tab+"-"+std::to_string(size.x)+".ppm");
             Capture(path,size.x,size.y);
             const auto* bounds=scene->GetUISnapshot().Find(pages);

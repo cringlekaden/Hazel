@@ -1,0 +1,49 @@
+Import:
+  Version: 1
+  Recipe: StaticMesh_v1
+  Producer: GLB2/TinyGLTF-0d9ce1a9561688c6c6e7471430d15a50a0b15f1a/Mikk-3e895b49d05ea07e4c2133156cfa94369e19e409
+  ID: c6d2127ba849156c
+  Generation: 3ff41f50e90dbc76
+  PrefabRoot: 106ec38a36932f6c
+  Source: Reference/Hollow_v1/Source.glb
+  SourceHash: 3f87d68d1e167ff6ead749bb9452ad681e95ac492c3e2157b943f0e755f130e1
+  Scene: -1
+  Prefab: Reference/Hollow_v1/Model.hprefab
+  PrefabSource: c6d28e1b14270342127e4e3b9d0066c9d78ee55d0d23bfde23a1344ef398f0c5
+  PrefabAcceptedHash: f41034ebf19c3cf6886ae75036e8bbef8d49e53e948b47422889a89592c3498a
+  Materials:
+    - ID: 67421377c3d3b8ce
+      Source: b4c1abab755f2901dfc7785e7555176676708ee9410c8507218e735a75261770
+      Output: Reference/Hollow_v1/materials/67421377c3d3b8ce.hmat
+      AcceptedHash: 83dcf7de043ba84b0a523222321ea04ea4298dc16719791a818a307edec2071c
+      SourceKey: material:0
+  Meshes:
+    - ID: a6a98b1c58f97878
+      Source: 96e74eb2521a12ab9bad2ad23891f2923fd3de0b730b8b3c6bcd41efc376a57d
+      Output: Reference/Hollow_v1/meshes/a6a98b1c58f97878.hmesh
+      Geometry: Reference/Hollow_v1/generations/3ff41f50e90dbc76/a6a98b1c58f97878.hgeom
+      GeometryHash: 68d1ac4cd70ae502f0183b658c837e3e8da1d9123b532c5164e9b250b6ad3b0b
+      SourceKey: mesh:0
+      Slots:
+        - ID: 1741fc1dc4ace855
+          Source: 387ce7c1046b654a53e132bac9c959ead1e5f37a85777016063dbfd16cfe8a66
+          SourceKey: mesh:0/primitive:0
+          Material: Reference/Hollow_v1/materials/67421377c3d3b8ce.hmat
+    - ID: 5c025eb10d343f7e
+      Source: 6d4b2469722dd9f254ce3fc3a7d51fde44ede3f1b71941d39e5d4e77d81757fc
+      Output: Reference/Hollow_v1/meshes/5c025eb10d343f7e.hmesh
+      Geometry: Reference/Hollow_v1/generations/3ff41f50e90dbc76/5c025eb10d343f7e.hgeom
+      GeometryHash: 0579d6d66244eaab2bbf877ccfbd271837a6651de42b6ee7ce6d2d49697b347d
+      SourceKey: mesh:1
+      Slots:
+        - ID: d0bfbf99964590d3
+          Source: 19a446607d7b3493e13e2ef0a0b0f0a991c223fe61f8d472eb5a56d79f88783b
+          SourceKey: mesh:1/primitive:0
+          Material: Reference/Hollow_v1/materials/67421377c3d3b8ce.hmat
+  Nodes:
+    - ID: 9819cbf2c89f7527
+      Source: 83da9f4c299104d49eaee804593aa7a1b5446e78986790cc0e5c4a2ac9e8732c
+      SourceKey: node:0
+    - ID: dfa606e3a96f4f5d
+      Source: dd3d0b3d18836bb3e1cb5033990a44c421643ac7a7add12c1b623d007c50a32f
+      SourceKey: node:1
