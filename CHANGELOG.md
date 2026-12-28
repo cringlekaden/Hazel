@@ -4,6 +4,15 @@ This page tracks changes that affect creators, players and engine developers. Fo
 
 ## Unreleased
 
+## Alpha v2.1 — 0.2.1 build 3 (v0.2.1-alpha)
+
+- Protect competing file changes and keep later edits pending across Save As, project switches and shutdown.
+- Check saved sprite sheets before image replacement and recover animation graphs, layouts and markers separately.
+- Allow prefab spawning in lit scenes and check combined UI capacity, including dropdown menus.
+- Avoid a Windows RGB macro conflict in the daylight code.
+
+Read the [maintenance notes and upgrade steps](docs/releases/alpha-v2.1.md).
+
 ## Alpha v2 — 0.2.0 build 2 (v0.2.0-alpha)
 
 ### Added

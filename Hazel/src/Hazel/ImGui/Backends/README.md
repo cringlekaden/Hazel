@@ -2,7 +2,7 @@
 
 Source: ocornut/imgui docking commit
 `9dbcb2f1cc0e8a3ffac51d7f9d28efdb228db14b`, under the [MIT license for the Metal 4 renderer](../../../../vendor/imgui-metal4/LICENSE.txt). The pinned ImGui core and GLFW backend
-remain at `e25e4526cd41cd6536194de098540d54244f54e9` (1.89.4 WIP) with [their original license](../../../../vendor/imgui/LICENSE.txt).
+remain at `e25e4526cd41cd6536194de098540d54244f54e9` (1.89.4 WIP) with [their original license](https://github.com/ocornut/imgui/blob/e25e4526cd41cd6536194de098540d54244f54e9/LICENSE.txt).
 
 This backports the official renderer rather than upgrading the editor's core,
 ImGuizmo, docking internals and all platform backends together. Compatibility:

@@ -1,6 +1,6 @@
 # Hazel manual
 
-[What’s new in Alpha v2](releases/alpha-v2.md) · [Build or open Hazelnut](getting-started.md) · [Upgrade a project](getting-started.md#opening-older-projects)
+[Alpha v2.1 fixes](releases/alpha-v2.1.md) · [Alpha v2 tour](releases/alpha-v2.md) · [Build or open Hazelnut](getting-started.md) · [Upgrade a project](getting-started.md#opening-older-projects)
 
 ![Hazelnut shows a copper knot and round mirror between the scene hierarchy and camera properties, with an inset view and nine material previews.](images/v2/workspace.png)
 

@@ -2,7 +2,7 @@
 
 ## Choose your starting point
 
-- **Building Alpha v2 from source?** Use the Mac instructions below. Open the repository from a recursive Git checkout of the intended revision. A source ZIP alone lacks the pinned submodules.
+- **Building Alpha v2.1 from source?** Use the Mac instructions below. Open the repository from a recursive Git checkout of the intended revision. A source ZIP alone lacks the pinned submodules.
 - **Using locally built tools?** Keep **Hazelnut.app** and the matching **HazelAuthoringTools** folder side by side. Install Python 3.9 or newer. Open the app, create a project in a writable folder and [try the tutorial](first-game.md). [Troubleshoot tool discovery](packaging.md#if-tools-are-missing).
 - **Playing a game?** Keep the extracted game together and open **Nutella.app** on a compatible Mac. You don’t need Xcode, Python or a separate .NET installation.
 
@@ -14,12 +14,12 @@ Use an Apple Silicon Mac with macOS 27 or later and Metal 4. Install Git, native
 
 Use **Git with recursive submodules**. GitHub’s source ZIP omits the pinned projects. Allow network access for the first build. Setup checks the submodules, prepares Premake, Coral and the .NET 10 SDK, builds Hazelnut and Nutella, and compiles the Platformer scripts.
 
-In a writable parent directory, choose an unused destination. The commands below stop if `Hazel-0.2.0-alpha` already exists or a step fails. If you already have this recursive checkout, run just the [setup and launch commands](../README.md#try-it) from its root.
+In a writable parent directory, choose an unused destination. The commands below stop if `Hazel-0.2.1-alpha` already exists or a step fails. If you already have this recursive checkout, run just the [setup and launch commands](../README.md#try-it) from its root.
 
 ```sh
-test ! -e Hazel-0.2.0-alpha && test ! -L Hazel-0.2.0-alpha &&
-  git clone --branch v0.2.0-alpha --recurse-submodules https://github.com/cringlekaden/Hazel.git Hazel-0.2.0-alpha &&
-  cd Hazel-0.2.0-alpha &&
+test ! -e Hazel-0.2.1-alpha && test ! -L Hazel-0.2.1-alpha &&
+  git clone --branch v0.2.1-alpha --recurse-submodules https://github.com/cringlekaden/Hazel.git Hazel-0.2.1-alpha &&
+  cd Hazel-0.2.1-alpha &&
   python3 scripts/hazel.py setup --config Release &&
   python3 scripts/hazel.py run Hazelnut --config Release --no-restore
 ```
@@ -58,7 +58,9 @@ For an imported character, select its skinned mesh. **Content Browser → Create
 
 ## Opening older projects
 
-Keep the [Alpha v1 release](https://github.com/cringlekaden/Hazel/releases/tag/v0.1.0-alpha) and tools available until the upgraded game works.
+For [Alpha v2.1](releases/alpha-v2.1.md), preserve the exact spelling and case of `SaveNamespace`. Use one revision for the editor, tools, player and assemblies. Keep your previous tools and backups until you verify the new export.
+
+For older OpenGL projects, keep the [Alpha v1 release](https://github.com/cringlekaden/Hazel/releases/tag/v0.1.0-alpha) and tools available until the upgraded game works.
 
 1. **Back up first.** Quit the game and editor. Copy the entire project, including imported assets and scripts. Back up the [save directory](settings-and-resources.md) separately. A project copy can still address the same player saves.
 2. **Open the copy.** Opening alone leaves the descriptor unchanged. If it requests OpenGL, editing is available but Play, Simulate and export are blocked. Choose **Project → Project Settings → Rendering → Migrate to Automatic**, then **Save**. This preserves VSync, drops legacy shader and texture slot options and keeps the original descriptor under `recovery/rendering-v1` in Hazel user data. A player backend override cannot migrate a project.

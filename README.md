@@ -1,12 +1,12 @@
-# Hazel Alpha v2
+# Hazel Alpha v2.1
 
 Hazel is a C++ engine for building 2D and 3D games with C# gameplay. **Hazelnut** is the scene editor. **Nutella** plays your exported game. Both use the same engine. This independent fork of [Yan Chernikov’s Hazel](https://github.com/TheCherno/Hazel) has no affiliation with the commercial Hazel product.
 
-**[What’s new](docs/releases/alpha-v2.md) · [Quickstart](docs/getting-started.md) · [Manual](docs/README.md) · [Examples](examples/README.md) · [Changelog](CHANGELOG.md)**
+**[What’s new](docs/releases/alpha-v2.1.md) · [Quickstart](docs/getting-started.md) · [Manual](docs/README.md) · [Examples](examples/README.md) · [Changelog](CHANGELOG.md)**
 
-**0.2.0 build 2 · Apple Silicon · Metal 4 · Source only**
+**0.2.1 build 3 · Apple Silicon · Metal 4 · Source only**
 
-Alpha v2 ships as a source prerelease. Build locally with macOS 27 or later, Metal 4, full Xcode with the macOS 27 SDK and Metal tools, Git and Python 3.9+ with pip. Exported games include their runtime. The Mac packages you build locally use ad-hoc signing.
+Alpha v2.1 ships as a source prerelease. Build locally with macOS 27 or later, Metal 4, full Xcode with the macOS 27 SDK and Metal tools, Git and Python 3.9+ with pip. Exported games include their runtime. The Mac packages you build locally use ad-hoc signing.
 
 ![Hazelnut shows a copper knot and round mirror between the scene hierarchy and camera properties, with an inset view and nine material previews.](docs/images/v2/workspace.png)
 
@@ -14,7 +14,7 @@ Alpha v2 ships as a source prerelease. Build locally with macOS 27 or later, Met
 
 ## Try it
 
-Start with the [Quickstart](docs/getting-started.md#prepare-the-source-build) to clone `v0.2.0-alpha` with **recursive submodules**. GitHub’s source ZIP omits required dependencies. If you already have that recursive checkout, run these commands from its root.
+Start with the [Quickstart](docs/getting-started.md#prepare-the-source-build) to clone `v0.2.1-alpha` with **recursive submodules**. GitHub’s source ZIP omits required dependencies. If you already have that recursive checkout, run these commands from its root.
 
 ```sh
 python3 scripts/hazel.py setup --config Release &&
