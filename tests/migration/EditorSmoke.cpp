@@ -66,6 +66,10 @@ extern "C" void _glfwInputKey(GLFWwindow*, int key, int scancode, int action, in
 #include <random>
 #include <stdexcept>
 #include <string_view>
+#include <cstdlib>
+#include <memory>
+#include <optional>
+#include <string>
 #if defined(HZ_PLATFORM_LINUX) || defined(HZ_PLATFORM_MACOS)
 #include <fcntl.h>
 #include <unistd.h>
@@ -78,6 +82,34 @@ extern "C" void _glfwInputKey(GLFWwindow*, int key, int scancode, int action, in
 #include <windows.h>
 #endif
 namespace Hazel {
+// Own the selector for the entire workflow, including the final relaunch decision.
+static std::optional<std::string> ReadTestSelector(const char* name)
+{
+#ifdef HZ_PLATFORM_WINDOWS
+    char* value = nullptr;
+    size_t length = 0;
+    if (_dupenv_s(&value, &length, name) != 0)
+        throw std::runtime_error(std::string("Cannot read test selector ") + name);
+    const std::unique_ptr<char, decltype(&std::free)> storage(value, &std::free);
+#else
+    const char* value = std::getenv(name);
+#endif
+    if (!value) return std::nullopt;
+    return std::string(value);
+}
+
+static const std::optional<std::string>& PublicationMode()
+{
+    static const auto mode = ReadTestSelector("HAZEL_TEST_PUBLICATION");
+    return mode;
+}
+
+static const std::optional<std::string>& ShutdownMode()
+{
+    static const auto mode = ReadTestSelector("HAZEL_TEST_SHUTDOWN");
+    return mode;
+}
+
 static void Check(bool condition, const char* message) { if (!condition) throw std::runtime_error(message); }
 static void Check(bool condition, const std::string& message) { if (!condition) throw std::runtime_error(message); }
 static std::string Read(const std::filesystem::path& file) {
@@ -297,13 +329,13 @@ public:
 #endif
     #include "EditorScriptFaultChecks.h"
     void OnUpdate(Timestep) override {
-        if (const auto* mode = std::getenv("HAZEL_TEST_PUBLICATION"))
+        if (const auto& mode = PublicationMode())
         {
-            if (std::string_view(mode) == "prefab") return PrefabAdmissionWorkflow();
-            if (std::string_view(mode) == "animation") return AnimationRecoveryWorkflow();
-            if (std::string_view(mode) == "image") return ImageImportWorkflow();
-            if (std::string_view(mode) == "shutdown") return ShutdownWorkflow();
-            if (std::string_view(mode) == "continue") return SaveAndContinueWorkflow();
+            if (*mode == "prefab") return PrefabAdmissionWorkflow();
+            if (*mode == "animation") return AnimationRecoveryWorkflow();
+            if (*mode == "image") return ImageImportWorkflow();
+            if (*mode == "shutdown") return ShutdownWorkflow();
+            if (*mode == "continue") return SaveAndContinueWorkflow();
             return PublicationWorkflow();
         }
         if (auto mode=std::getenv("HAZEL_TEST_SCRIPT_FAULT")) {
@@ -1141,8 +1173,8 @@ private:
     bool m_InstalledSetup = false;
 public:
     void OnImGuiRender() override {
-        if (std::getenv("HAZEL_TEST_SHUTDOWN")) return ShutdownFrame();
-        if (std::getenv("HAZEL_TEST_PUBLICATION")) return;
+        if (ShutdownMode()) return ShutdownFrame();
+        if (PublicationMode()) return;
         if (std::getenv("HAZEL_TEST_SCRIPT_FAULT")) return;
 #ifdef HZ_PLATFORM_MACOS
         if (m_CloseFixture && std::getenv("HAZEL_TEST_RENDER_STUDIO")) { StudioWorkflow(); return; }
@@ -3154,7 +3186,7 @@ int main(int argc, char** argv) {
             spec.Resources.Root = directory / "assets"; std::filesystem::current_path(directory); spec.CommandLineArgs = { 2, arguments };
             Application application(spec);
 #ifdef HZ_PLATFORM_MACOS
-            if (std::getenv("HAZEL_TEST_RENDER_STUDIO") || std::getenv("HAZEL_TEST_SHUTDOWN"))
+            if (std::getenv("HAZEL_TEST_RENDER_STUDIO") || ShutdownMode())
                 studioProof=static_cast<MetalRendererAPI&>(RenderCommand::Backend()).Observe();
             if (MetalEditorTest() && (std::getenv("HAZEL_EDITOR_CAPTURE") || std::getenv("HAZEL_EDITOR_RECORD")))
                 static_cast<MetalRendererAPI&>(RenderCommand::Backend()).EnableEditorReadbackForTesting();
@@ -3167,7 +3199,7 @@ int main(int argc, char** argv) {
             auto workflow=CreateScope<EditorWorkflowSmoke>(*observer,directory,done,!closeFixture.empty());auto* workflowObserver=workflow.get();
             application.PushLayer(std::move(workflow));
             application.Run();
-            if (std::getenv("HAZEL_TEST_SHUTDOWN")) workflowObserver->ShutdownResult();
+            if (ShutdownMode()) workflowObserver->ShutdownResult();
             workflowObserver->SaveNativeCapture();
         }
 #ifdef HZ_PLATFORM_MACOS
@@ -3189,7 +3221,8 @@ int main(int argc, char** argv) {
         console.Model->Pump();
         Check(!console.Model->Entries().empty(),"Application logging was disconnected during its lifetime");
         Check(done && !ScriptEngine::IsInitialized() && !Application::TryGet(), "Editor workflow/shutdown failed");
-        if (!closeFixture.empty() && !std::getenv("HAZEL_TEST_PUBLICATION") && !std::getenv("HAZEL_TEST_RENDER_STUDIO") && !std::getenv("HAZEL_TEST_PATH_VIEW") && !std::getenv("HAZEL_TEST_SPRITE_BASELINE") &&
+        if (!closeFixture.empty() && !PublicationMode() &&
+            !std::getenv("HAZEL_TEST_RENDER_STUDIO") && !std::getenv("HAZEL_TEST_PATH_VIEW") && !std::getenv("HAZEL_TEST_SPRITE_BASELINE") &&
             !std::getenv("HAZEL_TEST_BROWSER_PRESENTATION") && !std::getenv("HAZEL_TEST_BROWSER_JOURNEY"))
         {
             const auto child = Process::Run(FileSystem::GetExecutablePath(),
@@ -3218,7 +3251,8 @@ int main(int argc, char** argv) {
 #else
         std::filesystem::remove_all(directory);
 #endif
-        if (!std::getenv("HAZEL_TEST_PUBLICATION") && !std::getenv("HAZEL_TEST_SCRIPT_FAULT") &&
+        if (!PublicationMode() &&
+            !std::getenv("HAZEL_TEST_SCRIPT_FAULT") &&
             FileSystem::GetEnvironmentPath("HAZEL_TEST_EDITOR_SWITCH_PROJECT").empty() &&
             !std::getenv("HAZEL_TEST_RETAINED_SCRIPTS") && !std::getenv("HAZEL_TEST_IMPORT_RECOVERY"))
             std::cout << "PASS: actual docked editor/panels, Unicode content paths, save/reopen/project, duplicate, gizmo shortcuts/drawing, play/pause/step/simulate/stop and shutdown\n";

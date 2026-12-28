@@ -252,7 +252,7 @@ static void RetainedImagePixels(const Ref<ProjectAssets>& assets)
     color.Textures[0].Image = "color.tga";
     FileSystem::WriteFileAtomically(assets->Root() / "color.hmat", [&](auto &out) { out << WriteMaterialText(color); });
     // Minification at the center of the 256px view must consume generated levels.
-    constexpr size_t imageLimit = 2 * 1024 * 1024;
+    static constexpr size_t imageLimit = 2 * 1024 * 1024;
     const auto publish = [&](uint8_t red, uint8_t blue) {
         const uint8_t header[] = {0,0,2,0,0,0,0,0,0,0,0,0,0,2,0,2,32,40};
         const std::vector<std::array<uint8_t,4>> pixels(512*512, {blue,0,red,255});

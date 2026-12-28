@@ -1,9 +1,9 @@
 // Included in EditorWorkflowSmoke. Each case runs one real Application to shutdown.
 std::string_view ShutdownCase() const
 {
-    const auto* scenario = std::getenv("HAZEL_TEST_SHUTDOWN");
-    Check(scenario && *scenario, "Choose a shutdown case");
-    return scenario;
+    const auto& scenario = ShutdownMode();
+    Check(scenario && !scenario->empty(), "Choose a shutdown case");
+    return *scenario;
 }
 
 bool m_CloseRequested = false, m_StopPressed = false;

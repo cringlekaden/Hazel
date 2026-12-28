@@ -129,8 +129,8 @@ void PrefabAdmissionWorkflow()
         const auto authored = m_Editor.m_EditorScene;
         const auto project = Project::GetActive();
         const auto root = project->GetAssetRoot();
-        const char* timing = std::getenv("HAZEL_TEST_SPAWN");
-        if (timing && std::string_view(timing) == "lifecycle")
+        const auto timing = ReadTestSelector("HAZEL_TEST_SPAWN");
+        if (timing && *timing == "lifecycle")
         {
             CheckPrefabLifecycle(root, {});
             CheckPrefabOverlays();
@@ -152,10 +152,10 @@ void PrefabAdmissionWorkflow()
         const auto original = Read(file);
         Prefab::Save(root, "Props/Cube.hprefab", authored, cube);
         const auto count = authored->GetAllEntitiesWith<IDComponent>().size();
-        Check(timing && (std::string_view(timing)=="create" || std::string_view(timing)=="update"),
+        Check(timing && (*timing=="create" || *timing=="update"),
               "Choose create or update for the first spawn");
-        const bool initial = std::string_view(timing) == "create";
-        std::cout << "PREFAB camera=1 prop=2 spawner=7 timing=" << timing
+        const bool initial = *timing == "create";
+        std::cout << "PREFAB camera=1 prop=2 spawner=7 timing=" << *timing
                   << " background=" << presentation.Environment.Background
                   << " lighting=" << presentation.Environment.Lighting
                   << " environment=" << !presentation.Environment.Asset.empty()

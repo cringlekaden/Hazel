@@ -447,7 +447,7 @@ static void RectLightContracts()
         try { check(); } catch (const std::exception &) { return true; }
         return false;
     };
-    const auto near = [](float a, float b) { return std::abs(a - b) < 1.e-4f; };
+    const auto nearlyEqual = [](float a, float b) { return std::abs(a - b) < 1.e-4f; };
     auto scene = CreateRef<Scene>();
     scene->Presentation().SceneReferred = true;
     auto parent = scene->CreateEntityWithUUID(1, "Rig");
@@ -467,10 +467,10 @@ static void RectLightContracts()
     light.Height = .5f;
     auto resolve = [&] { return ResolveRectLight(light, scene->GetWorldTransform(panel)); };
     auto a = resolve();
-    Check(near(a.Area, 9) && near(a.X.z, 3) && near(a.Y.y, 3) && near(a.Normal.x, -1) &&
+    Check(nearlyEqual(a.Area, 9) && nearlyEqual(a.X.z, 3) && nearlyEqual(a.Y.y, 3) && nearlyEqual(a.Normal.x, -1) &&
           a.Position == root.Translation && a.Radiance == glm::vec3(4, 2, 1), "Mirrored nested rectangle frame");
     root.Scale.z = -4;
-    Check(near(resolve().Normal.x, 1), "Mirrored Z did not change emission");
+    Check(nearlyEqual(resolve().Normal.x, 1), "Mirrored Z did not change emission");
     root.Scale.z = 4;
     const auto old = scene->SealRenderScene();
     Check(old->Instances.size() == 1 && old->RectLights.size() == 1, "One emitter per rectangle");
@@ -481,18 +481,18 @@ static void RectLightContracts()
           instance->Draw.Materials.front()->EmissiveStrength == 4 &&
           instance->Draw.Materials.back()->EmissiveStrength == 0, "Front/back panel identity");
     light.Width *= 2;
-    Check(near(resolve().Area, 18) && near(resolve().Radiance.x, 4), "Constant radiance resize");
+    Check(nearlyEqual(resolve().Area, 18) && nearlyEqual(resolve().Radiance.x, 4), "Constant radiance resize");
     light.SetPowerMode(true, resolve().Area);
-    Check(near(light.Intensity, 72 * 3.14159265f) && near(resolve().Radiance.x, 4), "One-sided flux conversion");
+    Check(nearlyEqual(light.Intensity, 72 * 3.14159265f) && nearlyEqual(resolve().Radiance.x, 4), "One-sided flux conversion");
     root.Translation.x += 1;
     light.Width *= 2;
     const auto moved = scene->SealRenderScene();
     const auto &second = moved->RectLights.at(0);
-    Check(second.Handle == first.Handle && near(second.Radiance.x, 2) && near(second.Area, 36) &&
-          second.Position.x == 5 && first.Position.x == 4 && near(first.Area, 9) && near(first.Radiance.x, 4) &&
+    Check(second.Handle == first.Handle && nearlyEqual(second.Radiance.x, 2) && nearlyEqual(second.Area, 36) &&
+          second.Position.x == 5 && first.Position.x == 4 && nearlyEqual(first.Area, 9) && nearlyEqual(first.Radiance.x, 4) &&
           old->Resolve(first.Handle) == instance, "Changed a retained light or lost motion correspondence");
     light.SetPowerMode(false, resolve().Area);
-    Check(near(light.Intensity, 2), "Conversion back to radiance");
+    Check(nearlyEqual(light.Intensity, 2), "Conversion back to radiance");
     light.SetPowerMode(true, resolve().Area);
     auto &rotation = panel.GetComponent<TransformComponent>().Rotation;
     rotation.z = .35f;
@@ -515,7 +515,7 @@ static void RectLightContracts()
     auto checkPanel = [&](Entity e) {
         const auto &l = e.GetComponent<RectLightComponent>();
         Check(l.Width == 6 && l.Height == .5f && l.Color == glm::vec3(1, .5f, .25f) &&
-              near(l.Intensity, 72 * 3.14159265f) && l.NormalizePower && !l.CastShadows && l.Enabled,
+              nearlyEqual(l.Intensity, 72 * 3.14159265f) && l.NormalizePower && !l.CastShadows && l.Enabled,
               "Rectangle authored state changed");
     };
     checkPanel(reopened->GetEntityByUUID(3));

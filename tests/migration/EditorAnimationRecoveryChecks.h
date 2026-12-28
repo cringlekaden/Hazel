@@ -14,9 +14,9 @@ struct AnimationCase
 void PrepareAnimationConflict()
 {
     auto& run = m_Animation;
-    const char* mode = std::getenv("HAZEL_TEST_ANIMATION");
-    Check(mode && *mode, "Choose an animation recovery case");
-    run.Mode = mode;
+    const auto mode = ReadTestSelector("HAZEL_TEST_ANIMATION");
+    Check(mode && !mode->empty(), "Choose an animation recovery case");
+    run.Mode = *mode;
     const bool partial = run.Mode == "partial";
     run.Graph = run.Mode.find("graph") != std::string::npos || partial;
     run.Layout = run.Mode.find("layout") != std::string::npos || partial;
@@ -198,7 +198,7 @@ void ResolveAnimationConflict()
                   "Save retry failed. " + m_Editor.m_ActionError);
     }
     Check(writes == (run.Mode == "partial" ? 1 : int(run.Graph)+int(run.Layout)+int(run.Markers)) &&
-          !graph.Dirty() && run.Continued == (run.Mode == "switch"), "Retry repeated a write or continuation");
+          !graph.Dirty() && run.Continued == (run.Mode == "switch" ? 1 : 0), "Retry repeated a write or continuation");
 }
 
 void CheckAnimationContinuation()
