@@ -232,6 +232,17 @@ static void HierarchyPixels(const Ref<Framebuffer>& framebuffer) {
 #endif
     std::cout<<"PASS: actual nested sprite/camera world position and picking, root physics motion/visual-child propagation\n";
 }
+
+static void WriteSolidTGA(const std::filesystem::path& path, uint8_t red, uint8_t blue)
+{
+    FileSystem::WriteFileAtomically(path, [red, blue](std::ostream& out) {
+        const uint8_t header[] = {0,0,2,0,0,0,0,0,0,0,0,0,0,2,0,2,32,40};
+        const std::vector<std::array<uint8_t, 4>> pixels(512 * 512, {blue, 0, red, 255});
+        out.write(reinterpret_cast<const char*>(header), sizeof(header));
+        out.write(reinterpret_cast<const char*>(pixels.data()), pixels.size() * 4);
+    });
+}
+
 static void RetainedImagePixels(const Ref<ProjectAssets>& assets)
 {
     // Copy only the diagnostic cube into the isolated project. The old
@@ -254,12 +265,7 @@ static void RetainedImagePixels(const Ref<ProjectAssets>& assets)
     // Minification at the center of the 256px view must consume generated levels.
     static constexpr size_t imageLimit = 2 * 1024 * 1024;
     const auto publish = [&](uint8_t red, uint8_t blue) {
-        const uint8_t header[] = {0,0,2,0,0,0,0,0,0,0,0,0,0,2,0,2,32,40};
-        const std::vector<std::array<uint8_t,4>> pixels(512*512, {blue,0,red,255});
-        FileSystem::WriteFileAtomically(assets->Root() / "source.tga", [&](auto &out) {
-            out.write(reinterpret_cast<const char*>(header), sizeof(header));
-            out.write(reinterpret_cast<const char*>(pixels.data()), pixels.size()*4);
-        });
+        WriteSolidTGA(assets->Root() / "source.tga", red, blue);
         const auto path = assets->Root() / "color.tga";
         const auto expected = std::filesystem::exists(path) ? AssetHash(ReadAssetBytes(path, imageLimit)) : std::string{};
         assets->ImportTexture(assets->Root() / "source.tga", "color.tga", expected);
