@@ -35,7 +35,10 @@ void AuthoringPanel::DocumentGuard()
         if (found != current.end() && !found->SaveUnavailable.empty())
             ImGui::TextWrapped("Save unavailable: %s", found->SaveUnavailable.c_str());
     }
-    if (intent == OperationIntent::Play || intent == OperationIntent::Simulate)
+    const bool closingDuringJob = intent == OperationIntent::CloseEditor && m_Editor.m_Studio.Busy();
+    if (closingDuringJob)
+        ImGui::TextWrapped("Save and Continue stops the render or export. To discard changes, stop the job first.");
+    else if (intent == OperationIntent::Play || intent == OperationIntent::Simulate)
         ImGui::TextWrapped("Use saved assets to keep editing your unsaved changes after Stop.");
     else if (intent == OperationIntent::Export)
         ImGui::TextWrapped("Export saved files to keep drafts open. Saving drafts first will refresh the review before export.");
@@ -45,7 +48,14 @@ void AuthoringPanel::DocumentGuard()
         ImGui::TextWrapped("If a save fails, earlier saves are kept.");
     PropertyUI::Validation(m_Documents.Error().c_str());
     for (const auto &result : m_Documents.Results())
-        ImGui::TextWrapped("%s: %s", result.Document.Name.c_str(), result.Message.c_str());
+    {
+        const auto &doc = result.Document;
+        const bool edited = result.Outcome == SaveOutcome::Saved &&
+            std::any_of(current.begin(), current.end(), [&](const auto &now)
+                        { return now.Kind == doc.Kind && now.Identity == doc.Identity && now.Dirty; });
+        ImGui::TextWrapped("%s: %s", doc.Name.c_str(), edited ? "Earlier revision saved. New edits pending."
+                                                             : result.Message.c_str());
+    }
     auto resolve = [this](GuardChoice choice)
     {
         if (m_QueuedDocumentAction)
@@ -55,7 +65,7 @@ void AuthoringPanel::DocumentGuard()
             if (generation != m_ProjectGeneration || !m_Documents.Pending())
                 return;
             m_ResolvingDocumentAction = true;
-            m_Documents.Resolve(choice, Documents(), [this](const auto &doc) { return SaveDocument(doc); });
+            m_Documents.Resolve(choice, [this](const auto &doc) { return SaveDocument(doc); });
             m_ResolvingDocumentAction = false;
             if (choice == GuardChoice::Cancel)
                 m_DocumentFocus = m_ActiveDocument = m_GuardFocus;
@@ -76,7 +86,17 @@ void AuthoringPanel::DocumentGuard()
         if (ImGui::Button(label))
             resolve(GuardChoice::UseSaved);
     }
-    if (EditorDocuments::AllowsDiscard(intent))
+    if (closingDuringJob)
+    {
+        const bool stopping = m_Editor.m_Studio.Cancelling();
+        const char *label = stopping ? "Stopping..." : "Stop Render Studio Job";
+        PropertyUI::WrapButton(label);
+        ImGui::BeginDisabled(stopping);
+        if (ImGui::Button(label))
+            m_Editor.m_Studio.Cancel();
+        ImGui::EndDisabled();
+    }
+    else if (EditorDocuments::AllowsDiscard(intent))
     {
         PropertyUI::WrapButton("Discard");
         if (ImGui::Button("Discard"))

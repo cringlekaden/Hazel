@@ -364,8 +364,18 @@ ToolReport ProjectTools::Work(const ToolRequest &request, const std::shared_ptr<
             for(int stream=0;stream<2;++stream)if(!pending[stream].empty())line(stream,std::move(pending[stream]));
             report.ExitCode=result.ExitCode;report.Success=result.ExitCode==0&&!result.TimedOut&&!result.Cancelled;
             report.Outcome=result.Cancelled?ToolOutcome::Cancelled:result.TimedOut?ToolOutcome::TimedOut:report.Success?ToolOutcome::Succeeded:ToolOutcome::Failed;report.Output=result.Output;
-            if(result.Cancelled)report.Output+="\nAsset process cancelled; accepted generations retained. Owned temporary stages are cleaned on retry.";
-            if(result.TimedOut)report.Output+="\nAsset preparation/import exceeded its 10 minute bound; owned process terminated and accepted generation retained.";
+            if (request.Completion == ToolCompletion::PublishTexture && !report.Success)
+            {
+                if (result.Cancelled || result.TimedOut || result.ExitCode < 0 || result.Output.empty())
+                    report.Output += "\nThe image may already have been written. Check " + request.Artifact.generic_u8string() +
+                        " and any adjacent .hazel-recovery folder before retrying.";
+                else if (std::find(request.Arguments.begin(), request.Arguments.end(), "--replace-hash") != request.Arguments.end())
+                    report.Output += "\nReview the destination before starting Reimport again.";
+            }
+            else if (result.Cancelled)
+                report.Output += "\nAsset process cancelled; accepted generations retained. Owned temporary stages are cleaned on retry.";
+            else if (result.TimedOut)
+                report.Output += "\nAsset preparation/import exceeded its 10 minute bound; owned process terminated and accepted generation retained.";
             return report;
         }
         ExportStage exportStage;

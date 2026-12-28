@@ -267,12 +267,17 @@ bool AuthoringPanel::Require(EditorAction action)
 }
 void AuthoringPanel::MarkSceneSaved() {
     if(!m_Editor.m_EditorScene)return;
-    if (m_BuildSettings.Review) m_BuildSettings.Stale = true;
     m_SceneHistory.Bind(m_Editor.m_EditorScene->GetIdentity());
-    m_SceneHistory.MarkSaved(SceneText());
+    ScenePublished(SceneText(), m_SceneHistory.Revision());
     m_Editor.m_SceneHierarchyPanel.BindHistory(&m_SceneHistory);
     m_Editor.m_SceneHierarchyPanel.BeforeStructure=[this]{m_Editor.m_UIEdit.Finish(true);m_Editor.m_HoveredEntity={};};
     m_PrefabInspector.BeforeStructure=[this]{m_Editor.m_UIEdit.Finish(true);m_Editor.m_HoveredEntity={};};
+}
+void AuthoringPanel::ScenePublished(std::string authored, uint64_t revision)
+{
+    if (m_BuildSettings.Review) m_BuildSettings.Stale = true;
+    m_SceneHistory.MarkSaved(std::move(authored), revision);
+    if (m_ConflictDocument == EditorDocument::Scene) m_ShowSaveConflict = false;
 }
 std::string AuthoringPanel::SceneText() const
 {
@@ -297,6 +302,7 @@ void AuthoringPanel::BindProject(const ProjectWorkspace* relocatedWorkspace)
 {
     m_RestoreRelocatedAssets = relocatedWorkspace != nullptr;
     m_RelocationNeedsReopen = false;
+    m_Editor.m_RetryCloseAfterStill = false;
     ++m_ProjectGeneration;
     m_Problems.clear();
     m_SetupAttempt={};
@@ -402,6 +408,7 @@ void AuthoringPanel::BindProject(const ProjectWorkspace* relocatedWorkspace)
         m_ActiveDocument = EditorDocument::SkeletalGraph;
         SaveActive();
     };
+    m_SkeletalGraph.ReportConflict = [this](const PublicationError& error) { ShowAnimationConflict(error); };
     m_SkeletalGraph.SelectSceneControl = [this](uint64_t id) {
         auto scene = m_Editor.m_ActiveScene;
         if (scene && scene->IsEntityValid(id)) m_Editor.m_SceneHierarchyPanel.SetSelectedEntity(scene->GetEntityByUUID(id));
@@ -639,7 +646,8 @@ void AuthoringPanel::BindProject(const ProjectWorkspace* relocatedWorkspace)
         m_Editor.m_ContentBrowserPanel->ReimportTexture = [this](const auto& reference) {
             if (Require(EditorAction::EditAsset)) m_Sprites.BeginImport({},false,reference);
         };
-    m_Sprites.ImportImage=[this](const auto& source,const auto& destination,const std::string& expected) {
+    m_Sprites.ImportImage=[this](const auto& source, const auto& destination, const std::string& expected,
+                                 const std::string& sourceHash) {
         if (!Require(EditorAction::StartTool) || !Require(EditorAction::EditAsset)) return false;
         try
         {
@@ -654,7 +662,8 @@ void AuthoringPanel::BindProject(const ProjectWorkspace* relocatedWorkspace)
             request.Artifact=Project::ResolveOwnedAsset(Project::GetAssetDirectory(),destination);
             request.Arguments={"import-image",request.Project.generic_u8string(),source.generic_u8string(),
                                destination.generic_u8string()};
-            if (!expected.empty()) request.Arguments.insert(request.Arguments.end(),{"--replace-hash",expected});
+            if (!expected.empty()) request.Arguments.insert(request.Arguments.end(), {"--replace-hash", expected});
+            if (!sourceHash.empty()) request.Arguments.insert(request.Arguments.end(), {"--source-hash", sourceHash});
             return m_Tools.Start(std::move(request));
         }
         catch (const std::exception& error) { return m_Editor.ActionFailed(error.what()); }
@@ -847,7 +856,9 @@ void AuthoringPanel::ApplyToolResult()
     }
     if (m_Report.Request.Completion == ToolCompletion::PublishTexture && m_Report.Outcome != ToolOutcome::Superseded)
     {
-        if (m_Report.Success && Project::GetActive()) Project::GetActive()->GetAssets()->Refresh();
+        // A cancelled or failed tool may already have installed the image.
+        // Expire previews even if its final verification did not reach us.
+        if (Project::GetActive()) Project::GetActive()->GetAssets()->InvalidateTextures();
         m_Sprites.FinishImageImport(m_Report.Success,m_Report.Output);
     }
     if (m_Report.Request.Completion == ToolCompletion::ApplyReflectionBake && !m_Report.Success)
@@ -1074,8 +1085,18 @@ void AuthoringPanel::UpdateToolProblems()
 
 void AuthoringPanel::RequestClose()
 {
-    if (m_Documents.Pending())
+    // Consume the old request before any prompt or handoff to a tool. Guard
+    // normally cancels gestures. A deferred quit must leave a new edit alone.
+    const bool retry = std::exchange(m_Editor.m_RetryCloseAfterStill, false);
+    if (Application::Get().IsClosing() || m_Documents.Pending() || m_QueuedDocumentAction)
         return;
+    if (retry && (m_SceneHistory.Active() || m_PrefabHistory.Active() || m_Editor.m_UIEdit.Active() ||
+                  m_Sprites.GestureActive() || m_SpriteGraph.GestureActive() || m_SkeletalGraph.GestureActive() ||
+                  ImGui::GetIO().WantTextInput))
+    {
+        Notify("An edit is in progress. Finish editing and close again.");
+        return;
+    }
     if (m_Tools.Busy())
     {
         m_ExitAfterJob = true;
@@ -1086,7 +1107,7 @@ void AuthoringPanel::RequestClose()
           [this]
           {
               if (m_Editor.m_Studio.Busy()) {
-                  m_Editor.m_CloseAfterStill=true;
+                  m_Editor.m_RetryCloseAfterStill = true;
                   m_Editor.m_Studio.Cancel();
               } else Application::Get().Close();
               return true;
@@ -2446,6 +2467,14 @@ void AuthoringPanel::OpenScript(const std::filesystem::path &path)
         m_Editor.ActionFailed("Cannot open script. Configure an external editor in Edit > Editor "
                               "Preferences; source was preserved.");
 }
+void AuthoringPanel::OpenSkeletalGraph(const std::filesystem::path& path)
+{
+    Guard(OperationIntent::OpenSkeletalGraph, [this, path] {
+        m_SkeletalGraph.Open(Project::GetActive()->GetAssets(), path);
+        m_DocumentFocus = m_ActiveDocument = EditorDocument::SkeletalGraph;
+        return true;
+    });
+}
 void AuthoringPanel::SelectAsset(const std::filesystem::path &path)
 {
     if (!Require(EditorAction::OpenAsset))
@@ -2508,12 +2537,7 @@ void AuthoringPanel::SelectAsset(const std::filesystem::path &path)
             m_DocumentFocus = m_ActiveDocument = EditorDocument::SkeletalGraph;
             return;
         }
-        Guard(OperationIntent::OpenSkeletalGraph, [this, path] {
-            m_SkeletalGraph.Open(Project::GetActive()->GetAssets(), path);
-            m_ActiveDocument = EditorDocument::SkeletalGraph;
-            m_DocumentFocus = EditorDocument::SkeletalGraph;
-            return true;
-        });
+        OpenSkeletalGraph(path);
         return;
     }
     if (path.extension() == ".hsgraph")
@@ -2743,6 +2767,7 @@ void AuthoringPanel::Prefabs()
 }
 void AuthoringPanel::Render()
 {
+    const bool reviewingAnimation = m_ShowSaveConflict && m_ConflictDocument == EditorDocument::SkeletalGraph;
     SaveConflictControls();
     Preferences();
     Diagnostics();
@@ -2804,7 +2829,9 @@ void AuthoringPanel::Render()
         m_ActiveDocument = EditorDocument::SpriteGraph;
     }
     HistoryFeedback(m_SceneHistory);HistoryFeedback(m_PrefabHistory);
-    DocumentGuard();
+    // Keep Save All or a deferred transition pending behind its conflict.
+    // One Escape must never resolve both modals.
+    if (!reviewingAnimation) DocumentGuard();
     ApplyDocumentFocus();
     m_Console.ExitRequested = m_ExitAfterJob;
     m_Console.CapturePreferenceAvailable = m_PreferenceRecovery.empty();

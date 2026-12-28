@@ -236,8 +236,12 @@ void DocumentHistory::MarkSaved(std::string authored)
 {
     if (Active())
         throw std::logic_error("Finish the edit before establishing the save point");
+    MarkSaved(std::move(authored), Revision());
+}
+void DocumentHistory::MarkSaved(std::string authored, uint64_t revision)
+{
     m_SavedAuthored = std::move(authored);
-    m_Save = Revision();
+    m_Save = revision;
 }
 bool DocumentHistory::SavePointRetained() const
 {

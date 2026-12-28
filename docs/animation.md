@@ -6,6 +6,12 @@ Open [Tiles.hsprites](../examples/Platformer/Assets/Art/Tiles.hsprites) in Platf
 
 For your own sheet, right-click an image and choose **Create Sprite Sheet**. Use **Texture and grid** for regular cells or **Draw region** for individual frames. Set pivots in **Region details**. Create a clip and use **Add selected region** for each frame. Give each frame a positive duration in seconds. Keep the region IDs when replacing art.
 
+To replace pixels, right-click the image in Content Browser and choose **Reimport image...**. Save any changes to a sheet using that image first. Reimport checks saved sheets, including ones you have closed. Each sheet needs its recorded image dimensions. Hazel leaves the regions and IDs alone. Check that the new pixels still line up with the old rectangles.
+
+For a different atlas layout, choose **Import separately**, enter a new path under Assets and keep the original. Create or edit a sheet for the new image, check its regions and clips, then switch the references you intend to change. You can resize an image with no conflicting sheet. If Hazel cannot read a sheet, repair it or use a separate path. Images above 64 MiB have no thumbnail. Ordinary image import accepts up to 2,147,483,647 encoded bytes and 67,108,864 decoded pixels, subject to memory and device limits. Check application icons and splash images separately before export.
+
+If a writer changes the source or destination, review them again. If publication was interrupted, check the image and any adjacent `.hazel-recovery` folder before retrying. Change one file at a time and wait for Reimport to finish before editing a sheet in another program.
+
 To play a clip from code, add this class to the project, assign it to an entity with Sprite Renderer and Sprite Animation, then select a clip for **Run** in Properties.
 
 ```csharp
@@ -54,6 +60,14 @@ Save the graph. To use it on the selected mesh, choose **Bind to actor**, then s
 ![The Athlete shifts from idle into a run as the graph shows the transition halfway through.](images/v2/live-transition.png)
 
 *Play highlights both states during the transition. Here the blend from Idle to Run is 51% complete.*
+
+### Recover an animation edit
+
+**Save** can update three files. The graph (`.hskgraph`) holds animation behavior. Node positions live in `Editor/AnimationLayouts/<graph path>.layout` under the project. Clip markers live beside the source mesh or clip library, with `.hmarkers` added to its filename. **Save Markers** writes only that marker library.
+
+If another writer changes a file, read which saves finished and which edits remain. Choose **Save graph copy**, **Save layout copy** or **Save markers copy** for each outstanding edit you want to keep. Give each a new filename with the matching extension. Check the reported path after each copy. The original stays open and dirty. **Cancel** returns to the draft or the pending save prompt.
+
+To check a copy safely, duplicate the project first. Put the copy at the matching original path in the duplicate, keeping a layout with its graph and markers with the same source library. Reopen the graph and inspect the edited nodes or clip. A graph copy alone contains neither node positions nor markers. Preserve both versions before resolving a conflict. **Reopen** asks what to do with unsaved edits. **Discard** abandons all remaining edits in that graph document, including unsaved markers. After a partial save, retry writes only the outstanding files.
 
 ### Watch the graph run
 

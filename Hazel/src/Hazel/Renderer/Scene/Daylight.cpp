@@ -86,9 +86,9 @@ SolarPosition EvaluateSun(const DaylightSettings& settings, double hour)
 }
 namespace
 {
-using RGB=glm::dvec3;
+using Vec3d=glm::dvec3;
 constexpr double Radius=6360, Top=100, Eye=.002, Solar=6., G=.8;
-const RGB Air(.005802,.013558,.0331), Ozone(.00065,.001881,.000085);
+const Vec3d Air(.005802,.013558,.0331), Ozone(.00065,.001881,.000085);
 
 double Cosine(double sine) { return std::sqrt(std::max(0.,1.-sine*sine)); }
 double Limb(double h) { return -std::sqrt(h*(2*Radius+h))/(Radius+h); }
@@ -110,20 +110,20 @@ double Altitude(double h, double mu, double t)
     const double d=h*(2*Radius+h)+t*(t+2*(Radius+h)*mu);
     return std::max(0.,d/(std::sqrt(Radius*Radius+d)+Radius));
 }
-RGB Density(double h)
+Vec3d Density(double h)
 {
     return {std::exp(-h/8.),std::exp(-h/1.2),std::max(0.,1.-std::abs(h-25.)/15.)};
 }
-RGB Tau(RGB column, double haze)
+Vec3d Tau(Vec3d column, double haze)
 {
-    return Air*column.x+RGB(.00444*haze*column.y)+Ozone*column.z;
+    return Air*column.x+Vec3d(.00444*haze*column.y)+Ozone*column.z;
 }
 // Two transmittance coordinates: sqrt altitude, distance above geometric
 // horizon warped toward tangency. Entries store species columns in km.
 struct Columns
 {
     static constexpr int W=160, H=72;
-    std::array<RGB,(W+1)*(H+1)> Data;
+    std::array<Vec3d,(W+1)*(H+1)> Data;
     Columns()
     {
         for (int y=0;y<=H;++y) {
@@ -131,7 +131,7 @@ struct Columns
             for (int x=0;x<=W;++x) {
                 const double mu=limb+(1-limb)*x*x/(W*W);
                 double length=Distance(h,mu), last=0;
-                RGB sum(0.);
+                Vec3d sum(0.);
                 constexpr int steps=96;
                 for (int i=1;i<=steps;++i) {
                     double end=length*i*i/(steps*steps);
@@ -142,10 +142,10 @@ struct Columns
             }
         }
     }
-    RGB At(double h, double mu, double haze) const
+    Vec3d At(double h, double mu, double haze) const
     {
         double limb=Limb(h);
-        if (mu<limb) return RGB(0);
+        if (mu<limb) return Vec3d(0);
         double u=W*std::sqrt(std::min(1.,(mu-limb)/(1-limb)));
         double v=H*std::sqrt(std::min(1.,h/Top));
         int x=std::min(int(u),W-1), y=std::min(int(v),H-1);
@@ -160,7 +160,7 @@ const Columns& OpticalDepth() { static const Columns data; return data; }
 struct Transmission
 {
     static constexpr int W=Columns::W, H=Columns::H;
-    std::array<RGB,(W+1)*(H+1)> Data;
+    std::array<Vec3d,(W+1)*(H+1)> Data;
     explicit Transmission(double haze)
     {
         const auto& source=OpticalDepth().Data;
@@ -180,9 +180,9 @@ struct Transmission
             Weight=v-y;
         }
     };
-    RGB At(const Row& row, double mu) const
+    Vec3d At(const Row& row, double mu) const
     {
-        if (mu<row.Horizon) return RGB(0.);
+        if (mu<row.Horizon) return Vec3d(0.);
         double u=std::sqrt(std::min(double(W*W),(mu-row.Horizon)*row.Scale));
         int x=std::min(int(u),W-1), i=row.Base+x;
         auto a=Data[i]+(Data[i+1]-Data[i])*(u-x);
@@ -200,7 +200,7 @@ struct Transmission
 struct AngularMean
 {
     static constexpr int H=18, W=40;
-    std::array<RGB,(H+1)*(W+1)> Mean{};
+    std::array<Vec3d,(H+1)*(W+1)> Mean{};
     double PeakReturn=0;
     AngularMean(const Transmission& t,double haze)
     {
@@ -209,7 +209,7 @@ struct AngularMean
         for (int y=0;y<=H;++y) {
             const double h=Top*y*y/(H*H);
             auto* row=&Mean[y*(W+1)];
-            RGB fraction(0);
+            Vec3d fraction(0);
             for (int k=0;k<2*rings;++k) {
                 int i=k%rings;
                 // dOmega/4pi = dmu/2 dazimuth/2pi. Quadratic midpoints
@@ -218,8 +218,8 @@ struct AngularMean
                 const double dw=(2*i+1)*.5/(rings*rings);
                 const bool surface=mu<Limb(h);
                 const double length=Distance(h,mu);
-                RGB tr(1);
-                auto accumulate=[&](double distance,double height,RGB weight,bool bottom) {
+                Vec3d tr(1);
+                auto accumulate=[&](double distance,double height,Vec3d weight,bool bottom) {
                     const Transmission::Row r(height);
                     const double inv=1/(Radius+height);
                     for (int x=0;x<=W;++x) {
@@ -242,7 +242,7 @@ struct AngularMean
                     double mid=.5*(end+last), h1=Altitude(h,mu,mid);
                     auto rho=Density(h1), beta=Tau(rho,haze);
                     auto next=tr*glm::exp(-beta*(end-last));
-                    RGB gain=(tr-next)/beta*(Air*rho.x+RGB(.003996*haze*rho.y))*dw;
+                    Vec3d gain=(tr-next)/beta*(Air*rho.x+Vec3d(.003996*haze*rho.y))*dw;
                     fraction+=gain;
                     accumulate(mid,h1,gain*(Solar/(8*Pi)),false);
                     last=end;
@@ -252,7 +252,7 @@ struct AngularMean
             }
             PeakReturn=std::max({PeakReturn,fraction.r,fraction.g,fraction.b});
             if (!(PeakReturn<.98)) throw std::runtime_error("Unbounded atmospheric return");
-            for (int x=0;x<=W;++x) row[x]/=RGB(1)-fraction;
+            for (int x=0;x<=W;++x) row[x]/=Vec3d(1)-fraction;
         }
     }
     struct Row {
@@ -266,7 +266,7 @@ struct AngularMean
             Weight=v-y;
         }
     };
-    RGB At(const Row& row,double mu) const
+    Vec3d At(const Row& row,double mu) const
     {
         double u=std::clamp(16.+std::copysign(std::sqrt(std::abs(mu))*24.,mu),0.,double(W));
         int x=std::min(int(u),W-1), i=row.Base+x;
@@ -283,14 +283,14 @@ struct Path
         double Origin, Ray;
         Transmission::Row Sun{0};
         AngularMean::Row Sky{0};
-        RGB Molecules, Aerosols;
+        Vec3d Molecules, Aerosols;
     };
     static constexpr int N=48;
     std::array<Step,N> Steps;
     Path(double h,double mu,double haze)
     {
         const double length=Distance(h,mu);
-        RGB trans(1);
+        Vec3d trans(1);
         double start=0;
         for (int i=1;i<=N;++i) {
             double end=length*i*i/(N*N), mid=.5*(start+end);
@@ -300,21 +300,21 @@ struct Path
             step.Ray=mid/(Radius+height);
             step.Sun=Transmission::Row(height);
             step.Sky=AngularMean::Row(height);
-            RGB rho=Density(height), extinction=Tau(rho,haze);
-            RGB next=trans*glm::exp(-extinction*(end-start));
-            RGB weight=(trans-next)/extinction;
+            Vec3d rho=Density(height), extinction=Tau(rho,haze);
+            Vec3d next=trans*glm::exp(-extinction*(end-start));
+            Vec3d weight=(trans-next)/extinction;
             step.Molecules=weight*Air*rho.x;
             step.Aerosols=weight*(.003996*haze*rho.y);
             trans=next;
             start=end;
         }
     }
-    RGB Radiance(double sun,double phaseCos,const Transmission& t,const AngularMean* higher) const
+    Vec3d Radiance(double sun,double phaseCos,const Transmission& t,const AngularMean* higher) const
     {
         double r=Solar*3/(16*Pi)*(1+phaseCos*phaseCos);
         double d=1+G*G-2*G*phaseCos;
         double m=Solar*(1-G*G)/(4*Pi*d*std::sqrt(d));
-        RGB sum(0);
+        Vec3d sum(0);
         for (const auto& p:Steps) {
             double solarMu=p.Origin*sun+p.Ray*phaseCos;
             auto incident=t.At(p.Sun,solarMu);
@@ -361,7 +361,7 @@ struct Projection
             if (!weights[index]) touched.push_back(index);
             weights[index]+=weight;
         };
-        auto deposit=[&](RGB v,double weight) {
+        auto deposit=[&](Vec3d v,double weight) {
             if (v.y<0) { add(Ground,weight); return; }
             double x=std::atan2(std::abs(v.z),v.x)*(W-1)/Pi, y=std::sqrt(std::min(1.,v.y))*(H-1);
             int i=std::min(int(x),W-2), j=std::min(int(y),H-2);
@@ -373,7 +373,7 @@ struct Projection
         auto layer=[&](int side,int level) {
             const int count=level==0 ? 0 : level==1 ? 64 : level==2 ? 128 : 256;
             const double r=double(level)/(Levels-1), alpha=r*r;
-            std::vector<RGB> samples;
+            std::vector<Vec3d> samples;
             for (int i=0;i<count;++i) {
                 const double u=(i+.5)/count, a=2.399963229728653*i;
                 // Sample the NDF projected around V=N, conditioned on N.L>0.
@@ -385,7 +385,7 @@ struct Projection
                 auto n=CubeDirection(f,(x+.5)/side,(y+.5)/side);
                 if (!count) deposit(n,1.);
                 else {
-                    auto t=glm::normalize(glm::cross(std::abs(n.y)<.999 ? RGB(0,1,0) : RGB(1,0,0),n));
+                    auto t=glm::normalize(glm::cross(std::abs(n.y)<.999 ? Vec3d(0,1,0) : Vec3d(1,0,0),n));
                     auto b=glm::cross(n,t);
                     for (auto d:samples) deposit(t*d.x+b*d.y+n*d.z,level==Levels-1 ? 1. : d.z);
                 }
@@ -448,10 +448,10 @@ struct SkyBasis
         Vault sky{};
         if (angle<=-18.) return sky; // no stars, moon or night emission
         double s=std::sin(angle*Rad), c=Cosine(s);
-        RGB diffuse(0);
+        Vec3d diffuse(0);
         for (int y=0;y<H;++y) {
             double mu=double(y*y)/((H-1)*(H-1));
-            RGB row(0);
+            Vec3d row(0);
             for (int x=0;x<W;++x) {
                 double dot=mu*s+Cosine(mu)*c*std::cos(Pi*x/(W-1));
                 auto value=Paths[y].Radiance(s,dot,T,&Higher);
@@ -462,7 +462,7 @@ struct SkyBasis
         }
         // Distant, uniform Lambertian lower hemisphere. Include the ground
         // return only after integrating incident irradiance from the sky.
-        RGB ground=.16/Pi*(diffuse+Solar*std::max(s,0.)*OpticalDepth().At(Eye,s,Haze));
+        Vec3d ground=.16/Pi*(diffuse+Solar*std::max(s,0.)*OpticalDepth().At(Eye,s,Haze));
         sky[Ground]=V(ground);
         return sky;
     }

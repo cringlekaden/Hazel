@@ -108,7 +108,8 @@ void SpriteSheetDocument::Save(const std::filesystem::path& recoveryRoot) {
     auto saved = m_Draft;
     m_File.Save(text,recoveryRoot);
     m_Saved = std::move(saved);
-    m_Dirty=false;m_Assets->Reload(m_Reference);
+    m_Dirty = !SameSheet(m_Draft, m_Saved);
+    m_Assets->Reload(m_Reference);
 }
 void SpriteSheetDocument::Discard() {Open(m_Reference);}
 void SpriteSheetDocument::SelectTexture(const std::filesystem::path& texture) {

@@ -31,6 +31,10 @@ struct SpriteSheetDefinition {
     const SpriteRegion& Region(SpriteID id) const;
     const SpriteClip& Clip(SpriteID id) const;
     SpriteID NewID(bool clip=false) const;
+    bool MatchesExtent(uint32_t width, uint32_t height) const
+    {
+        return Sampling.Width == width && Sampling.Height == height;
+    }
     void Validate(bool playable=false) const;
 };
 struct SpriteReference {

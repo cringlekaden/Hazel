@@ -5,6 +5,7 @@
 #include "Hazel/Scene/SceneSerializer.h"
 #include "Hazel/Core/Resources.h"
 #include <algorithm>
+#include <stdexcept>
 namespace Hazel
 {
 std::vector<DocumentInfo> AuthoringPanel::Documents() const
@@ -53,6 +54,7 @@ DocumentSaveResult AuthoringPanel::SaveDocument(const DocumentInfo &document)
     {
         PrepareSave();
         bool saved = false;
+        std::string message = "Saved";
         switch (document.Kind)
         {
         case EditorDocument::Scene:
@@ -74,8 +76,7 @@ DocumentSaveResult AuthoringPanel::SaveDocument(const DocumentInfo &document)
                 target = m_Editor.m_EditorScene->GetEntityByUUID(pin);
             const auto mesh = target && target.HasComponent<MeshRendererComponent>() ?
                 Project::GetActive()->GetAssets()->Mesh(target.GetComponent<MeshRendererComponent>().Mesh).Accepted : m_SkeletalGraph.IsolatedRig();
-            if (!mesh) throw std::runtime_error("Choose a rig in the graph document or select a skinned scene character");
-            m_SkeletalGraph.Save(mesh);
+            message = m_SkeletalGraph.Save(mesh);
             saved = true;
             break;
         }
@@ -92,37 +93,58 @@ DocumentSaveResult AuthoringPanel::SaveDocument(const DocumentInfo &document)
             saved=m_Fonts.Save();
             break;
         case EditorDocument::Prefab:
+        {
             if (!Require(EditorAction::SaveAsset))
                 return {document, SaveOutcome::Unavailable, m_Editor.m_ActionError};
-            m_PrefabFile.Save(Prefab::Serialize(Project::GetAssetDirectory(), m_PrefabScene,
-                         Prefab::GetEntity(m_PrefabScene), true),Resources::Get().UserData/"recovery");
-            m_PrefabHistory.MarkSaved(SceneSerializer(m_PrefabScene).CaptureAuthoredState());
+            // Progress callbacks can edit the live prefab during publication.
+            const auto revision = m_PrefabHistory.Revision();
+            auto authored = SceneSerializer(m_PrefabScene).CaptureAuthoredState();
+            const auto bytes = Prefab::Serialize(Project::GetAssetDirectory(), m_PrefabScene,
+                                                 Prefab::GetEntity(m_PrefabScene), true);
+            m_PrefabFile.Save(bytes, Resources::Get().UserData / "recovery");
+            m_PrefabHistory.MarkSaved(std::move(authored), revision);
             saved = true;
             break;
+        }
         }
         if (saved)
         {
             m_Editor.m_ActionError.clear();
-            Notify("Saved " + document.Name);
-            return {document, SaveOutcome::Saved, "Saved"};
+            Notify(document.Kind == EditorDocument::SkeletalGraph ? document.Name + " — " + message : "Saved " + document.Name);
+            return {document, SaveOutcome::Saved, message};
         }
         if (document.Kind == EditorDocument::Scene && m_Editor.m_ActionError.empty())
             return {document, SaveOutcome::Cancelled, "Save As was cancelled; draft retained"};
-        if(m_Editor.m_ActionError.find("changed on disk")!=std::string::npos)
+        // Scene publication reports its typed outcome directly, including Save As.
+        if(document.Kind != EditorDocument::Scene && m_Editor.m_ActionError.find("changed on disk")!=std::string::npos)
         {m_ShowSaveConflict=true;m_ConflictDocument=document.Kind;m_ConflictIdentity=document.Identity;}
         return {document, SaveOutcome::Failed,
                 m_Editor.m_ActionError.empty() ? "Save failed; draft retained" : m_Editor.m_ActionError};
     }
+    catch (const PublicationError& error)
+    {
+        if (document.Kind == EditorDocument::SkeletalGraph)
+        {
+            ShowAnimationConflict(error);
+            return {document, SaveOutcome::Failed, error.what()};
+        }
+        m_ShowSaveConflict = true;
+        m_ConflictDocument = document.Kind;
+        m_ConflictIdentity = document.Identity;
+        m_Editor.ActionFailed(error.what());
+        return {document, SaveOutcome::Failed, error.what()};
+    }
     catch (const std::exception &error)
     {
         m_Editor.ActionFailed(error.what());
-        if(std::string(error.what()).find("changed on disk")!=std::string::npos)
-        {m_ShowSaveConflict=true;m_ConflictDocument=document.Kind;m_ConflictIdentity=document.Identity;}
         return {document, SaveOutcome::Failed, error.what()};
     }
 }
 void AuthoringPanel::Guard(OperationIntent intent, std::function<bool()> action)
 {
+    // A new operation supersedes a deferred quit, even if it finishes before the
+    // next Studio poll. This includes another Close Editor followed by Cancel.
+    m_Editor.m_RetryCloseAfterStill = false;
     EditorAction needed = EditorAction::OpenAsset;
     switch (intent)
     {
@@ -158,21 +180,17 @@ void AuthoringPanel::Guard(OperationIntent intent, std::function<bool()> action)
         return;
     try
     {
-        auto identities = [this, intent] {
-            std::vector<std::pair<EditorDocument, uint64_t>> result;
-            for (const auto &doc : Documents())
-                if (EditorDocuments::Affects(intent, doc.Kind))
-                    result.emplace_back(doc.Kind, doc.Identity);
-            return result;
-        };
         const auto focus = m_ActiveDocument;
-        auto current = [this, generation = m_ProjectGeneration, identities, expected = identities()] {
-            return generation == m_ProjectGeneration && expected == identities();
+        auto inspect = [this, generation = m_ProjectGeneration] {
+            if (generation != m_ProjectGeneration)
+                throw std::runtime_error("The workspace changed. Cancel and retry the operation.");
+            return Documents();
         };
-        auto request = [this, intent, needed, focus, current, action = std::move(action)] {
+        const auto expected = EditorDocuments::IdentitiesFor(intent, inspect());
+        auto request = [this, intent, needed, focus, inspect, expected, action = std::move(action)] {
             try
             {
-                if (!current())
+                if (expected != EditorDocuments::IdentitiesFor(intent, inspect()))
                 {
                     m_Editor.ActionFailed("The workspace or document changed. Retry the operation.");
                     return;
@@ -181,11 +199,10 @@ void AuthoringPanel::Guard(OperationIntent intent, std::function<bool()> action)
                     return;
                 m_Materials.Finish(false);
                 m_Environments.Finish(false);
+                m_SkeletalGraph.PrepareSave();
                 CancelEdits();
                 m_GuardFocus = focus;
-                m_Documents.Request(intent, Documents(), [this, intent, needed, current, action] {
-                    if (!current())
-                        return m_Editor.ActionFailed("The workspace or document changed. Retry the operation.");
+                m_Documents.Request(intent, inspect, [this, intent, needed, action] {
                     const auto previous = m_ActiveDocument;
                     if (!Require(needed))
                         return false;

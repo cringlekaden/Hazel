@@ -79,6 +79,7 @@ class DocumentHistory
     bool Redo(Scene &scene);
     void Clear();
     void MarkSaved(std::string authored); // only after a successful write/open
+    void MarkSaved(std::string authored, uint64_t revision);
     bool Dirty(const std::string &authored) const
     {
         return authored != m_SavedAuthored;

@@ -413,9 +413,7 @@ namespace Hazel {
                 file.PreserveOriginal();
             file.Save(text, Resources::Get().UserData / "recovery");
         } else {
-            FileSystem::WriteFileAtomically(
-                path, [&](auto &out) { out << text; }, WriteMode::CreateNew);
-            file.Open(path);
+            file.Create(path, text);
         }
         m_LastWritten[path] = text;
         m_Invalid.erase(shared);

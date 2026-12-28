@@ -1,4 +1,6 @@
 #include "Hazel.h"
+#include "Hazel/Assets/AssetData.h"
+#include "Hazel/Core/OperationProgress.h"
 #include "Hazel/Assets/SpriteSheetDocument.h"
 #include "Hazel/Scene/SceneSerializer.h"
 #include "Hazel/Scene/Prefab.h"
@@ -21,7 +23,9 @@ static void Image(const std::filesystem::path& path) {
     std::ofstream out(path,std::ios::binary);out.write(reinterpret_cast<char*>(header),18);
     for(unsigned y=0;y<4;++y)for(unsigned x=0;x<4;++x){unsigned char color[4]{static_cast<unsigned char>(y>=2 && x<2?255:0),static_cast<unsigned char>(x>=2?255:0),static_cast<unsigned char>(y<2 && x<2 || y>=2 && x>=2?255:0),255};out.write(reinterpret_cast<char*>(color),4);}
 }
+#include "TextureImportChecks.h"
 static void Logical(const std::filesystem::path& root) {
+    TextureImportChecks(root / "admission");
     TextureSpecification defaults;defaults.Validate();Check(defaults.MinFilter==TextureFilter::LinearMipmapLinear && defaults.MagFilter==TextureFilter::Nearest && defaults.WrapS==TextureWrap::Repeat && defaults.GenerateMips,"Whole texture defaults changed");
     defaults.GenerateMips=false;Reject([&]{defaults.Validate();});defaults.MinFilter=TextureFilter::Linear;defaults.Validate();defaults.MagFilter=TextureFilter::LinearMipmapLinear;Reject([&]{defaults.Validate();});
     auto image=Texture2D::ReadImage(root/"sheet.tga",ImageFormat::RGBA8);Check(image.Width==4 && image.Pixels[0]==255 && image.Pixels[2]==0 && image.Pixels[4*4*2+2]==255,"Top-left shared decoding orientation");
@@ -136,6 +140,24 @@ static void Runtime(const std::filesystem::path& root,const std::filesystem::pat
     renderSprite(*resolved,37);
     const auto upper=target->ReadColorPixel(0,32,32);
     Check(upper.r>250.f/255 && upper.b<5.f/255 && target->ReadPixel(1,32,32)==37,"Atlas top-left UV render / picking");
+    {
+        auto original = Read(root / "sheet.tga"), pixels = original;
+        for (size_t i = 18; i < pixels.size(); i += 4) std::swap(pixels[i], pixels[i + 2]);
+        const auto source = root / "candidate.tga";
+        FileSystem::WriteNewFile(source, pixels);
+        // Other logical checks deliberately left a malformed sheet in this root.
+        std::filesystem::remove(root / "bad.hsprites");
+        assets->ImportTexture(source, "sheet.tga", AssetHash(original));
+        auto current = assets->Resolve(SpriteReference{"sheet.hsprites",region});
+        renderSprite(*current, 39);
+        const auto changed = target->ReadColorPixel(0,32,32);
+        Check(current->Texture != resolved->Texture && changed.b > .98f && changed.r < .02f,
+              "Reimport reused the old sprite or texture");
+        renderSprite(*resolved, 40);
+        Check(target->ReadColorPixel(0,32,32).r > .98f, "Reimport mutated a pinned sprite");
+        FileSystem::WriteFileAtomically(source, [&](auto& out) { out << original; });
+        assets->ImportTexture(source, "sheet.tga", AssetHash(pixels));
+    }
     auto bottom=assets->Resolve(SpriteReference{"sheet.hsprites",sheet->Regions[2].ID});
     ResolvedSprite feet=*bottom;feet.Corners=SpriteCorners({.5,1});
     renderSprite(feet,38);

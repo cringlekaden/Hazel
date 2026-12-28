@@ -33,7 +33,7 @@ constexpr const char* Usage =
     "  import-gltf PROJECT.hproj SOURCE.gltf|SOURCE.glb ASSET_FOLDER [--scene INDEX] [--cancel-file ABSOLUTE]\n"
     "  import-clips PROJECT.hproj SOURCE.glb|SOURCE.gltf DEST.hclips RIG.hmesh [--scene INDEX] [--cancel-file ABSOLUTE]\n"
     "  reimport-gltf PROJECT.hproj ASSET_FOLDER/Import.himport [--source project | --locate-source ASSET_PATH] [--cancel-file ABSOLUTE]\n"
-    "  import-image PROJECT.hproj SOURCE DESTINATION [--replace-hash HASH]\n"
+    "  import-image PROJECT.hproj SOURCE DESTINATION [--replace-hash HASH] [--source-hash HASH]\n"
     "  cook-texture SOURCE.ktx2 OUTPUT.htex\n"
     "  prepare-environment PROJECT.hproj ASSET.henv [--cancel-file ABSOLUTE]\n"
     "  prepare-runtime-brdf OUTPUT.hlight SIDE  (maintainer RuntimeBRDF_v2 recipe)\n"
@@ -96,23 +96,27 @@ int main(int argc, char **argv) {
         }
         if(args.size()==2 && args[1]=="--environment-contract"){std::cout<<"HAZEL_ENVIRONMENT_PREPARE_CONTRACT="<<Hazel::EnvironmentProducerContract<<"\n";return 0;}
         if(args.size()==2 && args[1]=="--import-contract"){std::cout<<"HAZEL_ASSET_IMPORT_CONTRACT=1\n";return 0;}
-        if ((args.size()==5 || args.size()==7) && args[1]=="import-image")
+        if ((args.size()==5 || args.size()==7 || args.size()==9) && args[1]=="import-image")
         {
-            if (args.size()==7 && (args[5]!="--replace-hash" || args[6].size()!=64))
-                throw std::runtime_error(Usage);
+            std::string destinationHash, sourceHash;
+            for (size_t i = 5; i < args.size(); i += 2)
+            {
+                if (args[i + 1].size() != 64) throw std::runtime_error(Usage);
+                if (args[i] == "--replace-hash" && destinationHash.empty()) destinationHash = args[i + 1];
+                else if (args[i] == "--source-hash" && sourceHash.empty()) sourceHash = args[i + 1];
+                else throw std::runtime_error(Usage);
+            }
             Hazel::Log::Init();
             auto project=Hazel::Project::LoadCandidate(std::filesystem::u8path(args[2]));
             if (!project) throw std::runtime_error("Cannot read project descriptor");
             const auto source=std::filesystem::u8path(args[3]), destination=std::filesystem::u8path(args[4]);
             Hazel::AssetPath(destination);
-            const std::set<std::filesystem::path> formats={".png",".jpeg",".jpg",".tga",".bmp"};
-            if (!formats.count(source.extension())) throw std::runtime_error("Unsupported source image type");
-            if (source.extension()!=destination.extension())
-                throw std::runtime_error("Use the source image extension for the project destination");
+            if (source.extension() == ".htex")
+                throw std::runtime_error("Use an ordinary source image for import-image");
             Hazel::OperationProgress::Scope progress([](const std::string& label,size_t,size_t){
                 std::cout<<"[import] "<<label<<std::endl;
             });
-            project->GetAssets()->ImportTexture(source,destination,args.size()==7 ? args[6] : "");
+            project->GetAssets()->ImportTexture(source, destination, destinationHash, sourceHash);
             return 0;
         }
         if ((args.size()==4 || args.size()==6) && args[1]=="prepare-environment") {

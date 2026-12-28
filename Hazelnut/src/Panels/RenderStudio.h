@@ -14,6 +14,7 @@ public:
     void Draw(EditorLayer&);
     void Tick(const Ref<Scene>& scene);
     bool Busy() const;
+    bool Cancelling() const { return m_Cancelling; }
     void Cancel();
 private:
     friend class EditorWorkflowSmoke;

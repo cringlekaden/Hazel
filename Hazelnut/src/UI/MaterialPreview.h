@@ -27,7 +27,8 @@ Result Request(const Ref<ProjectAssets>& assets, const std::filesystem::path& pa
 void Panorama(const Ref<ProjectAssets>& assets,const std::filesystem::path& path);
 // Call once on explicit selection. External files have no project revision.
 void SelectSource(const Ref<ProjectAssets>& assets,const std::filesystem::path& chosenFile);
-void SourceReview(const Ref<ProjectAssets>& assets,const std::filesystem::path& chosenFile);
+void SourceReview(const Ref<ProjectAssets>& assets, const std::filesystem::path& chosenFile,
+                  const std::string& expectedHash = {});
 void Tile(const Ref<ProjectAssets>& assets, const std::filesystem::path& path,
           float size, int priority, const MaterialDefinition* draft = nullptr, SpriteID region = 0);
 }

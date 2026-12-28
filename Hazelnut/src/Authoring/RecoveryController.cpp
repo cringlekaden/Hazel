@@ -257,7 +257,7 @@ void AuthoringPanel::OpenControls(const OpenRecord& record)
         const bool failedOpenPending=m_Documents.Pending() && m_Documents.Intent()==OperationIntent::OpenProject && !m_Documents.Error().empty();
         const auto choose=[this,failedOpenPending,operation](EditorLayer::ProjectOpenOptions options) {
             if (!CurrentOpen(operation)) return;
-            if(m_Documents.Pending()) { if(!failedOpenPending)return; m_Documents.Resolve(GuardChoice::Cancel,Documents(),{}); }
+            if(m_Documents.Pending()) { if(!failedOpenPending)return; m_Documents.Resolve(GuardChoice::Cancel); }
             Guard(OperationIntent::OpenProject,[this,operation,options]{
                 const auto* active=CurrentOpen(operation);
                 if (!active) return m_Editor.ActionFailed("The project changed. Open the descriptor again.");
@@ -308,7 +308,8 @@ void AuthoringPanel::SaveConflictCopy(const std::filesystem::path& target)
     else if(m_ConflictDocument==EditorDocument::Material)text=m_Materials.CopyDraftText();
     else if(m_ConflictDocument==EditorDocument::UIStyle)text=m_Styles.CopyDraftText();
     else if(m_ConflictDocument==EditorDocument::FontFamily)text=m_Fonts.CopyDraftText();
-    else if(m_ConflictDocument==EditorDocument::SkeletalGraph)text=m_SkeletalGraph.CopyDraftText();
+    else if(m_ConflictDocument==EditorDocument::SkeletalGraph)
+        throw std::runtime_error("Choose the unsaved animation file to copy.");
     else if(m_ConflictDocument==EditorDocument::SpriteGraph)text=m_SpriteGraph.CopyDraftText();
     else text=m_Sprites.CopyDraftText();
     if(!Require(m_ConflictDocument==EditorDocument::Scene?EditorAction::SaveScene:EditorAction::SaveAsset))throw std::runtime_error("Save unavailable; draft retained");
@@ -317,36 +318,132 @@ void AuthoringPanel::SaveConflictCopy(const std::filesystem::path& target)
     Notify("Saved copy: "+target.generic_u8string()+"; original draft retained");
     m_ShowSaveConflict=false;
 }
+void AuthoringPanel::SceneSaveConflict(bool differentTarget, const std::string& diagnostic)
+{
+    m_ShowSaveConflict = true;
+    m_ConflictDocument = EditorDocument::Scene;
+    m_ConflictIdentity = m_Editor.m_EditorScene->GetIdentity();
+    m_DifferentSceneTarget = differentTarget;
+    m_SceneSaveDiagnostic = diagnostic;
+    if (differentTarget)
+        m_SceneSaveDiagnostic += m_Editor.m_EditorScenePath.empty() ?
+            " The scene is still untitled." : " Save still targets " + m_Editor.m_EditorScenePath.generic_u8string() + ".";
+}
+void AuthoringPanel::ShowAnimationConflict(const PublicationError& error)
+{
+    m_ShowSaveConflict = true;
+    m_ConflictDocument = EditorDocument::SkeletalGraph;
+    m_ConflictIdentity = m_SkeletalGraph.Identity();
+    m_AnimationConflict = error.what();
+    m_AnimationCopyStatus.clear();
+    m_Editor.ActionFailed(error.what());
+}
+
+void AuthoringPanel::SaveAnimationCopy(SkeletalGraphPanel::Member member, const std::filesystem::path& target)
+{
+    if (!m_ShowSaveConflict || m_ConflictDocument != EditorDocument::SkeletalGraph ||
+        m_SkeletalGraph.Identity() != m_ConflictIdentity || !Require(EditorAction::SaveAsset))
+        throw std::runtime_error("The animation document or save availability changed. Review the open draft.");
+    m_SkeletalGraph.SaveCopy(member, target);
+    m_AnimationCopyStatus = std::string("Copied ") + SkeletalGraphPanel::MemberName(member) +
+        " only to " + target.generic_u8string() + ". The original draft is still open.";
+    Notify(m_AnimationCopyStatus);
+}
+
+void AuthoringPanel::AnimationCopyControls()
+{
+    using Member = SkeletalGraphPanel::Member;
+    ImGui::TextWrapped("Choose a new file for each edit you want to keep. Copies leave all drafts open and unsaved.");
+    auto choice = [&](Member member, const char* label, const char* filter) {
+        if (!m_SkeletalGraph.Dirty(member)) return;
+        try
+        {
+            const auto source = m_SkeletalGraph.MemberPath(member);
+            ImGui::TextWrapped("%s", source.generic_u8string().c_str());
+            if (ImGui::Button(label))
+            {
+                const auto path = FileDialogs::SaveFile(filter);
+                if (!path.empty()) SaveAnimationCopy(member, std::filesystem::u8path(path));
+            }
+        }
+        catch (const std::exception& error)
+        {
+            m_AnimationCopyStatus = error.what();
+            m_Editor.ActionFailed(error.what());
+        }
+    };
+    choice(Member::Graph, "Save graph copy", "Animation graph\0*.hskgraph\0");
+    choice(Member::Layout, "Save layout copy", "Graph layout\0*.layout\0");
+    choice(Member::Markers, "Save markers copy", "Clip markers\0*.hmarkers\0");
+    if (m_SkeletalGraph.Dirty(Member::Layout) || m_SkeletalGraph.Dirty(Member::Markers))
+        ImGui::TextWrapped("Keep a layout with its matching graph and markers with their source clip library. "
+                           "Compare files before restoring a copy at the path shown above.");
+    if (!m_AnimationCopyStatus.empty()) ImGui::TextWrapped("%s", m_AnimationCopyStatus.c_str());
+    ImGui::TextWrapped("Cancel to keep editing. Reopen asks what to do with unsaved edits before loading from disk.");
+}
+
 void AuthoringPanel::SaveConflictControls()
 {
     if(!m_ShowSaveConflict)return;
-    ImGui::SetNextWindowSize({520,230},ImGuiCond_FirstUseEver);
-    ImGui::OpenPopup("Document changed externally");
-    if(!ImGui::BeginPopupModal("Document changed externally",nullptr))return;
-    ImGui::TextWrapped("The draft and external file are retained. Save a new copy or reopen through the normal unsaved-document guard. No automatic merge/overwrite.");
+    const bool scene = m_ConflictDocument == EditorDocument::Scene;
+    const bool animation = m_ConflictDocument == EditorDocument::SkeletalGraph;
+    const auto room = ImGui::GetMainViewport()->WorkSize;
+    ImGui::SetNextWindowSize({std::min(540.f, room.x - 24.f), 0}, animation ? ImGuiCond_Always : ImGuiCond_Appearing);
+    ImGui::SetNextWindowSizeConstraints({0,0}, {room.x - 24.f, room.y - 24.f});
+    const char* title = scene ? "Review save conflict" : "Document changed externally";
+    ImGui::OpenPopup(title);
+    if (!ImGui::BeginPopupModal(title, nullptr, animation ? ImGuiWindowFlags_AlwaysAutoResize : 0)) return;
+    const auto& reason = scene ? m_SceneSaveDiagnostic : animation ? m_AnimationConflict : m_Editor.m_ActionError;
+    ImGui::TextWrapped("%s", reason.c_str());
     const auto docs=Documents();
-    const bool same=std::any_of(docs.begin(),docs.end(),[this](const auto& doc){return doc.Kind==m_ConflictDocument && doc.Identity==m_ConflictIdentity;});
+    const auto current = std::find_if(docs.begin(), docs.end(), [this](const auto& doc) {
+        return doc.Kind == m_ConflictDocument && doc.Identity == m_ConflictIdentity;
+    });
+    const bool same = current != docs.end();
     const auto available=Availability(m_ConflictDocument==EditorDocument::Scene?EditorAction::SaveScene:EditorAction::SaveAsset);
     ImGui::BeginDisabled(!same || !available);
-    if(ImGui::Button("Save Copy")) {
-        const auto path=FileDialogs::SaveFile("Hazel document\0*\0");
-        if(!path.empty())try {
-            SaveConflictCopy(std::filesystem::u8path(path));
-            ImGui::CloseCurrentPopup();
-        }catch(const std::exception& error){m_Editor.ActionFailed(error.what());}
+    if (animation)
+    {
+        if (same) AnimationCopyControls();
+        else ImGui::TextWrapped("The open graph changed. Cancel and review the current draft.");
     }
-    ImGui::SameLine();
-    if(ImGui::Button("Reopen")) {
-        const auto kind=m_ConflictDocument;
-        const auto path=kind==EditorDocument::Scene?m_Editor.m_EditorScenePath:kind==EditorDocument::Prefab?m_PrefabFile.Path():Project::GetAssetDirectory()/std::filesystem::u8path(kind==EditorDocument::Environment?m_Environments.Name():kind==EditorDocument::Material?m_Materials.Name():kind==EditorDocument::UIStyle?m_Styles.Name():kind==EditorDocument::FontFamily?m_Fonts.Name():kind==EditorDocument::SpriteGraph?m_SpriteGraph.Name():kind==EditorDocument::SkeletalGraph?m_SkeletalGraph.Name():m_Sprites.Name());
-        m_ShowSaveConflict=false;ImGui::CloseCurrentPopup();
-        if(m_Documents.Pending())m_Documents.Resolve(GuardChoice::Cancel,Documents(),{});
-        if(kind==EditorDocument::Scene)Guard(OperationIntent::OpenScene,[this,path]{return m_Editor.OpenScene(path);});
+    else
+    {
+        ImGui::TextWrapped("Your draft is still open. Use Save Copy with a new name before comparing versions.");
+        if (ImGui::Button("Save Copy"))
+        {
+            const auto path = FileDialogs::SaveFile("Hazel document\0*\0");
+            if (!path.empty()) try
+            {
+                SaveConflictCopy(std::filesystem::u8path(path));
+                ImGui::CloseCurrentPopup();
+            }
+            catch (const std::exception& error) { m_Editor.ActionFailed(error.what()); }
+        }
+        ImGui::SameLine();
+    }
+    ImGui::BeginDisabled(scene && m_DifferentSceneTarget);
+    if (ImGui::Button("Reopen") && same)
+    {
+        const auto path = scene ? m_Editor.m_EditorScenePath :
+            m_ConflictDocument == EditorDocument::Prefab ? m_PrefabFile.Path() :
+            Project::GetAssetDirectory() / std::filesystem::u8path(current->Name);
+        m_ShowSaveConflict = false;
+        ImGui::CloseCurrentPopup();
+        if (m_Documents.Pending()) m_Documents.Resolve(GuardChoice::Cancel);
+        if (scene) Guard(OperationIntent::OpenScene, [this, path] { return m_Editor.OpenScene(path); });
+        else if (animation) OpenSkeletalGraph(path);
         else SelectAsset(path);
     }
+    ImGui::EndDisabled();
     ImGui::EndDisabled();PropertyUI::Help(!same?"The document identity changed; cancel this outdated conflict":available.Reason);
     ImGui::SameLine();
-    if(ImGui::Button("Cancel")){m_ShowSaveConflict=false;ImGui::CloseCurrentPopup();}
+    if (ImGui::Button("Cancel") || (animation && ImGui::IsKeyPressed(ImGuiKey_Escape, false)))
+    {
+        m_ShowSaveConflict = false;
+        if (animation && same) m_DocumentFocus = m_ActiveDocument = EditorDocument::SkeletalGraph;
+        ImGui::CloseCurrentPopup();
+    }
     ImGui::EndPopup();
 }
 }

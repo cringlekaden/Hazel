@@ -80,7 +80,7 @@ static int CheckDocumentBudget(const std::filesystem::path& root)
     panel.SaveAll();
     auto resolve = [&] {
         panel.m_ResolvingDocumentAction = true;
-        bool ok = panel.m_Documents.Resolve(GuardChoice::SaveAndContinue, panel.Documents(),
+        bool ok = panel.m_Documents.Resolve(GuardChoice::SaveAndContinue,
                                             [&](const auto& doc) { return panel.SaveDocument(doc); });
         panel.m_ResolvingDocumentAction = false;
         return ok;

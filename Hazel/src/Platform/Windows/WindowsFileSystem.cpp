@@ -51,6 +51,19 @@ std::FILE* FileSystem::OpenExclusiveOutput(const std::filesystem::path& path) {
     }
     return file;
 }
+std::filesystem::path FileSystem::ReplaceKeepingPrevious(const std::filesystem::path& staged,
+                                                         const std::filesystem::path& destination)
+{
+    // No exchange primitive. Keep both names on interruption. During the gap
+    // another writer can create destination and wins the second exclusive move.
+    auto previous = staged.parent_path() / "previous";
+    if (!MoveFileExW(destination.c_str(), previous.c_str(), 0))
+        throw std::system_error(GetLastError(), std::system_category(), "Preserve previous file");
+    if (!MoveFileExW(staged.c_str(), destination.c_str(), 0))
+        throw std::system_error(GetLastError(), std::system_category(), "Publish without replacement");
+    return previous;
+}
+
 void FileSystem::ReplaceFile(const std::filesystem::path& source, const std::filesystem::path& destination, WriteMode mode) {
     if (!MoveFileExW(source.c_str(), destination.c_str(), mode == WriteMode::Replace ? MOVEFILE_REPLACE_EXISTING : 0))
         throw std::system_error(GetLastError(), std::system_category(), "Replace saved file " + destination.generic_u8string());

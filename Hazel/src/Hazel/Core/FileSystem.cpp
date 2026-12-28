@@ -76,6 +76,7 @@ namespace Hazel {
         auto* file=OpenExclusiveOutput(path);
         if(!file) throw std::runtime_error("File already exists: "+path.generic_u8string());
         bool written=std::fwrite(contents.data(),1,contents.size(),file)==contents.size();
+        if (std::fflush(file) != 0 || std::ferror(file)) written = false;
         if(std::fclose(file)!=0) written=false;
         if(!written) { std::filesystem::remove(path); throw std::runtime_error("Cannot create file: "+path.generic_u8string()); }
     }

@@ -1,5 +1,7 @@
 #include "Hazel/Scene/Entity.h"
 #include "Hazel/Scene/RuntimeSession.h"
+#include "Hazel/Scripting/ScriptEngine.h"
+#include "Hazel/UI/RuntimeUI.h"
 #include "Hazel/Scene/SceneSerializer.h"
 #include "Hazel/Assets/ProjectAssets.h"
 // Actual target project serialization and pinned Box2D CPU prerequisites.
@@ -220,8 +222,10 @@ static void BodyReadiness() {
     }
     Check(!missed,"Gameplay or inventory accepted a body registration would reject");
 }
+#include "PrefabAdmissionChecks.h"
 int main() {
     try { Log::Init(); SafeSaves(); Projects(); Physics(); BodyReadiness();
+        PrefabWorldChecks(); PrefabCapacityChecks();
         std::cout<<"PASS: native UTF-8 project/config round trips, asset resolution, transactional parse/save failures; exact target Box2D gravity, box/circle contacts, body types/materials/destruction and repeated worlds\n"; return 0;
     } catch(const std::exception& e) { std::cerr<<"FAIL: "<<e.what()<<'\n'; return 1; }
 }

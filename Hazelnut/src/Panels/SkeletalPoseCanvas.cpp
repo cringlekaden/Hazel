@@ -433,6 +433,7 @@ bool SkeletalGraphPanel::DrawPoseCanvas(const SkeletalGraphPlayback* live, bool 
             else if (n.Op == PoseOp::Input)
                 at->second = {finalChain ? 0.f : -270.f,117.f*float(inputRow+(finalChain ? 1 : 0))};
             else at->second = {0,0};
+            m_Baseline.Positions.try_emplace(at->first, at->second);
         }
         if (n.Op == PoseOp::Input) ++inputRow;
         if (m_PosePlaced.insert(id.Get()).second) ed::SetNodePosition(id,{at->second.x,at->second.y});

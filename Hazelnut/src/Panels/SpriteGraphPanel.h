@@ -31,6 +31,7 @@ public:
     void Render(bool editable, bool canSave, const std::string& target,
                 const std::optional<RunningSample>& running);
     bool UndoRedo(bool redo);
+    bool GestureActive() const { return m_Gesture || m_ConnectionFrom; }
     void CancelGesture();
 
     bool HasDocument() const { return m_Identity != 0; }

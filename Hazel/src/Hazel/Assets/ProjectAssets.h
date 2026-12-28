@@ -90,8 +90,12 @@ public:
     SkeletalClipLibrary SkeletalClips(const std::filesystem::path &reference);
     void Reload(const std::filesystem::path& reference);
     void Refresh(); // explicit freshness boundary before Play; no per-frame file checks
+    // A tool can lose its reply after publication. Invalidate the image-derived
+    // caches on that boundary too, without scanning unrelated assets.
+    void InvalidateTextures();
+    static std::string TextureFileHash(const std::filesystem::path& path);
     void ImportTexture(const std::filesystem::path& source,const std::filesystem::path& destination,
-                       const std::string& expectedHash = {});
+                       const std::string& expectedHash = {}, const std::string& sourceHash = {});
 private:
   uint64_t m_ImageVersion = 0;
   std::map<std::filesystem::path, std::weak_ptr<const AcceptedImage>> m_Images;

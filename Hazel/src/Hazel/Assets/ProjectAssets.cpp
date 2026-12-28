@@ -15,12 +15,9 @@
 #include "Hazel/Scene/Prefab.h"
 #include "Hazel/Core/DocumentSchema.h"
 #include "Hazel/Core/FileDocument.h"
-#include "Hazel/Core/FileLease.h"
-#include "Hazel/Core/OperationProgress.h"
 #include "Hazel/Project/Project.h"
 #include <yaml-cpp/yaml.h>
 #include <set>
-#include <sstream>
 #include <cmath>
 #include <map>
 #include <fstream>
@@ -346,7 +343,7 @@ void ProjectAssets::Reload(const std::filesystem::path& reference) {
     try {
         auto candidate=CreateRef<SpriteSheetDefinition>(ReadSpriteSheet(path));
         auto image=Texture2D::ReadImage(Project::ResolveOwnedAsset(m_Root,candidate->Texture),candidate->Sampling.Format);
-        if(image.Width!=candidate->Sampling.Width || image.Height!=candidate->Sampling.Height) throw std::runtime_error("Texture dimensions changed: "+candidate->Texture.generic_u8string());
+        if(!candidate->MatchesExtent(image.Width, image.Height)) throw std::runtime_error("Texture dimensions changed: "+candidate->Texture.generic_u8string());
         m_Sheets[key]={candidate,{}};
     } catch(const std::exception& e) {m_Sheets[key].Error=e.what();throw;}
 }
@@ -363,39 +360,6 @@ void ProjectAssets::Refresh() {
     }
     for(auto& entry:m_Families)ReloadFamily(entry.first,entry.second);
     ++m_Epoch;m_Textures.clear();m_Sprites.clear();m_Clips.clear();m_Graphs.clear();
-}
-void ProjectAssets::ImportTexture(const std::filesystem::path& source,const std::filesystem::path& destination,
-                                  const std::string& expectedHash)
-{
-    const auto path=Project::ResolveOwnedAsset(m_Root,destination);
-    auto lock=Project::ResolveOwnedAsset(m_Root,std::filesystem::path("Intermediates/ImageImports")/
-                                         (AssetHash(destination.generic_u8string())+".lock"));
-    std::filesystem::create_directories(lock.parent_path());
-    auto lease=FileLease::Try(lock);
-    if (!lease) throw std::runtime_error("Another import is publishing this texture");
-    FileDocument previous;
-    if (!expectedHash.empty())
-    {
-        previous.Open(path);
-        if (AssetHash(previous.Original())!=expectedHash)
-            throw std::runtime_error("Destination image changed since review. Reopen Reimport to review the current image.");
-    }
-    OperationProgress::Report("Decoding image");
-    const auto bytes=ReadAssetBytes(source,source.extension()==".htex" ? CookedTextureByteLimit : size_t(INT_MAX));
-    if (source.extension()==".htex")
-    {
-        std::istringstream stream(bytes);
-        const auto info=ReadCookedTextureInfo(stream);
-        (void)ReadCookedTextureLevel(stream,info.Levels.front().RGBA8);
-    }
-    else Texture2D::ReadImageBytes(reinterpret_cast<const uint8_t*>(bytes.data()),bytes.size(),ImageFormat::None,67108864);
-    OperationProgress::Report("Publishing validated texture");
-    std::filesystem::create_directories(path.parent_path());
-    if (!expectedHash.empty()) previous.Save(bytes);
-    else FileSystem::WriteFileAtomically(path,[&](std::ostream& out){out.write(bytes.data(),std::streamsize(bytes.size()));},
-                                         WriteMode::CreateNew);
-    m_Images.erase(destination);
-    ++m_Epoch;
 }
 static std::vector<SpriteAssetUse> InspectSpriteUses(const std::filesystem::path& root,const std::vector<std::filesystem::path>& files,std::set<std::string>* requiredScripts, bool exportAudit) {
     std::vector<SpriteAssetUse> result;
@@ -466,7 +430,7 @@ std::vector<std::filesystem::path> AuditSpriteAssets(const std::filesystem::path
         if(it==sheets.end()) {
             auto s=ReadSpriteSheet(path);s.Validate(true);
             auto image=Texture2D::ReadImage(Project::ResolveOwnedAsset(root,s.Texture),s.Sampling.Format);
-            if(image.Width!=s.Sampling.Width || image.Height!=s.Sampling.Height) throw std::runtime_error("Sheet texture dimensions changed: "+ref.generic_u8string());
+            if(!s.MatchesExtent(image.Width, image.Height)) throw std::runtime_error("Sheet texture dimensions changed: "+ref.generic_u8string());
             dependencies.insert(path.lexically_relative(std::filesystem::weakly_canonical(root)));dependencies.insert(s.Texture);
             it=sheets.emplace(key,std::move(s)).first;
         } return it->second;

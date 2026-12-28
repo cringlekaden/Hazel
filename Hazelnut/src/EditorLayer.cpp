@@ -95,7 +95,9 @@ namespace Hazel {
             }
             if (m_Authoring) m_Authoring->PollTools();
             m_Studio.Tick(m_ActiveScene);
-            if (m_CloseAfterStill && !m_Studio.Busy()) Application::Get().Close();
+            // The editor may have accepted new edits while Studio was draining.
+            if (m_RetryCloseAfterStill && !m_Studio.Busy())
+                m_Authoring->RequestClose();
         });
 
         std::vector<std::string> arguments;
@@ -2266,46 +2268,86 @@ namespace Hazel {
         if(m_Authoring && !m_Authoring->Require(EditorAction::SaveScene))return false;
 		m_ActionError.clear();
         const auto path = FileDialogs::SaveFile("Hazel Scene (*.hazel)\0*.hazel\0");
-		if (path.empty()) return false;
-		if (!SerializeScene(m_EditorScene, std::filesystem::u8path(path))) return false;
-		m_EditorScenePath = std::filesystem::u8path(path); if(m_Authoring)m_Authoring->SceneOpened(); return true;
-	}
+        return !path.empty() && SaveSceneAs(std::filesystem::u8path(path));
+    }
 
-	bool EditorLayer::SerializeScene(Ref<Scene> scene, const std::filesystem::path& path)
-	{
-        if(m_Authoring && !m_Authoring->Require(EditorAction::SaveScene))return false;
-		try {
-            if(m_Authoring)m_Authoring->PrepareSave();
-            auto text=SceneSerializer(scene).SerializeText();
-            FileDocument::Admit(text.size());
-            const auto target=std::filesystem::absolute(path).lexically_normal();
-            if(m_SceneFile.Path()==target) {
-                m_SceneFile.Save(text,Resources::Get().UserData/"recovery");
-                if(!m_SceneFile.Backup().empty())HZ_INFO("Original scene preserved at {}",m_SceneFile.Backup().generic_u8string());
-            } else {
-                // Save As's native dialog confirms existing destinations. Capture/check their accepted bytes.
-                FileDocument copy;
-                if(std::filesystem::exists(target)){copy.Open(target);copy.PreserveOriginal();copy.Save(text,Resources::Get().UserData/"recovery");}
-                else FileSystem::WriteFileAtomically(target,[&](auto& out){out<<text;},WriteMode::CreateNew);
-                if (scene == m_EditorScene) {
-                    try { copy.Open(target); }
-                    catch (const std::exception& error) {
-                        return ActionFailed("Scene written but reopen failed. Check the destination before retrying. " +
-                                            std::string(error.what()));
-                    }
-                    m_SceneFile=std::move(copy);
+    bool EditorLayer::SaveSceneAs(const std::filesystem::path& path)
+    {
+        if (!SerializeScene(m_EditorScene, path)) return false;
+        if (m_Authoring) m_Authoring->SceneOpened();
+        return true;
+    }
+
+    bool EditorLayer::SerializeScene(Ref<Scene> scene, const std::filesystem::path& path)
+    {
+        if (m_Authoring && !m_Authoring->Require(EditorAction::SaveScene)) return false;
+        bool differentTarget = false;
+        try
+        {
+            // The dialog confirms replacement. Snapshot its selection before
+            // preparing the scene, including absence for exclusive creation.
+            auto target = std::filesystem::absolute(path).lexically_normal();
+            differentTarget = target != m_SceneFile.Path();
+            FileDocument copy;
+            if (differentTarget)
+            {
+                const auto status = std::filesystem::symlink_status(target);
+                if (std::filesystem::exists(status))
+                {
+                    if (!std::filesystem::is_regular_file(status))
+                        throw std::runtime_error("Choose a regular scene file or a new name.");
+                    if (!m_SceneFile.Path().empty() && std::filesystem::exists(m_SceneFile.Path()) &&
+                        std::filesystem::equivalent(target, m_SceneFile.Path()))
+                        throw PublicationError(PublicationFailure::Conflict,
+                            "This name refers to the active scene. Use Save or choose another file.");
+                    copy.Open(target, true);
                 }
             }
-            if(scene==m_EditorScene) {
+
+            if (m_Authoring) m_Authoring->PrepareSave();
+            SceneSerializer serializer(scene);
+            auto text = serializer.SerializeText();
+            FileDocument::Admit(text.size());
+            const bool active = scene == m_EditorScene;
+            auto authored = active && m_Authoring ? serializer.CaptureAuthoredState() : std::string{};
+            const auto revision = m_Authoring ? m_Authoring->SceneHistory().Revision() : 0;
+            auto& file = differentTarget ? copy : m_SceneFile;
+            if (differentTarget && file.Path().empty())
+                file.Create(target, std::move(text));
+            else
+                file.Save(text, Resources::Get().UserData / "recovery");
+
+            if (active)
+            {
+                // Verification can reject A, but can never adopt unrelated B.
+                if (differentTarget)
+                {
+                    m_SceneFile = std::move(copy);
+                    m_EditorScenePath = std::move(target);
+                }
                 m_SceneLoad.Saved();
-                if(!m_OpenIsProject && m_OpenPath==m_SceneFile.Path() &&
-                   (m_OpenLoad.State==DocumentLoadState::Ready || m_OpenLoad.State==DocumentLoadState::EditableWithProblems))m_OpenLoad=m_SceneLoad;
+                if (!m_OpenIsProject && m_OpenPath == m_SceneFile.Path() &&
+                    (m_OpenLoad.State == DocumentLoadState::Ready || m_OpenLoad.State == DocumentLoadState::EditableWithProblems))
+                    m_OpenLoad = m_SceneLoad;
+                if (m_Authoring) m_Authoring->ScenePublished(std::move(authored), revision);
+                if (!m_SceneFile.Backup().empty())
+                    HZ_INFO("Original scene preserved at {}", m_SceneFile.Backup().generic_u8string());
             }
-            if(scene==m_EditorScene && m_Authoring)m_Authoring->MarkSceneSaved();
-            m_ActionError.clear();return true;
+            m_ActionError.clear();
+            return true;
         }
-		catch (const std::runtime_error& error) { return ActionFailed("Save scene '" + path.generic_u8string() + "': " + error.what()); }
-	}
+        catch (const PublicationError& error)
+        {
+            ActionFailed(error.what());
+            if (scene == m_EditorScene && m_Authoring)
+                m_Authoring->SceneSaveConflict(differentTarget, m_ActionError);
+            return false;
+        }
+        catch (const std::exception& error)
+        {
+            return ActionFailed("Save scene '" + path.generic_u8string() + "': " + error.what());
+        }
+    }
 
 	bool EditorLayer::ReloadScripts()
 	{

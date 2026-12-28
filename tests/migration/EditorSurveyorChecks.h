@@ -72,8 +72,10 @@ void SurveyorWorkflow()
         root.Nodes.push_back({"stride",PoseOp::Input,"Stride",PoseType::Float,{}});
         root.Nodes.push_back({"blend",PoseOp::Blend,{},PoseType::Pose,{}});
         root.Wires={{"a","idle","blend","A"},{"b","walk","blend","B"},{"weight","stride","blend","Weight"},{"result","blend","output","Pose"}};
+        panel.m_EditPending = panel.m_Dirty = true;
         panel.FinishEdit();
         panel.Save(mesh);
+        Check(Read(panel.m_File.Path()) == panel.CopyDraftText(), "Surveyor graph edits did not reach disk");
         panel.BindActor(rig.GetUUID());
         FileSystem::WriteFileAtomically(assets/"Scripts/Source/Example.cs",[](auto& out){
             out<<R"(using Hazel;

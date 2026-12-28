@@ -7,7 +7,7 @@ static Hazel::Ref<Hazel::Scene> DropdownFixture()
     using namespace GameUI;
     auto scene = CreateRef<Scene>();
     scene->OnViewportResize(400, 300);
-    auto owner = scene->CreateEntityWithUUID(900, "Dropdown owner");
+    scene->CreateEntityWithUUID(900, "Dropdown owner");
     auto canvas = scene->CreateEntityWithUUID(100, "Dropdown screen");
     auto &c = canvas.AddComponent<UICanvasComponent>();
     c.ReferenceSize = {400, 300};

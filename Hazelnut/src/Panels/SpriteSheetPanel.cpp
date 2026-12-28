@@ -129,7 +129,8 @@ void SpriteSheetPanel::Bind(const Ref<ProjectAssets> &assets)
 {
     m_ImagePending=m_FinishImage=false;
     m_Assets = assets;
-    m_ReplaceTexture = {};
+    m_ReplaceHash.clear();
+    m_SourceHash.clear();
     m_Document.reset();
     m_Texture.reset();
     m_Open = m_Focused = m_Create = m_Import = m_Recovery = m_ResumeImport = m_ResumeCreate = false;
@@ -223,10 +224,15 @@ void SpriteSheetPanel::BeginImport(const std::filesystem::path& folder, bool she
     auto source = input.empty() ? FileDialogs::OpenFile("Images\0*.png;*.jpg;*.jpeg;*.bmp;*.tga\0") : input.generic_u8string();
     if (source.empty())
         return;
-    m_ReplaceTexture = {};
+    m_ReplaceHash.clear();
+    m_SourceHash.clear();
     if (!replace.empty())
     {
-        try { m_ReplaceTexture.Open(Project::ResolveOwnedAsset(m_Assets->Root(),replace)); }
+        try
+        {
+            m_ReplaceHash = ProjectAssets::TextureFileHash(Project::ResolveOwnedAsset(m_Assets->Root(), replace));
+            m_SourceHash = ProjectAssets::TextureFileHash(std::filesystem::u8path(source));
+        }
         catch (const std::exception& e) { Fail(e); return; }
     }
     m_ImportCreateSheet = sheetAsset;
@@ -245,6 +251,29 @@ void SpriteSheetPanel::BeginImport(const std::filesystem::path& folder, bool she
     sheet.replace_extension(".hsprites");
     m_CreateDestination = sheet.generic_u8string();
 }
+void SpriteSheetPanel::StartImageImport()
+{
+    try
+    {
+        const auto destination = std::filesystem::u8path(m_ImportDestination);
+        if (!m_ReplaceHash.empty() && m_Document)
+        {
+            const auto target = Project::ResolveOwnedAsset(m_Assets->Root(), destination);
+            const auto draft = Project::ResolveOwnedAsset(m_Assets->Root(), m_Document->Draft().Texture);
+            if (draft == target || (std::filesystem::exists(draft) && std::filesystem::equivalent(draft, target)))
+            {
+                if (Dirty() || GestureActive())
+                    throw std::runtime_error("Save edits to " + Name() + " before replacing " +
+                                             m_ImportDestination + ", or import separately.");
+                m_Document->File().Check();
+            }
+        }
+        m_Error.clear();
+        m_ImagePending = ImportImage(std::filesystem::u8path(m_ImportSource), destination, m_ReplaceHash, m_SourceHash);
+        if (!m_ImagePending) m_Error = "Import could not start. Check the destination and retry.";
+    }
+    catch (const std::exception& error) { Fail(error); }
+}
 void SpriteSheetPanel::FinishImageImport(bool success,const std::string& diagnostic)
 {
     m_ImagePending=false;
@@ -253,7 +282,8 @@ void SpriteSheetPanel::FinishImageImport(bool success,const std::string& diagnos
     m_Error=success ? "" : diagnostic;
     if (success)
     {
-        m_ReplaceTexture={};
+        m_ReplaceHash.clear();
+        m_SourceHash.clear();
         if (RevealPublished) RevealPublished(std::filesystem::u8path(m_ImportDestination));
     }
 }
@@ -1280,17 +1310,34 @@ void SpriteSheetPanel::Render(bool editable)
     }
     if (m_Import)
         ImGui::OpenPopup("Import project texture");
-    ImGui::SetNextWindowSize({580, 0}, ImGuiCond_Appearing);
+    const auto room = ImGui::GetMainViewport()->WorkSize;
+    const float width = std::min(580.f, room.x * .94f);
+    ImGui::SetNextWindowSizeConstraints({width, 0}, {width, room.y * .9f});
     if (ImGui::BeginPopupModal("Import project texture", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
     {
         ImGui::BeginDisabled(!editable || m_ImagePending);
-        MaterialPreview::SourceReview(m_Assets,std::filesystem::u8path(m_ImportSource));
+        MaterialPreview::SourceReview(m_Assets, std::filesystem::u8path(m_ImportSource), m_SourceHash);
         PropertyUI::ReadOnly("source", "Source", m_ImportSource.c_str());
-        PropertyUI::Text("destination", "Texture path", m_ImportDestination,
-                         {"Assets-relative destination. Existing files are never overwritten."},
-                         m_Imported || !m_ReplaceTexture.Path().empty() ? ImGuiInputTextFlags_ReadOnly : 0);
-        if (!m_ReplaceTexture.Path().empty())
-            ImGui::TextWrapped("Reimport replaces the image at its existing project path. Existing references will use the new pixels.");
+        if (!m_ReplaceHash.empty())
+        {
+            ImGui::TextWrapped("Reimport replaces %s. Keep the same dimensions for every sheet using it.",
+                               m_ImportDestination.c_str());
+            if (ImGui::Button("Import separately"))
+            {
+                const auto source = std::filesystem::u8path(m_ImportSource);
+                auto copy = std::filesystem::u8path(m_ImportDestination).parent_path() /
+                    std::filesystem::u8path(source.stem().u8string() + "-copy" + source.extension().u8string());
+                m_ImportDestination = copy.generic_u8string();
+                m_CreateDestination = copy.replace_extension(".hsprites").generic_u8string();
+                m_ReplaceHash.clear();
+                m_Error.clear();
+                ImGui::SetKeyboardFocusHere();
+            }
+        }
+        const char* hint = m_ReplaceHash.empty() ? "New path under Assets. Import will not replace an existing file."
+                                                : "This existing project image will be replaced.";
+        PropertyUI::Text("destination", "Texture path", m_ImportDestination, {hint, nullptr, nullptr, 180.f},
+                         m_Imported || !m_ReplaceHash.empty() ? ImGuiInputTextFlags_ReadOnly : 0);
         PropertyUI::Checkbox("create-sheet", "Create sheet", m_ImportCreateSheet);
         if (m_ImportCreateSheet)
             PropertyUI::Text("sheet", "Sheet path", m_CreateDestination,
@@ -1302,16 +1349,11 @@ void SpriteSheetPanel::Render(bool editable)
                 "stays even if you cancel.",
                 m_ImportDestination.c_str());
         const bool submit=ImGui::Button(m_ExistingImage ? (m_ImportCreateSheet ? "Create sheet" : "Use texture") : m_Imported ? "Retry Create Sheet / Finish" :
-            m_ReplaceTexture.Path().empty() ? "Import and Open" : "Reimport image");
+            m_ReplaceHash.empty() ? "Import and Open" : "Reimport image");
         if ((submit || std::exchange(m_FinishImage,false)) && CanEdit())
         {
             if (!m_Imported && ImportImage)
-            {
-                auto expected=m_ReplaceTexture.Path().empty() ? std::string{} : AssetHash(m_ReplaceTexture.Original());
-                m_ImagePending=ImportImage(std::filesystem::u8path(m_ImportSource),
-                    std::filesystem::u8path(m_ImportDestination),expected);
-                if (!m_ImagePending) m_Error="Import could not start. Check the destination and retry.";
-            }
+                StartImageImport();
             if (m_Imported)
             {
                 bool done = !m_ImportCreateSheet;
@@ -1378,10 +1420,12 @@ void SpriteSheetPanel::Render(bool editable)
         {
             if (ImageStatus) ImGui::TextWrapped("%s",ImageStatus().c_str());
             if (OpenImageOperation && ImGui::SmallButton("Show operation in Console")) OpenImageOperation();
-            ImGui::SameLine();
-            if (CancelImage && ImGui::SmallButton("Cancel import")) CancelImage();
+            PropertyUI::WrapButton("Cancel import");
+            if (CancelImage && (ImGui::SmallButton("Cancel import") || ImGui::IsKeyPressed(ImGuiKey_Escape, false)))
+                CancelImage();
         }
-        else if (ImGui::Button(m_Imported ? "Finish with Imported Texture" : "Cancel import"))
+        else if (ImGui::Button(m_Imported ? "Finish with Imported Texture" : "Cancel import") ||
+                 (!ImGui::IsAnyItemActive() && ImGui::IsKeyPressed(ImGuiKey_Escape, false)))
         {
             m_Import = m_ResumeImport = false;
             ImGui::CloseCurrentPopup();

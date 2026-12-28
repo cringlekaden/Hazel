@@ -356,7 +356,12 @@ namespace Hazel {
         friend struct RuntimeAudioChecks;
         friend class RuntimeSession;
         void ValidateUIImpl(bool resources, bool controls, bool configurationValidated);
-        void ValidateRendering(ImportedAssetAudit* audit) const;
+        void ValidateUICapacity(bool includeDropdowns, const Scene* addition = nullptr) const;
+        void ValidateSpawnCapacity(const Scene& fragment);
+        void ValidateMeshBindings(const ScenePresentation* presentation, ImportedAssetAuditStats* stats) const;
+        void ValidateRenderEnvironment() const;
+        void ValidateRenderComponents(const ScenePresentation& presentation, ImportedAssetAudit* audit) const;
+        void ValidateRectComponents(bool allowEnabled) const;
         Scope<AudioPlayback> RetireRuntime();
         Scope<AudioPlayback> m_Audio;
         float m_AudioMasterVolume=1; // Runtime session value, never authored/copied.

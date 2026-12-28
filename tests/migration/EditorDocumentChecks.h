@@ -14,6 +14,7 @@ static void EditorDocumentChecks()
           EditorDocuments::Affects(OperationIntent::CloseEditor,EditorDocument::FontFamily),
           "Family document replacement/Play/close isolation contract missing");
     EditorDocuments guard;
+    auto inspect = [&] { return docs; };
     int operations = 0, saves = 0;
     auto action = [&]
     {
@@ -23,30 +24,33 @@ static void EditorDocumentChecks()
     auto save = [&](const DocumentInfo &doc)
     {
         ++saves;
+        for (auto &current : docs)
+            if (current.Kind == doc.Kind)
+                current.Dirty = false;
         return DocumentSaveResult{doc, SaveOutcome::Saved, "Saved"};
     };
-    guard.Request(OperationIntent::Play, docs, action);
+    guard.Request(OperationIntent::Play, inspect, action);
     Check(guard.Affected().size() == 2 && guard.Affected()[0].Kind != EditorDocument::Scene,
           "Play guard included scene draft");
-    Check(!guard.Resolve(GuardChoice::Discard, docs, save) && !operations,
+    Check(!guard.Resolve(GuardChoice::Discard, save) && !operations,
           "Play allowed destructive discard");
-    Check(guard.Resolve(GuardChoice::UseSaved, docs, save) && operations == 1 && !saves &&
+    Check(guard.Resolve(GuardChoice::UseSaved, save) && operations == 1 && !saves &&
               docs[0].Dirty && docs[1].Dirty && docs[2].Dirty,
           "Use Saved altered drafts or invoked saves");
-    guard.Request(OperationIntent::Export, docs, action);
-    Check(guard.Resolve(GuardChoice::UseSaved, docs, save) && operations == 2 && !saves,
+    guard.Request(OperationIntent::Export, inspect, action);
+    Check(guard.Resolve(GuardChoice::UseSaved, save) && operations == 2 && !saves,
           "Export saved files saved/discarded drafts");
-    guard.Request(OperationIntent::OpenScene, docs, action);
+    guard.Request(OperationIntent::OpenScene, inspect, action);
     Check(guard.Affected().size() == 1 && guard.Affected()[0].Kind == EditorDocument::Scene,
           "Open Scene guarded independent asset drafts");
-    Check(!guard.Resolve(GuardChoice::Cancel, docs, save) && !guard.Pending() && operations == 2,
+    Check(!guard.Resolve(GuardChoice::Cancel, save) && !guard.Pending() && operations == 2,
           "Cancel executed action");
-    guard.Request(OperationIntent::OpenProject, docs, [] { return false; });
-    Check(!guard.Resolve(GuardChoice::Discard, docs, save) && guard.Pending() && docs[0].Dirty &&
+    guard.Request(OperationIntent::OpenProject, inspect, [] { return false; });
+    Check(!guard.Resolve(GuardChoice::Discard, save) && guard.Pending() && docs[0].Dirty &&
               docs[1].Dirty && docs[2].Dirty,
           "Rejected Open discarded drafts or completed guard");
-    guard.Resolve(GuardChoice::Cancel, docs, save);
-    guard.Request(OperationIntent::SaveAll, docs, action);
+    guard.Resolve(GuardChoice::Cancel, save);
+    guard.Request(OperationIntent::SaveAll, inspect, action);
     auto partial = [&](const DocumentInfo &doc)
     {
         ++saves;
@@ -59,7 +63,7 @@ static void EditorDocumentChecks()
                                                                        : SaveOutcome::Cancelled,
                                   success ? "Saved" : "Draft retained"};
     };
-    Check(!guard.Resolve(GuardChoice::SaveAndContinue, docs, partial) && guard.Pending() &&
+    Check(!guard.Resolve(GuardChoice::SaveAndContinue, partial) && guard.Pending() &&
               operations == 2 && guard.Results().size() == 3 && !docs[0].Dirty && docs[1].Dirty &&
               docs[2].Dirty,
           "Partial Save All lost drafts or ran action");
@@ -67,30 +71,71 @@ static void EditorDocumentChecks()
               guard.Results()[2].Outcome == SaveOutcome::Cancelled,
           "Failure and cancelled saves conflated");
     saves = 0;
-    Check(guard.Resolve(GuardChoice::SaveAndContinue, docs, save) && saves == 2 && operations == 3,
+    Check(guard.Resolve(GuardChoice::SaveAndContinue, save) && saves == 2 && operations == 3,
           "Retry rewrote already-saved document or missed pending saves");
     docs[0].Dirty = true;
-    guard.Request(OperationIntent::OpenScene, docs, action);
+    guard.Request(OperationIntent::OpenScene, inspect, action);
     docs[0].Identity = 11;
-    Check(!guard.Resolve(GuardChoice::Discard, docs, save) && operations == 3 && !guard.Error().empty(),
+    Check(!guard.Resolve(GuardChoice::Discard, save) && operations == 3 && !guard.Error().empty(),
           "Guard ignored changed document identity");
-    guard.Resolve(GuardChoice::Cancel, docs, save);
-    guard.Request(OperationIntent::CloseSheet, docs,
+    guard.Resolve(GuardChoice::Cancel, save);
+    docs[2].Dirty = true;
+    guard.Request(OperationIntent::CloseSheet, inspect,
                   [&]
                   {
                       docs.erase(docs.begin() + 2);
                       return true;
                   });
-    Check(guard.Resolve(GuardChoice::Discard, docs, save) && docs.size() == 2,
+    Check(guard.Resolve(GuardChoice::Discard, save) && docs.size() == 2,
           "Close discard retained the closed sheet draft");
-    guard.Request(OperationIntent::OpenScene, docs, action);
-    Check(!guard.Resolve(GuardChoice::SaveAndContinue, docs,
+    guard.Request(OperationIntent::OpenScene, inspect, action);
+    Check(!guard.Resolve(GuardChoice::SaveAndContinue,
                          [](const DocumentInfo &) -> DocumentSaveResult
                          { throw std::runtime_error("Controlled save exception"); }) &&
               guard.Pending() && guard.Results().size() == 1 &&
               guard.Results()[0].Outcome == SaveOutcome::Failed && operations == 3,
           "Thrown save lost draft, escaped guard, or continued operation");
-    guard.Resolve(GuardChoice::Cancel, docs, save);
+    guard.Resolve(GuardChoice::Cancel, save);
+    for (auto choice : {GuardChoice::SaveAndContinue, GuardChoice::Discard})
+    {
+        docs[0].Dirty = false;
+        docs[1].Dirty = true;
+        guard.Request(OperationIntent::CloseEditor, inspect, action);
+        docs[0].Dirty = true;
+        const int before = saves;
+        Check(!guard.Resolve(choice, save) && guard.Pending() && guard.Affected().size() == 2 &&
+              operations == 3 && saves == before, "Unlisted scene was saved or discarded without review");
+        guard.Resolve(GuardChoice::Cancel);
+    }
+    docs[0].Dirty = false;
+    guard.Request(OperationIntent::SaveAll, inspect, action);
+    Check(!guard.Resolve(GuardChoice::SaveAndContinue, [&](const auto &doc) {
+              ++docs[0].Identity;
+              return save(doc);
+          }) && guard.Pending() && !guard.Error().empty() && operations == 3,
+          "Replaced clean sibling allowed continuation");
+    guard.Resolve(GuardChoice::Cancel);
+    for (auto intent : {OperationIntent::Play, OperationIntent::Simulate, OperationIntent::ClosePrefab})
+    {
+        docs[0].Dirty = false;
+        docs[1].Dirty = true;
+        const int before = operations;
+        guard.Request(intent, inspect, action);
+        Check(guard.Resolve(GuardChoice::SaveAndContinue, [&](const auto &doc) {
+                  docs[0].Dirty = true;
+                  return save(doc);
+              }) && docs[0].Dirty && !docs[1].Dirty && operations == before + 1,
+              "Unrelated scene draft blocked asset-only operation or was saved");
+    }
+    std::cout << "PASS unlisted Save/Discard, sibling identity, Play, Simulate and Close Prefab exclusions\n";
+    int attempts = 0;
+    const int beforeReview = saves;
+    guard.Request(OperationIntent::Export, inspect, [&] { return ++attempts == 2; });
+    Check(!guard.Resolve(GuardChoice::SaveAndContinue, save) && guard.Pending() && !docs[0].Dirty &&
+          guard.Resolve(GuardChoice::SaveAndContinue, save) && saves == beforeReview + 1 &&
+          attempts == 2 && guard.Results().size() == 1 && guard.Results().front().Outcome == SaveOutcome::Saved,
+          "Retry lost the export review signal or saved a clean scene again");
+    std::cout << "PASS failed continuation retry preserved export review without rewriting the scene\n";
     const SceneTarget target{90, 123};
     Check(target.Matches(90, 123) && !target.Matches(91, 123) && !target.Matches(90, 124) &&
               !SceneTarget{}.Matches(0, 0),

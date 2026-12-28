@@ -19,6 +19,10 @@ namespace Hazel {
 		static void WriteNewFile(const std::filesystem::path& path, const std::string& contents);
         static Buffer ReadFileBinary(const std::filesystem::path& filepath);
         static void PublishFileNew(const std::filesystem::path& source, const std::filesystem::path& destination);
+        // On success the returned name owns the actual displaced file. On failure
+        // preserve the entire staging directory, including any partial transition.
+        static std::filesystem::path ReplaceKeepingPrevious(const std::filesystem::path& staged,
+                                                              const std::filesystem::path& destination);
         static void PublishDirectoryNew(const std::filesystem::path& source,const std::filesystem::path& destination);
 		// Checked sibling-temporary write followed by replacement; no power-loss durability claim.
 		static void WriteFileAtomically(const std::filesystem::path& filepath, const std::function<void(std::ostream&)>& writer, WriteMode mode = WriteMode::Replace);

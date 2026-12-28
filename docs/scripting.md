@@ -9,7 +9,9 @@ Hazel hosts .NET 10 through Coral. Setup and the matching authoring tools supply
 3. In Edit, choose **Project → Build Scripts** and click **Build Scripts**. Wait for activation to succeed. Select an entity and use **Properties → Add Component → Script**. Pick the class and assign any public fields.
 4. Save the scene. Press **Play** and click the viewport. **Stop** returns to the authored values.
 
-To try the generated example, create an explicit override for **SpawnAsset** under **Properties → Script** and choose a prefab. Press Space to spawn it and R to remove it.
+To try the generated example in Starter 3D, [make a prefab](assets.md#prefabs) from the cube. Add the example script to a separate empty entity and move it beside the cube. Under **Properties → Script**, create an override for **SpawnAsset** and choose the prefab. Save, press **Play**, click the viewport and press Space. Press R to remove the new cube.
+
+The scene supplies its camera and environment. Leave the camera and linked sun in the scene when making a prop. If a spawn fails, check **View → Console** for the prefab or component to fix. A second primary camera or a light beyond the scene limit can prevent insertion.
 
 A scene without assigned scripts can open and play without a compiler. Its project DLL may still be unloaded. Use **Reload Scripts** to discover classes in a trusted prebuilt game DLL. For a binary-only project, supply the matching .NET 10 DLL and its dependencies beside it. Keep ScriptCore separate from the game DLL.
 

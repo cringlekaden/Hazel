@@ -27,7 +27,7 @@ void AuthoringPanel::PrepareSave()
     m_Materials.Finish(false);
     m_Sprites.CancelGesture();
     m_SpriteGraph.CancelGesture();
-    if (m_SkeletalGraph.PointerGesture()) m_SkeletalGraph.CancelGesture();
+    m_SkeletalGraph.PrepareSave();
     // Save accepts completed Inspector values; a pointer gesture must be
     // released explicitly and is cancelled before a save/transition boundary.
     m_Editor.m_UIEdit.Finish(true);

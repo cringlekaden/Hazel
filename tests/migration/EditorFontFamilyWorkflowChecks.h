@@ -23,8 +23,8 @@ void FontFamilyWorkflowChecks() {
     owner.m_ShowSaveConflict=false;editor.m_ActionError.clear();
     const auto identity=owner.m_Fonts.Identity();owner.m_Fonts.m_Document->Draft().Name="Unsaved";owner.m_Fonts.m_Document->Changed();
     owner.SelectAsset(assets->Root()/"Fonts/Native.hfont");Check(owner.m_Documents.Pending(),"Family reopen bypassed unsaved guard");
-    owner.m_Documents.Resolve(GuardChoice::Cancel,owner.Documents(),{});Check(owner.m_Fonts.Identity()==identity && owner.m_Fonts.Dirty(),"Cancelled family reopen discarded draft");
-    owner.SelectAsset(assets->Root()/"Fonts/Native.hfont");Check(owner.m_Documents.Resolve(GuardChoice::Discard,owner.Documents(),{}),"Guarded family discard/reopen failed");
+    owner.m_Documents.Resolve(GuardChoice::Cancel);Check(owner.m_Fonts.Identity()==identity && owner.m_Fonts.Dirty(),"Cancelled family reopen discarded draft");
+    owner.SelectAsset(assets->Root()/"Fonts/Native.hfont");Check(owner.m_Documents.Resolve(GuardChoice::Discard),"Guarded family discard/reopen failed");
     Check(!owner.m_Fonts.Dirty() && owner.m_Fonts.m_Document->Draft().Name=="Edited native family","Family reopen lost accepted content");
     editor.NewScene();auto scene=editor.m_EditorScene;scene->OnViewportResize(640,480);auto& panel=editor.m_SceneHierarchyPanel;
     Check(panel.AddUI(0)&&panel.AddUI(2),"Family text authoring presets failed");auto text=panel.GetSelectedEntity();

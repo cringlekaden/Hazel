@@ -60,26 +60,49 @@ namespace Hazel {
         ValidateScene(scene, validateScripts, requireRendering, SceneInput::Authored);
     }
 
-    void RuntimeSession::ValidateScene(const Ref<Scene>& scene, bool validateScripts, bool requireRendering, SceneInput input) {
-        if (!scene) throw std::runtime_error("No scene to run");
-        scene->ValidateMeshes(requireRendering);
-        scene->Presentation().Validate();
-        if (requireRendering && scene->Presentation().Daylight.Linked) {
-            if (auto problem=scene->DaylightProblem(); !problem.empty())
-                throw ReadinessError(scene->Presentation().Daylight.Sun,"Environment",problem);
-            if (!scene->GetPrimaryCameraEntity())
+    static void ValidateWorldView(Scene& world)
+    {
+        const auto& view = world.Presentation();
+        if (view.Daylight.Linked)
+        {
+            if (auto problem = world.DaylightProblem(); !problem.empty())
+                throw ReadinessError(view.Daylight.Sun, "Environment", problem);
+            if (!world.GetPrimaryCameraEntity())
                 throw std::runtime_error("Linked daylight needs a primary world camera");
         }
-        if(requireRendering && !scene->Presentation().Environment.Asset.empty() &&
-            scene->Presentation().Environment.Background && !scene->GetPrimaryCameraEntity())
+        if (!view.Environment.Asset.empty() && view.Environment.Background && !world.GetPrimaryCameraEntity())
             throw std::runtime_error("Image environment background requires a primary world camera; add a camera or disable Image background in Scene Settings");
+    }
+
+    void RuntimeSession::ValidateEntities(const Ref<Scene>& scene, SceneInput input, bool scripts, bool physics)
+    {
         scene->ValidateSprites();
         scene->ValidateUIImpl(true, true, input == SceneInput::FreshDocument);
-        scene->ValidateHierarchy(); // Shared roots, planar dimensions, graph/world and physics validation.
-        // Prefab document validation also runs during authoring and save.
-        if (requireRendering || validateScripts) ValidatePhysicsReadiness(*scene);
-        if (validateScripts) ValidateScriptClasses(scene);
+        scene->ValidateHierarchy();
+        if (physics) ValidatePhysicsReadiness(*scene);
+        if (scripts) ValidateScriptClasses(scene);
     }
+
+    void RuntimeSession::ValidateScene(const Ref<Scene>& scene, bool validateScripts, bool requireRendering, SceneInput input)
+    {
+        if (!scene) throw std::runtime_error("No scene to run");
+        scene->ValidateMeshes(requireRendering);
+        if (requireRendering) ValidateWorldView(*scene);
+        else scene->Presentation().Validate();
+        // Prefab document validation also runs during authoring and save.
+        ValidateEntities(scene, input, validateScripts, requireRendering || validateScripts);
+    }
+
+    void RuntimeSession::ValidateSpawn(const Ref<Scene>& fragment, Scene& destination)
+    {
+        // Startup owns the environment dependency. Cameras and the linked sun
+        // can retire during Play, so check their live destination identities.
+        destination.Presentation().Validate();
+        ValidateWorldView(destination);
+        ValidateEntities(fragment, SceneInput::Authored, true, true);
+        fragment->ValidateMeshBindings(&destination.Presentation(), nullptr);
+    }
+
     // Only an explicit runtime request for the active project may lazily
     // initialize its prebuilt module. Validation and asset audits never load code.
     static void PrepareScripts(const Ref<Project>& project, const Ref<Scene>& scene) {

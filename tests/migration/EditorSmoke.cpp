@@ -6,6 +6,7 @@
 #endif
 // Real pinned EditorLayer/panels in Application; files and layout are isolated.
 #include "EditorLayer.h"
+#include "Hazel/Core/OperationProgress.h"
 #include "Hazel/Renderer/Scene/StillJob.h"
 #include "Hazel/Events/ApplicationEvent.h"
 #include "Hazel/Events/MouseEvent.h"
@@ -93,6 +94,8 @@ static std::string Read(const std::filesystem::path& file) {
 #include "EditorLayoutChecks.h"
 #include "EditorConsoleChecks.h"
 #include "ImportFixture.h"
+#include "UIDropdownFixture.h"
+#include "Hazel/UI/RuntimeUI.h"
 namespace Hazel {
 // Count ImGui allocator calls over a steady native frame window. Third-party
 // STL and renderer allocations are outside this counter.
@@ -133,6 +136,11 @@ static void CompleteEditorTarget(const Ref<Framebuffer>& target) {
 class EditorWorkflowSmoke : public Layer {
 public:
 #include "EditorBudgetChecks.h"
+#include "EditorPublicationChecks.h"
+#include "EditorShutdownChecks.h"
+#include "EditorImageChecks.h"
+#include "EditorAnimationRecoveryChecks.h"
+#include "EditorPrefabAdmissionChecks.h"
     EditorWorkflowSmoke(EditorLayer& editor, std::filesystem::path directory, bool& done,
                         bool closeFixture = false, bool relaunch = false)
         : m_Editor(editor), m_Directory(std::move(directory)), m_Done(done),
@@ -289,6 +297,15 @@ public:
 #endif
     #include "EditorScriptFaultChecks.h"
     void OnUpdate(Timestep) override {
+        if (const auto* mode = std::getenv("HAZEL_TEST_PUBLICATION"))
+        {
+            if (std::string_view(mode) == "prefab") return PrefabAdmissionWorkflow();
+            if (std::string_view(mode) == "animation") return AnimationRecoveryWorkflow();
+            if (std::string_view(mode) == "image") return ImageImportWorkflow();
+            if (std::string_view(mode) == "shutdown") return ShutdownWorkflow();
+            if (std::string_view(mode) == "continue") return SaveAndContinueWorkflow();
+            return PublicationWorkflow();
+        }
         if (auto mode=std::getenv("HAZEL_TEST_SCRIPT_FAULT")) {
             if (!m_Frame && !ScriptEngine::IsInitialized()) Check(m_Editor.ReloadScripts(),"Load fault fixture");
             return ScriptFaultChecks(mode);
@@ -1124,6 +1141,8 @@ private:
     bool m_InstalledSetup = false;
 public:
     void OnImGuiRender() override {
+        if (std::getenv("HAZEL_TEST_SHUTDOWN")) return ShutdownFrame();
+        if (std::getenv("HAZEL_TEST_PUBLICATION")) return;
         if (std::getenv("HAZEL_TEST_SCRIPT_FAULT")) return;
 #ifdef HZ_PLATFORM_MACOS
         if (m_CloseFixture && std::getenv("HAZEL_TEST_RENDER_STUDIO")) { StudioWorkflow(); return; }
@@ -1330,10 +1349,10 @@ public:
         a.Guard(OperationIntent::OpenSheet,[&]{return panel.Open(Project::GetAssetDirectory()/"Textures/future.hsprites");});
         Check(a.m_Documents.Pending(),"Dirty sheet replacement skipped guard");
         a.m_ResolvingDocumentAction=true;
-        Check(!a.m_Documents.Resolve(GuardChoice::Discard,a.Documents(),[&](const auto& doc){return a.SaveDocument(doc);}),"Invalid sheet Open succeeded");
+        Check(!a.m_Documents.Resolve(GuardChoice::Discard),"Invalid sheet Open succeeded");
         a.m_ResolvingDocumentAction=false;
         Check(panel.m_Document.get()==oldDoc&&panel.Dirty()&&draft.Regions.front().Name=="Retained dirty region"&&e.m_EditorScene==scene,"Failed Open discarded previous sheet/session draft");
-        a.m_Documents.Resolve(GuardChoice::Cancel,a.Documents(),[&](const auto& doc){return a.SaveDocument(doc);});panel.m_Recovery=false;
+        a.m_Documents.Resolve(GuardChoice::Cancel);panel.m_Recovery=false;
         auto jobs=a.m_Tools.Start({m_Directory/"missing-python",{},e.m_ProjectPath,{},"Availability fixture"});
         Check(jobs&&a.m_Tools.Busy(),"Tool availability fixture did not start");
         const auto count=scene->GetAllEntitiesWith<IDComponent>().size();
@@ -1367,12 +1386,12 @@ public:
         const auto pendingBytes=Read(e.m_ProjectPath);
         Check(!a.SaveRenderingRequests(portable) && Read(e.m_ProjectPath)==pendingBytes,"Renderer save bypassed pending document operation");
         a.m_ResolvingDocumentAction=true;
-        Check(!a.m_Documents.Resolve(GuardChoice::Discard,a.Documents(),[&](const auto& doc){return a.SaveDocument(doc);}),"Unsupported project unexpectedly opened");
+        Check(!a.m_Documents.Resolve(GuardChoice::Discard),"Unsupported project unexpectedly opened");
         a.m_ResolvingDocumentAction=false;
         Check(e.m_EditorScene==scene && a.m_PrefabScene==prefabOwner && panel.m_Document.get()==sheetOwner &&
               a.SceneText()==sceneDraft && SceneSerializer(a.m_PrefabScene).SerializeAuthoredSnapshot()==prefabDraft && panel.CopyDraftText()==sheetDraft && panel.Dirty(),
               "Failed project Open lost a scene/prefab/sheet draft");
-        a.m_Documents.Resolve(GuardChoice::Cancel,a.Documents(),{});
+        a.m_Documents.Resolve(GuardChoice::Cancel);
         Check(a.SceneText()==sceneDraft && panel.CopyDraftText()==sheetDraft,"Cancelled failed project Open lost drafts");
         scene->GetEntityByUUID(901).GetComponent<TagComponent>().Tag=sceneName;
         prefab.GetComponent<TagComponent>().Tag="Saved active prefab";
@@ -1399,12 +1418,12 @@ public:
             Check(!a.InvokeRuntime(action)&&a.m_Documents.Pending()&&e.m_SceneState==EditorLayer::SceneState::Edit,
                   "Runtime toolbar bypassed the dirty asset guard");
             Check(!a.RuntimeAvailability(action),"Pending runtime operation stayed available");
-            a.m_Documents.Resolve(GuardChoice::Cancel,a.Documents(),[&](const auto& doc){return a.SaveDocument(doc);});
+            a.m_Documents.Resolve(GuardChoice::Cancel);
             Check(e.m_EditorScene==scene&&panel.Dirty()&&panel.m_Document->Draft().Regions.front().Name=="Unsaved runtime toolbar asset",
                   "Cancelling toolbar runtime changed authored documents");
         }
         a.InvokeRuntime(AuthoringPanel::RuntimeAction::Play);a.m_ResolvingDocumentAction=true;
-        Check(a.m_Documents.Resolve(GuardChoice::UseSaved,a.Documents(),[&](const auto& doc){return a.SaveDocument(doc);}),
+        Check(a.m_Documents.Resolve(GuardChoice::UseSaved),
               "Guarded toolbar Play could not use saved assets");a.m_ResolvingDocumentAction=false;
         Check(e.m_SceneState==EditorLayer::SceneState::Play&&panel.Dirty(),"Toolbar Play discarded asset draft");
         Check(a.InvokeRuntime(AuthoringPanel::RuntimeAction::TogglePause)&&e.m_ActiveScene->IsPaused(),"Toolbar Pause failed");
@@ -1522,7 +1541,7 @@ public:
         };
         auto resolve=[&](GuardChoice choice){
             a.m_ResolvingDocumentAction=true;
-            const bool result=a.m_Documents.Resolve(choice,a.Documents(),[&](const auto& doc){return a.SaveDocument(doc);});
+            const bool result=a.m_Documents.Resolve(choice,[&](const auto& doc){return a.SaveDocument(doc);});
             a.m_ResolvingDocumentAction=false;return result;
         };
         auto guarded=[&]{
@@ -1610,22 +1629,7 @@ public:
         fields["Target"].SetValue<uint64_t>(123);rejected=false;
         try{Prefab::Save(root,"Prefabs/external.hprefab",scene,source);}catch(const std::exception&){rejected=true;}
         Check(rejected && !std::filesystem::exists(root/"Prefabs/external.hprefab"),"Prefab silently bound external entity");
-        auto childScene=CreateRef<Scene>();auto child=childScene->CreateEntity("Dynamic child");child.AddComponent<ScriptComponent>().ClassName="Migration.LifecycleChild";auto& childBody=child.AddComponent<Rigidbody2DComponent>();childBody.GravityScale=0;childBody.Type=Rigidbody2DComponent::BodyType::Dynamic;child.AddComponent<BoxCollider2DComponent>();
-        Prefab::Save(root,"Prefabs/child.hprefab",childScene,child);
-        auto runtimeScene=CreateRef<Scene>();auto spawner=runtimeScene->CreateEntity("Spawner");spawner.AddComponent<ScriptComponent>().ClassName="Migration.LifecycleSpawner";
-        auto& childField=ScriptEngine::GetScriptFieldMap(spawner)["Child"];childField.Field={ScriptFieldType::Prefab,"Child"};childField.AssetReference="Prefabs/child.hprefab";
-        childField.AssetReference="Prefabs/missing.hprefab";rejected=false;
-        try{Prefab::Save(root,"Prefabs/missing-reference.hprefab",runtimeScene,spawner);}catch(const std::exception&){rejected=true;}
-        Check(rejected&&!std::filesystem::exists(root/"Prefabs/missing-reference.hprefab"),"Missing typed prefab reference was accepted");
-        childField.AssetReference="Prefabs/child.hprefab";
-        RuntimeSession runtime;runtime.Start(Project::GetActive(),runtimeScene);runtime.Update(.01f);
-        auto current=runtime.GetScene();auto dynamic=current->FindEntityByName("Dynamic child");Check(bool(dynamic),"Managed instantiation failed");
-        auto dynamicID=dynamic.GetUUID();auto instance=ScriptEngine::GetEntityScriptInstance(dynamicID);Check(instance&&instance->GetFieldValue<int>("Creates")==1&&instance->GetFieldValue<int>("Updates")==0&&instance->GetFieldValue<float>("InitialX")==7&&instance->GetFieldValue<float>("InitialVelocityX")==1&&instance->GetFieldValue<bool>("BodyReady"),"Dynamic startup/transform/immediate physics/first update contract failed");
-        runtime.Update(.01f);auto parent=ScriptEngine::GetEntityScriptInstance(spawner.GetUUID());
-        Check(parent->GetFieldValue<bool>("InvalidatedImmediately")&&!current->GetEntityByUUID(dynamicID)&&!instance->IsValid(),"Repeated managed destruction did not invalidate/cleanup");
-        runtime.Update(.01f);Check(!current->GetEntityByUUID(spawner.GetUUID())&&!parent->IsValid(),"Self destruction retained managed handle");runtime.Stop();
-        runtime.Start(Project::GetActive(),runtimeScene);auto pending=Prefab::Instantiate(root,"Prefabs/child.hprefab",*runtime.GetScene(),initial);auto pendingID=pending.GetUUID();auto retained=runtime.GetScene();runtime.Stop();
-        Check(!retained->GetEntityByUUID(pendingID)&&!retained->IsRunning(),"Stop did not cancel pending instantiation");
+        CheckPrefabLifecycle(root, initial);
         std::string diagnostic;auto settings=EditorPreferences::Load(diagnostic);settings.SDK=m_Directory.generic_u8string();settings.Python=(m_Directory/"Python é/python").generic_u8string();settings.UIScale=1.25f;settings.Remember(m_Editor.m_ProjectPath);settings.Save();
         auto loaded=EditorPreferences::Load(diagnostic);
         Check(diagnostic.empty() && loaded.SDK==settings.SDK && loaded.Python==settings.Python && loaded.UIScale==1.25f && loaded.RecentProjects==settings.RecentProjects,"Preferences persistence failed");
@@ -1826,7 +1830,7 @@ public:
         panel.SetSelectedEntity(child);
         a.InvokeRuntime(AuthoringPanel::RuntimeAction::Play);
         if(a.m_Documents.Pending())
-            Check(a.m_Documents.Resolve(GuardChoice::UseSaved,a.Documents(),[&](const auto& doc){return a.SaveDocument(doc);}),"Nested Play asset guard failed");
+            Check(a.m_Documents.Resolve(GuardChoice::UseSaved),"Nested Play asset guard failed");
         Check(e.m_SceneState==EditorLayer::SceneState::Play && e.m_ActiveScene!=scene,"Nested authored scene did not enter independent Play copy");
         auto runtimeChild=e.m_ActiveScene->GetEntityByUUID(child.GetUUID());
         Check(e.m_ActiveScene->GetRelationship(runtimeChild).Parent==root.GetUUID() && e.m_ActiveScene->GetWorldTransform(runtimeChild)==world,"Play copy lost nested relationship/world pose");
@@ -1876,11 +1880,11 @@ public:
         Check(YAML::Load(updated)["Entities"].size()==5,"Prefab hierarchy edit/save lost subtree");
         a.Guard(OperationIntent::OpenScene,[]{return false;});
         Check(a.m_Documents.Pending() && !panel.ReparentEntity(scene->GetIdentity(),child.GetUUID(),0,TransformPolicy::KeepWorld),"Pending document operation allowed hierarchy mutation");
-        a.m_Documents.Resolve(GuardChoice::Cancel,a.Documents(),[&](const auto& document){return a.SaveDocument(document);});
+        a.m_Documents.Resolve(GuardChoice::Cancel);
         const auto closeDraft=a.SceneText();const auto closeSelection=panel.GetSelectedEntity();
         Application::Get().GetWindow().RequestClose();
         Check(a.m_Documents.Pending() && a.m_Documents.Intent()==OperationIntent::CloseEditor,"Caption close bypassed document guard");
-        a.m_Documents.Resolve(GuardChoice::Cancel,a.Documents(),{});
+        a.m_Documents.Resolve(GuardChoice::Cancel);
         Check(a.SceneText()==closeDraft && panel.GetSelectedEntity()==closeSelection,"Cancelled caption close changed draft or selection");
         Check(panel.ConfirmDelete(scene->GetIdentity(),duplicate.GetUUID(),3,DestroyPolicy::Subtree,TransformPolicy::KeepWorld),"Confirmed subtree deletion failed");
         Check(panel.ConfirmDelete(scene->GetIdentity(),root.GetUUID(),3,DestroyPolicy::Subtree,TransformPolicy::KeepWorld),"Original subtree cleanup failed");
@@ -2699,21 +2703,21 @@ public:
         a.Guard(OperationIntent::OpenScene,[&]{return e.OpenScene(future);});
         Check(a.m_Documents.Pending(),"Unknown scene replacement skipped dirty guard");
         a.m_ResolvingDocumentAction=true;
-        Check(!a.m_Documents.Resolve(GuardChoice::Discard,a.Documents(),[&](const auto& doc){return a.SaveDocument(doc);}),"Unknown scene replaced the session");
+        Check(!a.m_Documents.Resolve(GuardChoice::Discard),"Unknown scene replaced the session");
         a.m_ResolvingDocumentAction=false;
         Check(e.m_EditorScene==previous && a.SceneText()==draft && Read(future)==unknown && e.m_SceneHierarchyPanel.GetSelectedEntity().GetUUID()==selection,"Rejected schema lost draft/source/selection");
         Check(a.m_SceneHistory.Identity()==previous->GetIdentity()&&a.m_SceneHistory.Operations()==historyCount,"Failed recovery replacement lost history");
-        a.m_Documents.Resolve(GuardChoice::Cancel,a.Documents(),{});
+        a.m_Documents.Resolve(GuardChoice::Cancel);
         const auto missing=m_Directory/"recoverable-scene.hazel";
         const std::string source=u8"SceneVersion: 3\nPresentation: {Mode: DisplayReferred, Background: [0, 0, 0, 1]}\nScene: Recovery é\nEntities:\n  - Entity: 42\n    Relationship: {Parent: 0, Order: 0}\n    TagComponent: {Tag: Unresolved}\n    SpriteRendererComponent:\n      Color: [1, 1, 1, 1]\n      TexturePath: Textures/no file é.png\n      TilingFactor: 1\n";
         FileSystem::WriteFileAtomically(missing,[&](auto& out){out<<source;});
         a.Guard(OperationIntent::OpenScene,[&]{return e.OpenScene(missing);});
         Check(a.m_Documents.Pending(),"Recovery Open skipped dirty guard");
-        a.m_Documents.Resolve(GuardChoice::Cancel,a.Documents(),{});
+        a.m_Documents.Resolve(GuardChoice::Cancel);
         Check(e.m_EditorScene==previous && a.SceneText()==draft,"Cancelled recovery Open changed draft");
         a.Guard(OperationIntent::OpenScene,[&]{return e.OpenScene(missing);});
         a.m_ResolvingDocumentAction=true;
-        Check(a.m_Documents.Resolve(GuardChoice::Discard,a.Documents(),[&](const auto& doc){return a.SaveDocument(doc);}),"Normal guarded Open rejected missing texture");
+        Check(a.m_Documents.Resolve(GuardChoice::Discard),"Normal guarded Open rejected missing texture");
         a.m_ResolvingDocumentAction=false;
         auto recovery=e.m_EditorScene;auto unresolved=recovery->GetEntityByUUID(42);
         Check(a.m_SceneHistory.Identity()==recovery->GetIdentity()&&a.m_SceneHistory.Identity()!=previous->GetIdentity()&&!a.m_SceneHistory.Operations()&&!a.m_SceneHistory.Active(),"Recovery replacement retained another document's history");
@@ -3150,7 +3154,7 @@ int main(int argc, char** argv) {
             spec.Resources.Root = directory / "assets"; std::filesystem::current_path(directory); spec.CommandLineArgs = { 2, arguments };
             Application application(spec);
 #ifdef HZ_PLATFORM_MACOS
-            if (std::getenv("HAZEL_TEST_RENDER_STUDIO"))
+            if (std::getenv("HAZEL_TEST_RENDER_STUDIO") || std::getenv("HAZEL_TEST_SHUTDOWN"))
                 studioProof=static_cast<MetalRendererAPI&>(RenderCommand::Backend()).Observe();
             if (MetalEditorTest() && (std::getenv("HAZEL_EDITOR_CAPTURE") || std::getenv("HAZEL_EDITOR_RECORD")))
                 static_cast<MetalRendererAPI&>(RenderCommand::Backend()).EnableEditorReadbackForTesting();
@@ -3162,7 +3166,9 @@ int main(int argc, char** argv) {
             application.PushLayer(std::move(editor));
             auto workflow=CreateScope<EditorWorkflowSmoke>(*observer,directory,done,!closeFixture.empty());auto* workflowObserver=workflow.get();
             application.PushLayer(std::move(workflow));
-            application.Run();workflowObserver->SaveNativeCapture();
+            application.Run();
+            if (std::getenv("HAZEL_TEST_SHUTDOWN")) workflowObserver->ShutdownResult();
+            workflowObserver->SaveNativeCapture();
         }
 #ifdef HZ_PLATFORM_MACOS
         if (studioProof) {
@@ -3183,7 +3189,7 @@ int main(int argc, char** argv) {
         console.Model->Pump();
         Check(!console.Model->Entries().empty(),"Application logging was disconnected during its lifetime");
         Check(done && !ScriptEngine::IsInitialized() && !Application::TryGet(), "Editor workflow/shutdown failed");
-        if (!closeFixture.empty() && !std::getenv("HAZEL_TEST_RENDER_STUDIO") && !std::getenv("HAZEL_TEST_PATH_VIEW") && !std::getenv("HAZEL_TEST_SPRITE_BASELINE") &&
+        if (!closeFixture.empty() && !std::getenv("HAZEL_TEST_PUBLICATION") && !std::getenv("HAZEL_TEST_RENDER_STUDIO") && !std::getenv("HAZEL_TEST_PATH_VIEW") && !std::getenv("HAZEL_TEST_SPRITE_BASELINE") &&
             !std::getenv("HAZEL_TEST_BROWSER_PRESENTATION") && !std::getenv("HAZEL_TEST_BROWSER_JOURNEY"))
         {
             const auto child = Process::Run(FileSystem::GetExecutablePath(),
@@ -3212,7 +3218,8 @@ int main(int argc, char** argv) {
 #else
         std::filesystem::remove_all(directory);
 #endif
-        if (!std::getenv("HAZEL_TEST_SCRIPT_FAULT") && FileSystem::GetEnvironmentPath("HAZEL_TEST_EDITOR_SWITCH_PROJECT").empty() &&
+        if (!std::getenv("HAZEL_TEST_PUBLICATION") && !std::getenv("HAZEL_TEST_SCRIPT_FAULT") &&
+            FileSystem::GetEnvironmentPath("HAZEL_TEST_EDITOR_SWITCH_PROJECT").empty() &&
             !std::getenv("HAZEL_TEST_RETAINED_SCRIPTS") && !std::getenv("HAZEL_TEST_IMPORT_RECOVERY"))
             std::cout << "PASS: actual docked editor/panels, Unicode content paths, save/reopen/project, duplicate, gizmo shortcuts/drawing, play/pause/step/simulate/stop and shutdown\n";
         return 0;

@@ -27,6 +27,7 @@ namespace Hazel
 {
 namespace
 {
+constexpr size_t MaxLayoutBytes = 256 * 1024;
 std::filesystem::path LocalLayout(const ProjectAssets& assets, const std::filesystem::path& reference)
 {
     return Resources::Get().UserData / "skeletal-graph-layouts" /
@@ -41,7 +42,7 @@ std::filesystem::path LayoutFor(const ProjectAssets& assets, const std::filesyst
 }
 std::map<std::string,glm::vec2> ReadStatePositions(const FileDocument& file, const SkeletalGraph& graph)
 {
-    if (file.Original().size() > 256*1024) throw std::runtime_error("Graph layout exceeds 256 KiB");
+    if (file.Original().size() > MaxLayoutBytes) throw std::runtime_error("Graph layout exceeds 256 KiB");
     std::istringstream in(file.Original());
     in.imbue(std::locale::classic());
     std::map<std::string,glm::vec2> result;
@@ -204,7 +205,7 @@ void SkeletalGraphPanel::Close()
     m_LayoutDirty = false;
     m_StatePositions.clear();
     m_Baseline = {};
-    m_Revision = m_SavedRevision = m_NextRevision = m_ContentRevision = 0;
+    m_LayoutRevision = m_SavedLayout = m_NextRevision = m_ContentRevision = 0;
     m_LayoutEdit = false;
     m_Moving = m_WaitForRelease = false;
     m_DragSample = -1;
@@ -249,62 +250,199 @@ Ref<SkeletalGraphPlayback> SkeletalGraphPanel::BuildPreview(const MeshAsset &mes
 
 void SkeletalGraphPanel::Compile(const MeshAsset &mesh)
 {
-    m_Preview = BuildPreview(mesh);
+    AcceptPreview(mesh, BuildPreview(mesh));
+}
+
+void SkeletalGraphPanel::AcceptPreview(const MeshAsset& mesh, Ref<SkeletalGraphPlayback> preview)
+{
+    m_Preview = std::move(preview);
     m_PreviewSeconds = 0;
     m_PreviewClock = {};
     m_PreviewRig = mesh.Geometry.Skeleton;
     m_View.Reset();
 }
-void SkeletalGraphPanel::Save(const Ref<const MeshAsset> &mesh)
+bool SkeletalGraphPanel::Dirty(Member member) const
+{
+    switch (member)
+    {
+    case Member::Graph: return m_Dirty;
+    case Member::Layout: return m_LayoutDirty;
+    case Member::Markers: return m_MarkersDirty;
+    }
+    return false;
+}
+
+const char* SkeletalGraphPanel::MemberName(Member member)
+{
+    switch (member)
+    {
+    case Member::Graph: return "graph";
+    case Member::Layout: return "layout";
+    case Member::Markers: return "markers";
+    }
+    throw std::logic_error("Unknown animation document");
+}
+
+std::filesystem::path SkeletalGraphPanel::MemberPath(Member member) const
+{
+    switch (member)
+    {
+    case Member::Graph: return m_File.Path();
+    case Member::Layout: return LayoutPath();
+    case Member::Markers: return m_MarkerPath;
+    }
+    throw std::logic_error("Unknown animation document");
+}
+
+std::string SkeletalGraphPanel::LayoutText() const
+{
+    std::ostringstream out;
+    out.imbue(std::locale::classic());
+    out << 4 << '\n' << std::setprecision(std::numeric_limits<float>::max_digits10);
+    for (const auto& [id, pos] : m_StatePositions)
+    {
+        if (id.empty() || !std::isfinite(pos.x) || !std::isfinite(pos.y))
+            throw std::runtime_error("Invalid node or position in graph layout");
+        out << std::quoted(id) << ' ' << pos.x << ' ' << pos.y << '\n';
+    }
+    auto text = out.str();
+    FileDocument::Admit(text.size(), MaxLayoutBytes);
+    return text;
+}
+
+void SkeletalGraphPanel::SaveCopy(Member member, const std::filesystem::path& target) const
+{
+    if (!HasDocument() || !Dirty(member) || GestureActive() || HasRuleDraft())
+        throw std::runtime_error("Finish editing and review the unsaved animation files before copying.");
+    const auto source = MemberPath(member);
+    if (source.empty() || target.extension() != source.extension() ||
+        std::filesystem::weakly_canonical(source) == std::filesystem::weakly_canonical(target))
+        throw std::runtime_error("Choose a new " + source.extension().string() + " file for this copy.");
+    FileDocument copy;
+    switch (member)
+    {
+    case Member::Graph: copy.Create(target, CopyDraftText()); break;
+    case Member::Layout: copy.Create(target, LayoutText()); break;
+    case Member::Markers: copy.Create(target, MarkerText()); break;
+    }
+}
+
+void SkeletalGraphPanel::SaveLayout()
+{
+    const auto path = LayoutPath();
+    const auto revision = m_LayoutRevision;
+    const auto text = LayoutText();
+    std::filesystem::create_directories(path.parent_path());
+    if (m_LayoutFile)
+        m_LayoutFile->Save(text, Resources::Get().UserData / "recovery");
+    else
+    {
+        FileDocument layout;
+        layout.Create(path, text);
+        m_LayoutFile = std::move(layout);
+    }
+    m_SavedLayout = revision;
+    m_LayoutDirty = m_LayoutRevision != m_SavedLayout || m_Moving || (m_EditPending && m_LayoutEdit);
+}
+
+void SkeletalGraphPanel::PrepareSave()
+{
+    // Typed Inspector values belong to the draft. A held drag is still provisional.
+    if (PointerGesture()) CancelGesture();
+    else FinishEdit();
+}
+
+std::string SkeletalGraphPanel::Save(const Ref<const MeshAsset> &mesh)
 {
     if (HasRuleDraft()) throw std::runtime_error("Create or cancel the pending transition before saving.");
-    FinishEdit();
-    if (m_MarkersDirty && !m_Dirty && !m_LayoutDirty)
+    PrepareSave();
+    if (!Dirty())
     {
-        SaveMarkers();
-        return;
+        if (mesh) Compile(*mesh);
+        return "No animation changes to save.";
     }
-    if (!mesh)
-        throw std::runtime_error("Select a scene character to validate the graph against its rig");
-    auto preview = BuildPreview(*mesh);
-    m_File.Check();
-    if (m_LayoutFile) m_LayoutFile->Check();
-    else if (std::filesystem::exists(LayoutPath()))
-        throw std::runtime_error("Another editor created the graph layout. Reopen before saving.");
-    if (m_MarkersDirty) SaveMarkers();
-    m_File.Save(WriteSkeletalGraph(m_Draft), Resources::Get().UserData / "recovery");
-    m_SavedDigest = AssetSHA256(m_File.Original().data(), m_File.Original().size());
-    m_SavedContent = m_ContentRevision;
-    m_Preview = std::move(preview);
-    m_PreviewSeconds = 0;
-    m_PreviewClock = {};
-    m_PreviewRig = mesh->Geometry.Skeleton;
-    m_View.Reset();
-    if (m_LayoutDirty || m_Dirty)
-    {
-        const auto layout = LayoutPath();
-        std::filesystem::create_directories(layout.parent_path());
-        std::ostringstream out;
-        out.imbue(std::locale::classic());
-        out << 4 << '\n' << std::setprecision(std::numeric_limits<float>::max_digits10);
-        for (const auto& [id,pos] : m_StatePositions)
-            out << std::quoted(id) << ' ' << pos.x << ' ' << pos.y << '\n';
-        if (m_LayoutFile) m_LayoutFile->Save(out.str(), Resources::Get().UserData / "recovery");
-        else
+
+    const auto revision = m_NextRevision;
+    auto checkEdits = [&] {
+        if (m_NextRevision != revision || GestureActive() || HasRuleDraft())
+            throw std::runtime_error("The draft changed during save. Review it before retrying.");
+    };
+    std::string saved;
+    auto record = [&](Member member) {
+        if (!saved.empty()) saved += ", ";
+        saved += MemberName(member);
+    };
+    auto report = [&] {
+        std::string message;
+        if (!saved.empty()) message = "Saved " + saved + ". ";
+        if (Dirty())
         {
-            FileSystem::WriteFileAtomically(layout, [&](auto& stream){ stream << out.str(); }, WriteMode::CreateNew);
-            m_LayoutFile.emplace().Open(layout);
+            message += "Still unsaved:";
+            for (auto member : {Member::Graph, Member::Layout, Member::Markers})
+                if (Dirty(member)) message += std::string(" ") + MemberName(member);
+            message += ". ";
         }
-        m_LayoutDirty = false;
+        return message;
+    };
+    try
+    {
+        Ref<SkeletalGraphPlayback> preview;
+        if (m_Dirty)
+        {
+            if (!mesh) throw std::runtime_error("Choose a rig in the graph or select a skinned character to validate it.");
+            preview = BuildPreview(*mesh);
+        }
+        if (m_Dirty || m_LayoutDirty) m_File.Check();
+        if (m_LayoutDirty)
+        {
+            if (m_LayoutFile) m_LayoutFile->Check();
+            else if (std::filesystem::exists(LayoutPath()))
+                throw PublicationError(PublicationFailure::Conflict, "A graph layout appeared at " + LayoutPath().generic_u8string());
+        }
+
+        // Each file commits independently. A later failure must leave earlier
+        // revisions accepted and retry only the outstanding members.
+        if (m_MarkersDirty)
+        {
+            SaveMarkers();
+            record(Member::Markers);
+            m_Assets->Refresh();
+            if (m_MarkersDirty) throw std::runtime_error("Review the newer marker edits before retrying.");
+            checkEdits();
+        }
+        if (preview)
+        {
+            const auto content = m_ContentRevision;
+            m_File.Save(CopyDraftText(), Resources::Get().UserData / "recovery");
+            m_SavedContent = content;
+            m_Dirty = m_ContentRevision != m_SavedContent || (m_EditPending && !m_LayoutEdit);
+            record(Member::Graph);
+            m_SavedDigest = AssetSHA256(m_File.Original().data(), m_File.Original().size());
+            m_Assets->Refresh();
+            checkEdits();
+            AcceptPreview(*mesh, std::move(preview));
+        }
+        if (m_LayoutDirty)
+        {
+            SaveLayout();
+            record(Member::Layout);
+        }
     }
-    m_Dirty = false;
-    m_SavedRevision = m_Revision;
-    m_Baseline.LayoutDirty = false;
-    m_Assets->Refresh();
+    catch (const PublicationError& error)
+    {
+        throw PublicationError(error.Reason, report() + error.what());
+    }
+    catch (const std::exception& error)
+    {
+        throw std::runtime_error(report() + error.what());
+    }
+    if (Dirty()) throw std::runtime_error(report() + "Review new edits before retrying.");
+    return report();
 }
+
 SkeletalGraphPanel::Revision SkeletalGraphPanel::Snapshot() const
 {
-    return {m_Draft, m_StatePositions, m_SelectedState, m_SelectedEdge, m_SelectedSample, m_Revision,m_ContentRevision,m_LayoutDirty};
+    return {m_Draft, m_StatePositions, m_SelectedState, m_SelectedEdge, m_SelectedSample, m_LayoutRevision, m_ContentRevision};
 }
 unsigned SkeletalGraphPanel::StateIndex() const
 {
@@ -335,8 +473,8 @@ void SkeletalGraphPanel::CancelGesture()
     m_StatePositions=m_Baseline.Positions;
     m_SelectedState=m_Baseline.State;
     m_SelectedEdge=m_Baseline.Edge;
-    m_LayoutDirty=m_Baseline.LayoutDirty;
-    m_Dirty=m_Revision!=m_SavedRevision;
+    m_LayoutDirty = m_LayoutRevision != m_SavedLayout;
+    m_Dirty = m_ContentRevision != m_SavedContent;
     m_LayoutEdit=m_Moving=m_BlendDragChanged=m_EditPending=false;
     m_DragSample=-1;
     m_EditWidget=0;
@@ -348,15 +486,19 @@ void SkeletalGraphPanel::CancelGesture()
 void SkeletalGraphPanel::FinishEdit()
 {
     if (!m_EditPending) return;
-    if (m_LayoutEdit && m_Baseline.Positions==m_StatePositions) {
+    const bool moved = m_Baseline.Positions != m_StatePositions;
+    if (m_LayoutEdit && !moved) {
         CancelGesture();
         return;
     }
     m_Undo.push_back(std::move(m_Baseline));
     if (m_Undo.size() > 64) m_Undo.erase(m_Undo.begin());
     m_Redo.clear();
-    m_Revision = ++m_NextRevision;
-    if (!m_LayoutEdit) m_ContentRevision = m_Revision;
+    const auto revision = ++m_NextRevision;
+    if (!m_LayoutEdit) m_ContentRevision = revision;
+    if (moved) m_LayoutRevision = revision;
+    m_Dirty = m_ContentRevision != m_SavedContent;
+    m_LayoutDirty = m_LayoutRevision != m_SavedLayout;
     m_LayoutEdit = false;
     RefreshTransitionLanes();
     m_Baseline = Snapshot();
@@ -380,17 +522,17 @@ bool SkeletalGraphPanel::UndoRedo(bool redo)
     m_SelectedSample = std::move(revision.Sample);
     m_Placed.clear();
     m_InspectorFocus = 0;
-    m_Revision = revision.Number;
+    m_LayoutRevision = revision.Layout;
     m_ContentRevision = revision.Content;
     m_PosePlaced.clear();
     if (!m_EditingBlend) m_InspectNode.clear();
     m_RevealNode = false;
-    m_LayoutDirty = m_Revision != m_SavedRevision;
+    m_LayoutDirty = m_LayoutRevision != m_SavedLayout;
     NormalizeScope();
     RefreshTransitionLanes();
     m_Baseline = Snapshot();
     from.pop_back();
-    m_Dirty = m_Revision != m_SavedRevision;
+    m_Dirty = m_ContentRevision != m_SavedContent;
     return true;
 }
 void SkeletalGraphPanel::SeekPreview(int tick)
@@ -1293,24 +1435,32 @@ void SkeletalGraphPanel::OpenClip(const Ref<const SkeletalAnimation>& clip, cons
     m_Error.clear();
 }
 
-void SkeletalGraphPanel::SaveMarkers()
+std::string SkeletalGraphPanel::MarkerText() const
 {
-    if (!m_MarkersDirty) return;
     if (m_MarkerPath.empty() || !m_InspectedClip)
         throw std::runtime_error("The clip marker document has no resolved source");
     for (const auto& marker : m_ClipMarkers.at(m_MarkerClip))
         if (marker.Time > m_InspectedClip->Info().Duration)
             throw std::runtime_error("Move or remove markers beyond this clip's duration");
-    const auto bytes = WriteClipMarkers(m_ClipMarkers);
+    return WriteClipMarkers(m_ClipMarkers);
+}
+
+void SkeletalGraphPanel::SaveMarkers()
+{
+    if (!m_MarkersDirty) return;
+    const auto bytes = MarkerText();
     if (m_MarkerFile.Path().empty())
-    {
-        FileSystem::WriteFileAtomically(m_MarkerPath, [&](auto& out) { out << bytes; }, WriteMode::CreateNew);
-        m_MarkerFile.Open(m_MarkerPath);
-    }
+        m_MarkerFile.Create(m_MarkerPath, bytes);
     else
         m_MarkerFile.Save(bytes, Resources::Get().UserData / "recovery");
-    m_MarkersDirty = false;
-    m_Assets->Refresh();
+    // A progress callback can edit this library during publication. Only the
+    // submitted revision reached disk. Keep any newer draft in the close guard.
+    try { m_MarkersDirty = MarkerText() != bytes; }
+    catch (const std::exception& error)
+    {
+        m_MarkersDirty = true;
+        throw std::runtime_error(std::string("Earlier markers saved. New edits need attention. ") + error.what());
+    }
 }
 
 void SkeletalGraphPanel::DrawClipMarkers(bool editable)
@@ -1386,7 +1536,18 @@ void SkeletalGraphPanel::DrawClipMarkers(bool editable)
     {
         if (ImGui::Button("Save Markers"))
         {
-            try { SaveMarkers(); m_Error.clear(); }
+            try
+            {
+                SaveMarkers();
+                m_Assets->Refresh();
+                m_Error = m_MarkersDirty ? "Earlier markers saved. New edits remain unsaved." : "";
+            }
+            catch (const PublicationError& error)
+            {
+                if (ReportConflict)
+                    ReportConflict(PublicationError(error.Reason, std::string("Still unsaved: markers. ") + error.what()));
+                else m_Error = error.what();
+            }
             catch (const std::exception& error) { m_Error = error.what(); }
         }
         ImGui::SameLine();
@@ -2997,7 +3158,7 @@ void SkeletalGraphPanel::Render(Scene* scene, Entity selected, bool editable)
         ImGui::EndDisabled();
         ImGui::SameLine();
         ImGui::BeginDisabled(!editable || !Dirty() || HasRuleDraft());
-        if (GraphButton("Save",GraphAction::Save,"Save graph",teal) && RequestSave) RequestSave();
+        if (GraphButton("Save",GraphAction::Save,"Save changed graph, layout and markers",teal) && RequestSave) RequestSave();
         ImGui::EndDisabled();
         if (!compact)
         {
@@ -3258,7 +3419,8 @@ void SkeletalGraphPanel::Render(Scene* scene, Entity selected, bool editable)
 
         if (changed)
         {
-            m_EditPending = m_Dirty = true;
+            m_EditPending = true;
+            if (!m_LayoutEdit) m_Dirty = true;
             m_EditWidget = ImGui::GetActiveID();
             if (!m_EditWidget || !ImGui::IsAnyItemActive()) FinishEdit();
         }

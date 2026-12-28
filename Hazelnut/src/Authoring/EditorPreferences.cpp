@@ -2,7 +2,6 @@
 #include "Hazel/Core/DocumentSchema.h"
 #include "Hazel/Core/FileDocument.h"
 #include "Hazel/Core/FileLease.h"
-#include "Hazel/Core/FileSystem.h"
 #include "Hazel/Core/Resources.h"
 #include <algorithm>
 #include <cmath>
@@ -91,8 +90,10 @@ namespace Hazel {
         auto lease = FileLease::Try(Location().parent_path() / "preferences.lock");
         if (!lease)
             throw std::runtime_error("Another editor is saving preferences; retry");
-        if (std::filesystem::exists(Location()) != ObservedExists ||
-            (ObservedExists && FileDocument::Read(Location()) != AcceptedBytes))
+        FileDocument file;
+        const bool exists = std::filesystem::exists(Location());
+        if (exists && ObservedExists) file.Open(Location(), Invalid);
+        if (exists != ObservedExists || (ObservedExists && file.Original() != AcceptedBytes))
             throw std::runtime_error("Preferences changed externally. Reload saved preferences "
                                      "before applying this draft.");
         if (Invalid && !replaceInvalid)
@@ -100,13 +101,10 @@ namespace Hazel {
                                      "Save preserves an original backup first");
         FileDocument::Admit(out.size());
         const std::string text = out.c_str();
-        if (ObservedExists) {
-            FileDocument file;
-            file.Open(Location(), Invalid);
+        if (ObservedExists)
             file.Save(text, Resources::Get().UserData / "recovery");
-        } else
-            FileSystem::WriteFileAtomically(
-                Location(), [&](auto &stream) { stream << text; }, WriteMode::CreateNew);
+        else
+            file.Create(Location(), text);
         AcceptedBytes = text;
         ObservedExists = true;
         Invalid = false;

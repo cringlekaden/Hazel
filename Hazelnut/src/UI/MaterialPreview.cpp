@@ -29,6 +29,7 @@ struct Entry
     std::filesystem::path Path;
     SpriteID Region = 0;
     unsigned Width=Resolution,Height=Resolution;
+    std::string SourceHash;
     uint64_t PixelHash=0;
     bool BitmapReady=false, DirectLights=false;
     std::vector<uint64_t> Dependencies;
@@ -43,6 +44,7 @@ struct BitmapPixels
 {
     std::vector<uint8_t> RGBA;
     unsigned Width=0,Height=0;
+    std::string SourceHash;
 };
 struct Cache
 {
@@ -222,6 +224,7 @@ BitmapPixels Bitmap(const std::filesystem::path& root, std::filesystem::path ref
     }
     auto file = root.empty() ? reference : Project::ResolveOwnedAsset(root, reference);
     TextureImage image;
+    std::string sourceHash;
     RadianceImage hdr;
     if (file.extension()==".henv")
     {
@@ -272,7 +275,10 @@ BitmapPixels Bitmap(const std::filesystem::path& root, std::filesystem::path ref
     }
     else
     {
+        if (std::filesystem::file_size(file) > 64 * 1024 * 1024)
+            throw std::runtime_error("Preview unavailable above 64 MiB. Import checks the full image.");
         auto bytes = ReadAssetBytes(file, 64 * 1024 * 1024);
+        if (root.empty()) sourceHash = AssetHash(bytes);
         image = Texture2D::ReadImageBytes(reinterpret_cast<const uint8_t*>(bytes.data()), bytes.size(),
                                           ImageFormat::RGBA8, 64u * 1024 * 1024, false);
     }
@@ -300,7 +306,7 @@ BitmapPixels Bitmap(const std::filesystem::path& root, std::filesystem::path ref
                 dst[3]=255;
             }
         }
-    return {std::move(pixels),width,height};
+    return {std::move(pixels),width,height,std::move(sourceHash)};
 }
 
 Ref<Texture2D> Upload(const std::vector<uint8_t>& pixels)
@@ -588,6 +594,7 @@ static void PollBitmap(uint64_t start)
             }
             entry->Width = image.Width;
             entry->Height = image.Height;
+            entry->SourceHash = std::move(image.SourceHash);
             entry->PixelHash = hash;
             entry->BitmapReady = true;
             entry->Error.clear();
@@ -708,7 +715,7 @@ static void DrawImage(const Result& result)
     const float width=std::min(440.f,ImGui::GetContentRegionAvail().x);
     if (!result.Image.Handle)
     {
-        ImGui::TextDisabled("%s",result.Status.c_str());
+        ImGui::TextWrapped("%s",result.Status.c_str());
         return;
     }
     const float left=float((Resolution-result.Width)/2)/Resolution;
@@ -730,11 +737,19 @@ void SelectSource(const Ref<ProjectAssets>& assets,const std::filesystem::path& 
         Forget({chosenFile,false,0});
 }
 
-void SourceReview(const Ref<ProjectAssets>& assets,const std::filesystem::path& chosenFile)
+void SourceReview(const Ref<ProjectAssets>& assets, const std::filesystem::path& chosenFile,
+                  const std::string& expectedHash)
 {
     const auto ext=chosenFile.extension();
     if (ext==".hdr" || ext==".png" || ext==".jpg" || ext==".jpeg" || ext==".bmp" || ext==".tga")
-        DrawImage(RequestPreview(assets,chosenFile,3,nullptr,0,true));
+    {
+        const auto preview = RequestPreview(assets, chosenFile, 3, nullptr, 0, true);
+        if (preview.Image.Handle && !expectedHash.empty() &&
+            cache->Entries.at({chosenFile, false, 0}).SourceHash != expectedHash)
+            ImGui::TextWrapped("Source changed. Cancel and select it again to review the new pixels.");
+        else
+            DrawImage(preview);
+    }
 }
 
 void Tile(const Ref<ProjectAssets>& assets,const std::filesystem::path& path,float size,int priority,

@@ -41,6 +41,14 @@ std::FILE* FileSystem::OpenExclusiveOutput(const std::filesystem::path& path) {
     }
     return file;
 }
+std::filesystem::path FileSystem::ReplaceKeepingPrevious(const std::filesystem::path& staged,
+                                                         const std::filesystem::path& destination)
+{
+    if (renamex_np(staged.c_str(), destination.c_str(), RENAME_SWAP) != 0)
+        throw std::system_error(errno, std::generic_category(), "Exchange with recovery file");
+    return staged;
+}
+
 void FileSystem::ReplaceFile(const std::filesystem::path& source, const std::filesystem::path& destination, WriteMode mode) {
     if (mode == WriteMode::Replace) { std::filesystem::rename(source, destination); return; }
     // Atomic exclusive publication of a complete sibling file; link never replaces a destination.

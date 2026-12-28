@@ -76,6 +76,8 @@ class AuthoringPanel
     ActionAvailability Availability(EditorAction action) const;
     bool Require(EditorAction action);
     void MarkSceneSaved();
+    void ScenePublished(std::string authored, uint64_t revision);
+    void SceneSaveConflict(bool differentTarget, const std::string& diagnostic);
     DocumentHistory &SceneHistory() { return m_SceneHistory; }
     void CancelEdits();
     void PrepareSave();
@@ -114,6 +116,10 @@ private:
     void OpenControls(const OpenRecord& record);
     void RecoveryControls(bool problems=false);
     void OpenHistory();
+    void OpenSkeletalGraph(const std::filesystem::path& path);
+    void ShowAnimationConflict(const PublicationError& error);
+    void AnimationCopyControls();
+    void SaveAnimationCopy(SkeletalGraphPanel::Member member, const std::filesystem::path& target);
     void SaveConflictControls();
     void SaveConflictCopy(const std::filesystem::path& target);
     void WorkspaceControls();
@@ -316,6 +322,9 @@ private:
     bool m_PrefabFit=true;
     FileDocument m_PrefabFile;
     bool m_ShowSaveConflict=false;
+    std::string m_AnimationConflict, m_AnimationCopyStatus;
+    bool m_DifferentSceneTarget=false;
+    std::string m_SceneSaveDiagnostic;
     EditorDocument m_ConflictDocument=EditorDocument::Scene;
     uint64_t m_ConflictIdentity=0;
     uint64_t m_PrefabSourceID = 0, m_PrefabSourceScene = 0;

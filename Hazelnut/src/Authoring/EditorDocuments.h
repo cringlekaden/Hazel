@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace Hazel
@@ -82,8 +83,12 @@ class EditorDocuments
   public:
     using Action = std::function<bool()>;
     using Save = std::function<DocumentSaveResult(const DocumentInfo &)>;
-    bool Request(OperationIntent intent, const std::vector<DocumentInfo> &documents, Action action);
-    bool Resolve(GuardChoice choice, const std::vector<DocumentInfo> &current, const Save &save);
+    using Inspect = std::function<std::vector<DocumentInfo>()>;
+    using Identities = std::vector<std::pair<EditorDocument, uint64_t>>;
+    static Identities IdentitiesFor(OperationIntent intent, const std::vector<DocumentInfo> &documents);
+    // The pending request owns a live reader. A save callback can change a different draft.
+    bool Request(OperationIntent intent, Inspect inspect, Action action);
+    bool Resolve(GuardChoice choice, const Save &save = {});
     bool Pending() const
     {
         return bool(m_Action);
@@ -110,6 +115,10 @@ class EditorDocuments
     static const char *Description(OperationIntent intent);
 
   private:
+    bool Refresh(GuardChoice choice);
+    bool SaveListed(const Save &save);
+    Inspect m_Inspect;
+    Identities m_Expected;
     OperationIntent m_Intent = OperationIntent::SaveAll;
     std::vector<DocumentInfo> m_Affected;
     std::vector<DocumentSaveResult> m_Results;

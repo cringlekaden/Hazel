@@ -26,6 +26,7 @@ class SpriteSheetPanel
     bool CanUndo() const {return m_Document && !m_Gesture && m_Document->CanUndo();}
     bool CanRedo() const {return m_Document && !m_Gesture && m_Document->CanRedo();}
     bool UndoRedo(bool redo);
+    bool GestureActive() const { return m_Gesture != 0; }
     void CancelGesture() {m_Gesture = 0;}
     bool Discard();
     bool Focused() const
@@ -72,7 +73,8 @@ class SpriteSheetPanel
     std::function<bool(SpriteReference, SceneTarget)> AssignSprite;
     std::function<bool(AnimationReference, SceneTarget)> AssignClip;
     std::function<void()> RequestClose;
-    std::function<bool(const std::filesystem::path&,const std::filesystem::path&,const std::string&)> ImportImage;
+    std::function<bool(const std::filesystem::path&,const std::filesystem::path&,
+                       const std::string&,const std::string&)> ImportImage;
     std::function<void()> CancelImage, OpenImageOperation;
     std::function<std::string()> ImageStatus;
     void FinishImageImport(bool success,const std::string& diagnostic);
@@ -96,6 +98,7 @@ class SpriteSheetPanel
     void Grid();
     void FileControls(bool editable);
     void Rename(SpriteID id, bool clip, const std::string &name);
+    void StartImageImport();
     void PreviewTexture();
     void Fail(const std::exception &);
     bool CanEdit() const;
@@ -110,7 +113,7 @@ class SpriteSheetPanel
     std::string m_Error, m_TextureError, m_AssignedTo, m_CreateTexture, m_CreateDestination;
     std::string m_RegionSearch, m_ClipSearch;
     bool m_ImagePending=false,m_FinishImage=false,m_ExistingImage=false;
-    FileDocument m_ReplaceTexture;
+    std::string m_ReplaceHash, m_SourceHash;
     std::string m_ImportSource, m_ImportDestination;
     std::filesystem::path m_RecoveryPath;
     std::string m_RecoveryError;

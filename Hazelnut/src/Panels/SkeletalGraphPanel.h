@@ -26,7 +26,12 @@ public:
     void Close();
     void OpenMachine();
     bool InMachine() const { return m_StateMachine; }
-    void Save(const Ref<const MeshAsset> &mesh);
+    enum class Member { Graph, Layout, Markers };
+    bool Dirty(Member member) const;
+    static const char* MemberName(Member member);
+    std::filesystem::path MemberPath(Member member) const;
+    void SaveCopy(Member member, const std::filesystem::path& target) const;
+    std::string Save(const Ref<const MeshAsset> &mesh);
     void Render(Scene* scene, Entity selected, bool editable);
     Entity InspectActor(Scene* scene, Entity selected);
     void Tick(double timestep);
@@ -39,21 +44,25 @@ public:
     bool PointerGesture() const { return RuleGesture() || m_Moving || m_DragSample>=0 || m_BlendDragChanged; }
     bool CanUndo() const { return HasDocument() && !HasRuleDraft() && !m_EditPending && !PointerGesture() && !m_Undo.empty(); }
     bool CanRedo() const { return HasDocument() && !HasRuleDraft() && !m_EditPending && !PointerGesture() && !m_Redo.empty(); }
+    bool GestureActive() const { return m_EditPending || PointerGesture(); }
     void CancelGesture();
+    void PrepareSave();
     bool HasDocument() const { return !m_Reference.empty(); }
-    bool Dirty() const { return m_Dirty || m_LayoutDirty || m_MarkersDirty; }
+    bool Dirty() const { return m_Dirty || m_LayoutDirty || m_MarkersDirty || HasRuleDraft(); }
     bool Focused() const { return m_Focused; }
     uint64_t Identity() const { return m_Identity; }
     const std::filesystem::path &Reference() const { return m_Reference; }
     std::string Name() const { return m_Reference.generic_u8string(); }
     std::string CopyDraftText() const { return WriteSkeletalGraph(m_Draft); }
     std::function<void()> RequestSave, RequestClose;
+    std::function<void(const PublicationError&)> ReportConflict;
     std::function<void(uint64_t)> BindActor;
     std::function<void(const std::filesystem::path&)> RevealAsset;
 private:
     friend class EditorWorkflowSmoke;
     Ref<SkeletalGraphPlayback> BuildPreview(const MeshAsset &mesh);
     void Compile(const MeshAsset &mesh);
+    void AcceptPreview(const MeshAsset& mesh, Ref<SkeletalGraphPlayback> preview);
     enum class Tool { Selection, Inputs, Clips, Rig, Preview };
     Tool m_Tool = Tool::Selection;
     enum class EvaluationSource { None, Preview, Play };
@@ -232,6 +241,9 @@ private:
     void DrawReachOverlay(const ReachDiagnostics& reach, const glm::mat4& viewProjection, glm::vec2 origin, glm::vec2 size) const;
     void OpenClip(const Ref<const SkeletalAnimation>& clip, const SkeletalGraphState& state,
                   const std::filesystem::path& source);
+    std::string MarkerText() const;
+    std::string LayoutText() const;
+    void SaveLayout();
     void SaveMarkers();
     void DrawClipMarkers(bool editable);
     void DrawTrajectory(const Ref<const SkeletalAnimation>& clip, const ClipRootMotion& root, double time);
@@ -254,12 +266,11 @@ private:
         SkeletalGraph Graph;
         std::map<std::string, glm::vec2> Positions;
         std::string State, Edge, Sample;
-        uint64_t Number = 0, Content = 0;
-        bool LayoutDirty = false;
+        uint64_t Layout = 0, Content = 0;
     };
     Revision Snapshot() const;
     Revision m_Baseline;
-    uint64_t m_Revision = 0, m_SavedRevision = 0, m_NextRevision = 0;
+    uint64_t m_LayoutRevision = 0, m_SavedLayout = 0, m_NextRevision = 0;
     std::vector<Revision> m_Undo, m_Redo;
     bool m_Moving = false, m_WaitForRelease = false;
     void InsertState(bool duplicate);

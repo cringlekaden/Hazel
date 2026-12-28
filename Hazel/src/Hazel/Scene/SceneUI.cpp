@@ -163,16 +163,39 @@ void Scene::ValidateUI(bool resources,bool controls)
 {
     ValidateUIImpl(resources, controls, false);
 }
+static void CheckUIRectCount(size_t count)
+{
+    if (count > GameUI::InputRouter::MaxButtons)
+        throw std::invalid_argument("UI declared rect limit exceeded (4096, including hidden rects)");
+}
+
+void Scene::ValidateUICapacity(bool includeDropdowns, const Scene* addition) const
+{
+    size_t screens = 0, rects = 0, dropdowns = 0;
+    auto include = [&](const Scene& scene) {
+        rects += scene.m_Registry.view<const UIRectComponent>().size();
+        // Each valid dropdown reserves one screen even while its popup is closed.
+        // Partial reads still allow incomplete controls to be opened for repair.
+        if (includeDropdowns) dropdowns += scene.m_Registry.view<const UIDropdownComponent>().size();
+        for (auto h : scene.m_Registry.view<const UICanvasComponent>())
+            screens += scene.m_Registry.get<UICanvasComponent>(h).Screen.Managed;
+    };
+    include(*this);
+    if (addition) include(*addition);
+    if (screens > RuntimeUI::MaxScreens)
+        throw std::runtime_error("UI managed screen limit exceeded (64)");
+    if (screens + dropdowns > RuntimeUI::MaxScreens)
+        throw std::runtime_error("Combined screen/owned-overlay limit exceeded (64). Reduce managed screens or dropdowns.");
+    CheckUIRectCount(rects);
+}
+
 void Scene::ValidateUIImpl(bool resources, bool controls, bool configurationValidated)
 {
     // Partial document staging retains repairable presentation references.
     // Full Play/export validation requires all declared style resources.
     m_UI->ValidateStyles(resources && controls);
     ValidateUILayoutDependencies();if(controls)ValidateUIControls();
-    size_t screens=0;for(auto h:m_Registry.view<UICanvasComponent>())if(m_Registry.get<UICanvasComponent>(h).Screen.Managed)++screens;
-    if(screens>RuntimeUI::MaxScreens)throw std::runtime_error("UI managed screen limit exceeded (64)");
-    if(m_Registry.view<UIRectComponent>().size()>GameUI::InputRouter::MaxButtons)
-        throw std::runtime_error("UI declared rect limit exceeded (4096, including hidden rects)");
+    ValidateUICapacity(controls);
     for (auto h : m_Registry.view<IDComponent>())
     {
         Entity e(h, this);
@@ -268,8 +291,7 @@ void Scene::ValidateUIImpl(bool resources, bool controls, bool configurationVali
 void Scene::ValidateUILayoutDependencies()
 {
     CheckThread();
-    if(m_Registry.view<UIRectComponent>().size()>GameUI::InputRouter::MaxButtons)
-        throw std::invalid_argument("UI declared rect limit exceeded (4096, including hidden rects)");
+    CheckUIRectCount(m_Registry.view<UIRectComponent>().size());
     // Geometry from this probe is deliberately discarded. Zero visual metrics
     // and definite external space exercise only authored dependency structure;
     // actual text/images are measured by RuntimeUI at the real surface boundary.

@@ -417,6 +417,11 @@ namespace Hazel {
     }
     void Scene::ValidateRectLights(bool prefab) const
     {
+        ValidateRectComponents(prefab || m_Presentation.SceneReferred);
+    }
+
+    void Scene::ValidateRectComponents(bool allowEnabled) const
+    {
         auto rects = m_Registry.view<const RectLightComponent>();
         if (rects.empty()) return;
         RectCounts counts;
@@ -428,7 +433,7 @@ namespace Hazel {
             try {
                 light.Validate();
                 if (!light.Enabled) continue;
-                if (!prefab && !m_Presentation.SceneReferred)
+                if (!allowEnabled)
                     throw std::runtime_error("Enable scene-referred presentation to use rectangle lights");
                 if (e.HasComponent<MeshRendererComponent>() && !e.GetComponent<MeshRendererComponent>().Mesh.empty())
                     throw std::runtime_error("Move the mesh and rectangle light to separate entities");
@@ -438,6 +443,43 @@ namespace Hazel {
             }
         }
     }
+    void Scene::ValidateSpawnCapacity(const Scene& fragment)
+    {
+        // Play may already have an explicitly accepted camera conflict. Never
+        // introduce an additional primary or silently change the active shot.
+        bool primary = false;
+        for (auto h : fragment.m_Registry.view<const CameraComponent>())
+        {
+            if (!fragment.m_Registry.get<CameraComponent>(h).Primary) continue;
+            if (primary || GetPrimaryCameraEntity())
+                throw std::runtime_error("Prefab would add a second primary camera. Turn off Primary on the prefab camera.");
+            primary = true;
+        }
+
+        if (!fragment.m_Registry.view<const UICanvasComponent>().empty() ||
+            !fragment.m_Registry.view<const UIRectComponent>().empty())
+            ValidateUICapacity(true, &fragment);
+
+        RectCounts rects;
+        unsigned local = 0, probes = 0, directional = 0;
+        for (const auto* registry : {&std::as_const(m_Registry), &fragment.m_Registry})
+        {
+            rects.Include(*registry);
+            for (auto h : registry->view<const PointLightComponent>())
+                local += registry->get<PointLightComponent>(h).Enabled;
+            for (auto h : registry->view<const SpotLightComponent>())
+                local += registry->get<SpotLightComponent>(h).Enabled;
+            for (auto h : registry->view<const ReflectionProbeComponent>())
+                probes += registry->get<ReflectionProbeComponent>(h).Enabled;
+            for (auto h : registry->view<const DirectionalLightComponent>())
+                directional += registry->get<DirectionalLightComponent>(h).Enabled;
+        }
+        rects.Validate();
+        if (local > MaxLocalLights) throw std::runtime_error("Prefab would exceed 320 enabled local lights");
+        if (probes > MaxReflectionProbes) throw std::runtime_error("Prefab would exceed two enabled reflection probes");
+        if (directional > 1) throw std::runtime_error("Prefab would exceed one enabled directional light");
+    }
+
     Entity Scene::CloneSubtree(Entity source,const TransformComponent* placement,bool preserveIDs,bool retainExternal,bool sibling) {
         if(m_Stopping || !source)throw std::runtime_error("Subtree source unavailable or scene stopping");
         auto* from=source.m_Scene;
@@ -476,43 +518,17 @@ namespace Hazel {
         }
         const auto root=remap.at(source.GetUUID());
         if(placement)staged->GetEntityByUUID(root).GetComponent<TransformComponent>()=*placement;
-        staged->RebuildChildren();staged->ValidateHierarchy();
+        staged->RebuildChildren();
         if (m_IsRunning)
         {
-            staged->m_Presentation = m_Presentation;
-            RuntimeSession::Validate(staged);
-            RectCounts rects;
-            rects.Include(m_Registry);
-            rects.Include(staged->m_Registry);
-            rects.Validate();
-            unsigned localCount = 0;
-            auto countLocal = [&](const auto &registry) {
-                for (auto h : registry.template view<const PointLightComponent>())
-                    localCount += registry.template get<PointLightComponent>(h).Enabled ? 1 : 0;
-                for (auto h : registry.template view<const SpotLightComponent>())
-                    localCount += registry.template get<SpotLightComponent>(h).Enabled ? 1 : 0;
-            };
-            countLocal(m_Registry);countLocal(staged->m_Registry);
-            if(localCount > MaxLocalLights) throw std::runtime_error("Prefab would exceed 320 enabled local lights");
-            unsigned probes = 0;
-            auto countProbes = [&](const auto &registry) {
-                for (auto h : registry.template view<const ReflectionProbeComponent>())
-                    probes += registry.template get<ReflectionProbeComponent>(h).Enabled ? 1 : 0;
-            };
-            countProbes(m_Registry);
-            countProbes(staged->m_Registry);
-            if (probes > MaxReflectionProbes)
-                throw std::runtime_error("Prefab would exceed two enabled reflection probes");
-            unsigned lights = 0;
-            for (auto h : m_Registry.view<const DirectionalLightComponent>())
-                lights += m_Registry.get<DirectionalLightComponent>(h).Enabled ? 1 : 0;
-            for (auto h : staged->m_Registry.view<const DirectionalLightComponent>())
-                lights += staged->m_Registry.get<DirectionalLightComponent>(h).Enabled ? 1 : 0;
-            if (lights > 1)
-                throw std::runtime_error("Prefab would exceed one enabled directional light");
+            RuntimeSession::ValidateSpawn(staged, *this);
+            ValidateSpawnCapacity(*staged);
         }
+        else staged->ValidateHierarchy();
+
         const auto accepted=m_Relationships;
         std::vector<UUID> inserted;
+        inserted.reserve(sourceIDs.size());
         try {
             for(auto id:sourceIDs) {
                 const auto next=remap.at(id);auto original=staged->GetEntityByUUID(next);
@@ -530,7 +546,13 @@ namespace Hazel {
                 m_Relationships[root]={UUID(0),count};
             }
             RebuildChildren();ValidateHierarchy();
-            if(m_IsRunning)SynchronizePhysics2D();
+            if (m_IsRunning)
+            {
+                // Control limits and ownership span panels. Check the combined
+                // graph inside rollback, before any callback sees the new IDs.
+                if (!staged->m_Registry.view<UIRectComponent>().empty()) ValidateUIControls();
+                SynchronizePhysics2D();
+            }
             return GetEntityByUUID(root);
         }catch(...) {
             for(auto it=inserted.rbegin();it!=inserted.rend();++it){auto found=m_EntityMap.find(*it);if(found!=m_EntityMap.end())DestroyEntityNow({found->second,this});}
@@ -714,9 +736,11 @@ namespace Hazel {
         unsigned enabled=0;
         bool found=false, active=false;
         for (auto h:m_Registry.view<const DirectionalLightComponent>()) {
+            const auto id = m_Registry.get<IDComponent>(h).ID;
+            if (!IsEntityValid(id)) continue;
             const auto& lamp=m_Registry.get<DirectionalLightComponent>(h);
             enabled+=lamp.Enabled;
-            if (uint64_t(m_Registry.get<IDComponent>(h).ID)==d.Sun) {
+            if (uint64_t(id)==d.Sun) {
                 found=true;
                 active=lamp.Enabled;
             }
@@ -1499,10 +1523,17 @@ namespace Hazel {
         return entity.GetComponent<SpriteRendererComponent>().Resolved.Data.get();
     }
 
-    void Scene::ValidateMeshes(bool includeRendering, ImportedAssetAuditStats* stats) const {
+    void Scene::ValidateMeshes(bool includeRendering, ImportedAssetAuditStats* stats) const
+    {
+        if (includeRendering) ValidateRenderEnvironment();
+        ValidateMeshBindings(includeRendering ? &m_Presentation : nullptr, stats);
+    }
+
+    void Scene::ValidateMeshBindings(const ScenePresentation* presentation, ImportedAssetAuditStats* stats) const
+    {
         const auto meshes = m_Registry.view<const MeshRendererComponent>();
         if (meshes.empty()) {
-            if (includeRendering) ValidateRendering();
+            if (presentation) ValidateRenderComponents(*presentation, nullptr);
             return;
         }
         if (!m_Assets) throw std::runtime_error("Mesh assets require a project asset root");
@@ -1511,20 +1542,27 @@ namespace Hazel {
         ImportedAssetAudit audit(m_Assets->Root(), stats);
         for (auto handle : meshes)
             audit.Binding(m_Registry.get<MeshRendererComponent>(handle));
-        if (includeRendering) ValidateRendering(&audit);
+        if (presentation) ValidateRenderComponents(*presentation, &audit);
     }
+
     void Scene::ValidateRendering() const
     {
-        ValidateRendering(nullptr);
+        ValidateRenderEnvironment();
+        ValidateRenderComponents(m_Presentation, nullptr);
     }
-    void Scene::ValidateRendering(ImportedAssetAudit* audit) const
+
+    void Scene::ValidateRenderEnvironment() const
     {
         m_Presentation.Validate();
-        ValidateRectLights();
         if(!m_Presentation.Environment.Asset.empty()) {
             if(!m_Assets)throw std::runtime_error("Environment requires project-owned prepared assets");
             AuditEnvironment(m_Assets->Root(),m_Presentation.Environment.Asset);
         }
+    }
+
+    void Scene::ValidateRenderComponents(const ScenePresentation& presentation, ImportedAssetAudit* audit) const
+    {
+        ValidateRectComponents(presentation.SceneReferred);
         unsigned probes = 0;
         for (auto h : m_Registry.view<const ReflectionProbeComponent>())
         {
@@ -1534,7 +1572,7 @@ namespace Hazel {
             {
                 if (++probes > MaxReflectionProbes)
                     throw std::runtime_error("Only two enabled reflection probes are supported");
-                if (!m_Presentation.SceneReferred || !m_Assets)
+                if (!presentation.SceneReferred || !m_Assets)
                     throw std::runtime_error("Enabled reflection probes require scene-referred presentation and project assets");
                 probe.ValidatePosition(glm::vec3(GetWorldTransform(Entity(h, const_cast<Scene *>(this)))[3]));
             }
@@ -1581,9 +1619,9 @@ namespace Hazel {
                     const auto override = binding.Materials.find(slot.ID);
                     const auto& path = override == binding.Materials.end() ? slot.Material : override->second;
                     if (audit)
-                        SceneRenderer::ValidateMaterial(audit->Material(path), m_Presentation);
+                        SceneRenderer::ValidateMaterial(audit->Material(path), presentation);
                     else
-                        SceneRenderer::ValidateMaterial(ReadMaterial(Project::ResolveOwnedAsset(m_Assets->Root(), path)), m_Presentation);
+                        SceneRenderer::ValidateMaterial(ReadMaterial(Project::ResolveOwnedAsset(m_Assets->Root(), path)), presentation);
                 }
             };
             if (audit) validateSlots(audit->VisitMesh(binding.Mesh));

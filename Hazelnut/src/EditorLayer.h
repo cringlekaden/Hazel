@@ -37,7 +37,7 @@ namespace Hazel {
         friend class AuthoringPanel;
         friend class RenderStudio;
         RenderStudio m_Studio;
-        bool m_CloseAfterStill=false;
+        bool m_RetryCloseAfterStill=false;
 	public:
 		explicit EditorLayer(std::shared_ptr<ConsoleModel> console = {});
 		virtual ~EditorLayer();
@@ -81,6 +81,7 @@ namespace Hazel {
 		bool OpenScene(const std::filesystem::path& path);
 		bool SaveScene();
 		bool SaveSceneAs();
+        bool SaveSceneAs(const std::filesystem::path& path);
 
 		bool SerializeScene(Ref<Scene> scene, const std::filesystem::path& path);
 		bool ReloadScripts();

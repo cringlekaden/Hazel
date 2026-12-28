@@ -104,8 +104,11 @@ namespace Hazel {
         bool GetMouseWorldPosition(glm::vec2& position) const;
     private:
         friend class ScriptEngine;
+        friend class Scene;
+        static void ValidateSpawn(const Ref<Scene>& fragment, Scene& destination);
         enum class SceneInput { Authored, FreshDocument };
         static void ValidateScene(const Ref<Scene>& scene, bool validateScripts, bool requireRendering, SceneInput input);
+        static void ValidateEntities(const Ref<Scene>& scene, SceneInput input, bool scripts, bool physics);
         void FailInitialization(const ScriptInitializationError& error);
         void CheckThread() const;
         void CheckStart(const Ref<Project>& project) const;

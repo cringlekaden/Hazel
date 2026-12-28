@@ -427,7 +427,10 @@ bool SkeletalGraphPanel::DrawStateCanvas(const MachineActivity& activity, bool e
         if (!visible(state)) { m_StateMap.Place(i,{},{}); continue; }
         const auto id = ed::NodeId(CanvasID('n',state.ID));
         const auto positionHint = StateLanes::InitialPosition(i==m_Draft.Entry ? 0 : nextSlot++,count);
-        auto& stored = m_StatePositions.try_emplace(state.ID,positionHint).first->second;
+        auto [at, inserted] = m_StatePositions.try_emplace(state.ID, positionHint);
+        // A default placement on first display is not an authored layout edit.
+        if (inserted) m_Baseline.Positions.try_emplace(state.ID, positionHint);
+        auto& stored = at->second;
         if (arrange && stored!=positionHint)
         {
             stored = positionHint;

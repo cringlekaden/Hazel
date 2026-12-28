@@ -45,8 +45,7 @@ void UIStyleWorkflowChecks()
         return true;
     });
     Check(owner.m_Documents.Pending(), "Dirty style close bypassed guard");
-    owner.m_Documents.Resolve(GuardChoice::Cancel, owner.Documents(),
-                              [&](auto &doc) { return owner.SaveDocument(doc); });
+    owner.m_Documents.Resolve(GuardChoice::Cancel);
     Check(owner.m_Styles.Dirty(), "Cancel discarded style draft");
     owner.m_Styles.Open(assets->Root() / "Styles/Settings.hstyle");
     owner.m_Styles.UpdatePreview();

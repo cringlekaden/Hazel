@@ -331,7 +331,7 @@ std::string ValidateSpriteSheetSave(const std::filesystem::path& root,const std:
     s.Validate(); auto file=Project::ResolveOwnedAsset(root,reference);
     if(file.extension()!=".hsprites") throw std::runtime_error("Sheet must end in .hsprites");
     auto image=Texture2D::ReadImage(Project::ResolveOwnedAsset(root,s.Texture),s.Sampling.Format);
-    if(image.Width!=s.Sampling.Width || image.Height!=s.Sampling.Height) throw std::runtime_error("Texture dimensions differ from saved sheet; explicitly accept/revalidate dimensions");
+    if(!s.MatchesExtent(image.Width, image.Height)) throw std::runtime_error("Texture dimensions differ from saved sheet; explicitly accept/revalidate dimensions");
     return WriteSpriteSheetText(s);
 }
 void SaveSpriteSheet(const std::filesystem::path& root,const std::filesystem::path& reference,const SpriteSheetDefinition& s,WriteMode mode) {

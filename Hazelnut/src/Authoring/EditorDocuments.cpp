@@ -106,31 +106,92 @@ const char *EditorDocuments::Description(OperationIntent intent)
     }
     return "";
 }
-bool EditorDocuments::Request(OperationIntent intent, const std::vector<DocumentInfo> &documents,
-                              Action action)
+EditorDocuments::Identities EditorDocuments::IdentitiesFor(
+    OperationIntent intent, const std::vector<DocumentInfo> &documents)
+{
+    Identities result;
+    for (const auto &doc : documents)
+        if (Affects(intent, doc.Kind))
+            result.emplace_back(doc.Kind, doc.Identity);
+    return result;
+}
+
+static std::vector<DocumentInfo> DirtyDocuments(OperationIntent intent, std::vector<DocumentInfo> documents)
+{
+    auto excluded = [intent](const auto &doc) { return !doc.Dirty || !EditorDocuments::Affects(intent, doc.Kind); };
+    documents.erase(std::remove_if(documents.begin(), documents.end(), excluded), documents.end());
+    return documents;
+}
+
+bool EditorDocuments::Request(OperationIntent intent, Inspect inspect, Action action)
 {
     if (Pending())
         return false;
+    auto documents = inspect();
     m_Intent = intent;
     m_Results.clear();
     m_Error.clear();
-    m_Affected.clear();
-    for (const auto &doc : documents)
-        if (doc.Dirty && Affects(intent, doc.Kind))
-            m_Affected.push_back(doc);
+    m_Expected = IdentitiesFor(intent, documents);
+    m_Affected = DirtyDocuments(intent, std::move(documents));
     if (m_Affected.empty())
         return action();
+    m_Inspect = std::move(inspect);
     m_Action = std::move(action);
     return false;
 }
-bool EditorDocuments::Resolve(GuardChoice choice, const std::vector<DocumentInfo> &current,
-                              const Save &save)
+
+bool EditorDocuments::Refresh(GuardChoice choice)
+{
+    auto current = m_Inspect();
+    if (IdentitiesFor(m_Intent, current) != m_Expected)
+    {
+        m_Error = "A document changed identity. Cancel and retry the operation.";
+        return false;
+    }
+    // Keep the offered list in document order, including drafts that were clean at Request.
+    auto previous = std::move(m_Affected);
+    m_Affected = DirtyDocuments(m_Intent, std::move(current));
+    if (choice == GuardChoice::UseSaved)
+        return true;
+    for (const auto &doc : m_Affected)
+    {
+        const auto listed = [&](const auto &old) { return old.Kind == doc.Kind; };
+        if (std::none_of(previous.begin(), previous.end(), listed))
+        {
+            m_Error = "More documents have unsaved changes. Review the updated list before continuing.";
+            return false;
+        }
+    }
+    return true;
+}
+
+bool EditorDocuments::SaveListed(const Save &save)
+{
+    m_Results.clear();
+    bool success = true;
+    for (const auto &doc : m_Affected)
+    {
+        try
+        {
+            m_Results.push_back(save(doc));
+        }
+        catch (const std::exception &error)
+        {
+            m_Results.push_back({doc, SaveOutcome::Failed, error.what()});
+        }
+        success &= m_Results.back().Outcome == SaveOutcome::Saved;
+    }
+    return success;
+}
+
+bool EditorDocuments::Resolve(GuardChoice choice, const Save &save)
 {
     if (!Pending())
         return false;
     if (choice == GuardChoice::Cancel)
     {
         m_Action = {};
+        m_Inspect = {};
         m_Affected.clear();
         m_Results.clear();
         m_Error.clear();
@@ -140,48 +201,25 @@ bool EditorDocuments::Resolve(GuardChoice choice, const std::vector<DocumentInfo
         return false;
     if (choice == GuardChoice::Discard && !AllowsDiscard(m_Intent))
         return false;
-    for (const auto &doc : m_Affected)
-    {
-        auto found = std::find_if(current.begin(), current.end(), [&](const auto &now)
-                                  { return now.Kind == doc.Kind && now.Identity == doc.Identity; });
-        if (found == current.end())
-        {
-            m_Error = "A document changed identity. Cancel and retry the operation.";
-            return false;
-        }
-    }
-    if (choice == GuardChoice::SaveAndContinue)
-    {
-        m_Results.clear();
-        bool success = true;
-        for (const auto &doc : m_Affected)
-        {
-            auto found = std::find_if(current.begin(), current.end(), [&](const auto &now)
-                                      { return now.Kind == doc.Kind && now.Identity == doc.Identity; });
-            // Retry saves only remaining dirty documents after partial success.
-            DocumentSaveResult result{*found, SaveOutcome::Saved, "Already saved"};
-            if (found->Dirty)
-                try
-                {
-                    result = save(*found);
-                }
-                catch (const std::exception &error)
-                {
-                    result = {*found, SaveOutcome::Failed, error.what()};
-                }
-            success &= result.Outcome == SaveOutcome::Saved;
-            m_Results.push_back(std::move(result));
-        }
-        if (!success)
-        {
-            m_Error = "Some documents were not saved. Successful saves remain saved; "
-                      "drafts for "
-                      "failed/cancelled saves are retained.";
-            return false;
-        }
-    }
     try
     {
+        if (!Refresh(choice))
+            return false;
+        // If only the continuation failed, keep the previous save results.
+        // Export uses them to request a fresh review even on an action-only retry.
+        if (choice == GuardChoice::SaveAndContinue && !m_Affected.empty())
+        {
+            const bool saved = SaveListed(save);
+            // Even the last publication can dirty an earlier or originally clean document.
+            if (!Refresh(choice))
+                return false;
+            if (!saved || !m_Affected.empty())
+            {
+                m_Error = saved ? "Later edits remain unsaved. Save again or cancel to keep editing."
+                                : "Some saves did not complete. Review the results and retry or cancel.";
+                return false;
+            }
+        }
         if (!m_Action())
         {
             m_Error = "Operation did not complete. The previous valid session and "
@@ -195,6 +233,7 @@ bool EditorDocuments::Resolve(GuardChoice choice, const std::vector<DocumentInfo
         return false;
     }
     m_Action = {};
+    m_Inspect = {};
     m_Affected.clear();
     m_Error.clear();
     return true;

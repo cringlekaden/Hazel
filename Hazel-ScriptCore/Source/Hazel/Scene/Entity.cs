@@ -53,7 +53,8 @@ namespace Hazel
         private ulong SceneIdentity;
         public bool IsValid { get { return InternalCalls.Entity_IsValid(ID, SceneIdentity); } }
         internal ulong CheckedID { get { if (!IsValid) throw new InvalidOperationException("Entity is destroyed or its scene has retired"); return ID; } }
-        // A detached scene-owned entity and its physics are usable immediately. As<T>() becomes available after startup at the next safe boundary.
+        // The root and its 2D body are usable immediately. A 3D body joins at physics synchronization.
+        // As<T>() needs the new script to have started at a safe callback boundary.
         // Position-only placement preserves the asset's authored rotation and scale.
         public static Entity Instantiate(Prefab prefab, Vector3 position) {
             if (prefab == null || !prefab.IsAssigned) throw new ArgumentException("Select a prefab asset in the Inspector");
