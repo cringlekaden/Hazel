@@ -167,9 +167,9 @@ static void BodyReadiness() {
         if (mode>=4) body.Motion = BodyMotion3D::Static;
         if (mode==5) body.Layer = CollisionLayer3D::Sensor;
         const auto path = fixture.Path/"Selected.hazel";
-        SceneSerializer(scene).Serialize(path.string());
+        SceneSerializer(scene).Serialize(path.generic_u8string());
         auto edited=CreateRef<Scene>();
-        Check(SceneSerializer(edited).Deserialize(path.string()),"Repairable body failed to open");
+        Check(SceneSerializer(edited).Deserialize(path.generic_u8string()),"Repairable body failed to open");
         std::string error, exportError;
         try { session.Start({},edited); }
         catch(const std::runtime_error& e) { error=e.what(); }
@@ -212,7 +212,7 @@ static void BodyReadiness() {
             fixed.Hull.clear();
             fixed.Radius=.05f;
             session.Start({},edited);
-            SceneSerializer(edited).Serialize(path.string());
+            SceneSerializer(edited).Serialize(path.generic_u8string());
             audit();
         } else Check(error.empty() && exportError.empty(),"Supported physics configuration refused");
         auto live=session.GetScene();
